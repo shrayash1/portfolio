@@ -270,8 +270,11 @@ export class Game {
       for (const it of this.chapter.interactables) {
         const d = Math.hypot(p.x - it.position[0], p.z - it.position[2]);
         if (d > (it.radius ?? 2.2)) continue;
-        if (it.auto) { // an inner thought: shown once, never blocks
-          if (!this.fired.has(it.id)) { this.fired.add(it.id); this.thoughtT = 4.5; store.set({ thought: it.thought ?? null }); }
+        if (it.auto) { // an inner thought: shown once, never blocks; a chapter may take it over (onInteract returns true), e.g. to start a cutscene on approach
+          if (!this.fired.has(it.id)) {
+            this.fired.add(it.id);
+            if (this.chapter.onInteract?.(it.id, this.api) !== true) { this.thoughtT = 4.5; store.set({ thought: it.thought ?? null }); }
+          }
           continue;
         }
         if (it.completes && this.objectives.isDone(it.completes)) continue; // done: no more prompt

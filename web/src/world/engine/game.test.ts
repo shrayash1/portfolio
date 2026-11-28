@@ -168,6 +168,20 @@ describe("Game", () => {
     });
   });
 
+  it("an auto interactable is offered to onInteract once when reached; true takes it over from the thought", async () => {
+    const seen: string[] = [];
+    store.set({ thought: null });
+    const g13 = new Game({ host: {} as HTMLElement });
+    await g13.start({
+      ...chapter,
+      interactables: [{ id: "near", label: "", position: [0, 0, 0], radius: 3, auto: true, thought: "a thought" }, { id: "t2", label: "", position: [0, 0, 0], radius: 3, auto: true, thought: "plain" }],
+      onInteract: (id) => { seen.push(id); return id === "near" ? true : undefined; },
+    });
+    g13.step(0.016); g13.step(0.016);
+    expect(seen).toEqual(["near", "t2"]); // once each
+    expect(store.get().thought).toBe("plain"); // "near" was taken over, so only t2's thought shows
+  });
+
   it("loads the avatar for the chapter's era", async () => {
     const g9 = new Game({ host: {} as HTMLElement });
     await g9.start({ ...chapter, id: 5 });

@@ -170,7 +170,7 @@ export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingCon
 }
 
 /** A flat poster or board facing ry (+z when ry = 0), added straight to the scene (one draw call). */
-export function poster(scene: THREE.Scene, x: number, y: number, z: number, ry: number, w: number, h: number, tex: THREE.Texture, glow = 0, indoor = false) {
+export function poster(scene: THREE.Object3D, x: number, y: number, z: number, ry: number, w: number, h: number, tex: THREE.Texture, glow = 0, indoor = false) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: glow ? 0xffffff : 0, emissiveMap: glow ? tex : null, emissiveIntensity: glow, envMapIntensity: indoor ? 0.35 : 1 }));
   mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.receiveShadow = true; scene.add(mesh);
   return mesh;
