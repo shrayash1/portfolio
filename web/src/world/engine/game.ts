@@ -136,6 +136,16 @@ export class Game {
     thought: (text) => { if (this.disposed) return; this.thoughtT = 4.5; store.set({ thought: text }); },
     dialogue: (lines) => (this.disposed ? Promise.resolve() : this.open(lines)),
     setTime: (name) => { if (!this.disposed) this.setTime(name); },
+    placePlayer: (x, z, yaw) => {
+      if (this.disposed) return;
+      const p = this.player.position;
+      p.set(x, 0, z); p.y = this.chapter.groundY?.(x, z) ?? this.chapter.spawn.y;
+      this.vel.set(0, 0, 0);
+      if (yaw !== undefined) { this.yaw = yaw; this.player.rotation.y = yaw; }
+      const { pos, look } = followCamera(p, this.yaw, this.pitch, this.dist);
+      this.camera.position.copy(pos); this.camLook.copy(look); this.camera.lookAt(look);
+    },
+    setMeter: (m) => { if (!this.disposed) store.set({ meter: m }); },
     miniGame: () => {
       if (this.disposed) return Promise.resolve(false);
       this.endMiniGame(false);
@@ -244,6 +254,7 @@ export class Game {
     p.x = THREE.MathUtils.clamp(p.x, b.minX, b.maxX);
     p.z = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
     if (this.chapter.colliders?.length) pushOut(p, this.chapter.colliders, BODY_R); // walls block the body too, not just the camera
+    this.chapter.constrain?.(p);
     p.y = this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y;
     const speed = this.vel.length();
     if (speed > 0.15) {
@@ -307,6 +318,8 @@ export class Game {
         if (nl < len) { pos.copy(head).addScaledVector(dir, nl); rate = 24; }
       }
     }
+    const gy = this.chapter.groundY?.(pos.x, pos.z); // never inside a hillside
+    if (gy !== undefined && pos.y < gy + 0.6) pos.y = gy + 0.6;
     this.camera.position.lerp(pos, 1 - Math.exp(-dt * rate));
     this.camLook.lerp(look, 1 - Math.exp(-dt * 10));
     this.camera.lookAt(this.camLook);

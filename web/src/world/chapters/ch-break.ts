@@ -1,0 +1,119 @@
+import * as THREE from "three";
+import type { ChapterScene, SequenceSpec, Moment } from "./types";
+import type { DialogueLine } from "../story/types";
+import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, DESK, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM } from "./ch-break-scene";
+import { roomBoxes } from "../engine/kit";
+
+const NPC = (name: string) => `journey/npcs/${name}.glb`;
+const CLIP = (name: string) => `journey/clips/${name}.glb`;
+
+export const CONFIDENCE = "Confidence";
+const CHECK_LINES = [ // spoken by the count reached, whichever checkpoint it is
+  "I don't know if I can do this.",
+  "One more step. Then one more.",
+  "My legs hurt. My head feels clearer than it has in years.",
+  "The bridge shakes. I don't.",
+  "Base camp. I can do hard things. IELTS, a new country… bring it on.",
+];
+const STUDY: DialogueLine[] = [{ who: "You", text: "Listening, reading, writing, speaking. One section at a time." }];
+const BREAK_CARD: Moment = { title: "Six months off. One big walk.", sub: "Api Base Camp · Darchula, far-west Nepal" };
+export const CAMP_MOMENT: Moment = { title: "Api Base Camp", sub: "Six months · IELTS · one long walk · Darchula" };
+const NOT_YET: DialogueLine[] = [{ who: "You", text: "Not yet. I want to earn this view." }];
+const NOT_HOME: DialogueLine[] = [{ who: "You", text: "Not before the sunrise. I came all this way." }];
+const SPAWN = new THREE.Vector3(ROOM.x + 0.8, Y_ROOM, ROOM.z + 0.8);
+
+// the sunrise: from beside the cairn, the camera lifts its gaze from the moraine up the face of Api to the summits
+export const SUNRISE: SequenceSpec = {
+  duration: 8,
+  hidePlayer: true,
+  points: [[3.5, campY + 1.7, CAMP.z - 2], [2.0, campY + 2.4, CAMP.z - 7], [0.6, campY + 3.2, CAMP.z - 11]],
+  look: [[0, campY + 30, -480], [0, campY + 120, -640], [0, campY + 190, -720]],
+};
+
+let world: ReturnType<typeof buildBreak> | null = null;
+let reached = new Set<string>(), studied = false, rising = false, campDone = false, visit = 0;
+
+export const chapterBreak: ChapterScene = {
+  id: 5,
+  time: "morning",
+  // a clear, crisp mountain morning (the valley is long: thin haze, so Api reads), and a sunrise from the east for the camp
+  sky: {
+    morning: { az: 120, elev: 32, si: 4.6, hemi: 0.5, fog: 0xc8d4e0, dens: 0.0007, exp: 0.58 },
+    golden: { az: 95, elev: 5, sun: 0xffb07a, si: 4.2, hemi: 0.42, fog: 0xe6c4ae, dens: 0.0008, exp: 0.66 },
+  },
+  colliders: [...roomBoxes(ROOM), ROOM_DOOR, ...ROOM_FURNITURE, ...TRAIL_FURNITURE],
+  async build(scene) {
+    visit++;
+    reached = new Set(); studied = false; rising = false; campDone = false;
+    world = buildBreak(scene);
+  },
+  update(t) { world?.update(t); },
+  spawn: SPAWN,
+  bounds: { minX: ROOM.x - ROOM.w / 2 + 0.4, maxX: 820, minZ: -1050, maxZ: 70 },
+  groundY,
+  constrain,
+  objectives: [
+    { id: "ielts", text: "Study for the IELTS" },
+    { id: "camp", text: "Climb to Api Base Camp" },
+    { id: "home", text: "Head back to Kathmandu" },
+  ],
+  interactables: [
+    { id: "study", label: "Study for the IELTS", position: [DESK[0], Y_ROOM, DESK[1] + 1.25], radius: 1.2, completes: "ielts" },
+    {
+      id: "didi", label: "Talk to the teahouse didi", position: [-4.0, 0, 4.2], radius: 1.8,
+      dialogue: [{ who: "Didi", text: "Going up to Api? Drink your tea first, bhai." }, { who: "You", text: "Yes, didi. Slowly, slowly." }],
+    },
+    ...CHECKPOINTS.map(([x, z], k) => ({ id: `cp${k + 1}`, label: "", position: [x, groundY(x, z), z] as [number, number, number], radius: k === 3 ? 2.0 : 2.6, auto: true })),
+    { id: "sunrise", label: "Watch the sunrise over Api", position: [CAIRN[0] + 2.2, campY, CAIRN[1] + 1.5], radius: 2.2, completes: "camp" },
+    { id: "home", label: "Head back to Kathmandu", position: [SIGN[0] - 1.2, campY, SIGN[1] - 1.0], radius: 1.8, completes: "home" },
+  ],
+  onInteract(id, api) {
+    const me = visit;
+    if (id === "study") {
+      if (studied) return true;
+      studied = true;
+      void (async () => {
+        await api.dialogue(STUDY);
+        if (me !== visit) return;
+        api.complete("ielts");
+        api.placePlayer(TRAIL_START[0], TRAIL_START[1], 0); // the cut: under the card, you're at the trailhead, facing up the valley
+        api.setMeter({ label: CONFIDENCE, value: 0 });
+        await api.moment(BREAK_CARD);
+      })();
+      return true;
+    }
+    if (/^cp[1-5]$/.test(id)) { // a checkpoint: once each; the thought and the meter follow how many you've reached
+      if (reached.has(id)) return true;
+      reached.add(id);
+      const n = reached.size;
+      api.thought(CHECK_LINES[n - 1]);
+      api.setMeter({ label: CONFIDENCE, value: n * 20 });
+      return true;
+    }
+    if (id === "sunrise") {
+      if (rising || campDone) return true;
+      if (reached.size < 5) { void api.dialogue(NOT_YET); return true; }
+      rising = true;
+      void (async () => {
+        api.setTime("golden"); // dawn over the massif
+        await api.sequence(SUNRISE);
+        if (me !== visit) return;
+        await api.moment(CAMP_MOMENT);
+        if (me !== visit) return;
+        campDone = true; api.complete("camp"); // then roam as long as you like
+      })();
+      return true;
+    }
+    if (id === "home") {
+      if (!campDone) { void api.dialogue(NOT_HOME); return true; }
+      api.complete("home");
+      return true;
+    }
+  },
+  npcs: [
+    { url: NPC("female-31"), position: [-4.0, 0, 4.2], rotationY: -Math.PI / 2, motion: "talk" }, // the teahouse didi
+    { url: NPC("male-32"), position: [3.4, 0, 1.0], rotationY: Math.PI / 2, motion: "idle" }, // a porter resting by the mani wall
+    { url: NPC("female-09"), position: [1.7, terrain(1.7, -129), -129], rotationY: Math.PI * 0.85, motion: "idle", clip: CLIP("sitting-idle") }, // a trekker resting past the bridge
+    { url: NPC("male-10"), position: [1.6, campY, CAMP.z + 3.8], rotationY: 0, motion: "idle", clip: CLIP("sitting-idle") }, // at camp, facing Api
+  ],
+};

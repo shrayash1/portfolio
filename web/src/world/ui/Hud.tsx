@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { stickVector } from "../engine/input";
 import { store } from "../store";
+import { Meter } from "./Meter";
 import type { ChapterInfo } from "../story/types";
 
 /** Everything drawn over the game: title card, objective, prompt, dialogue, controls and touch buttons. */
@@ -30,7 +31,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause }: { chapter: ChapterI
         <span className="dv" lang="ne">{chapter.dv} · {chapter.place}</span>
       </div>
       {s.objective && !s.cinema && (
-        <div className="panel objective"><span className="label">Objective</span>{s.objective}{s.optional && <span className="opt">{s.optional}</span>}</div>
+        <div className="panel objective"><span className="label">Objective</span>{s.objective}{s.optional && <span className="opt">{s.optional}</span>}{s.meter && <Meter label={s.meter.label} value={s.meter.value} />}</div>
       )}
       {s.note && <div className="panel note" role="status">{s.note}</div>}
       {s.prompt && !s.dialogue && !s.cinema && (

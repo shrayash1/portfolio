@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildStudio, yetiCoat, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, SCREEN, SHAPES, SAT0, YETI_START, YETI_END, Y } from "./ch5-scene";
+import { buildStudio, yetiCoat, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, SCREEN, SHAPES, SAT0, YETI_START, YETI_END, Y } from "./ch6-scene";
 import { roomBoxes } from "../engine/kit";
 import { loadNpc, type Character } from "../engine/characters";
 
@@ -64,8 +64,8 @@ let studio: ReturnType<typeof buildStudio> | null = null;
 let yeti: Character | null = null, yetiWalking = false;
 let met = false, found = new Set<string>(), introStarted = false, launching = false, visit = 0;
 
-export const chapter5: ChapterScene = {
-  id: 5,
+export const chapter6: ChapterScene = {
+  id: 6,
   time: "golden",
   sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 } },
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE],

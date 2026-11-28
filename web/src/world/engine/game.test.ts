@@ -182,6 +182,46 @@ describe("Game", () => {
     expect(store.get().thought).toBe("plain"); // "near" was taken over, so only t2's thought shows
   });
 
+  it("api.placePlayer moves the player (onto the ground), turns them, and snaps the camera behind", async () => {
+    let api!: import("../chapters/types").ChapterApi;
+    const g15 = new Game({ host: {} as HTMLElement });
+    await g15.start({ ...chapter, bounds: { minX: -500, maxX: 500, minZ: -500, maxZ: 500 }, groundY: (x) => x * 0.1, onInteract: (_id, a) => { api = a; return true; } });
+    g15.step(0.016); inp.interact = true; g15.step(0.016); inp.interact = false;
+    api.placePlayer(100, -50, Math.PI / 2);
+    expect(g15.player.position.toArray()).toEqual([100, 10, -50]);
+    expect(g15.player.rotation.y).toBeCloseTo(Math.PI / 2);
+    const cam = (g15 as unknown as { camera: THREE.PerspectiveCamera }).camera;
+    expect(cam.position.distanceTo(g15.player.position)).toBeLessThan(6); // already there: no long glide across the map
+    expect(cam.position.x).toBeGreaterThan(100); // behind the player, who now faces -x
+  });
+
+  it("a chapter's constrain() keeps the body on its route, after the walls and before the ground height", async () => {
+    const g16 = new Game({ host: {} as HTMLElement });
+    await g16.start({ ...chapter, bounds: { minX: -50, maxX: 50, minZ: -50, maxZ: 50 }, constrain: (p) => { p.x = THREE.MathUtils.clamp(p.x, -1, 1); }, groundY: (x) => x });
+    inp.move = { x: 1, y: 0 }; for (let i = 0; i < 60; i++) g16.step(0.05); inp.move = { x: 0, y: 0 };
+    expect(g16.player.position.x).toBeCloseTo(1);
+    expect(g16.player.position.y).toBeCloseTo(1); // the ground height is taken where the body ends up
+  });
+
+  it("the follow camera never sinks into the ground (a hillside behind the player)", async () => {
+    const g17 = new Game({ host: {} as HTMLElement });
+    await g17.start({ ...chapter, bounds: { minX: -50, maxX: 50, minZ: -50, maxZ: 50 }, groundY: (_x, z) => (z > 1 ? 30 : 0) }); // a wall of ground behind (+z)
+    for (let i = 0; i < 60; i++) g17.step(0.05);
+    const cam = (g17 as unknown as { camera: THREE.PerspectiveCamera }).camera;
+    expect(cam.position.y).toBeGreaterThan(30);
+  });
+
+  it("api.setMeter shows a HUD meter (and null hides it)", async () => {
+    let api!: import("../chapters/types").ChapterApi;
+    const g18 = new Game({ host: {} as HTMLElement });
+    await g18.start({ ...chapter, onInteract: (_id, a) => { api = a; return true; } });
+    g18.step(0.016); inp.interact = true; g18.step(0.016); inp.interact = false;
+    api.setMeter({ label: "Confidence", value: 40 });
+    expect(store.get().meter).toEqual({ label: "Confidence", value: 40 });
+    api.setMeter(null);
+    expect(store.get().meter).toBeNull();
+  });
+
   it("loads the avatar for the chapter's era", async () => {
     const g9 = new Game({ host: {} as HTMLElement });
     await g9.start({ ...chapter, id: 5 });

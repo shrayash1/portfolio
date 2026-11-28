@@ -1,0 +1,440 @@
+import * as THREE from "three";
+import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { room, desk, chair, plant, poster, canvasTexture, kitMats, type RoomSpec } from "../engine/kit";
+import { wave } from "../engine/nature";
+
+// The break: a small home study (the IELTS, at night), far off at x -400, and the trail to Api Base Camp, Darchula.
+// The valley runs north (-z): a teahouse and a mani wall at the start, stone steps switchbacking up through red
+// rhododendron forest, a suspension bridge with prayer flags over a milky glacial river in its gorge, scree switchbacks
+// above the treeline, a last ridge to base camp, and the Api massif as a broad glaciated wall at the head of the valley.
+// Everything here up to buildBreak() is pure: the terrain, the trail and the walking rules are plain functions.
+
+const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+// ---------- the room ----------
+export const Y_ROOM = 0.025;
+export const ROOM: RoomSpec = { x: -400, z: 0, w: 4.4, d: 3.8, h: 2.7, t: 0.3, door: { side: "s", width: 0.9, height: 2.1 } }; // inner x -402.2..-397.8, z -1.9..1.9
+const RX0 = ROOM.x - ROOM.w / 2, RX1 = ROOM.x + ROOM.w / 2, RZ0 = ROOM.z - ROOM.d / 2, RZ1 = ROOM.z + ROOM.d / 2;
+export const ROOM_ZONE = -300; // x below this is the room; above, the trail
+export const DESK: [number, number] = [ROOM.x, RZ0 + 0.45];
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const solid = (ax: number, az: number, bx: number, bz: number, h: number, y0 = 0) => new THREE.Box3(V(ax, y0, az), V(bx, y0 + h, bz));
+export const ROOM_DOOR = solid(ROOM.x - 0.45, RZ1, ROOM.x + 0.45, RZ1 + (ROOM.t ?? 0.3), 2.1);
+export const ROOM_FURNITURE = [
+  solid(DESK[0] - 0.75, RZ0, DESK[0] + 0.75, DESK[1] + 1.01, 1.3), // the desk and its chair
+  solid(RX0, -0.4, RX0 + 1.0, RZ1, 0.6), // the bed
+  solid(RX1 - 0.35, -1.2, RX1, 0.6, 1.8), // the bookshelf
+];
+
+// ---------- the land ----------
+// the valley floor's height along z: the teahouse flat, the forest climb, the gorge banks, the scree climb, the camp plateau, the moraine
+const FLOOR: [number, number][] = [[80, 0], [-10, 0], [-98, 18], [-126, 19], [-200, 42], [-214, 45.2], [-244, 46.5], [-420, 78], [-560, 120]];
+function floorY(z: number) {
+  if (z >= FLOOR[0][0]) return FLOOR[0][1];
+  for (let i = 0; i < FLOOR.length - 1; i++) {
+    const [z0, h0] = FLOOR[i], [z1, h1] = FLOOR[i + 1];
+    if (z <= z0 && z >= z1) { const t = (z0 - z) / (z0 - z1), s = t * t * (3 - 2 * t) * 0.35 + t * 0.65; return h0 + (h1 - h0) * s; }
+  }
+  return FLOOR[FLOOR.length - 1][1];
+}
+const RIVER_Z = -112;
+export const riverBed = (x: number) => 3.4 + 0.012 * x;
+/** The raw land: valley floor, walls rising to snowy ridges, the river gorge cut across, and the Api massif at the head. */
+export function land(x: number, z: number) {
+  const cx = 3 * Math.sin(z * 0.02), d = Math.abs(x - cx);
+  let h = floorY(z)
+    + smooth(13, 78, d) * (36 + 30 * wave(x, z, 3))
+    + smooth(70, 280, d) * (150 + 90 * wave(x * 0.6, z * 0.6, 5))
+    + 1.3 * (wave(x * 4, z * 4, 9) - 0.5);
+  // the massif: a broad wall of snow and ice with several summits, rising from the moraine to a crest ~760 m north
+  const ridge = 0.55 + 0.25 * Math.sin(x * 0.0105 + 1.1) + 0.2 * (1 - Math.abs(Math.sin(x * 0.026 + 0.4)));
+  h += Math.pow(smooth(-470, -760, z), 1.25) * (360 + 150 * ridge) * (1 - smooth(520, 950, Math.abs(x)));
+  // the gorge: a V cut along the river (x), below everything else
+  return Math.min(h, riverBed(x) + 0.95 * Math.pow(Math.abs(z - RIVER_Z), 1.5));
+}
+
+// ---------- the trail ----------
+// the route (x, z), hairpin to hairpin; the bridge is the straight from z -99 to -125
+const ROUTE: [number, number][] = [
+  [0, 10], [0, 2], [-1, -8], [-6, -18], [7, -29], [-7, -41], [7, -53], [-7, -65], [6, -77], [-3, -88], [0, -95], [0, -99],
+  [0, -112], [0, -125], [0, -129], [7, -139], [-7, -151], [8, -163], [-7, -175], [5, -187], [-1, -197], [0, -206], [0, -214],
+];
+export const BRIDGE = { z0: -99, z1: -125 };
+export const CAMP = { x: 0, z: -222, r: 11 };
+export const TEAHOUSE = { x: -2, z: 4, r: 8 };
+export const TRAIL_START: [number, number] = [0, 8];
+const HW = 1.0, HW_BRIDGE = 0.55; // how far from the centre line you can walk
+const CAMP_Y = land(0, -222);
+/** The camp plateau and the teahouse yard are levelled. */
+const levelled = (x: number, z: number, h: number) => {
+  h += (CAMP_Y - h) * (1 - smooth(11, 16, Math.hypot(x, z + 222)));
+  return h + (0 - h) * (1 - smooth(8, 13, Math.hypot(x + 2, z - 4)));
+};
+const deckAt = (z: number) => { const a = land(0, BRIDGE.z0), b = land(0, BRIDGE.z1), t = (BRIDGE.z0 - z) / (BRIDGE.z0 - BRIDGE.z1); return a + (b - a) * t - 0.55 * Math.sin(Math.PI * t) + 0.12; };
+export type TrailPt = { x: number; z: number; y: number; bridge: boolean; dx: number; dz: number };
+/** The trail centre line, sampled every ~0.3 m: position, height (the land, or the bridge deck), direction. */
+export const TRAIL: TrailPt[] = (() => {
+  const curve = new THREE.CatmullRomCurve3(ROUTE.map(([x, z]) => V(x, 0, z)), false, "centripetal");
+  const n = Math.round(curve.getLength() / 0.3), pts = curve.getSpacedPoints(n);
+  const raw = pts.map((p) => ({ x: p.x, z: p.z, bridge: p.z < BRIDGE.z0 - 0.3 && p.z > BRIDGE.z1 + 0.3 }));
+  const ys = raw.map((p) => (p.bridge ? deckAt(p.z) : levelled(p.x, p.z, land(p.x, p.z))));
+  const sm = ys.map((y, i) => raw[i].bridge ? y : ys.slice(Math.max(0, i - 4), i + 5).reduce((a, b) => a + b, 0) / (Math.min(ys.length, i + 5) - Math.max(0, i - 4))); // smooth out bumps
+  return raw.map((p, i) => {
+    const q = raw[Math.min(raw.length - 1, i + 1)], r = raw[Math.max(0, i - 1)], dx = q.x - r.x, dz = q.z - r.z, l = Math.hypot(dx, dz) || 1;
+    return { ...p, y: sm[i], dx: dx / l, dz: dz / l };
+  });
+})();
+// a coarse grid over the samples, so "the nearest trail point" is cheap
+const CELL = 6, grid = new Map<string, number[]>();
+TRAIL.forEach((p, i) => { const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; (grid.get(k) ?? grid.set(k, []).get(k)!).push(i); });
+/** The nearest trail sample to (x, z) within maxR (null if none); with maxR = Infinity it always finds one. */
+export function nearest(x: number, z: number, maxR = 8): { i: number; d: number; p: TrailPt } | null {
+  let best = -1, bd = maxR * maxR;
+  if (Number.isFinite(maxR)) {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), r = Math.ceil(maxR / CELL);
+    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const i of grid.get(`${cx + a},${cz + b}`) ?? []) {
+      const q = (TRAIL[i].x - x) ** 2 + (TRAIL[i].z - z) ** 2; if (q < bd) { bd = q; best = i; }
+    }
+  } else TRAIL.forEach((p, i) => { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < bd) { bd = q; best = i; } });
+  return best < 0 ? null : { i: best, d: Math.sqrt(bd), p: TRAIL[best] };
+}
+export const campY = CAMP_Y;
+/** The terrain: the land, cut flat across the trail (not under the bridge), the camp plateau and the teahouse yard. */
+export function terrain(x: number, z: number) {
+  let h = levelled(x, z, land(x, z));
+  const t = nearest(x, z, 6);
+  if (t && !t.p.bridge) h += (t.p.y - h) * (1 - smooth(2.2, 5.5, t.d));
+  return h;
+}
+/** Where feet stand: the room floor; the bridge deck when on it; else the terrain (the trail follows its slope). */
+export function groundY(x: number, z: number) {
+  if (x < ROOM_ZONE) return Y_ROOM;
+  const t = nearest(x, z, 2);
+  if (t && t.p.bridge && t.d < 1.5) return t.p.y;
+  return terrain(x, z);
+}
+/** Keeps the body on the trail (a narrower path on the bridge), free in the teahouse yard and at camp. Mutates p. */
+export function constrain(p: THREE.Vector3) {
+  if (p.x < ROOM_ZONE) return;
+  const discs = [CAMP, TEAHOUSE];
+  for (const c of discs) if (Math.hypot(p.x - c.x, p.z - c.z) <= c.r) return;
+  const t = nearest(p.x, p.z, 10) ?? nearest(p.x, p.z, Infinity)!;
+  const hw = t.p.bridge ? HW_BRIDGE : HW;
+  let bx = p.x, bz = p.z, bd = Infinity;
+  if (t.d > hw) { const k = hw / t.d; bx = t.p.x + (p.x - t.p.x) * k; bz = t.p.z + (p.z - t.p.z) * k; bd = t.d - hw; } else return;
+  for (const c of discs) { // or the nearest point of a free disc, if that's closer
+    const d = Math.hypot(p.x - c.x, p.z - c.z), dd = d - c.r;
+    if (dd < bd) { bd = dd; bx = c.x + ((p.x - c.x) / d) * c.r; bz = c.z + ((p.z - c.z) / d) * c.r; }
+  }
+  p.x = bx; p.z = bz;
+}
+// base camp's furniture (and the teahouse): solid, for the body and the camera
+export const TEAHOUSE_BOX = solid(-9.9, 1.9, -4.5, 6.5, 3.2);
+export const CAIRN: [number, number] = [CAMP.x, CAMP.z - 7];
+export const TENTS: [number, number, number, number][] = [[-5.5, CAMP.z + 1.5, 0.3, 0xe8742a], [-3.2, CAMP.z + 4.2, -0.2, 0xe8c02a]];
+export const SIGN: [number, number] = [5.3, CAMP.z + 6.5];
+export const TRAIL_FURNITURE = [
+  TEAHOUSE_BOX,
+  solid(CAIRN[0] - 1.0, CAIRN[1] - 1.0, CAIRN[0] + 1.0, CAIRN[1] + 1.0, 1.8, campY),
+  ...TENTS.map(([x, z]) => solid(x - 1.3, z - 1.3, x + 1.3, z + 1.3, 1.3, campY)),
+  solid(SIGN[0] - 0.9, SIGN[1] - 0.2, SIGN[0] + 0.9, SIGN[1] + 0.2, 2, campY),
+];
+/** Trail sample nearest to a given z (for placing things along the route). */
+const atZ = (z: number) => TRAIL.reduce((a, p) => (Math.abs(p.z - z) < Math.abs(a.z - z) ? p : a));
+/** The five confidence checkpoints, in route order: the forest gate, a hairpin, before the bridge, mid-bridge, camp. */
+export const CHECKPOINTS: [number, number][] = [atZ(-13), atZ(-53), atZ(-96), atZ(-112), atZ(-211)].map((p) => [p.x, p.z]);
+
+// ---------- canvases ----------
+function bookCover(g: CanvasRenderingContext2D) {
+  const gr = g.createLinearGradient(0, 0, 0, 320); gr.addColorStop(0, "#c8202e"); gr.addColorStop(1, "#7a1020"); g.fillStyle = gr; g.fillRect(0, 0, 256, 320);
+  g.fillStyle = "#ffffff"; g.font = "900 70px Arial, sans-serif"; g.textAlign = "center"; g.fillText("IELTS", 128, 110);
+  g.font = "600 22px Arial, sans-serif"; g.fillText("Academic", 128, 150); g.fillText("Practice Tests", 128, 178);
+  g.fillStyle = "rgba(255,255,255,.9)"; g.fillRect(40, 220, 176, 6); g.font = "500 18px Arial"; g.fillText("Listening · Reading", 128, 258); g.fillText("Writing · Speaking", 128, 282);
+}
+function stickyNote(g: CanvasRenderingContext2D) {
+  g.fillStyle = "#ffe66a"; g.fillRect(0, 0, 128, 128); g.fillStyle = "rgba(0,0,0,.08)"; g.fillRect(0, 0, 128, 14);
+  g.fillStyle = "#1a2a6a"; g.font = "600 22px 'Segoe Print', 'Comic Sans MS', cursive"; g.textAlign = "center"; g.fillText("Band goal:", 64, 58); g.font = "700 46px 'Segoe Print', cursive"; g.fillText("7", 64, 106);
+}
+function nightWindow(g: CanvasRenderingContext2D) {
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#070b1e"); gr.addColorStop(1, "#1e2a52"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  let s = 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.7})`; g.fillRect(r() * 256, r() * 170, 1 + r() * 1.5, 1 + r() * 1.5); }
+  g.fillStyle = "#f4f0d8"; g.beginPath(); g.arc(190, 54, 18, 0, Math.PI * 2); g.fill(); g.fillStyle = "#0b1026"; g.beginPath(); g.arc(198, 48, 16, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#0a0e1c"; g.beginPath(); g.moveTo(0, 256); for (let x = 0; x <= 256; x += 16) g.lineTo(x, 196 + 14 * Math.sin(x * 0.05) + (x % 48 === 0 ? -6 : 0)); g.lineTo(256, 256); g.fill();
+  g.fillStyle = "#ffcf7a"; for (const [x, y] of [[40, 214], [92, 222], [150, 210], [210, 220]]) g.fillRect(x, y, 3, 3);
+  g.strokeStyle = "#2a2f3a"; g.lineWidth = 8; g.strokeRect(0, 0, 256, 256); g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.moveTo(0, 128); g.lineTo(256, 128); g.stroke();
+}
+function teaSign(g: CanvasRenderingContext2D) {
+  g.fillStyle = "#5a3a22"; g.fillRect(0, 0, 320, 112); g.strokeStyle = "#e8c48a"; g.lineWidth = 5; g.strokeRect(6, 6, 308, 100);
+  g.fillStyle = "#fff1d6"; g.textAlign = "center"; g.font = "700 22px Arial"; g.fillText("NAMASTE", 160, 36); g.font = "800 40px Arial"; g.fillText("TEA HOUSE", 160, 80);
+  g.font = "600 16px 'Noto Sans Devanagari', 'Nirmala UI', sans-serif"; g.fillText("चिया · खाना · बास", 160, 102);
+}
+function campSign(g: CanvasRenderingContext2D) {
+  g.fillStyle = "#6a4a2a"; g.fillRect(0, 0, 384, 160); g.strokeStyle = "#f2d6a2"; g.lineWidth = 6; g.strokeRect(8, 8, 368, 144);
+  g.fillStyle = "#fff6e6"; g.textAlign = "center"; g.font = "900 54px Arial, sans-serif"; g.fillText("API BASE CAMP", 192, 78);
+  g.font = "600 24px Arial, sans-serif"; g.fillText("Darchula · far-west Nepal", 192, 122);
+}
+
+// ---------- the scene ----------
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+function softBlob(detail: number) { // an icosahedron with sphere normals and a lumpy surface: leaves, tufts of shrub
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.getAttribute("position"), n = g.getAttribute("normal"), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(1 + 0.15 * Math.sin(3.1 * v.x + 1.7 * v.y) * Math.cos(2.3 * v.z)); p.setXYZ(i, v.x, v.y, v.z); }
+  return g;
+}
+/** A terrain mesh on a grid that is fine near the trail and coarse far out (one draw call for the whole valley). */
+function gridField(xs: number[], zs: number[], h: (x: number, z: number) => number, color: (y: number, steep: number, x: number, z: number) => number) {
+  const pos: number[] = [], idx: number[] = [], nx = xs.length;
+  for (const z of zs) for (const x of xs) pos.push(x, h(x, z), z);
+  for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  if (g.getAttribute("normal").getY(0) < 0) { idx.reverse(); g.setIndex(idx); g.computeVertexNormals(); } // face up
+  const n = g.getAttribute("normal"), col = new Float32Array(pos.length), c = new THREE.Color();
+  for (let i = 0; i < pos.length / 3; i++) { c.setHex(color(pos[i * 3 + 1], 1 - n.getY(i), pos[i * 3], pos[i * 3 + 2])); col.set([c.r, c.g, c.b], i * 3); }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
+  return g.toNonIndexed();
+}
+const axis = (lo: number, hi: number, fine: [number, number], step: number, grow: number) => { // fine spacing inside [fine], growing outside
+  const out: number[] = [];
+  for (let v = lo; v <= hi; ) { out.push(v); const d = v < fine[0] ? fine[0] - v : v > fine[1] ? v - fine[1] : 0; v += step + d * grow; }
+  if (out[out.length - 1] < hi) out.push(hi);
+  return out;
+};
+const lerpHex = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.clamp(t, 0, 1)).getHex();
+function landColor(y: number, steep: number, x: number, z: number) {
+  const n = wave(x * 2, z * 2, 4), snowLine = 150 + 40 * wave(x * 0.5, z * 0.5, 6) - Math.max(0, -z - 400) * 0.35;
+  if (z < -470 || y > snowLine) { // snow and ice; bare rock only on the steepest faces; blue-white glacier low on the massif
+    if (steep > 0.72) return lerpHex(0x4f4c55, 0x6a6670, n);
+    return z < -470 && y < 220 ? lerpHex(0xcfdde9, 0xe6eef6, n) : lerpHex(0xe9eef6, 0xfbfcff, n);
+  }
+  if (Math.abs(z - RIVER_Z) < 16 && y < 16) return lerpHex(0x3e3c3a, 0x5a5650, n); // wet gorge rock
+  const t = nearest(x, z, 3.5);
+  if (t && !t.p.bridge) return lerpHex(0x6e5a44, 0x82705a, n); // the worn edges of the trail
+  const forest = z > -104 && y < 70, rock = smooth(0.42, 0.62, steep);
+  const base = forest ? lerpHex(0x2f3a22, 0x4a5530, n) : y < 80 ? lerpHex(0x6f6a5c, lerpHex(0x6a7244, 0x8a8574, wave(z, x, 2)), n) : lerpHex(0x6c6660, 0x8a8278, n);
+  return lerpHex(base, lerpHex(0x5c5852, 0x7a7570, n), rock);
+}
+
+export function buildBreak(scene: THREE.Scene) {
+  let seed = 41;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
+  const mats: Record<string, THREE.Material> = { ground3d: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }) };
+
+  // ---------- the study ----------
+  room(ROOM, { wall: 0xd9cdb8, floor: 0x7a5a3e });
+  desk(DESK[0], DESK[1]); chair(DESK[0], DESK[1] + 0.75);
+  c("k-in-metal", rbox(0.34, 0.018, 0.24, 0.006), 0x9aa0a8, DESK[0] + 0.15, 0.775, DESK[1] + 0.05); // the laptop
+  c("k-in-metal", rbox(0.34, 0.23, 0.012, 0.006), 0x9aa0a8, DESK[0] + 0.15, 0.89, DESK[1] - 0.07, 0, -0.25);
+  put("k-screen", new THREE.PlaneGeometry(0.3, 0.19), DESK[0] + 0.15, 0.892, DESK[1] - 0.062, 0, -0.25);
+  const book = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.25).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: canvasTexture(256, 320, bookCover), roughness: 0.6, envMapIntensity: 0.35 }));
+  book.position.set(DESK[0] - 0.35, 0.79, DESK[1] + 0.12); book.rotation.y = 0.25; scene.add(book);
+  c("k-in", BOX, 0xe8e0d0, DESK[0] - 0.35, 0.775, DESK[1] + 0.12, 0.25, 0, 0, 0.2, 0.03, 0.25); // its pages
+  c("k-in", new THREE.CylinderGeometry(0.04, 0.034, 0.08, 12), 0xf4efe6, DESK[0] + 0.5, 0.8, DESK[1] + 0.2); // tea
+  c("k-in", new THREE.CylinderGeometry(0.03, 0.026, 0.006, 12), 0x8a5a2a, DESK[0] + 0.5, 0.838, DESK[1] + 0.2);
+  poster(scene, DESK[0] - 0.1, 1.28, RZ0 + 0.02, 0, 0.14, 0.14, canvasTexture(128, 128, stickyNote), 0, true); // Band goal: 7
+  c("k-in-metal", new THREE.CylinderGeometry(0.06, 0.07, 0.02, 12), 0x2a2d33, DESK[0] - 0.6, 0.77, DESK[1] - 0.2); // the desk lamp
+  c("k-in-metal", BOX, 0x2a2d33, DESK[0] - 0.6, 0.98, DESK[1] - 0.2, 0, 0, 0, 0.02, 0.42, 0.02);
+  c("k-in", new THREE.CylinderGeometry(0.07, 0.11, 0.12, 14, 1, true), 0x2f6a5a, DESK[0] - 0.52, 1.17, DESK[1] - 0.2);
+  c("k-glow", new THREE.SphereGeometry(0.035, 8, 6), 0xffe0a8, DESK[0] - 0.52, 1.14, DESK[1] - 0.2);
+  const lamp = new THREE.PointLight(0xffc98a, 3.5, 5, 1.6); lamp.position.set(DESK[0] - 0.5, 1.05, DESK[1] - 0.1); scene.add(lamp);
+  const fill = new THREE.PointLight(0x9fb0e0, 0.8, 6, 1.6); fill.position.set(ROOM.x, ROOM.h - 0.3, ROOM.z + 0.5); scene.add(fill); // moonlight-ish fill
+  poster(scene, RX0 + 0.02, 1.5, -1.0, Math.PI / 2, 0.9, 0.9, canvasTexture(256, 256, nightWindow), 0.3, true); // the window, at night
+  c("k-in", rbox(1.0, 0.4, 2.2, 0.04), 0x6a5a48, RX0 + 0.5, 0.2, 0.75); c("k-in", rbox(0.96, 0.14, 2.1, 0.05), 0x3a5a8a, RX0 + 0.5, 0.46, 0.8); c("k-in", rbox(0.5, 0.1, 0.35, 0.05), 0xf4efe6, RX0 + 0.5, 0.56, 1.6); // the bed
+  c("k-in", rbox(0.32, 1.8, 1.8, 0.02), 0x8a6a4a, RX1 - 0.17, 0.9, -0.3); // the bookshelf
+  for (let k = 0; k < 24; k++) c("k-in", BOX, [0xc0392b, 0x2a55a8, 0xf2c230, 0x2f9e44, 0xe8e0d0][k % 5], RX1 - 0.18, 0.45 + Math.floor(k / 8) * 0.5, -1.05 + (k % 8) * 0.2, 0, 0, 0, 0.22, 0.3 + (k % 3) * 0.04, 0.12);
+  plant(RX1 - 0.35, RZ1 - 0.35, 0.9);
+
+  // ---------- the valley ----------
+  const xs = axis(-820, 820, [-50, 50], 2, 0.045), zs = axis(-1050, 70, [-250, 30], 2, 0.055);
+  put("ground3d", gridField(xs, zs, terrain, landColor), 0, 0, 0);
+
+  // the trail: a worn earth ribbon, stone steps where it climbs, stones along its edges
+  {
+    const pos: number[] = [], col: number[] = [], cc = new THREE.Color();
+    const seg = TRAIL.filter((p) => !p.bridge);
+    for (let i = 0; i < seg.length - 1; i++) {
+      const a = seg[i], b = seg[i + 1];
+      if (Math.hypot(b.x - a.x, b.z - a.z) > 1) continue; // the gap at the bridge
+      const L = (p: TrailPt, s: number) => [p.x - p.dz * s * 1.1, p.y + 0.04, p.z + p.dx * s * 1.1];
+      const q = [L(a, 1), L(a, -1), L(b, 1), L(b, -1)];
+      pos.push(...q[0], ...q[2], ...q[1], ...q[1], ...q[2], ...q[3]);
+      for (let k = 0; k < 6; k++) { cc.setHex(lerpHex(0x6a5844, 0x8a7458, wave(a.x * 6 + k, a.z * 6, 2))); col.push(cc.r, cc.g, cc.b); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)); g.computeVertexNormals();
+    if (g.getAttribute("normal").getY(0) < 0) { for (let i = 0; i < pos.length; i += 9) for (let k = 0; k < 3; k++) { const t = pos[i + 3 + k]; pos[i + 3 + k] = pos[i + 6 + k]; pos[i + 6 + k] = t; } g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); }
+    put("flat", g, 0, 0, 0);
+    let since = 0;
+    for (let i = 2; i < seg.length - 2; i++) {
+      const p = seg[i], grade = Math.abs(seg[i + 2].y - seg[i - 2].y) / Math.max(0.1, Math.hypot(seg[i + 2].x - seg[i - 2].x, seg[i + 2].z - seg[i - 2].z));
+      since += 0.3;
+      if (grade > 0.1 && since >= 0.6) { // a stone step, set level, its front lip toward the downhill side
+        since = 0;
+        c("flat", BOX, lerpHex(0x6e6a64, 0x8e8a82, rnd()), p.x, p.y + 0.02, p.z, Math.atan2(p.dx, p.dz) + (rnd() - 0.5) * 0.08, 0, 0, 2.0 + (rnd() - 0.5) * 0.3, 0.16, 0.5);
+      }
+      if (i % 4 === 0) for (const s of [-1, 1]) { // edge stones
+        const o = 1.25 + rnd() * 0.35, r = 0.16 + rnd() * 0.22;
+        c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(0x5e5a54, 0x8a857c, rnd()), p.x - p.dz * s * o, p.y + r * 0.3, p.z + p.dx * s * o, rnd() * 3, rnd() * 3, 0, 1, 0.7, 1);
+      }
+    }
+  }
+
+  // boulders: on the slopes and the scree, never on the trail
+  for (let k = 0; k < 360; k++) {
+    const x = (rnd() - 0.5) * 140, z = 10 - rnd() * 260;
+    if (nearest(x, z, 4) || Math.abs(z - RIVER_Z) < 10 || Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.r + 2 || Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < TEAHOUSE.r) continue;
+    const r = 0.4 + rnd() ** 2 * 2.4, y = terrain(x, z);
+    c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(0x5a5652, 0x8c867e, rnd()), x, y + r * 0.25, z, rnd() * 3, rnd() * 3, 0, 1, 0.62 + rnd() * 0.3, 1);
+  }
+
+  // the gorge: the milky glacial river, and rocks in the water
+  const streak = canvasTexture(256, 64, (g) => {
+    g.fillStyle = "#b8dcd8"; g.fillRect(0, 0, 256, 64);
+    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`; g.fillRect(r() * 256, r() * 64, 20 + r() * 60, 1 + r() * 2); }
+  });
+  streak.wrapS = streak.wrapT = THREE.RepeatWrapping; streak.repeat.set(40, 1);
+  const riverGeo = new THREE.PlaneGeometry(700, 7, 140, 1).rotateX(-Math.PI / 2), rp = riverGeo.getAttribute("position");
+  for (let i = 0; i < rp.count; i++) rp.setY(i, riverBed(rp.getX(i)) + 0.55);
+  riverGeo.translate(0, 0, RIVER_Z); riverGeo.computeVertexNormals();
+  const river = new THREE.Mesh(riverGeo, new THREE.MeshStandardMaterial({ color: 0x9fd0cc, map: streak, roughness: 0.22, metalness: 0.05, emissive: 0x4a7a78, emissiveIntensity: 0.12 }));
+  river.receiveShadow = true; scene.add(river);
+  c("vc", new THREE.DodecahedronGeometry(0.42, 0), 0x6a655e, 1.7, terrain(1.7, -129.25) + 0.18, -129.25, 0.4, 1.1, 0, 1, 0.8, 1); // a rock to rest on past the bridge
+  for (let k = 0; k < 26; k++) { const x = (rnd() - 0.5) * 120, r = 0.4 + rnd() * 1.1; c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(0x4a4642, 0x6a6560, rnd()), x, riverBed(x) + 0.4, RIVER_Z + (rnd() - 0.5) * 4, rnd() * 3, rnd() * 3); }
+
+  // the suspension bridge: towers, a plank deck that sags, hand cables, hangers
+  const flagLines: { a: THREE.Vector3; b: THREE.Vector3; sag: number }[] = [];
+  {
+    const zA = BRIDGE.z0 + 0.6, zB = BRIDGE.z1 - 0.6;
+    for (let z = BRIDGE.z0; z >= BRIDGE.z1; z -= 0.28) c("vc", BOX, lerpHex(0x6a5844, 0x8a7458, rnd()), (rnd() - 0.5) * 0.03, deckAt(z) - 0.035, z, (rnd() - 0.5) * 0.04, 0, 0, 1.3, 0.05, 0.22);
+    for (const s of [-1, 1]) {
+      c("vc-metal", new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, k) => { const z = BRIDGE.z0 - ((BRIDGE.z0 - BRIDGE.z1) * k) / 12; return V(s * 0.6, deckAt(z) - 0.09, z); })), 40, 0.03, 5), 0x4a4d52, 0, 0, 0); // deck rope
+      const top = (z: number) => deckAt(z) + 1.05 + 0.25 * Math.sin((Math.PI * (BRIDGE.z0 - z)) / (BRIDGE.z0 - BRIDGE.z1));
+      const rail = Array.from({ length: 13 }, (_, k) => { const z = BRIDGE.z0 - ((BRIDGE.z0 - BRIDGE.z1) * k) / 12; return V(s * 0.7, top(z), z); });
+      c("vc-metal", new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 40, 0.025, 5), 0x5a5e64, 0, 0, 0); // hand cable
+      c("vc-metal", new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail.map((p) => V(p.x, p.y - 0.45, p.z))), 40, 0.015, 4), 0x5a5e64, 0, 0, 0);
+      for (let z = BRIDGE.z0 - 1.2; z > BRIDGE.z1 + 0.6; z -= 1.3) c("vc-metal", BOX, 0x5a5e64, s * 0.66, (deckAt(z) + top(z)) / 2, z, 0, 0, 0, 0.02, top(z) - deckAt(z), 0.02);
+      for (const [z, y] of [[zA, land(0, BRIDGE.z0)], [zB, land(0, BRIDGE.z1)]]) { // the towers: stone footings, steel posts
+        c("vc", rbox(0.7, 1.2, 0.7, 0.08), 0x7a756c, s * 0.95, y + 0.3, z);
+        c("vc-metal", BOX, 0x3a3d42, s * 0.85, y + 1.2, z, 0, 0, 0, 0.12, 2.0, 0.12);
+      }
+      flagLines.push({ a: V(s * 0.75, top(BRIDGE.z0 - 0.5) + 0.15, BRIDGE.z0 - 0.5), b: V(s * 0.75, top(BRIDGE.z1 + 0.5) + 0.15, BRIDGE.z1 + 0.5), sag: 0.3 });
+    }
+    c("vc-metal", BOX, 0x3a3d42, 0, land(0, BRIDGE.z0) + 2.15, zA, 0, 0, 0, 1.9, 0.1, 0.1); c("vc-metal", BOX, 0x3a3d42, 0, land(0, BRIDGE.z1) + 2.15, zB, 0, 0, 0, 1.9, 0.1, 0.1);
+  }
+
+  // the teahouse at the trailhead: stone walls, a blue tin roof, a bench; a mani wall beside the trail
+  {
+    const tx = -7.2, tz = 4.2;
+    c("vc", rbox(5.2, 2.6, 4.2, 0.08), 0x8a7f72, tx, 1.3, tz);
+    for (let k = 0; k < 40; k++) c("vc", BOX, lerpHex(0x6e6458, 0x9a8f80, rnd()), tx + 2.62, 0.3 + (k % 8) * 0.3, tz - 1.8 + Math.floor(k / 8) * 0.9 + (k % 2) * 0.3, 0, 0, 0, 0.04, 0.22, 0.55); // stones in the wall
+    for (const s of [-1, 1]) c("vc-metal", BOX, 0x2f6aa8, tx, 3.0, tz + s * 1.15, 0, s * 0.42, 0, 5.8, 0.06, 2.6); // the tin roof
+    c("vc", BOX, 0x4a3020, tx + 2.63, 1.0, tz - 0.6, 0, 0, 0, 0.05, 2.0, 0.9); // the door
+    c("vc", BOX, 0x1e2228, tx + 2.63, 1.6, tz + 1.1, 0, 0, 0, 0.05, 0.7, 0.9); // a window
+    c("vc", rbox(0.4, 0.08, 2.0, 0.02), 0x7a5232, tx + 3.4, 0.45, tz + 0.4); for (const dz of [-0.8, 0.8]) c("vc", BOX, 0x5a3a22, tx + 3.4, 0.22, tz + 0.4 + dz, 0, 0, 0, 0.3, 0.44, 0.08); // a bench
+    for (let k = 0; k < 9; k++) c("vc", new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), 0x7a5a3a, tx - 2.8, 0.1 + Math.floor(k / 3) * 0.14, tz - 1 + (k % 3) * 0.15, 0, 0, Math.PI / 2); // firewood
+    for (let z = -2.4; z < 7; z += 0.42) c("vc", rbox(0.5, 0.75 + (rnd() - 0.5) * 0.1, 0.4, 0.04), lerpHex(0x7a756c, 0x9a958c, rnd()), 2.1, 0.37, z, (rnd() - 0.5) * 0.1); // the mani wall
+    for (let z = -2.4; z < 7; z += 0.84) c("vc", BOX, 0xe8e4da, 2.1, 0.77, z, 0, 0, 0, 0.52, 0.06, 0.4); // its white cap stones
+    poster(scene, tx + 2.66, 2.3, tz - 0.6, Math.PI / 2, 1.6, 0.56, canvasTexture(320, 112, teaSign), 0.15);
+    flagLines.push({ a: V(tx + 2.6, 3.3, tz + 2), b: V(2.1, 3.0, -1.5), sag: 0.6 });
+  }
+
+  // the forest: red rhododendrons, dense below the gorge, thinning into scree shrubs above it (instanced: 3 draw calls)
+  const trees: { x: number; y: number; z: number; s: number }[] = [], shrubs: { x: number; y: number; z: number; s: number }[] = [];
+  for (let k = 0; k < 4000 && trees.length < 540; k++) {
+    const x = (rnd() - 0.5) * 170, z = 4 - rnd() * 108, dEdge = Math.abs(x) - 70;
+    if (dEdge > 0 && rnd() < dEdge / 20) continue; // fewer high on the walls
+    if (nearest(x, z, 2.8) || Math.abs(z - RIVER_Z) < 11 || Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < TEAHOUSE.r + 1) continue;
+    trees.push({ x, y: terrain(x, z), z, s: 0.8 + rnd() * 0.6 });
+  }
+  for (let k = 0; k < 2000 && shrubs.length < 170; k++) {
+    const x = (rnd() - 0.5) * 120, z = -126 - rnd() * 90;
+    if (nearest(x, z, 2.2) || Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.r + 1) continue;
+    shrubs.push({ x, y: terrain(x, z), z, s: 0.3 + rnd() * 0.45 });
+  }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), col = new THREE.Color();
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 1, 1, 7, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.9 }), trees.length);
+  const leaves = new THREE.InstancedMesh(softBlob(1), new THREE.MeshStandardMaterial({ roughness: 0.75 }), trees.length * 3 + shrubs.length);
+  const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0x400010, emissiveIntensity: 0.25 }), trees.length * 5);
+  const GREENS = [0x26402a, 0x2f4a2a, 0x3a5a30, 0x2c4630, 0x34522c].map((h) => new THREE.Color(h)), REDS = [0xc8182e, 0xd8283e, 0xe84a62, 0xb01828, 0xf06a8a].map((h) => new THREE.Color(h));
+  let li = 0, fi = 0;
+  trees.forEach((t, i) => {
+    const h = (2.0 + rnd() * 1.6) * t.s, lean = (rnd() - 0.5) * 0.35;
+    m4.compose(p3.set(t.x, t.y - 0.1, t.z), q.setFromEuler(e.set(lean, rnd() * 6, (rnd() - 0.5) * 0.35)), s3.set(0.2 * t.s, h, 0.2 * t.s)); trunks.setMatrixAt(i, m4);
+    trunks.setColorAt(i, col.setHex(lerpHex(0x4a3a2e, 0x6a5848, rnd())));
+    for (let k = 0; k < 3; k++) {
+      const a = rnd() * 6.28, o = k ? (0.6 + rnd() * 0.5) * t.s : 0, cy = t.y + h * (0.85 + rnd() * 0.25), cx = t.x + Math.cos(a) * o, cz = t.z + Math.sin(a) * o, r = (1.1 + rnd() * 0.6) * t.s;
+      m4.compose(p3.set(cx, cy, cz), q.setFromEuler(e.set(0, rnd() * 6, 0)), s3.set(r, r * 0.72, r)); leaves.setMatrixAt(li, m4); leaves.setColorAt(li++, GREENS[Math.floor(rnd() * GREENS.length)]);
+      if (k < 2) for (let f = 0; f < (k ? 2 : 3); f++) { // blossoms on the crown's surface
+        const u = rnd() * 6.28, v = 0.2 + rnd() * 0.9, fx = cx + Math.cos(u) * Math.cos(v) * r * 0.95, fz = cz + Math.sin(u) * Math.cos(v) * r * 0.95, fy = cy + Math.sin(v) * r * 0.68;
+        const fs = (0.13 + rnd() * 0.08) * t.s;
+        m4.compose(p3.set(fx, fy, fz), q.setFromEuler(e.set(rnd() * 3, rnd() * 3, 0)), s3.set(fs, fs, fs)); flowers.setMatrixAt(fi, m4); flowers.setColorAt(fi++, REDS[Math.floor(rnd() * REDS.length)]);
+      }
+    }
+  });
+  shrubs.forEach((t) => { // juniper and dwarf rhododendron on the scree
+    m4.compose(p3.set(t.x, t.y + 0.15 * t.s, t.z), q.setFromEuler(e.set(0, rnd() * 6, 0)), s3.set(t.s * 1.3, t.s * 0.6, t.s * 1.1)); leaves.setMatrixAt(li, m4); leaves.setColorAt(li++, col.setHex(lerpHex(0x3a4a2a, 0x5a6238, rnd())));
+  });
+  leaves.count = li; flowers.count = fi;
+  for (const m of [trunks, leaves]) { m.castShadow = true; m.receiveShadow = true; }
+  flowers.receiveShadow = true;
+  scene.add(trunks, leaves, flowers);
+
+  // the checkpoints: a small cairn beside the trail with a pole of flags (the mid-bridge one is the bridge's own flags)
+  CHECKPOINTS.forEach(([x, z], k) => {
+    if (k === 3) return;
+    const t = nearest(x, z, 3)!.p, side = k % 2 ? 1 : -1, cx = x - t.dz * side * 1.9, cz = z + t.dx * side * 1.9, y = terrain(cx, cz);
+    for (let s = 0; s < 5; s++) c("vc", new THREE.CylinderGeometry(0.32 - s * 0.05, 0.36 - s * 0.05, 0.16, 7), lerpHex(0x7a756c, 0xa29d94, rnd()), cx, y + 0.08 + s * 0.15, cz, rnd() * 3);
+    c("vc", new THREE.CylinderGeometry(0.03, 0.035, 2.4, 6), 0x6a4a2a, cx, y + 1.2, cz);
+    flagLines.push({ a: V(cx, y + 2.35, cz), b: V(cx + t.dx * 2.4, terrain(cx + t.dx * 2.4, cz + t.dz * 2.4) + 0.3, cz + t.dz * 2.4), sag: 0.3 });
+  });
+
+  // base camp: the cairn with its flag lines, two tents with a stone windbreak, the sign
+  {
+    const y = campY, [cx, cz] = CAIRN;
+    for (let s = 0; s < 8; s++) c("vc", new THREE.CylinderGeometry(0.9 - s * 0.1, 1.0 - s * 0.1, 0.22, 8), lerpHex(0x7a756c, 0xa29d94, rnd()), cx, y + 0.11 + s * 0.21, cz, rnd() * 3);
+    c("vc", new THREE.CylinderGeometry(0.05, 0.06, 4.2, 6), 0x6a4a2a, cx, y + 2.1, cz);
+    for (let k = 0; k < 7; k++) { // flag lines out to stones in a ring
+      const a = (k / 7) * Math.PI * 2 + 0.3, r = 7 + rnd() * 2.5, bx = cx + Math.cos(a) * r, bz = cz + Math.sin(a) * r * 0.8;
+      c("vc", new THREE.DodecahedronGeometry(0.35, 0), 0x8a857c, bx, terrain(bx, bz) + 0.15, bz, rnd() * 3);
+      flagLines.push({ a: V(cx, y + 4.1, cz), b: V(bx, terrain(bx, bz) + 0.4, bz), sag: 0.5 });
+    }
+    const tri = new THREE.Shape([new THREE.Vector2(-0.95, 0), new THREE.Vector2(0.95, 0), new THREE.Vector2(0, 1.25)]);
+    const tentGeo = new THREE.ExtrudeGeometry(tri, { depth: 2.2, bevelEnabled: false }).translate(0, 0, -1.1);
+    for (const [tx, tz, ry, hex] of TENTS) {
+      c("vc", tentGeo, hex, tx, y, tz, ry);
+      c("vc", BOX, 0x2a2a30, tx + Math.sin(ry) * 1.11, y + 0.4, tz + Math.cos(ry) * 1.11, ry, 0, 0, 0.6, 0.8, 0.02); // the door flap
+    }
+    for (let a = 2.2; a < 4.4; a += 0.16) c("vc", rbox(0.5, 0.6, 0.4, 0.05), lerpHex(0x6e6a64, 0x8e8a82, rnd()), -4.3 + Math.cos(a) * 3.2, y + 0.3, CAMP.z + 2.8 + Math.sin(a) * 3.2, a); // a dry-stone windbreak
+    for (const dx of [-0.7, 0.7]) c("vc", BOX, 0x5a3a22, SIGN[0] + dx, y + 0.9, SIGN[1], 0, 0, 0, 0.1, 1.8, 0.1);
+    poster(scene, SIGN[0], y + 1.6, SIGN[1] + 0.06, 0, 1.6, 0.66, canvasTexture(384, 160, campSign), 0.1);
+    c("vc", new THREE.DodecahedronGeometry(0.4, 0), 0x6a655e, 1.6, y + 0.2, CAMP.z + 3.8, 1, 2); // a sitting rock
+  }
+
+  // prayer flags: every line, one instanced mesh, fluttering
+  const FLAG_COLORS = [0x1e5bb8, 0xf5f1e6, 0xd8262e, 0x2f9e44, 0xf4c20d].map((h) => new THREE.Color(h));
+  const spots: { p: THREE.Vector3; dir: THREE.Vector3; ph: number }[] = [];
+  for (const { a, b, sag } of flagLines) {
+    const mid = a.clone().lerp(b, 0.5); mid.y -= sag;
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b), n = Math.max(3, Math.round(a.distanceTo(b) / 0.42));
+    c("vc", new THREE.TubeGeometry(curve, 12, 0.008, 3, false), 0x2a2420, 0, 0, 0);
+    for (let i = 1; i < n; i++) spots.push({ p: curve.getPoint(i / n), dir: curve.getTangent(i / n), ph: rnd() * 6 });
+  }
+  const flagGeo = new THREE.PlaneGeometry(0.28, 0.34); flagGeo.translate(0, -0.17, 0);
+  const flags = new THREE.InstancedMesh(flagGeo, new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), spots.length);
+  spots.forEach((_, i) => flags.setColorAt(i, FLAG_COLORS[i % 5]));
+  scene.add(flags);
+
+  mergeBuckets(scene, { ...kitMats(), ...mats });
+
+  const fm = new THREE.Matrix4(), fq = new THREE.Quaternion(), fe = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
+  return {
+    update(t: number) {
+      streak.offset.x = -t * 0.35;
+      spots.forEach((f, i) => { fe.set(Math.sin(t * 2.4 + f.ph) * 0.4, Math.atan2(f.dir.x, f.dir.z) + Math.PI / 2, 0); flags.setMatrixAt(i, fm.compose(f.p, fq.setFromEuler(fe), one)); });
+      flags.instanceMatrix.needsUpdate = true;
+    },
+  };
+}

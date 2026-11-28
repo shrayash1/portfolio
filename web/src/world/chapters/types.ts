@@ -24,7 +24,9 @@ export interface ChapterApi {
   thought(text: string): void;
   dialogue(lines: DialogueLine[]): Promise<void>;
   setTime(name: TimeName): void;
-  miniGame(): Promise<boolean>; // the lab PC's "square that jumps": true on a win, false on Quit / Esc
+  miniGame(): Promise<boolean>;
+  placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind
+  setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it // the lab PC's "square that jumps": true on a win, false on Quit / Esc
 }
 
 export interface ChapterScene {
@@ -41,5 +43,6 @@ export interface ChapterScene {
   setLamps?(level: number): void; // 0 = lamps off (day), 1 = fully lit (dusk)
   update?(t: number, dt: number): void; // per-frame scenery, e.g. fluttering flags
   onInteract?(id: string, api: ChapterApi): boolean | void; // return true = handled: skips the default dialogue/complete
-  groundY?(x: number, z: number): number; // feet height at a spot; defaults to spawn.y
+  groundY?(x: number, z: number): number; // feet height at a spot; defaults to spawn.y (the follow camera also stays above it)
+  constrain?(p: THREE.Vector3): void; // keeps the body on the chapter's walkable area (e.g. a trail); runs after the walls, before groundY
 }

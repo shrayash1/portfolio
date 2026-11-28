@@ -6,7 +6,8 @@ import { chapter1 } from "./chapters/ch1";
 import { chapter2 } from "./chapters/ch2";
 import { chapter3 } from "./chapters/ch3";
 import { chapter4 } from "./chapters/ch4";
-import { chapter5 } from "./chapters/ch5";
+import { chapterBreak } from "./chapters/ch-break";
+import { chapter6 } from "./chapters/ch6";
 import type { ChapterScene } from "./chapters/types";
 import { CHAPTERS } from "./story/chapters";
 import { loadProgress, nextChapter, pickChapter, saveProgress } from "./story/progress";
@@ -20,7 +21,7 @@ import { MiniGame } from "./ui/MiniGame";
 import { PauseMenu, timeFor, type Settings } from "./ui/PauseMenu";
 
 type Screen = "start" | "select" | "play";
-const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2, 3: chapter3, 4: chapter4, 5: chapter5 };
+const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2, 3: chapter3, 4: chapter4, 5: chapterBreak, 6: chapter6 };
 
 export function WorldApp() {
   const [screen, setScreen] = useState<Screen>("start");
@@ -56,7 +57,7 @@ export function WorldApp() {
     });
     return () => {
       g.dispose(); game.current = null; pauseRef.current = () => {}; el.replaceChildren();
-      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, miniGame: false });
+      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, miniGame: false, meter: null });
       setPaused(false);
     };
   }, [screen, chapterId]);

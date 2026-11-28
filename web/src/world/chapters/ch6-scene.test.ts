@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { buildStudio, yetiCoat, SAT0, SHAPES, SCREEN, BENCH_BOX, OFFICE_FURNITURE, YETI_START, YETI_END } from "./ch5-scene";
+import { buildStudio, yetiCoat, SAT0, SHAPES, SCREEN, BENCH_BOX, OFFICE_FURNITURE, YETI_START, YETI_END } from "./ch6-scene";
 
 // jsdom has no 2D canvas: a context whose every call is a no-op is enough to build the scene's geometry
 const noop: unknown = new Proxy(() => noop, { get: (_t, k) => (k === "canvas" ? document.createElement("canvas") : noop), apply: () => noop });
