@@ -27,6 +27,7 @@ export class Game {
   private seq: { spec: SequenceSpec; t: number; done: () => void } | null = null;
   private momentDone: (() => void) | null = null;
   private miniDone: ((won: boolean) => void) | null = null;
+  private miniWon = false; // the goal was reached at some point in the open mini game session
   private npcs: { c: Character; spec: ChapterScene["npcs"][number] }[] = [];
   private vel = new THREE.Vector3();
   private camLook = new THREE.Vector3();
@@ -137,12 +138,15 @@ export class Game {
     miniGame: () => {
       if (this.disposed) return Promise.resolve(false);
       this.endMiniGame(false);
+      this.miniWon = false;
       return new Promise((res) => { this.miniDone = res; store.set({ miniGame: true, prompt: null }); });
     },
   };
 
-  /** Closes the mini game overlay: won (it was beaten) or not (Quit / Esc). */
-  endMiniGame(won: boolean) {
+  /** The overlay reached the mini game's goal; the game keeps running until Quit / Esc. */
+  miniGameWon() { if (this.miniDone) this.miniWon = true; }
+  /** Closes the mini game overlay (Quit / Esc). Resolves true if the goal was reached in this session, unless told otherwise. */
+  endMiniGame(won = this.miniWon) {
     const d = this.miniDone; this.miniDone = null;
     if (!d) return;
     if (!this.disposed) store.set({ miniGame: false });
@@ -160,7 +164,7 @@ export class Game {
     this.endSeq();
     return new Promise((res) => {
       this.seq = { spec, t: 0, done: res };
-      store.set({ cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, subtitle: null, prompt: null });
+      store.set({ cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, subtitle: null, prompt: null });
     });
   }
 
@@ -179,7 +183,7 @@ export class Game {
   private endSeq() {
     const q = this.seq; this.seq = null;
     if (!q) return;
-    if (!this.disposed) store.set({ cinema: false, rec: null, subtitle: null });
+    if (!this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, subtitle: null });
     q.done();
   }
 
@@ -219,7 +223,7 @@ export class Game {
     this.pitch = THREE.MathUtils.clamp(this.pitch + inp.lookDY * 0.003, -0.15, 0.7);
     this.input.consumeLook();
     const busy = !!this.seq || !!this.momentDone || !!this.miniDone; // a sequence, moment card or mini game owns the screen: no walking, no talking
-    if (inp.pause) { if (this.seq) this.skip(); else if (this.miniDone) this.endMiniGame(false); else this.opts.onPause?.(); }
+    if (inp.pause) { if (this.seq) this.skip(); else if (this.miniDone) this.endMiniGame(); else this.opts.onPause?.(); }
     if (inp.interact && !busy) this.interact();
 
     // movement is relative to the camera, and frozen while someone is talking

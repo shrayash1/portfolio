@@ -3,9 +3,13 @@ import * as THREE from "three";
 
 // the scenery needs a browser (canvas signs); the chapter logic does not
 vi.mock("./ch2-scene", async (orig) => ({ ...(await orig<typeof import("./ch2-scene")>()), buildCampus: () => ({ update() {} }) }));
+vi.mock("./ch2-pokhara", async (orig) => ({
+  ...(await orig<typeof import("./ch2-pokhara")>()),
+  buildPokhara: () => { const root = new THREE.Group(); root.visible = false; return { root, add: (c: { root: THREE.Object3D }) => root.add(c.root), update() {} }; },
+}));
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
 
-import { chapter2, RIDE } from "./ch2";
+import { chapter2, RIDE, POKHARA } from "./ch2";
 import { loadNpc, type Character } from "../engine/characters";
 import { LAB, DESK_X, ROW_A, ROW_B, HERO_X } from "./ch2-scene";
 import { followCamera, pullInDistance, pushOut, BODY_R } from "../engine/camera";
@@ -87,13 +91,14 @@ describe("chapter 2", () => {
       { who: "Friend", text: "You're bringing the camera for the vlog, right?" },
       { who: "You", text: "Already charged. Let's go." },
     ]);
-    expect(api.sequence).toHaveBeenCalledWith(RIDE);
-    expect(api.moment).toHaveBeenCalledWith({ title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT", kind: "graduation" });
+    expect(api.sequence.mock.calls.map((c) => (c as unknown[])[0])).toEqual([RIDE, POKHARA]); // the ride, then the convocation in Pokhara
+    expect(api.moment).toHaveBeenCalledWith({ title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT · Pokhara", kind: "graduation" });
     expect(api.complete).not.toHaveBeenCalledWith("ride"); // the thought gets a moment on screen first
     chapter2.onInteract?.("gate-friend", api); // pressing E again mid-way does not restart the ride
     await vi.advanceTimersByTimeAsync(5000);
     expect(log).toEqual([
       "dialogue:Lockdown's finally over! Six of us, Simba Falls, today.",
+      "sequence",
       "sequence",
       "moment:Graduation day",
       "thought:Five years ago it was a square that jumped. Now it's a degree.",
@@ -154,6 +159,31 @@ describe("chapter 2", () => {
     expect(() => { RIDE.onFrame?.(0); RIDE.onFrame?.(0.5); RIDE.onFrame?.(1); }).not.toThrow(); // riders failed to load: still fine
   });
 
+  it("the Pokhara convocation: a titled 10-12 s shot off-map to the west, in the owner's voice", () => {
+    expect(POKHARA.title).toBe("Graduation day · Pokhara");
+    expect(POKHARA.rec).toBeFalsy();
+    expect(POKHARA.duration).toBeGreaterThanOrEqual(10);
+    expect(POKHARA.duration).toBeLessThanOrEqual(12);
+    expect(POKHARA.points.every((p) => p[0] < -300)).toBe(true);
+    expect(POKHARA.lines!.length).toBeGreaterThanOrEqual(1);
+    expect(POKHARA.lines!.length).toBeLessThanOrEqual(2);
+    expect(POKHARA.lines!.every((l) => l.who === "You" && l.at < POKHARA.duration)).toBe(true);
+    expect(POKHARA.lines![0].text).toBe("Pokhara. The whole class, one last time.");
+    expect(() => { POKHARA.onFrame?.(0); POKHARA.onFrame?.(1); }).not.toThrow(); // nothing loaded: still fine
+  });
+
+  it("casts the convocation: young graduates cheering or clapping, the two friends among them, adults on stage", async () => {
+    vi.mocked(loadNpc).mockClear();
+    await chapter2.build(new THREE.Scene());
+    const name = (u?: string) => u?.replace(/.*\//, "").replace(".glb", "");
+    const calls = vi.mocked(loadNpc).mock.calls.map(([url, , clip]) => ({ who: name(url)!, clip: name(clip) }));
+    const grads = calls.filter((c) => c.clip === "cheer-two-arms" || c.clip === "clapping");
+    for (const n of ["male-05", "male-06", "male-10", "male-15", "female-08", "female-09"]) expect(grads.map((g) => g.who)).toContain(n);
+    expect(calls.filter((c) => c.who === "male-32" || c.who === "female-31")).toHaveLength(2); // faculty and guests only
+    expect(calls.filter((c) => c.clip === "driving").map((c) => c.who)).toEqual(["male-10", "male-06"]); // the riders still load first
+    expect(calls.slice(0, 2).every((c) => c.clip === "driving")).toBe(true);
+  });
+
   it("casts young students and friends: male-10 and male-06 at the gate, female-09 at a lab desk", () => {
     const url = (n: string) => `journey/npcs/${n}.glb`;
     const urls = chapter2.npcs.map((n) => n.url);
@@ -185,28 +215,43 @@ describe("chapter 2", () => {
     }
   });
 
-  it("a rider still loading from an earlier visit never joins the new play-through (Review Focus 1)", async () => {
+  it("a character still loading from an earlier visit never joins the new play-through (Review Focus 1)", async () => {
     const pending: ((c: Character) => void)[] = [];
-    for (let i = 0; i < 4; i++) vi.mocked(loadNpc).mockImplementationOnce(() => new Promise((res) => { pending.push(res); }));
-    const mk = (): Character => ({ root: new THREE.Group(), update: vi.fn(), play() {}, setMotion() {} });
-    const s1 = new THREE.Scene(), s2 = new THREE.Scene();
-    const b1 = chapter2.build(s1), b2 = chapter2.build(s2); // left during loading, came back
-    const old = [mk(), mk()], neu = [mk(), mk()];
-    pending[2](neu[0]); pending[3](neu[1]); pending[0](old[0]); pending[1](old[1]); // the old loads finish last
-    await b1; await b2;
-    chapter2.update!(0, 0.1);
-    for (const c of old) expect(c.update).not.toHaveBeenCalled();
-    for (const c of neu) expect(c.update).toHaveBeenCalled();
-    const inScene = (s: THREE.Scene, c: Character) => { let f = false; s.traverse((o) => { if (o === c.root) f = true; }); return f; };
-    expect(old.some((c) => inScene(s1, c) || inScene(s2, c))).toBe(false);
-    expect(neu.every((c) => inScene(s2, c))).toBe(true);
-    // the riders stay hidden (not drawn) until the ride, and again after it
-    const groups = neu.map((c) => c.root.parent!);
-    expect(groups.every((g) => !g.visible)).toBe(true);
-    RIDE.onFrame!(0.5);
-    expect(groups.every((g) => g.visible)).toBe(true);
-    RIDE.onFrame!(1);
-    expect(groups.every((g) => !g.visible)).toBe(true);
+    vi.mocked(loadNpc).mockImplementation(() => new Promise((res) => { pending.push(res); }));
+    try {
+      const mk = (): Character => ({ root: new THREE.Group(), update: vi.fn(), play() {}, setMotion() {} });
+      const s1 = new THREE.Scene(), s2 = new THREE.Scene();
+      const b1 = chapter2.build(s1), n = pending.length, b2 = chapter2.build(s2); // left during loading, came back
+      expect(pending.length).toBe(2 * n);
+      const old = Array.from({ length: n }, mk), neu = Array.from({ length: n }, mk);
+      neu.forEach((c, i) => pending[n + i](c)); old.forEach((c, i) => pending[i](c)); // the old loads finish last
+      await b1; await b2;
+      const inScene = (s: THREE.Scene, c: Character) => { let f = false; s.traverse((o) => { if (o === c.root) f = true; }); return f; };
+      const drawn = (c: Character) => { for (let o: THREE.Object3D | null = c.root; o; o = o.parent) if (!o.visible) return false; return true; };
+      expect(old.some((c) => inScene(s1, c) || inScene(s2, c))).toBe(false);
+      expect(neu.every((c) => inScene(s2, c))).toBe(true);
+      // nobody off-map is drawn (or animated) outside their sequence
+      chapter2.update!(0, 0.1);
+      expect(neu.some(drawn)).toBe(false);
+      for (const c of [...old, ...neu]) expect(c.update).not.toHaveBeenCalled();
+      const [r1, r2] = neu, cast = neu.slice(2);
+      RIDE.onFrame!(0.5);
+      expect([r1, r2].every(drawn)).toBe(true);
+      expect(cast.some(drawn)).toBe(false);
+      chapter2.update!(0, 0.1);
+      expect(r1.update).toHaveBeenCalled();
+      RIDE.onFrame!(1);
+      expect([r1, r2].some(drawn)).toBe(false);
+      POKHARA.onFrame!(0.5);
+      expect(cast.every(drawn)).toBe(true);
+      chapter2.update!(0, 0.1);
+      for (const c of cast) expect(c.update).toHaveBeenCalled();
+      POKHARA.onFrame!(1); // the end, or a skip: hidden again, straight on to the card
+      expect(cast.some(drawn)).toBe(false);
+      for (const c of old) expect(c.update).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(loadNpc).mockImplementation(() => Promise.reject(new Error("404")));
+    }
   });
 
   it("has its own clearer, higher-contrast morning", () => {

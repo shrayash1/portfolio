@@ -19,28 +19,33 @@ function draw(c: CanvasRenderingContext2D, s: Jumper) {
   c.fillStyle = "#1a1226"; c.fillRect(1, -4, 3, 3); c.fillRect(6, -4, 3, 3);
   c.restore();
   c.fillStyle = "#fff6e6"; c.font = "8px 'Press Start 2P', monospace"; c.textBaseline = "top";
-  c.fillText(`SCORE ${s.score}/${GOAL}`, 8, 8);
+  c.fillText(s.won ? `SCORE ${s.score}` : `SCORE ${s.score}/${GOAL}`, 8, 8);
+  c.textAlign = "right"; c.fillText(`BEST ${s.best}`, W - 8, 8); c.textAlign = "left";
   if (s.flash > 0) { c.fillStyle = `rgba(232,64,126,${s.flash * 0.6})`; c.fillRect(0, 0, W, H); c.fillStyle = "#fff6e6"; c.textAlign = "center"; c.fillText("OOPS! AGAIN", W / 2, 70); c.textAlign = "left"; }
-  if (s.won) { c.fillStyle = "rgba(11,20,36,.7)"; c.fillRect(0, 0, W, H); c.fillStyle = "#ffb347"; c.font = "16px 'Press Start 2P', monospace"; c.textAlign = "center"; c.fillText("IT WORKS!", W / 2, 72); c.textAlign = "left"; }
+  if (s.level > 0) { // "level complete!" over the running game, fading out
+    c.globalAlpha = Math.min(1, s.level / 0.4);
+    c.fillStyle = "rgba(11,20,36,.55)"; c.fillRect(0, 52, W, 44);
+    c.fillStyle = "#ffb347"; c.font = "12px 'Press Start 2P', monospace"; c.textAlign = "center"; c.fillText("LEVEL COMPLETE!", W / 2, 66); c.textAlign = "left";
+    c.globalAlpha = 1;
+  }
 }
 
-/** The lab PC's screen: a 2D canvas game drawn with code. Space / ↑ / W / click / tap jumps; Esc (handled by the game) or Quit closes it. */
-export function MiniGame({ onDone }: { onDone: (won: boolean) => void }) {
+/** The lab PC's screen: a 2D canvas game drawn with code. Space / ↑ / W / click / tap jumps. It keeps going after the goal
+ *  (reported once through onWin); only Quit, or Esc (handled by the game), closes it. */
+export function MiniGame({ onWin, onQuit }: { onWin: () => void; onQuit: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const done = useRef(onDone); done.current = onDone;
+  const win = useRef(onWin); win.current = onWin;
   useEffect(() => {
     const c = canvas.current!.getContext("2d");
     const s = create((Date.now() % 100000) + 1);
-    let jump = false, raf = 0, last = performance.now(), wonAt = 0, closed = false;
-    const finish = (won: boolean) => { if (!closed) { closed = true; done.current(won); } };
+    let jump = false, raf = 0, last = performance.now(), told = false;
     const key = (e: KeyboardEvent) => { if (JUMP_KEYS.includes(e.key.toLowerCase())) { e.preventDefault(); jump = true; } };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       if (document.hidden) { last = now; return; } // paused while the page is hidden
       step(s, (now - last) / 1000, jump); jump = false; last = now;
       if (c) draw(c, s);
-      if (s.won && !wonAt) wonAt = now;
-      if (wonAt && now - wonAt > 1100) finish(true);
+      if (s.won && !told) { told = true; win.current(); }
     };
     addEventListener("keydown", key);
     raf = requestAnimationFrame(loop);
@@ -53,8 +58,8 @@ export function MiniGame({ onDone }: { onDone: (won: boolean) => void }) {
       <div className="mg-monitor">
         <div className="mg-screen"><canvas ref={canvas} width={W} height={H} tabIndex={0} aria-label="Game screen: jump over the blocks" /></div>
         <div className="mg-bar">
-          <span className="mg-hint">Space / tap to jump · clear {GOAL}</span>
-          <button type="button" className="btn" onClick={() => done.current(false)}>Quit</button>
+          <span className="mg-hint">Space / tap to jump · reach {GOAL} · Quit when done</span>
+          <button type="button" className="btn" onClick={onQuit}>Quit</button>
         </div>
       </div>
     </div>

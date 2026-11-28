@@ -42,15 +42,31 @@ describe("the square that jumps", () => {
     expect(s.score).toBe(1);
   });
 
-  it(`wins at ${GOAL} blocks with sensible timing, then stops`, () => {
+  const bot = (q: ReturnType<typeof create>) => q.blocks.some((b) => b.x - (PX + SIZE) > 0 && b.x - (PX + SIZE) < 20);
+
+  it(`reaching ${GOAL} wins and flashes "level complete", but the run goes on and keeps scoring`, () => {
     const s = create(7);
-    const bot = (q: typeof s) => q.blocks.some((b) => b.x - (PX + SIZE) > 0 && b.x - (PX + SIZE) < 20);
-    run(s, 60, bot);
+    for (let t = 0; t < 60 && s.score < GOAL; t += 1 / 60) step(s, 1 / 60, bot(s));
     expect(s.won).toBe(true);
     expect(s.score).toBe(GOAL);
-    const before = JSON.stringify(s);
-    step(s, 0.5, true);
-    expect(JSON.stringify(s)).toBe(before);
+    expect(s.level).toBeGreaterThan(0); // the flash
+    run(s, 40, bot);
+    expect(s.score).toBeGreaterThan(GOAL);
+    expect(s.level).toBe(0); // the flash is brief
+  });
+
+  it("tracks the best score; a later hit resets the score but not the win or the best", () => {
+    const s = create(7);
+    run(s, 40, bot);
+    const best = s.best;
+    expect(best).toBeGreaterThanOrEqual(GOAL);
+    expect(best).toBe(Math.max(best, s.score));
+    s.blocks.push({ x: PX + 2, w: 16, h: 24, passed: false });
+    s.y = 0; s.vy = 0;
+    step(s, 1 / 60, false);
+    expect(s.score).toBe(0);
+    expect(s.won).toBe(true);
+    expect(s.best).toBe(best);
   });
 
   it("never wins if you never jump", () => {

@@ -1,4 +1,4 @@
-// "The square that jumps": the owner's first game, as a tiny pure simulation. Units are canvas pixels on a W × H
+// "The square that jumps": the owner's first game, as a tiny pure simulation. It runs until the player quits. Units are canvas pixels on a W × H
 // screen; y is the square's height above the ground (up is +). step() mutates the state and returns it.
 export const W = 320, H = 180, GROUND = 146; // GROUND: the screen row the ground line is drawn at
 export const PX = 56, SIZE = 18; // the square's left edge and size
@@ -7,17 +7,18 @@ export const GOAL = 5;
 const START_GAP = 170;
 
 export interface Block { x: number; w: number; h: number; passed: boolean }
-export interface Jumper { y: number; vy: number; blocks: Block[]; score: number; won: boolean; gap: number; seed: number; flash: number; t: number }
+// won: GOAL was reached at some point (it stays set); best: the best score this session; level: the "level complete" flash timer
+export interface Jumper { y: number; vy: number; blocks: Block[]; score: number; best: number; won: boolean; level: number; gap: number; seed: number; flash: number; t: number }
 
-export const create = (seed = 1): Jumper => ({ y: 0, vy: 0, blocks: [], score: 0, won: false, gap: START_GAP, seed, flash: 0, t: 0 });
+export const create = (seed = 1): Jumper => ({ y: 0, vy: 0, blocks: [], score: 0, best: 0, won: false, level: 0, gap: START_GAP, seed, flash: 0, t: 0 });
 
 const rnd = (s: Jumper) => (s.seed = (s.seed * 16807) % 2147483647 || 1) / 2147483647;
 
 export function step(s: Jumper, dt: number, jump: boolean): Jumper {
-  if (s.won) return s;
   dt = Math.min(dt, 0.05);
   s.t += dt;
   s.flash = Math.max(0, s.flash - dt);
+  s.level = Math.max(0, s.level - dt);
   // the square: jump from the ground only, then fall
   if (jump && s.y <= 0) s.vy = JUMP;
   if (s.y > 0 || s.vy > 0) {
@@ -38,7 +39,8 @@ export function step(s: Jumper, dt: number, jump: boolean): Jumper {
     }
     if (!b.passed && b.x + b.w < PX) {
       b.passed = true;
-      if (++s.score >= GOAL) { s.won = true; return s; }
+      s.best = Math.max(s.best, ++s.score);
+      if (s.score % GOAL === 0) { s.won = true; s.level = 1.4; } // every GOAL blocks: "level complete!", and the run goes on
     }
   }
   s.blocks = s.blocks.filter((b) => b.x + b.w > 0);

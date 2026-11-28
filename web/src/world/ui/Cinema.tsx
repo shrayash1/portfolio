@@ -9,6 +9,7 @@ export function Cinema({ onSkip }: { onSkip: () => void }) {
     <div className="cinema" onPointerDown={onSkip}>
       <i className="bar top" /><i className="bar bottom" />
       {s.rec && <span className="rec"><i />REC{s.rec.title && <b>{s.rec.title}</b>}</span>}
+      {s.seqTitle && <p className="seqtitle">{s.seqTitle}</p>}
       {s.subtitle && <p className="sublines" role="status"><b>{s.subtitle.who}</b> {s.subtitle.text}</p>}
       <span className="skiphint">Esc or tap to skip</span>
     </div>

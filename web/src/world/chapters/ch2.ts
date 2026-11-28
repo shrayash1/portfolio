@@ -3,6 +3,7 @@ import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildCampus, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y } from "./ch2-scene";
 import { motorbikeGeometry, bikeMaterial } from "./ch1-street";
+import { buildPokhara, GRADS, FACULTY, RAIL } from "./ch2-pokhara";
 import { roomBoxes } from "../engine/kit";
 import { loadNpc, type Character } from "../engine/characters";
 
@@ -20,7 +21,7 @@ const GATE_LINES: DialogueLine[] = [
   { who: "You", text: "Already charged. Let's go." },
 ];
 const NOT_YET: DialogueLine[] = [{ who: "Friend", text: "Finish your game first, then we ride!" }];
-const GRADUATION: Moment = { title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT", kind: "graduation" };
+const GRADUATION: Moment = { title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT · Pokhara", kind: "graduation" };
 const AFTER = "Five years ago it was a square that jumped. Now it's a degree.";
 
 // the ride: the camera is you, filming as you ride; the two friends ride ahead along the same road
@@ -30,6 +31,7 @@ const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.
 const N = 28;
 const rail = Array.from({ length: N + 1 }, (_, i) => i / N);
 let riders: THREE.Group[] = [];
+let riderChars: Character[] = [];
 
 export const RIDE: SequenceSpec = {
   rec: true,
@@ -50,6 +52,26 @@ export const RIDE: SequenceSpec = {
   onFrame(t01) { riders.forEach((g, k) => { g.visible = t01 < 1; placeRider(g, t01, k); }); }, // drawn only during the ride
 };
 
+// the convocation in Pokhara (Pokhara University, which NCIT is affiliated to): its set is drawn only during this shot
+let pokhara: ReturnType<typeof buildPokhara> | null = null;
+let castChars: Character[] = [];
+export const POKHARA: SequenceSpec = {
+  title: "Graduation day · Pokhara",
+  duration: 11,
+  points: RAIL.points,
+  look: RAIL.look,
+  lines: [
+    { at: 0.8, who: "You", text: "Pokhara. The whole class, one last time." },
+    { at: 6.2, who: "You", text: "Even Machhapuchhre showed up for the photo." },
+  ],
+  onFrame(t01) {
+    const on = t01 < 1; // at the end, or on a skip, the set goes away and the campus comes back
+    if (pokhara) pokhara.root.visible = on;
+    if (campus?.far) campus.far.visible = !on;
+    if (campus?.ground) campus.ground.visible = !on;
+  },
+};
+
 function placeRider(g: THREE.Group, t01: number, k: number) {
   const { lead, side } = AHEAD[k], u = Math.min(1, t01 * CAM_END + lead), p = ROAD.getPointAt(u), t = ROAD.getTangentAt(u);
   g.position.set(p.x + t.z * side, p.y, p.z - t.x * side);
@@ -57,7 +79,6 @@ function placeRider(g: THREE.Group, t01: number, k: number) {
 }
 
 let campus: ReturnType<typeof buildCampus> | null = null;
-let chars: Character[] = [];
 let labDone = false, riding = false, visit = 0; // visit: which build() is current, so a stale rider load is dropped
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -68,22 +89,36 @@ export const chapter2: ChapterScene = {
   sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58 } },
   colliders: [...roomBoxes(LAB), ...LAB_FURNITURE, COLLEGE],
   async build(scene) {
-    const me = ++visit, myRiders: THREE.Group[] = [], myChars: Character[] = [];
-    labDone = false; riding = false; riders = myRiders; chars = myChars;
+    // build-local lists: a load from an earlier visit (the player left and came back) never reaches this one
+    const me = ++visit, myRiders: THREE.Group[] = [], myRiderChars: Character[] = [], myCast: Character[] = [];
+    labDone = false; riding = false; riders = myRiders; riderChars = myRiderChars; castChars = myCast;
     campus = buildCampus(scene);
+    const pk = (pokhara = buildPokhara());
+    scene.add(pk.root);
     // the two friends on their bikes, waiting off-map at the start of the falls road; a rider that fails to load is left out
     const mat = bikeMaterial();
-    await Promise.all(["male-10", "male-06"].map((name, k) =>
+    const rides = ["male-10", "male-06"].map((name, k) =>
       loadNpc(NPC(name), undefined, CLIP("driving"))
         .then((c) => {
           if (me !== visit) return; // the player left (or came back) while this was loading
           const g = new THREE.Group(), bike = new THREE.Mesh(motorbikeGeometry(k ? 0x2f5f9a : 0xa83a2e), mat);
           bike.castShadow = true; c.root.position.y = RIDER_Y; g.add(bike, c.root);
-          placeRider(g, 0, k); g.visible = false; scene.add(g); myRiders[k] = g; myChars.push(c); // sparse if one fails: forEach skips the hole, k stays right
+          placeRider(g, 0, k); g.visible = false; scene.add(g); myRiders[k] = g; myRiderChars.push(c); // sparse if one fails: forEach skips the hole, k stays right
         })
-        .catch((e) => console.warn("rider failed to load", e))));
+        .catch((e) => console.warn("rider failed to load", e)));
+    // the convocation: young graduates (gowned) cheering and clapping, two adults on the stage; anyone missing is left out
+    const people = [...GRADS.map((p) => ({ ...p, stage: false })), ...FACULTY.map((p) => ({ ...p, stage: true }))];
+    const cast = people.map((p) =>
+      loadNpc(NPC(p.name), undefined, p.clip && CLIP(p.clip))
+        .then((c) => { if (me !== visit) return; pk.add(c, p, p.stage, !p.stage); myCast.push(c); })
+        .catch((e) => console.warn("graduation guest failed to load", e)));
+    await Promise.all([...rides, ...cast]);
   },
-  update(t, dt) { campus?.update(t); for (const c of chars) c.update(dt); },
+  update(t, dt) {
+    campus?.update(t);
+    if (riders.some((g) => g?.visible)) for (const c of riderChars) c.update(dt); // only animate what is on screen
+    if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(); }
+  },
   spawn: new THREE.Vector3(0, Y, 12),
   bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: -15.2, maxZ: 16 },
   objectives: [
@@ -121,6 +156,7 @@ export const chapter2: ChapterScene = {
     void (async () => {
       await api.dialogue(GATE_LINES);
       await api.sequence(RIDE);
+      await api.sequence(POKHARA); // a skip lands straight on the card
       await api.moment(GRADUATION);
       api.thought(AFTER);
       await wait(3500); // let the thought be read before the chapter-complete card

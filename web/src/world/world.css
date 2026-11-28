@@ -158,3 +158,6 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .mg-bar { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; }
 .mg-hint { font: 8px/1.4 var(--pixel); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 .mg-bar .btn { min-height: 36px; padding: 0 18px; font-size: 14px; }
+.seqtitle { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(12vh + 16px); margin: 0; font: 600 clamp(26px, 4vw, 40px)/1 var(--display); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); animation: seqtitle 6s ease forwards; }
+@keyframes seqtitle { 0% { opacity: 0; transform: translateY(6px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .seqtitle { animation: none; } }

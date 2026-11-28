@@ -233,7 +233,7 @@ export function buildCampus(scene: THREE.Scene) {
     for (let k = 0; k < 8; k++) c("vc@falls", new THREE.IcosahedronGeometry(0.5 + rnd() * 0.5, 1), 0xf2f7fa, fx + (rnd() - 0.5) * 5, 0.2, fz + 1 + rnd() * 1.5);
   }
 
-  mergeBuckets(scene, { ...kitMats(), ...mats });
+  const merged = mergeBuckets(scene, { ...kitMats(), ...mats });
 
   // the water: a plane with streaks scrolling down, and a little mist at the bottom
   const [fx, , fz] = FALLS;
@@ -255,6 +255,7 @@ export function buildCampus(scene: THREE.Scene) {
   });
 
   return {
+    far: merged.far, ground: merged.ground, // hidden while the Pokhara set is on screen (it brings its own valley and peaks)
     update(t: number) {
       streaks.offset.y = t * 0.9;
       for (const { sp, off } of mist) {

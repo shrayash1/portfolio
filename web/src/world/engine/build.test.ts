@@ -33,3 +33,12 @@ it("Ch.3's flat street buckets (lit windows, shop signs, lamp bulbs, window glas
   expect(meshes.every((x) => !x.castShadow)).toBe(true);
   expect(meshes.find((x) => x.material === mats.lamp)!.receiveShadow).toBe(false);
 });
+
+it("merges into any parent (an off-map set's group) and hands back the meshes by key", () => {
+  const mat = new THREE.MeshStandardMaterial();
+  put("vc@set", new THREE.BoxGeometry(1, 1, 1), -400, 0, 0);
+  const group = new THREE.Group();
+  const out = mergeBuckets(group, { vc: mat });
+  expect(group.children).toHaveLength(1);
+  expect(out["vc@set"]).toBe(group.children[0]);
+});

@@ -272,6 +272,16 @@ describe("Game", () => {
       expect(frames[frames.length - 1]).toBe(1);
       expect(store.get()).toMatchObject({ cinema: false, rec: null, subtitle: null });
     });
+    it("a titled sequence without REC shows its title as a cinematic caption, cleared at the end", async () => {
+      const { gg, api } = await boot();
+      void api.sequence(seq({ title: "Graduation day · Pokhara" }));
+      expect(store.get()).toMatchObject({ rec: null, seqTitle: "Graduation day · Pokhara" });
+      gg.step(5);
+      expect(store.get().seqTitle).toBeNull();
+      void api.sequence(seq({ rec: true, title: "Vlog" }));
+      expect(store.get()).toMatchObject({ rec: { title: "Vlog" }, seqTitle: null }); // a vlog keeps its title in the REC badge
+      gg.skip();
+    });
     it("Esc skips: resolves, controls return, no pause menu", async () => {
       const onPause = vi.fn();
       const { gg, api } = await boot({}, { onPause });
@@ -350,6 +360,15 @@ describe("Game", () => {
       expect(r).toBe(false);
       expect(onPause).not.toHaveBeenCalled();
       expect(store.get().miniGame).toBe(false);
+      void api.miniGame().then((v) => { r = v; });
+      gg.miniGameWon(); // the overlay reports reaching the goal; the game keeps running
+      expect(store.get().miniGame).toBe(true);
+      inp.pause = true; gg.step(0.016); inp.pause = false; // Esc after a win
+      await Promise.resolve();
+      expect(r).toBe(true);
+      void api.miniGame().then((v) => { r = v; });
+      gg.endMiniGame(); await Promise.resolve(); // a fresh session: Quit without reaching the goal
+      expect(r).toBe(false);
       void api.miniGame().then((v) => { r = v; });
       gg.endMiniGame(true); await Promise.resolve();
       expect(r).toBe(true);
