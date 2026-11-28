@@ -243,3 +243,57 @@ Ch.1 also gets its real school: Galaxy Public School, Gyaneshwor.
 - [ ] **Step 1: Run** the full tests, tsc and build.
 - [ ] **Step 2: Spec.** Mark Milestone 2 done in the spec.
 - [ ] **Step 3: Checks.** The manager runs the designer and player checks on the dev server ("journey", port 5174) and routes the fixes.
+
+---
+
+## Addendum (2026-11-28, owner request)
+
+### Task 8: "The break" chapter (IELTS + Api Base Camp), and the chapters renumbered
+
+**Story (owner):** after ChimpVine, a 6-month break. The owner prepared for the IELTS and trekked to Api Mountain Base Camp (Darchula, far-west Nepal), then joined DarkMatter. The climb is a 3D route where he builds his confidence.
+
+**Registry:** insert the new chapter 5 and renumber the rest:
+- 5 · "The break" · dv "आत्मविश्वास" · place "Api Base Camp, Darchula" · years "2023–2024" · era `me` · available.
+- DarkMatter becomes 6 ("The yeti").
+- Take-off becomes 7.
+- Now becomes 8.
+
+Rename `chapter5` (DarkMatter) to id 6 and update SCENES. Ch.5's "Next stop…" thought stays with DarkMatter (id 6). The new chapter's complete card offers "Continue to Chapter 6". Saved progress `done: [1, 2]` must still load correctly; that's all that is live.
+
+**Scenes, in one ChapterScene (`chapters/ch-break.ts` + `ch-break-scene.ts`):**
+1. **Room (short).** A small home study at night or early morning. A desk with an IELTS prep book, a laptop, a sticky note "Band goal: 7", tea.
+   - Interact "Study for the IELTS" → You: "Listening, reading, writing, speaking. One section at a time." → objective `ielts`.
+   - Then a short transition: a sequence or moment "Six months off. One big walk." that cuts to the trail.
+2. **The trail: a 3D route up a valley toward the Api massif** (a snow giant at the head of the valley; distinct from Machhapuchhre).
+   - Stone steps, switchbacks, one rope/suspension bridge over a river, rhododendron forest lower down, scree and a final ridge to base camp (prayer flags, a stone cairn, a couple of tents).
+   - Walking is the climb: the player walks the route.
+   - The route stays bounded by colliders/terrain, and `groundY` follows the trail height so the player walks up and down slopes.
+3. **Confidence.** 5 checkpoints along the route (cairns or flag poles, auto interactables).
+   - Each raises a HUD "Confidence" meter: 0 → 20 → 40 → 60 → 80 → 100.
+   - Each speaks a thought, in this order, verbatim:
+     1. "I don't know if I can do this."
+     2. "One more step. Then one more."
+     3. "My legs hurt. My head feels clearer than it has in years."
+     4. "The bridge shakes. I don't."
+     5. "Base camp. I can do hard things. IELTS, a new country… bring it on."
+4. **Base camp.**
+   - A sunrise sequence (~8 s, hidePlayer where needed) over the Api massif.
+   - Moment: title "Api Base Camp", sub "Six months · IELTS · one long walk · Darchula".
+   - After that, the player can keep roaming the trail (the owner's rule: play until the player chooses to stop).
+   - A "Head back to Kathmandu" interactable at camp completes the chapter.
+
+**Rules:** all Global Constraints, the M2 rulings and the established patterns apply:
+- Budget about 150 draw calls; NO_CAST on flat buckets.
+- No cones or domes, no haze wash; the trail must not look toy-like (dense instanced forest, rock faces).
+- The visit guard; HOLD so a skip never hands back control early.
+- Young or adult casting: a couple of porters or trekkers and a teahouse didi are adults (male-32/female-31) or young ones as fits.
+- The Auto time of day.
+
+**Tests:**
+- Registry order and ids 1–8, and the renumbered DarkMatter.
+- The meter goes 0 → 100 in 20s.
+- Checkpoints fire once each, in any approach order: the thought order follows the count reached, since the thoughts aren't place-specific.
+- The camp objective is gated on all 5.
+- Roaming continues after the moment.
+- "Head back" completes.
+- `groundY` follows the trail.
