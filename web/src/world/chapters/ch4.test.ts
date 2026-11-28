@@ -83,6 +83,16 @@ describe("chapter 4", () => {
     expect(room.helped).toEqual([1]);
   });
 
+  it("an intern can't be asked twice: a second E while (or after) they're being helped does nothing (M2)", async () => {
+    const { api } = fakeApi();
+    chapter4.onInteract?.("intern1", api);
+    expect(chapter4.onInteract?.("intern1", api)).toBe(true);
+    await flush();
+    chapter4.onInteract?.("intern1", api); await flush();
+    expect(api.dialogue).toHaveBeenCalledTimes(1);
+    expect(api.complete).toHaveBeenCalledTimes(1);
+  });
+
   it("the wall waits for all three interns", async () => {
     const { api, log } = fakeApi();
     await help(api, ["intern1", "intern3"]);
@@ -129,6 +139,16 @@ describe("chapter 4", () => {
     const end = PAN.points[PAN.points.length - 1];
     expect(HOLD.points.every((p) => p.every((v, i) => v === end[i]))).toBe(true);
     expect(HOLD.duration).toBeGreaterThanOrEqual(3);
+    expect(PAN.hidePlayer && HOLD.hidePlayer).toBe(true); // the avatar never stands between the camera and the posters (V8)
+  });
+
+  it("the wall reads left to right in the moment's order (M1): looking at it (+z), screen-left is +x", () => {
+    for (let k = 1; k < 7; k++) expect(FRAME_X[k]).toBeLessThan(FRAME_X[k - 1]);
+    expect(PAN.points[0][0]).toBeGreaterThan(PAN.points[6][0]); // the pan runs the same way
+  });
+
+  it("the player can't stand close enough to the windows for the camera to slip past the glass (M3)", () => {
+    expect(chapter4.bounds.minZ).toBeGreaterThanOrEqual(OFFICE.z - OFFICE.d / 2 + 0.85);
   });
 
   it("Esc during the pan still fills every frame and goes straight on to the thought and the card", async () => {
@@ -148,7 +168,7 @@ describe("chapter 4", () => {
     expect(POSTERS.find((p) => p.title === "Frog Jump")!.img).toBe("img/frog-jump.jpg");
     expect(POSTERS.filter((p) => !p.img)).toHaveLength(5);
     expect(FRAME_X).toHaveLength(7);
-    expect(FRAME_X[6] - FRAME_X[0]).toBeGreaterThan(OFFICE.w * 0.6); // one long wall
+    expect(Math.abs(FRAME_X[6] - FRAME_X[0])).toBeGreaterThan(OFFICE.w * 0.6); // one long wall
   });
 
   it("a callback from an earlier visit never touches the new play-through", async () => {

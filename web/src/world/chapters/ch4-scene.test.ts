@@ -30,9 +30,9 @@ it("the poster wall starts empty and fills frame by frame, in one draw call", ()
   r.setPosters(7); expect(wall.geometry.drawRange.count).toBe(42);
   const pos = wall.geometry.getAttribute("position");
   for (let i = 0; i < pos.count; i++) expect(Math.abs(pos.getZ(i) - WALL_Z)).toBeLessThan(0.1); // on the long wall
-  // the frames go left to right in the order they are revealed
+  // the frames go in the order they are revealed
   const cx = (k: number) => { let s = 0; for (let i = 0; i < 6; i++) s += pos.getX(k * 6 + i); return s / 6; };
-  for (let k = 1; k < 7; k++) expect(cx(k)).toBeGreaterThan(cx(k - 1));
+  for (let k = 1; k < 7; k++) expect(cx(k)).toBeLessThan(cx(k - 1)); // seen from the room (+z), that is left to right
 });
 
 it("each intern has a ? bubble that goes once helped", () => {

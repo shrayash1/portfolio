@@ -15,26 +15,27 @@ export const WALL_MOMENT: Moment = { title: "Seven games, one team", sub: "Arith
 const SPAWN = new THREE.Vector3(IX1 - 1.4, Y, -1.7);
 
 // the pan: along the poster wall at eye height, then back and up for the whole wall, filled
-const ALONG = [-6.3, -4.5, -2.7, -0.9, 0.9, 2.7, 4.5, 6.3];
+const ALONG = [6.3, 4.5, 2.7, 0.9, -0.9, -2.7, -4.5, -6.3]; // left to right as you face the wall (+z): from +x to -x
 export const PAN: SequenceSpec = {
   duration: 9,
-  points: [...ALONG.map((x) => [x, 1.65, 1.3] as [number, number, number]), [3.2, 1.8, -0.6], [0.4, 1.9, -2.3], [0, 1.9, -2.5]],
-  look: [...ALONG.map((x) => [x + 0.3, 1.72, WALL_Z] as [number, number, number]), [1.5, 1.75, WALL_Z], [0.2, 1.75, WALL_Z], [0, 1.75, WALL_Z]],
+  points: [...ALONG.map((x) => [x, 1.65, 1.3] as [number, number, number]), [-3.2, 1.8, -0.6], [-0.4, 1.9, -2.3], [0, 1.9, -2.5]],
+  look: [...ALONG.map((x) => [x - 0.3, 1.72, WALL_Z] as [number, number, number]), [-1.5, 1.75, WALL_Z], [-0.2, 1.75, WALL_Z], [0, 1.75, WALL_Z]],
+  hidePlayer: true, // the avatar would stand between the camera and the posters
   onFrame(t01) { room?.setPosters(revealed(t01)); }, // a skip lands on t01 = 1: every frame filled
 };
 // when each frame fills: as the camera comes up to it (sampled once from the rail)
 const FILL_T = (() => {
   const curve = new THREE.CatmullRomCurve3(PAN.points.map((p) => new THREE.Vector3(...p)));
-  return FRAME_X.map((fx) => { for (let i = 0; i <= 400; i++) if (curve.getPoint(i / 400).x >= fx - 0.4) return i / 400; return 1; });
+  return FRAME_X.map((fx) => { for (let i = 0; i <= 400; i++) if (curve.getPoint(i / 400).x <= fx + 0.4) return i / 400; return 1; });
 })();
 /** How many frames are filled at this point of the pan (0..7, in order; all 7 at the end). */
 export const revealed = (t01: number) => (t01 >= 1 ? FILL_T.length : FILL_T.filter((t) => t <= t01).length);
 // the still on the full wall while the thought is read: the player never gets control before the card
 const last = <T,>(a: T[]) => a[a.length - 1];
-export const HOLD: SequenceSpec = { duration: 3.5, points: [last(PAN.points), last(PAN.points)], look: [last(PAN.look), last(PAN.look)] };
+export const HOLD: SequenceSpec = { duration: 3.5, hidePlayer: true, points: [last(PAN.points), last(PAN.points)], look: [last(PAN.look), last(PAN.look)] };
 
 let room: ReturnType<typeof buildRoom> | null = null;
-let helped = new Set<string>(), panning = false, visit = 0; // visit: which build() is current
+let helped = new Set<string>(), asking = new Set<string>(), panning = false, visit = 0; // visit: which build() is current
 
 export const chapter4: ChapterScene = {
   id: 4,
@@ -44,12 +45,12 @@ export const chapter4: ChapterScene = {
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE],
   async build(scene) {
     visit++;
-    helped = new Set(); panning = false;
+    helped = new Set(); asking = new Set(); panning = false;
     room = buildRoom(scene);
   },
   update(t) { room?.update(t); },
   spawn: SPAWN,
-  bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.4, maxZ: IZ1 - 0.4 },
+  bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.85, maxZ: IZ1 - 0.4 }, // minZ: the camera never slips past the window glass (M3)
   objectives: [
     { id: "intern1", text: "Help the interns", group: "interns" },
     { id: "intern2", text: "Help the interns", group: "interns" },
@@ -75,6 +76,8 @@ export const chapter4: ChapterScene = {
   onInteract(id, api) {
     const me = visit;
     if (id in INTERNS) { // the intern's question and your answer; then their ? goes and the counter ticks
+      if (asking.has(id) || helped.has(id)) return true; // each intern once (a stale prompt can't reopen it)
+      asking.add(id);
       void api.dialogue(chapter4.interactables.find((i) => i.id === id)!.dialogue!).then(() => {
         if (me !== visit) return; // a dialogue from an earlier visit
         helped.add(id); room?.helped(INTERNS[id]); api.complete(id);

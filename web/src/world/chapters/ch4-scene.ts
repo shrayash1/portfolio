@@ -17,7 +17,7 @@ export const INTERN_X = [-4.6, -2.4, -0.2];
 export const DESK_Z = IZ0 + 1.0, INTERN_Z = DESK_Z + 0.75; // the interns' desks face the windows (-z), their chairs behind
 export const TABLE_Z = 0.6; // the team table: x -3.5..3.5
 export const WALL_Z = IZ1 - 0.065; // the poster faces on the south wall, just proud of the frames' mats
-export const FRAME_X = Array.from({ length: 7 }, (_, k) => -5.4 + k * 1.8);
+export const FRAME_X = Array.from({ length: 7 }, (_, k) => 5.4 - k * 1.8); // seen from the room (+z), screen-left is +x: k = 0 reads first
 export const POSTERS: { title: string; img?: string }[] = [
   { title: "Arithmetica" }, { title: "Wack-a-Rat" }, { title: "Spell-Splatter", img: "img/spell-splatter.jpg" }, { title: "Frog Jump", img: "img/frog-jump.jpg" },
   { title: "Vidhya's Adventure" }, { title: "Rhythm Game" }, { title: "Multi-Brawl" },

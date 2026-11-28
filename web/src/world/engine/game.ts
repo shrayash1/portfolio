@@ -86,6 +86,7 @@ export class Game {
   dispose() {
     this.disposed = true;
     this.endSeq(); this.endMoment(); this.endMiniGame(false); // resolve anything a chapter is awaiting; all skip the store once disposed
+    if (this.pc) this.pc.root.visible = true;
     delete (globalThis as { __world?: unknown }).__world;
     this.pause();
     this.input?.dispose();
@@ -164,6 +165,7 @@ export class Game {
     this.endSeq();
     return new Promise((res) => {
       this.seq = { spec, t: 0, done: res };
+      if (spec.hidePlayer && this.pc) this.pc.root.visible = false;
       store.set({ cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, subtitle: null, prompt: null });
     });
   }
@@ -185,7 +187,10 @@ export class Game {
     if (!q) return;
     q.done();
     // drop the letterbox only if no cutscene follows straight on: the chapter's `await` resumes first (it was queued by done())
-    queueMicrotask(() => { if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, subtitle: null }); });
+    queueMicrotask(() => {
+      if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, subtitle: null });
+      if (this.pc && !this.seq?.spec.hidePlayer) this.pc.root.visible = true; // back in shot, unless a chained hidden shot follows
+    });
   }
 
   private open(lines: DialogueLine[], completes?: string): Promise<void> {

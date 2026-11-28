@@ -15,7 +15,7 @@ export interface NpcSpec {
 export type Moment = { title: string; sub?: string; image?: string; kind?: "graduation" | "launch" | "billboard" | "wall" };
 
 // placeholder shape: Task 2 adds the player and the behaviour
-export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void };
+export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean }; // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
 
 export interface ChapterApi {
   complete(objectiveId: string): void;

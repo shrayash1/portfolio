@@ -295,6 +295,24 @@ describe("Game", () => {
       expect(store.get()).toMatchObject({ rec: { title: "Vlog" }, seqTitle: null }); // a vlog keeps its title in the REC badge
       gg.skip();
     });
+    it("hidePlayer hides the avatar for the shot, through a chained hidden shot, and brings it back after (V8)", async () => {
+      const { gg, api } = await boot();
+      let both = false;
+      void api.sequence(seq({ hidePlayer: true })).then(() => api.sequence(seq({ hidePlayer: true }))).then(() => { both = true; });
+      expect(gg.player.visible).toBe(false);
+      gg.step(5); // the first ends; the chapter chains the second
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      expect(gg.player.visible).toBe(false); // never shown between the two
+      gg.step(5);
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      expect(both).toBe(true);
+      expect(gg.player.visible).toBe(true);
+      void api.sequence(seq()); // a sequence without the flag leaves the avatar in shot
+      expect(gg.player.visible).toBe(true);
+      void api.sequence(seq({ hidePlayer: true }));
+      gg.dispose();
+      expect(gg.player.visible).toBe(true); // restored on dispose too
+    });
     it("skipping one of two chained cutscenes: no campus frame and no overlay flicker in between (I2)", async () => {
       const { gg, api } = await boot();
       const cam = (gg as unknown as { camera: THREE.PerspectiveCamera }).camera;
