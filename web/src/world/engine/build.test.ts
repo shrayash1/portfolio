@@ -22,3 +22,14 @@ it("a key@area bucket merges separately but uses the key's material and shadow r
   expect(meshes.filter((m) => m.material === mat)).toHaveLength(2);
   expect(meshes.find((m) => m.material === road)!.castShadow).toBe(false);
 });
+
+it("Ch.3's flat street buckets (lit windows, shop signs, lamp bulbs) cast no shadow; the bulbs take none either", () => {
+  const m = () => new THREE.MeshStandardMaterial(), mats = { win: m(), signs: m(), lamp: m() };
+  for (const k of Object.keys(mats)) put(k, new THREE.PlaneGeometry(1, 1), 0, 0, 0);
+  const scene = new THREE.Scene();
+  mergeBuckets(scene, mats);
+  const meshes = scene.children as THREE.Mesh[];
+  expect(meshes).toHaveLength(3);
+  expect(meshes.every((x) => !x.castShadow)).toBe(true);
+  expect(meshes.find((x) => x.material === mats.lamp)!.receiveShadow).toBe(false);
+});

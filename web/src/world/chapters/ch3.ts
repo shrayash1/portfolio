@@ -1,0 +1,111 @@
+import * as THREE from "three";
+import type { ChapterScene, SequenceSpec, Moment } from "./types";
+import type { DialogueLine } from "../story/types";
+import { buildStudio, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, HERO_X, BOARD_X, TABLE, DOOR_Z, BILLBOARD, BILLBOARD_IMG, KERB_E, FRONT_E, Y } from "./ch3-scene";
+import { roomBoxes } from "../engine/kit";
+import { loadNpc, type Character } from "../engine/characters";
+
+const NPC = (name: string) => `journey/npcs/${name}.glb`;
+const CLIP = (name: string) => `journey/clips/${name}.glb`;
+const IX0 = OFFICE.x - OFFICE.w / 2, IX1 = OFFICE.x + OFFICE.w / 2, IZ0 = OFFICE.z - OFFICE.d / 2;
+
+const STATIONS: Record<string, string> = { whiteboard: "design", unity: "build", phones: "test", rack: "deploy" }; // interactable -> objective
+const NOT_YET: DialogueLine[] = [{ who: "You", text: "Not yet, there's a game to ship first." }];
+const THOUGHT = "Super World Saga. My game, lit up over Maitidevi.";
+export const SHIPPED: Moment = { title: "Shipped", sub: "Super World Saga · 2 Player Football · Nimble Noggins · Ludo Super", image: BILLBOARD_IMG, kind: "billboard" };
+
+const SPAWN = new THREE.Vector3(-2.6, Y, -0.6);
+const LEAD: [number, number] = [-3.2, -4.6];
+const DUR = 8, WALK = 1.15; // the rise (s); the passers-by's pace (m/s)
+const WALKERS = [{ url: NPC("male-15"), x: KERB_E + 1.0, z: -12, dir: 1 }, { url: NPC("female-31"), x: FRONT_E - 1.0, z: 6, dir: -1 }]; // on the pavement across the road, passing under the billboard
+
+let studio: ReturnType<typeof buildStudio> | null = null;
+let walkers: THREE.Object3D[] = [], chars: Character[] = [];
+let done = new Set<string>(), shipping = false, thought: (() => void) | null = null, visit = 0; // visit: which build() is current
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// the door: step out at eye height, rise up the front of the block as dusk falls, and settle on the lit billboard
+const B = BILLBOARD;
+export const OUTSIDE: SequenceSpec = {
+  duration: DUR,
+  points: [[IX1 + 0.7, 1.65, DOOR_Z], [IX1 + 1.0, 2.4, DOOR_Z - 0.1], [IX1 + 1.3, 4.6, DOOR_Z - 0.25], [IX1 + 1.6, 7.6, DOOR_Z - 0.4], [IX1 + 1.9, 9.9, DOOR_Z - 0.4], [IX1 + 2.0, 10.4, DOOR_Z - 0.35]],
+  look: [[KERB_E, 1.7, DOOR_Z], [KERB_E + 1, 4, DOOR_Z], [B.x, 9.5, B.z], [B.x, 14.5, B.z], [B.x, B.y - 0.2, B.z], [B.x, B.y, B.z]],
+  onFrame(t01) {
+    if (t01 >= 0.45 && t01 < 1) thought?.(); // over the billboard, while the camera settles
+    walkers.forEach((g, k) => { g.visible = t01 < 1; g.position.z = WALKERS[k].z + WALKERS[k].dir * t01 * DUR * WALK; }); // drawn only during the rise
+  },
+};
+
+export const chapter3: ChapterScene = {
+  id: 3,
+  time: "golden",
+  // the studio's own light: less flat fill and haze than the shared golden hour (the room reads warm, not washed out),
+  // and a dusk a touch darker than the preset so the billboard and shop signs carry the glow
+  sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 }, dusk: { dens: 0.0018, exp: 1.05 } },
+  colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE],
+  async build(scene) {
+    const me = ++visit, mine: THREE.Object3D[] = [], myChars: Character[] = [];
+    done = new Set(); shipping = false; thought = null; walkers = mine; chars = myChars;
+    studio = buildStudio(scene);
+    // two passers-by on the street, seen only from the rise; one that fails to load is left out
+    await Promise.all(WALKERS.map((w, k) =>
+      loadNpc(w.url)
+        .then((c) => {
+          if (me !== visit) return; // left (or came back) while this was loading
+          c.root.position.set(w.x, 0.15, w.z); c.root.rotation.y = w.dir > 0 ? Math.PI : 0; c.root.visible = false; // facing the way they walk
+          c.setMotion(WALK);
+          scene.add(c.root); mine[k] = c.root; myChars.push(c);
+        })
+        .catch((e) => console.warn("passer-by failed to load", e))));
+  },
+  setLamps(level) { studio?.setLamps(level); },
+  update(t, dt) { studio?.update(t); for (const c of chars) c.update(dt); },
+  spawn: SPAWN,
+  bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.4, maxZ: OFFICE.z + OFFICE.d / 2 - 0.4 },
+  objectives: [
+    { id: "design", text: "Sketch the levels" },
+    { id: "build", text: "Build it in Unity" },
+    { id: "test", text: "Test on the phones" },
+    { id: "deploy", text: "Ship it" },
+    { id: "outside", text: "Step outside" }, // last: the objective line only reaches it once the four are done
+  ],
+  interactables: [
+    { id: "lead", label: "Talk to the lead developer", position: [LEAD[0], Y, LEAD[1]], radius: 1.8, dialogue: [{ who: "Lead", text: "Welcome to Neo Digital. Your desk's by the window. Coffee's wherever you find it." }] },
+    { id: "whiteboard", label: "Sketch the levels on the whiteboard", position: [BOARD_X, Y, IZ0 + 1.3], radius: 1.6, completes: "design", dialogue: [{ who: "You", text: "Levels on paper first. Always." }] },
+    { id: "unity", label: "Sit at your desk and open Unity", position: [HERO_X, Y, ROW_A + 1.3], radius: 1.4, completes: "build", dialogue: [{ who: "You", text: "Unity open, chiya on the left. Let's build." }] },
+    {
+      id: "phones", label: "Test the build on the phones", position: [TABLE[0], Y, TABLE[1] + 1.2], radius: 1.5, completes: "test",
+      dialogue: [{ who: "You", text: "Found a bug. Then three more. Classic." }, { who: "You", text: "Fixed. Probably." }],
+    },
+    { id: "rack", label: "Push the release from the server rack", position: [IX0 + 2.0, Y, -5.95], radius: 1.5, completes: "deploy", dialogue: [{ who: "You", text: "Uploading to the Play Store… and… live!" }] },
+    { id: "door", label: "Step outside", position: [IX1 - 0.7, Y, DOOR_Z], radius: 1.3, completes: "outside" },
+    { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 3, auto: true, thought: "Maitidevi. My first real desk at a real studio." },
+  ],
+  onInteract(id, api) {
+    const obj = STATIONS[id];
+    if (obj) { // say the lines, then tick the station off
+      void api.dialogue(chapter3.interactables.find((i) => i.id === id)!.dialogue!).then(() => { done.add(obj); api.complete(obj); });
+      return true;
+    }
+    if (id !== "door") return;
+    if (shipping) return true; // already on the way out
+    if (done.size < 4) { void api.dialogue(NOT_YET); return true; }
+    shipping = true;
+    let said = false;
+    thought = () => { if (!said) { said = true; api.thought(THOUGHT); } };
+    void (async () => {
+      api.setTime("dusk");
+      await api.sequence(OUTSIDE);
+      if (!said) { thought?.(); await wait(3500); } // skipped (or never got that far): let the thought be read first
+      await api.moment(SHIPPED);
+      api.complete("outside");
+    })();
+    return true;
+  },
+  npcs: [
+    { url: NPC("male-32"), position: [LEAD[0], Y, LEAD[1]], rotationY: Math.atan2(-(SPAWN.x - LEAD[0]), -(SPAWN.z - LEAD[1])), motion: "talk" }, // the lead, facing the way in
+    { url: NPC("male-06"), position: [DESK_X[1], Y, ROW_A + 0.75], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") },
+    { url: NPC("female-08"), position: [DESK_X[0], Y, ROW_B + 0.75], rotationY: 0, motion: "idle", clip: CLIP("sitting-idle") },
+    { url: NPC("female-09"), position: [IX1 - 1.5, Y, IZ0 + 1.3], rotationY: Math.PI / 2 + 0.5, motion: "idle", clip: CLIP("idle-talkingphone") }, // on a call by the window
+  ],
+};

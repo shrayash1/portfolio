@@ -4,6 +4,7 @@ import { Game } from "./engine/game";
 import { defaultQuality } from "./engine/renderer";
 import { chapter1 } from "./chapters/ch1";
 import { chapter2 } from "./chapters/ch2";
+import { chapter3 } from "./chapters/ch3";
 import type { ChapterScene } from "./chapters/types";
 import { CHAPTERS } from "./story/chapters";
 import { loadProgress, nextChapter, pickChapter, saveProgress } from "./story/progress";
@@ -17,7 +18,7 @@ import { MiniGame } from "./ui/MiniGame";
 import { PauseMenu, type Settings } from "./ui/PauseMenu";
 
 type Screen = "start" | "select" | "play";
-const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2 };
+const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2, 3: chapter3 };
 
 export function WorldApp() {
   const [screen, setScreen] = useState<Screen>("start");

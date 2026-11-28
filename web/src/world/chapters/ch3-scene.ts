@@ -1,0 +1,441 @@
+import * as THREE from "three";
+import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { room, desk, monitor, chair, plant, windowLight, poster, canvasTexture, kitMats, type RoomSpec } from "../engine/kit";
+import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
+import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
+
+// Neo Digital, Maitidevi: the studio is the ground floor of a four-storey block on a busy street that runs along z.
+// The office's glass door (east wall) is shut until the game ships; then the rail camera steps out of it and rises to
+// the Super World Saga billboard on the rooftop across the road. The street is only ever seen from that camera.
+export const Y = 0.025; // the office floor: where feet stand
+export const DOOR_Z = -3;
+export const OFFICE: RoomSpec = { x: -6, z: 0, w: 10, d: 14, h: 3.4, t: 0.3, door: { side: "e", width: 1.8, height: 2.4, at: DOOR_Z } }; // inner x -11..-1, z -7..7
+export const DESK_X = [-7.4, -5.7, -4.0];
+export const ROW_A = 1.4, ROW_B = 4.6; // desk centres (z); every desk faces -z, its chair 0.75 m behind it
+export const HERO_X = DESK_X[2]; // your desk: row A, the end nearest the street windows
+export const BOARD_X = -6.5; // the whiteboard, on the north wall
+export const TABLE: [number, number] = [-6.0, -2.6]; // the test-phone table
+export const BILLBOARD = { x: 13.6, y: 18.2, z: DOOR_Z, w: 14.4, h: 7.2 }; // the panel's centre, on the roof across the road
+export const BILLBOARD_IMG = "img/super-world-saga.jpg";
+export const FRONT_W = -0.7, KERB_W = 2.6, KERB_E = 9.4, FRONT_E = 12.4; // building lines and kerbs (x), the road between the kerbs
+
+const IX0 = OFFICE.x - OFFICE.w / 2, IX1 = OFFICE.x + OFFICE.w / 2, IZ0 = OFFICE.z - OFFICE.d / 2, IZ1 = OFFICE.z + OFFICE.d / 2; // inner faces
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const solid = (ax: number, az: number, bx: number, bz: number, h: number) => new THREE.Box3(V(ax, 0, az), V(bx, h, bz));
+const PLANTS: [number, number, number][] = [[IX1 - 0.45, IZ1 - 0.5, 1.2], [IX0 + 0.5, -0.6, 1], [IX1 - 0.45, IZ0 + 0.5, 1.3]];
+/** The closed glass door: it fills the doorway, so the body and the camera stay in the office. */
+export const DOOR_BOX = solid(IX1, DOOR_Z - 0.9, IX1 + (OFFICE.t ?? 0.3), DOOR_Z + 0.9, 2.4);
+/** Solid furniture for the body and the camera: each desk row (desks + chairs) is one box; the phone table, the server
+ *  racks, the coffee counter and the plants have their own. The aisles between and around them stay free. */
+export const OFFICE_FURNITURE = [
+  solid(DESK_X[0] - 0.75, ROW_A - 0.375, DESK_X[2] + 0.75, ROW_A + 1.01, 1.3),
+  solid(DESK_X[0] - 0.75, ROW_B - 0.375, DESK_X[2] + 0.75, ROW_B + 1.01, 1.3),
+  solid(TABLE[0] - 0.9, TABLE[1] - 0.45, TABLE[0] + 0.9, TABLE[1] + 0.45, 0.85),
+  solid(IX0, -6.9, IX0 + 1.0, -5.0, 2.1), // the two server racks
+  solid(IX0, 4.6, IX0 + 0.7, IZ1, 1.0), // the coffee counter
+  ...PLANTS.map(([x, z]) => solid(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 1.0)),
+];
+
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const FH = 3.2; // storey height outside
+
+// ---------- canvases ----------
+function whiteboard(g: CanvasRenderingContext2D) {
+  g.fillStyle = "#f4f3ee"; g.fillRect(0, 0, 1024, 420);
+  g.strokeStyle = "#b8bcc2"; g.lineWidth = 8; g.strokeRect(4, 4, 1016, 412);
+  g.lineCap = "round"; g.lineJoin = "round";
+  const pen = (c: string, w = 5) => { g.strokeStyle = c; g.fillStyle = c; g.lineWidth = w; };
+  pen("#1f4fa8"); g.font = "600 40px 'Segoe Print', 'Comic Sans MS', cursive"; g.fillText("World 1-1: The Cave", 30, 58);
+  pen("#222", 4); // the level: ground, a pit, a ledge, ? blocks, coins, the bat, the flag
+  g.beginPath(); g.moveTo(30, 360); g.lineTo(330, 360); g.lineTo(330, 400); g.moveTo(430, 400); g.lineTo(430, 360); g.lineTo(700, 360); g.lineTo(700, 300); g.lineTo(990, 300); g.stroke();
+  for (let k = 0; k < 3; k++) { g.strokeRect(170 + k * 52, 200, 50, 50); g.font = "700 32px Arial"; g.fillText("?", 186 + k * 52, 236); }
+  pen("#d08a10", 4); for (const [x, y] of [[180, 150], [232, 150], [284, 150], [510, 250], [550, 230], [590, 250]]) { g.beginPath(); g.ellipse(x, y, 9, 15, 0, 0, Math.PI * 2); g.stroke(); }
+  pen("#222", 4); g.beginPath(); g.arc(90, 318, 14, 0, Math.PI * 2); g.moveTo(90, 332); g.lineTo(90, 352); g.moveTo(78, 340); g.lineTo(102, 340); g.stroke(); // the hero
+  pen("#c0392b", 4); g.setLineDash([10, 10]); g.beginPath(); g.moveTo(110, 300); g.quadraticCurveTo(380, 120, 460, 340); g.stroke(); g.setLineDash([]);
+  g.font = "600 28px 'Segoe Print', cursive"; g.fillText("jump!", 330, 170);
+  g.beginPath(); g.moveTo(780, 210); g.lineTo(800, 196); g.lineTo(820, 210); g.lineTo(840, 196); g.lineTo(860, 210); g.stroke(); g.fillText("bat", 790, 250); // a bat
+  pen("#222", 4); g.beginPath(); g.moveTo(950, 300); g.lineTo(950, 170); g.stroke(); pen("#2f9e44"); g.beginPath(); g.moveTo(950, 170); g.lineTo(995, 188); g.lineTo(950, 206); g.fill();
+  pen("#1f4fa8"); g.font = "500 24px 'Segoe Print', cursive"; g.fillText("coins = 200 cap", 640, 110); g.fillText("pit: too wide? playtest", 470, 400 - 8);
+}
+
+function unityScreen(g: CanvasRenderingContext2D) { // an engine editor: toolbar, hierarchy, the scene view (the cave level), inspector, project
+  g.fillStyle = "#1e1e1e"; g.fillRect(0, 0, 512, 296);
+  g.fillStyle = "#3c3c3c"; g.fillRect(0, 0, 512, 22);
+  g.fillStyle = "#c8c8c8"; for (const x of [230, 252, 274]) g.fillRect(x, 6, 12, 10);
+  g.fillStyle = "#2a2a2a"; g.fillRect(4, 26, 96, 178); g.fillRect(410, 26, 98, 266); g.fillRect(4, 208, 402, 84);
+  g.fillStyle = "#9aa0a6"; for (let i = 0; i < 9; i++) g.fillRect(12 + (i % 3 ? 10 : 0), 34 + i * 18, 50 + ((i * 37) % 30), 6);
+  for (let i = 0; i < 11; i++) { g.fillRect(418, 34 + i * 22, 36, 6); g.fillStyle = "#4a4a4a"; g.fillRect(460, 32 + i * 22, 42, 10); g.fillStyle = "#9aa0a6"; }
+  for (let i = 0; i < 6; i++) { g.fillStyle = ["#e8a23c", "#4aa8ff", "#8fd16a"][i % 3]; g.fillRect(16 + i * 64, 222, 44, 34); g.fillStyle = "#9aa0a6"; g.fillRect(16 + i * 64, 262, 44, 5); }
+  const sx = 104, sy = 26, sw = 302, sh = 178; // the scene view
+  const gr = g.createLinearGradient(0, sy, 0, sy + sh); gr.addColorStop(0, "#4a4c58"); gr.addColorStop(1, "#2c2e38"); g.fillStyle = gr; g.fillRect(sx, sy, sw, sh);
+  g.fillStyle = "#3a3c46"; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(sx + 20 + k * 44, sy); g.lineTo(sx + 34 + k * 44, sy + 40 + (k % 3) * 14); g.lineTo(sx + 48 + k * 44, sy); g.fill(); }
+  g.fillStyle = "#e88a2c"; for (let k = 0; k < 3; k++) g.fillRect(sx + 110 + k * 30, sy + 70, 28, 28);
+  g.fillStyle = "#ffe7b0"; for (let k = 0; k < 3; k++) g.fillRect(sx + 120 + k * 30, sy + 76, 8, 14);
+  g.fillStyle = "#f2c230"; for (let k = 0; k < 5; k++) g.fillRect(sx + 40 + k * 50, sy + 30 + (k % 2) * 8, 6, 16);
+  g.fillStyle = "#6b5a4a"; g.fillRect(sx, sy + sh - 22, sw, 22);
+  g.fillStyle = "#3fbf6a"; g.fillRect(sx + 40, sy + sh - 52, 16, 26); g.fillStyle = "#f0c8a0"; g.fillRect(sx + 42, sy + sh - 62, 12, 11);
+  g.strokeStyle = "#ff7b00"; g.lineWidth = 2; g.strokeRect(sx + 108, sy + 68, 92, 32); // the selected object
+}
+
+function postersStrip(g: CanvasRenderingContext2D) { // the studio's other games, framed on the wall
+  const panel = (x: number, bg: [string, string], title: string, draw: () => void) => {
+    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]);
+    g.fillStyle = "#e9e4da"; g.fillRect(x, 0, 256, 256);
+    g.fillStyle = "#26282d"; g.fillRect(x + 14, 8, 228, 240);
+    g.fillStyle = gr; g.fillRect(x + 22, 16, 212, 224);
+    draw();
+    g.fillStyle = "#fff"; g.font = "800 24px Arial, sans-serif"; g.textAlign = "center"; g.fillText(title, x + 128, 222); g.textAlign = "left";
+  };
+  panel(0, ["#3d9a4a", "#1f5e2a"], "2 Player Football", () => {
+    g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 3; g.strokeRect(40, 40, 176, 140); g.beginPath(); g.moveTo(128, 40); g.lineTo(128, 180); g.stroke();
+    g.beginPath(); g.arc(128, 110, 22, 0, Math.PI * 2); g.stroke(); g.fillStyle = "#fff"; g.beginPath(); g.arc(150, 96, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#e84a3c"; g.fillRect(80, 100, 14, 24); g.fillStyle = "#3c7be8"; g.fillRect(170, 112, 14, 24);
+  });
+  panel(256, ["#7b4ad8", "#3a1f78"], "Nimble Noggins", () => {
+    for (const [x, y, c] of [[338, 96, "#ffcf5a"], [384, 120, "#ff7aa8"], [430, 92, "#6ad6ff"]] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, 26, 0, Math.PI * 2); g.fill(); g.fillStyle = "#222"; g.fillRect(x - 10, y - 6, 5, 7); g.fillRect(x + 5, y - 6, 5, 7); }
+  });
+  panel(512, ["#f4efe2", "#d9cdb2"], "Ludo Super", () => {
+    const c = ["#e84a3c", "#3c9a4a", "#f2c230", "#3c7be8"];
+    for (let k = 0; k < 4; k++) { g.fillStyle = c[k]; g.fillRect(552 + (k % 2) * 92, 36 + Math.floor(k / 2) * 92, 84, 84); }
+    g.fillStyle = "#fff"; g.fillRect(612, 96, 56, 56); g.fillStyle = "#222"; g.font = "800 40px Arial"; g.fillText("⚄", 620, 140);
+  });
+  g.fillStyle = "#fff";
+}
+
+function nameSign(bg: string, fg: string, sub: string) {
+  return (g: CanvasRenderingContext2D) => {
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 128);
+    g.fillStyle = fg; g.textBaseline = "middle"; g.font = "800 58px Arial, sans-serif"; g.fillText("NEO DIGITAL", 34, 56);
+    g.font = "500 22px Arial, sans-serif"; g.globalAlpha = 0.75; g.fillText(sub, 36, 104); g.globalAlpha = 1;
+  };
+}
+
+// the shop signs on the street, one canvas (one draw call): eight 1024 × 128 rows
+const SIGNS: [string, string, string, string][] = [
+  ["#b8322a", "#fff3d6", "Maitidevi Momo House", "मैतीदेवी"],
+  ["#1f7a4a", "#ffffff", "New Life Pharmacy", "फार्मेसी"],
+  ["#1f4fa8", "#ffffff", "Om Mobile Centre", "मोबाइल"],
+  ["#6e3a26", "#ffe3b0", "Chiya Ghar · Tea & Snacks", "चिया घर"],
+  ["#f2c230", "#2a2420", "Annapurna Stationery", "किताब · कापी"],
+  ["#5a2a78", "#f6e8ff", "Sagarmatha Tailors", "टेलर्स"],
+  ["#d9661c", "#fff6e6", "Pokhara Sweets & Bakery", "मिठाई"],
+  ["#14284a", "#cfe4ff", "Ideal Computer Institute", "कम्प्युटर"],
+];
+function signAtlas(g: CanvasRenderingContext2D) {
+  SIGNS.forEach(([bg, fg, name, dv], k) => {
+    const y = k * 128;
+    g.fillStyle = bg; g.fillRect(0, y, 1024, 128);
+    g.strokeStyle = fg; g.globalAlpha = 0.6; g.lineWidth = 6; g.strokeRect(8, y + 8, 1008, 112); g.globalAlpha = 1;
+    g.fillStyle = fg; g.textBaseline = "middle"; g.font = "800 56px Arial, sans-serif"; g.fillText(name, 36, y + 66);
+    g.font = "600 40px 'Noto Sans Devanagari', 'Nirmala UI', sans-serif"; g.textAlign = "right"; g.fillText(dv, 990, y + 66); g.textAlign = "left";
+  });
+}
+/** A 1 × 1 plane facing +z showing sign row k of the atlas. */
+function signPlane(k: number) {
+  const g = new THREE.PlaneGeometry(1, 1), uv = g.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (k + 1) / 8 + uv.getY(i) / 8);
+  return g;
+}
+
+function billboardArt(g: CanvasRenderingContext2D, img?: HTMLImageElement) {
+  const gr = g.createLinearGradient(0, 0, 2048, 1024); gr.addColorStop(0, "#2b2e3a"); gr.addColorStop(1, "#14151c");
+  g.fillStyle = gr; g.fillRect(0, 0, 2048, 1024);
+  g.fillStyle = "#f2b630"; g.fillRect(0, 0, 2048, 18); g.fillRect(0, 1006, 2048, 18);
+  if (img) { g.fillStyle = "#f2b630"; g.fillRect(52, 52, 920, 920); g.drawImage(img, 64, 64, 896, 896); }
+  g.textBaseline = "alphabetic"; g.lineJoin = "round";
+  const title = (t: string, y: number) => { g.font = "900 168px 'Arial Black', Arial, sans-serif"; g.lineWidth = 22; g.strokeStyle = "#5a2a08"; g.strokeText(t, 1040, y); g.fillStyle = "#ffb52e"; g.fillText(t, 1040, y); };
+  title("SUPER", 300); title("WORLD", 470); title("SAGA", 640);
+  g.fillStyle = "#ffffff"; g.font = "700 64px Arial, sans-serif"; g.fillText("Run. Jump. Grab every coin.", 1046, 780);
+  g.fillStyle = "#ffd98a"; g.font = "800 58px Arial, sans-serif"; g.fillText("OUT NOW ON ANDROID", 1046, 880);
+  g.fillStyle = "#9aa3b5"; g.font = "600 38px Arial, sans-serif"; g.fillText("A Neo Digital game · Maitidevi, Kathmandu", 1046, 950);
+}
+
+// ---------- the scene ----------
+export function buildStudio(scene: THREE.Scene) {
+  let seed = 23;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
+  const signTex = canvasTexture(1024, 1024, signAtlas);
+  const mats: Record<string, THREE.Material> = {
+    // lit windows and shopfronts: a warm glow by day, bright at dusk (setLamps)
+    win: new THREE.MeshStandardMaterial({ color: 0x2a2520, roughness: 0.15, metalness: 0.4, emissive: 0xffc47a, emissiveIntensity: 0.2 }),
+    signs: new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.55, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.12 }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xfff1c8, emissive: 0xffd28a, emissiveIntensity: 0 }),
+    bike: bikeMaterial(),
+  };
+
+  // ---------- the office ----------
+  room(OFFICE, { wall: 0xebe6dc, floor: 0x9a7856 });
+  for (const z of [-5.4, 0.6, 3.8]) windowLight(IX1, 1.65, z, -Math.PI / 2, z < -4 ? 2.0 : 2.4, 1.5); // street-side windows
+  for (const x of [-8.6, -5.0]) windowLight(x, 1.65, IZ1, Math.PI, 2.2, 1.5); // over the side alley
+  windowLight(IX1, 1.2, DOOR_Z, -Math.PI / 2, 1.6, 2.3); // the glass double door
+  c("k-in-metal", BOX, 0x9ea4ac, IX1 - 0.06, 1.05, DOOR_Z - 0.18, 0, 0, 0, 0.04, 0.32, 0.03); // door handles
+  c("k-in-metal", BOX, 0x9ea4ac, IX1 - 0.06, 1.05, DOOR_Z + 0.18, 0, 0, 0, 0.04, 0.32, 0.03);
+  c("k-floor", BOX, 0x4a4f57, IX1 - 0.7, 0.024, DOOR_Z, 0, 0, 0, 1.2, 0.006, 1.8); // door mat
+
+  // the desks: two rows of three, your desk at the window end of row A
+  for (const row of [ROW_A, ROW_B]) for (const x of DESK_X) { desk(x, row); monitor(x, row, 0, !(row === ROW_A && x === HERO_X)); chair(x, row + 0.75); }
+  c("k-in", new THREE.CylinderGeometry(0.04, 0.034, 0.08, 12), 0xf4efe6, HERO_X - 0.48, 0.8, ROW_A + 0.12); // the chiya, on the left
+  c("k-in", new THREE.CylinderGeometry(0.065, 0.065, 0.008, 16), 0xf4efe6, HERO_X - 0.48, 0.764, ROW_A + 0.12);
+  c("k-in", new THREE.CylinderGeometry(0.03, 0.026, 0.006, 12), 0x8a5a2a, HERO_X - 0.48, 0.838, ROW_A + 0.12); // milk tea
+  c("k-in", BOX, 0x3a6ea8, DESK_X[1] + 0.45, 0.77, ROW_A + 0.05, 0.3, 0, 0, 0.21, 0.015, 0.29); // a sketchbook
+  c("k-in", BOX, 0xe8e4da, DESK_X[0] - 0.4, 0.8, ROW_B, 0, 0, 0, 0.09, 0.09, 0.09); // a mug of pens
+  const unity = canvasTexture(512, 296, unityScreen);
+  const hero = new THREE.Mesh(new THREE.PlaneGeometry(0.57, 0.33), new THREE.MeshBasicMaterial({ map: unity, color: new THREE.Color(1.35, 1.35, 1.35), toneMapped: false }));
+  hero.position.set(HERO_X, 1.03, ROW_A - 0.181); scene.add(hero);
+
+  // the whiteboard with the level sketches
+  c("k-in-metal", rbox(3.5, 1.5, 0.04, 0.015), 0xb9bec6, BOARD_X, 1.6, IZ0 + 0.02);
+  poster(scene, BOARD_X, 1.6, IZ0 + 0.045, 0, 3.4, 1.4, canvasTexture(1024, 420, whiteboard), 0, true);
+  c("k-in-metal", BOX, 0xb9bec6, BOARD_X, 0.86, IZ0 + 0.09, 0, 0, 0, 1.6, 0.03, 0.08); // marker tray
+  [0x1f4fa8, 0xc0392b, 0x222222, 0x2f9e44].forEach((col, k) => c("k-in", new THREE.CylinderGeometry(0.01, 0.01, 0.13, 8), col, BOARD_X - 0.3 + k * 0.16, 0.885, IZ0 + 0.09, 0, 0, Math.PI / 2));
+
+  // the test-phone table: a wooden top, phones lying and on stands, a tablet, a charging hub
+  {
+    const [tx, tz] = TABLE;
+    c("k-in", rbox(1.8, 0.05, 0.9, 0.02), 0xc49a6c, tx, 0.76, tz);
+    for (const [lx, lz] of [[-0.84, -0.4], [0.84, -0.4], [-0.84, 0.4], [0.84, 0.4]]) c("k-in-metal", BOX, 0x2a2d33, tx + lx, 0.37, tz + lz, 0, 0, 0, 0.04, 0.74, 0.04);
+    const screens = [0xffa64a, 0x5ac8ff, 0x8fe07a, 0xffd25a, 0xff7aa8, 0x7aa8ff];
+    for (let k = 0; k < 6; k++) { // lying flat in two rows
+      const x = tx - 0.7 + (k % 3) * 0.28 + (k > 2 ? 0.1 : 0), z = tz - 0.12 + (k > 2 ? 0.22 : 0), ry = (rnd() - 0.5) * 0.4;
+      c("k-in", rbox(0.075, 0.009, 0.155, 0.004), 0x15171b, x, 0.79, z, ry);
+      c("k-glow", BOX, screens[k], x, 0.795, z, ry, 0, 0, 0.066, 0.002, 0.138);
+    }
+    for (let k = 0; k < 3; k++) { // upright on little stands, screens toward the player's side (+z)
+      const x = tx + 0.25 + k * 0.2, z = tz + 0.05;
+      c("k-in-metal", BOX, 0x3a3d42, x, 0.8, z + 0.03, 0, 0, 0, 0.06, 0.03, 0.08);
+      c("k-in", rbox(0.075, 0.155, 0.009, 0.004), 0x15171b, x, 0.87, z, 0, -0.15);
+      c("k-glow", new THREE.PlaneGeometry(0.066, 0.138), screens[(k + 2) % 6], x, 0.871, z + 0.006, 0, -0.15);
+    }
+    c("k-in", rbox(0.25, 0.012, 0.18, 0.006), 0x15171b, tx + 0.55, 0.792, tz - 0.25, 0.2); // tablet
+    c("k-glow", BOX, 0x5ac8ff, tx + 0.55, 0.798, tz - 0.25, 0.2, 0, 0, 0.23, 0.002, 0.16);
+    c("k-in", rbox(0.18, 0.04, 0.08, 0.01), 0xe8e4da, tx + 0.05, 0.805, tz - 0.32); // charging hub
+  }
+
+  // the server corner: two racks against the west wall, rows of units, blinking LEDs (below), a tangle of cable
+  const RACKS = [-6.4, -5.5];
+  for (const rz of RACKS) {
+    c("k-in", rbox(0.95, 2.0, 0.85, 0.02), 0x1b1d22, IX0 + 0.475, 1.0, rz);
+    for (let k = 0; k < 9; k++) c("k-in-metal", BOX, k % 2 ? 0x2a2d33 : 0x363a41, IX0 + 0.955, 0.36 + k * 0.17, rz, 0, 0, 0, 0.03, 0.13, 0.72);
+    c("k-in-metal", BOX, 0x8e949c, IX0 + 0.96, 1.0, rz - 0.39, 0, 0, 0, 0.02, 1.96, 0.03);
+    c("k-in-metal", BOX, 0x8e949c, IX0 + 0.96, 1.0, rz + 0.39, 0, 0, 0, 0.02, 1.96, 0.03);
+  }
+  c("k-in", new THREE.TorusGeometry(0.2, 0.025, 6, 16), 0x2a55a8, IX0 + 0.45, 2.04, -5.95, 0, Math.PI / 2); // cable on top
+  c("k-in", new THREE.TorusGeometry(0.16, 0.02, 6, 16), 0xd9a937, IX0 + 0.55, 2.05, -5.95, 0.4, Math.PI / 2);
+  const ledCols = [0x38ff7a, 0x4aa8ff, 0xffb02e].map((h) => new THREE.Color(h)), off = new THREE.Color(0x0b0d10);
+  const leds = new THREE.InstancedMesh(new THREE.BoxGeometry(0.012, 0.018, 0.03), new THREE.MeshBasicMaterial({ toneMapped: false }), RACKS.length * 27);
+  const ledInfo: { col: THREE.Color; speed: number; ph: number; thr: number }[] = [];
+  {
+    const m = new THREE.Matrix4();
+    RACKS.forEach((rz, r) => { for (let k = 0; k < 9; k++) for (let j = 0; j < 3; j++) {
+      const i = r * 27 + k * 3 + j;
+      leds.setMatrixAt(i, m.makeTranslation(IX0 + 0.975, 0.36 + k * 0.17, rz - 0.3 + j * 0.05));
+      ledInfo.push({ col: ledCols[j], speed: 2 + rnd() * 9, ph: rnd() * 6, thr: j === 0 ? -0.6 : rnd() * 0.6 });
+      leds.setColorAt(i, ledCols[j]);
+    } });
+  }
+  scene.add(leds);
+
+  // the coffee corner: a counter, the machine, mugs, a small fridge
+  c("k-in", rbox(0.7, 0.9, 2.4, 0.02), 0x6b5a48, IX0 + 0.35, 0.45, IZ1 - 1.2);
+  c("k-in", rbox(0.74, 0.04, 2.44, 0.01), 0xd9d4ca, IX0 + 0.37, 0.92, IZ1 - 1.2);
+  c("k-in", rbox(0.3, 0.38, 0.28, 0.03), 0x22252b, IX0 + 0.3, 1.13, IZ1 - 0.6); // the coffee machine
+  c("k-in-metal", BOX, 0xb9bec6, IX0 + 0.42, 1.02, IZ1 - 0.6, 0, 0, 0, 0.1, 0.03, 0.12);
+  for (let k = 0; k < 4; k++) c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), [0xf4efe6, 0xc0392b, 0x2a55a8, 0xf4efe6][k], IX0 + 0.3, 0.985, IZ1 - 1.2 - k * 0.14);
+  c("k-in", rbox(0.3, 0.32, 0.26, 0.02), 0xbfc4ca, IX0 + 0.28, 1.1, IZ1 - 1.9); // the kettle stand
+  for (const [x, z, s] of PLANTS) plant(x, z, s);
+
+  // signs and the games wall
+  poster(scene, -2.9, 2.35, IZ0 + 0.02, 0, 2.2, 0.55, canvasTexture(512, 128, nameSign("#103a44", "#e9fbff", "Games · Apps · Maitidevi")), 0.55, true);
+  poster(scene, IX0 + 0.02, 1.75, (ROW_A + ROW_B) / 2, Math.PI / 2, 2.7, 0.9, canvasTexture(768, 256, postersStrip), 0, true);
+
+  // warm light under the ceiling panels (the floors above shade the room), and the glow of your screen
+  for (const x of [-8.5, -3.5]) for (const z of [-3.5, 3.5]) { const l = new THREE.PointLight(0xffdcb4, 6.5, 11, 1.6); l.position.set(x, OFFICE.h - 0.4, z); scene.add(l); }
+  const glow = new THREE.PointLight(0x9fd8ff, 1.2, 3, 2); glow.position.set(HERO_X, 1.1, ROW_A + 0.2); scene.add(glow);
+
+  // ---------- the Neo Digital block (outside) ----------
+  {
+    const t = OFFICE.t!, bx0 = IX0 - t, bx1 = IX1 + t, bz0 = IZ0 - t, bz1 = IZ1 + t, top = 4 * FH + 0.4, fx = bx1; // fx: the street face
+    c("vc", rbox(bx1 - bx0, top - (OFFICE.h + t), bz1 - bz0, 0.06), 0xd6d2ca, (bx0 + bx1) / 2, (top + OFFICE.h + t) / 2, (bz0 + bz1) / 2); // the floors above
+    c("vc", BOX, 0x30343a, fx + 0.02, (OFFICE.h + t) / 2, 0, 0, 0, 0, 0.04, OFFICE.h + t, bz1 - bz0); // ground-floor cladding
+    c("vc", BOX, 0x30343a, fx + 0.1, 3.25, 0, 0, 0, 0, 0.2, 0.7, bz1 - bz0 + 0.1); // the fascia over the windows
+    for (const [z, w] of [[-5.4, 2.0], [0.6, 2.4], [3.8, 2.4], [DOOR_Z, 1.6]] as const) { // street glass, matching the windows inside
+      const h = w === 1.6 ? 2.3 : 1.5, y = w === 1.6 ? 1.2 : 1.65;
+      put("win", BOX, fx + 0.05, y, z, 0, 0, 0, 0.04, h, w);
+      c("vc-metal", BOX, 0x8e949c, fx + 0.08, y, z, 0, 0, 0, 0.05, h + 0.1, 0.06); // centre mullion
+      for (const s of [-1, 1]) { c("vc-metal", BOX, 0x8e949c, fx + 0.08, y, z + s * (w / 2 + 0.03), 0, 0, 0, 0.06, h + 0.12, 0.06); c("vc-metal", BOX, 0x8e949c, fx + 0.08, y + s * (h / 2 + 0.03), z, 0, 0, 0, 0.06, 0.06, w + 0.12); }
+    }
+    c("flat", rbox(0.9, 0.12, 2.2, 0.03), 0x8f8a80, fx + 0.45, 0.06, DOOR_Z); // the step
+    for (let f = 1; f < 4; f++) { // office floors above: glass bands with mullions
+      const y = f * FH + 1.7;
+      put(rnd() < 0.6 ? "win" : "k-glass", BOX, fx + 0.03, y, 0, 0, 0, 0, 0.04, 1.8, bz1 - bz0 - 1.2);
+      for (let z = bz0 + 0.6; z <= bz1 - 0.6 + 1e-6; z += (bz1 - bz0 - 1.2) / 6) c("vc-metal", BOX, 0x50555c, fx + 0.07, y, z, 0, 0, 0, 0.06, 1.8, 0.07);
+      c("vc", BOX, 0xbab5ac, fx + 0.08, f * FH + 0.4, 0, 0, 0, 0, 0.16, 0.25, bz1 - bz0 + 0.1);
+    }
+    c("vc", BOX, 0xbab5ac, fx + 0.06, top + 0.3, 0, 0, 0, 0, 0.25, 0.6, bz1 - bz0 + 0.1); // parapet over the street
+    for (const z of [-3, 2.5]) c("vc", new THREE.CylinderGeometry(0.6, 0.6, 1.25, 16), 0x1d1f24, bx0 + 3, top + 0.65, z); // water tanks
+  }
+  const neoOut = poster(scene, IX1 + OFFICE.t! + 0.21, 3.25, DOOR_Z + 2.3, Math.PI / 2, 2.6, 0.62, canvasTexture(512, 128, nameSign("#0e2f38", "#e9fbff", "Game studio · Maitidevi")), 0.4);
+
+  // ---------- the street ----------
+  // ground, the road with its markings and a zebra crossing by the door, kerbs, pavements
+  c("flat", new THREE.PlaneGeometry(1400, 1400), 0x8b8170, 6, 0, 0, 0, -Math.PI / 2);
+  c("flat", new THREE.PlaneGeometry(KERB_E - KERB_W, 104), 0x45464b, (KERB_W + KERB_E) / 2, 0.012, 0, 0, -Math.PI / 2);
+  const mid = (KERB_W + KERB_E) / 2;
+  for (let z = -50; z < 50; z += 4) if (Math.abs(z - 1.5) > 3) c("flat", BOX, 0xe2ded2, mid, 0.016, z, 0, 0, 0, 0.12, 0.004, 1.8);
+  for (let k = 0; k < 8; k++) c("flat", BOX, 0xeae6da, KERB_W + 0.55 + k * 0.83, 0.017, 1.5, 0, 0, 0, 0.45, 0.004, 3.0);
+  for (const x of [KERB_W, KERB_E]) c("flat", rbox(0.22, 0.18, 104, 0.04), 0x9a958b, x, 0.09, 0);
+  for (const [x0, x1] of [[FRONT_W, KERB_W], [KERB_E, FRONT_E]]) {
+    c("flat", BOX, 0xa9a397, (x0 + x1) / 2, 0.075, 0, 0, 0, 0, x1 - x0, 0.15, 104);
+    for (let z = -51; z < 52; z += 1.2) c("flat", BOX, 0x8f897d, (x0 + x1) / 2, 0.151, z, 0, 0, 0, x1 - x0, 0.002, 0.03); // paving joints
+  }
+  for (let i = 0; i < 9; i++) c("flat", new THREE.CircleGeometry(0.6 + rnd() * 1.4, 10), 0x3c3d42, KERB_W + 1 + rnd() * 5, 0.0135, -40 + rnd() * 80, 0, -Math.PI / 2, 0, 1, 1.6, 1); // patched asphalt
+
+  // the blocks either side: plastered concrete in Kathmandu's pastels, 3–6 storeys, shops on the ground floor with
+  // backlit signs, shutters or glass, balconies, black water tanks on the roofs
+  const BODY = [0xe6dccb, 0xe3c98f, 0xd7a184, 0xbfcdb8, 0xcfcac2, 0xa8553c, 0xe8e2d4, 0xc9b79c, 0xd9c2c9];
+  let sign = 0;
+  const block = (side: -1 | 1, z0: number, z1: number, floors: number, body: number) => {
+    const fx = side < 0 ? FRONT_W : FRONT_E, out = -side, w = z1 - z0, cz = (z0 + z1) / 2, h = floors * FH + 0.4, D = 12, ry = out * Math.PI / 2;
+    const at = (d: number) => fx + out * d; // d metres out from the facade
+    c("vc", rbox(D, h, w - 0.12, 0.08), body, fx - out * D / 2, h / 2, cz);
+    const trim = new THREE.Color(body).multiplyScalar(0.78).getHex();
+    c("vc", BOX, 0x8a857c, at(0.04), 0.3, cz, 0, 0, 0, 0.1, 0.6, w - 0.1); // plinth
+    // the shop: glass or a rolling shutter, a sign above, sometimes an awning
+    const sw = Math.min(w - 1.2, 6.5);
+    if (rnd() < 0.55) {
+      put("win", BOX, at(0.03), 1.4, cz, 0, 0, 0, 0.05, 2.2, sw);
+      c("vc-metal", BOX, 0x3a3d42, at(0.06), 1.4, cz, 0, 0, 0, 0.05, 2.28, 0.06);
+      c("vc-metal", BOX, 0x3a3d42, at(0.06), 2.5, cz, 0, 0, 0, 0.06, 0.06, sw + 0.06);
+    } else {
+      const sh = [0x3a6a9a, 0x3f7a52, 0x8a8f96, 0xa83a2e][Math.floor(rnd() * 4)];
+      c("vc", BOX, sh, at(0.04), 1.3, cz, 0, 0, 0, 0.08, 2.5, sw);
+      for (let y = 0.25; y < 2.5; y += 0.22) c("vc", BOX, new THREE.Color(sh).multiplyScalar(0.7).getHex(), at(0.085), y, cz, 0, 0, 0, 0.02, 0.025, sw);
+    }
+    put("signs", signPlane(sign++ % SIGNS.length), at(0.135), 3.05, cz, ry, 0, 0, Math.min(w * 0.85, 6), 0.75, 1);
+    c("vc", BOX, trim, at(0.07), 3.05, cz, 0, 0, 0, 0.1, 0.85, Math.min(w * 0.85, 6) + 0.12); // the sign's backing box
+    if (rnd() < 0.35) c("vc", BOX, [0xc8402e, 0x2f5f9a, 0x3f7a52][Math.floor(rnd() * 3)], at(0.7), 2.45, cz, 0, 0, -out * 0.3, 1.4, 0.05, sw); // awning, sloping down to the street
+    // upper floors
+    for (let f = 1; f < floors; f++) {
+      c("vc", BOX, trim, at(0.06), f * FH + 0.05, cz, 0, 0, 0, 0.14, 0.18, w - 0.1); // floor band
+      const n = Math.max(1, Math.floor((w - 0.8) / 2.3)), balcony = rnd() < 0.3;
+      for (let k = 0; k < n; k++) {
+        const wz = cz + (k - (n - 1) / 2) * ((w - 0.8) / n), y = f * FH + 1.65;
+        put(rnd() < 0.5 ? "win" : "k-glass", BOX, at(0.02), y, wz, 0, 0, 0, 0.04, 1.45, 1.3);
+        c("vc", BOX, trim, at(0.06), y - 0.8, wz, 0, 0, 0, 0.14, 0.08, 1.5); // sill
+        c("vc", BOX, trim, at(0.06), y + 0.78, wz, 0, 0, 0, 0.12, 0.12, 1.5); // lintel
+        c("vc-metal", BOX, 0x3a3d42, at(0.05), y, wz, 0, 0, 0, 0.03, 1.45, 0.04); // mullion
+      }
+      if (balcony) {
+        const bw = Math.min(w - 1, 4.5);
+        c("vc", rbox(0.9, 0.12, bw, 0.03), trim, at(0.45), f * FH + 0.1, cz);
+        c("vc-metal", BOX, 0x2b2f35, at(0.88), f * FH + 1.0, cz, 0, 0, 0, 0.04, 0.04, bw);
+        for (let b = -bw / 2; b <= bw / 2 + 1e-6; b += 0.3) c("vc-metal", BOX, 0x2b2f35, at(0.88), f * FH + 0.6, cz + b, 0, 0, 0, 0.025, 0.8, 0.025);
+      }
+    }
+    // roof: parapet, tanks, now and then a dish or a railing
+    c("vc", BOX, trim, at(0.02), h + 0.3, cz, 0, 0, 0, 0.25, 0.6, w - 0.1);
+    for (let k = 0; k < 1 + Math.floor(rnd() * 2); k++) {
+      const tz = cz + (rnd() - 0.5) * (w - 2.5), tx = fx - out * (3 + rnd() * 6);
+      c("vc", new THREE.CylinderGeometry(0.55, 0.55, 1.15, 14), 0x1d1f24, tx, h + 0.9, tz);
+      c("vc-metal", BOX, 0x6d7076, tx, h + 0.17, tz, 0, 0, 0, 1.2, 0.35, 1.2);
+    }
+    if (rnd() < 0.3) c("vc-metal", new THREE.CylinderGeometry(0.5, 0.5, 0.06, 16), 0xd9dde2, fx - out * 2, h + 1.1, cz + (rnd() - 0.5) * 2, 0, out * 0.7, 0);
+  };
+  const row = (side: -1 | 1, from: number, to: number) => {
+    for (let z = from; to - z > 3; ) {
+      const w = Math.min(6 + rnd() * 5, to - z);
+      block(side, z, z + w, 3 + Math.floor(rnd() * 4), BODY[Math.floor(rnd() * BODY.length)]);
+      z += w;
+    }
+  };
+  const bz0 = IZ0 - OFFICE.t!, bz1 = IZ1 + OFFICE.t!;
+  row(-1, -50, bz0); row(-1, bz1 + 2.2, 50); // the side alley south of the office keeps its windows honest
+  row(1, -50, BILLBOARD.z - 8); row(1, BILLBOARD.z + 8, 50);
+  block(1, BILLBOARD.z - 8, BILLBOARD.z + 8, 4, 0xd8d2c4); // the billboard's block, across from the door
+
+  // the billboard on its roof: a steel frame, a catwalk with flood lamps, the panel (lit at dusk)
+  {
+    const roof = 4 * FH + 0.4, { x, y, z, w, h } = BILLBOARD, bx = x + 0.5;
+    c("vc", BOX, 0x23262b, x + 0.17, y, z, 0, 0, 0, 0.3, h + 0.4, w + 0.4); // the panel's back box
+    for (const dz of [-w / 2 + 1, -w / 6, w / 6, w / 2 - 1]) {
+      c("vc-metal", BOX, 0x5a5e64, bx + 0.4, (roof + y + h / 2) / 2, z + dz, 0, 0, 0, 0.18, y + h / 2 - roof, 0.18); // legs
+      c("vc-metal", BOX, 0x5a5e64, bx + 1.6, (roof + y) / 2, z + dz, 0, 0, -0.42, 0.12, (y - roof) * 1.1, 0.12); // braces
+    }
+    for (const dy of [-h / 2 + 0.6, 0, h / 2 - 0.6]) c("vc-metal", BOX, 0x5a5e64, bx + 0.4, y + dy, z, 0, 0, 0, 0.14, 0.14, w);
+    c("vc-metal", BOX, 0x3a3d42, x - 0.4, y - h / 2 - 0.3, z, 0, 0, 0, 1.0, 0.06, w); // catwalk
+    c("vc-metal", BOX, 0x3a3d42, x - 0.88, y - h / 2 + 0.25, z, 0, 0, 0, 0.04, 0.04, w);
+    for (let k = 0; k < 5; k++) {
+      const lz = z - w / 2 + 1.4 + k * ((w - 2.8) / 4);
+      c("vc-metal", BOX, 0x2b2f35, x - 0.75, y - h / 2 - 0.1, lz, 0, 0, 0.6, 0.06, 0.6, 0.06);
+      put("lamp", new THREE.SphereGeometry(0.16, 12, 8), x - 0.95, y - h / 2 + 0.12, lz, 0, 0, 0, 1, 0.7, 1.4);
+    }
+  }
+  const art = canvasTexture(2048, 1024, (g) => billboardArt(g));
+  const board = poster(scene, BILLBOARD.x - 0.02, BILLBOARD.y, BILLBOARD.z, -Math.PI / 2, BILLBOARD.w, BILLBOARD.h, art, 0.25);
+  const img = new Image();
+  img.onload = () => { billboardArt((art.image as HTMLCanvasElement).getContext("2d")!, img); art.needsUpdate = true; };
+  img.src = BILLBOARD_IMG;
+  const boardLight = new THREE.PointLight(0xfff0d8, 0, 20, 1.6); boardLight.position.set(BILLBOARD.x - 3, BILLBOARD.y - 2, BILLBOARD.z); scene.add(boardLight);
+
+  // poles, tangled wires and street lamps; parked bikes; two trees
+  {
+    const tops: THREE.Vector3[][] = [[], []];
+    const poles: [number, number[]][] = [[2.25, [-29, -11, 7, 25, 43]], [9.75, [-38, -20, 12, 30, 48]]];
+    poles.forEach(([x, zs], s) => zs.forEach((z) => {
+      const toward = s ? -1 : 1; // the lamp arm leans over the road
+      c("vc", new THREE.CylinderGeometry(0.11, 0.16, 9, 8), 0x8f8b84, x, 4.5 + 0.15, z);
+      c("vc", BOX, 0x8f8b84, x, 8.4, z, 0, 0, 0, 1.6, 0.12, 0.12); // crossarm
+      c("vc-metal", BOX, 0x3a3d42, x + toward * 0.7, 6.9, z, 0, 0, toward * -0.12, 1.4, 0.07, 0.07);
+      put("lamp", new THREE.SphereGeometry(0.17, 12, 8), x + toward * 1.35, 6.72, z, 0, 0, 0, 1.2, 0.6, 1);
+      c("vc", new THREE.CylinderGeometry(0.14, 0.14, 0.5, 10), 0x5a5e64, x - toward * 0.18, 6.2, z); // a transformer can
+      tops[s].push(V(x, 8.4, z));
+    }));
+    const wire = (a: THREE.Vector3, b: THREE.Vector3, sag: number, r = 0.016) => {
+      const m = a.clone().lerp(b, 0.5); m.y -= sag;
+      c("vc", new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 14, r, 4, false), 0x17181b, 0, 0, 0);
+    };
+    for (const t of tops) for (let i = 0; i < t.length - 1; i++) for (let k = 0; k < 4; k++) wire(t[i].clone().add(V((k - 1.5) * 0.3, -k * 0.12, 0)), t[i + 1].clone().add(V((k - 1.5) * 0.3, -k * 0.15, 0)), 0.8 + k * 0.4 + rnd() * 0.3, k === 3 ? 0.03 : 0.016);
+    for (const [a, b] of [[1, 1], [2, 2], [3, 3]]) for (let k = 0; k < 3; k++) wire(tops[0][a].clone().add(V(0.3, -k * 0.2, 0)), tops[1][b].clone().add(V(-0.3, -k * 0.25, 0)), 1.1 + k * 0.35);
+    for (const t of tops) for (const p of t) if (rnd() < 0.7) { // service drops to the buildings
+      const fx = p.x < 6 ? FRONT_W : FRONT_E;
+      wire(p.clone().add(V(0, -0.3, 0)), V(fx, 5.4 + rnd() * 2, p.z + (rnd() - 0.5) * 6), 0.4);
+    }
+    [[1.9, -5.2, 0xa83a2e], [1.9, -6.0, 0x1b1b22], [1.95, -6.8, 0x2f5f9a], [10.2, -11.2, 0x3f7a52], [10.2, 4.4, 0xe9e4da]]
+      .forEach(([x, z, col]) => put("bike", motorbikeGeometry(col), x, 0.15, z, (x < 6 ? -Math.PI / 2 : Math.PI / 2) + (rnd() - 0.5) * 0.3));
+    for (const [z, s] of [[18, 0.9], [-27, 1]]) broadleaf("vc", 11.3, 0.15, z, s, rnd);
+  }
+
+  // the city beyond: Ch.1's layered rooftops pushed out past 120 m and flattened, the valley rim, the far Himalayas
+  {
+    const FAR: Record<string, number> = { far1: 0x9c8074, far2: 0xab968e, far3: 0xb6abb4, gold: 0xc9a24a };
+    const OUT = 95, SY = 0.55;
+    let sd = 41;
+    farCity((key, geo, x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
+      put("far", tint(geo, FAR[key]), 6 + Math.sign(x) * (OUT + Math.abs(x)), y * SY - 1, z * 1.3 + 60, ry, rx, rz, sx, sy * SY, sz),
+    () => (sd = (sd * 16807) % 2147483647) / 2147483647);
+    const smooth = (a: number, b: number, v: number) => { const t = THREE.MathUtils.clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    put("far", heightfield(6, 0, 640, 640, 64, 64, (x, z) => {
+      const r = Math.hypot(x - 6, z);
+      return r < 150 ? -2 : smooth(150, 270, r) * (38 + 48 * wave(x, z, 3)) + 6 * wave(z * 3, x * 3, 7) - 2;
+    }, (_y, steep, x, z) => new THREE.Color(0x4f7a3e).lerp(new THREE.Color(0x7b8f5a), wave(x * 2, z * 2, 1)).lerp(new THREE.Color(0x6c6a5e), steep > 0.45 ? 0.6 : 0).getHex()), 0, 0, 0);
+    put("far", mountainRange(100, -640, 2400, 260, 380, 6), 0, 0, 0);
+  }
+
+  mergeBuckets(scene, { ...kitMats(), ...mats });
+
+  return {
+    update(t: number) { // the LEDs blink, each at its own pace
+      ledInfo.forEach((l, i) => leds.setColorAt(i, Math.sin(t * l.speed + l.ph) > l.thr ? l.col : off));
+      leds.instanceColor!.needsUpdate = true;
+    },
+    setLamps(level: number) {
+      (mats.win as THREE.MeshStandardMaterial).emissiveIntensity = 0.2 + level * 1.6;
+      (mats.signs as THREE.MeshStandardMaterial).emissiveIntensity = 0.12 + level * 0.8;
+      (mats.lamp as THREE.MeshStandardMaterial).emissiveIntensity = level * 4;
+      (board.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.25 + level * 0.9;
+      (neoOut.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.4 + level * 0.8;
+      boardLight.intensity = level * 30;
+    },
+  };
+}
