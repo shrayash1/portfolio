@@ -57,7 +57,7 @@ let pokhara: ReturnType<typeof buildPokhara> | null = null;
 let castChars: Character[] = [];
 export const POKHARA: SequenceSpec = {
   title: "Graduation day · Pokhara",
-  duration: 11,
+  duration: 12,
   points: RAIL.points,
   look: RAIL.look,
   lines: [
@@ -117,7 +117,7 @@ export const chapter2: ChapterScene = {
   update(t, dt) {
     campus?.update(t);
     if (riders.some((g) => g?.visible)) for (const c of riderChars) c.update(dt); // only animate what is on screen
-    if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(); }
+    if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(t); }
   },
   spawn: new THREE.Vector3(0, Y, 12),
   bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: -15.2, maxZ: 16 },
@@ -156,7 +156,7 @@ export const chapter2: ChapterScene = {
     void (async () => {
       await api.dialogue(GATE_LINES);
       await api.sequence(RIDE);
-      await api.sequence(POKHARA); // a skip lands straight on the card
+      await api.sequence(POKHARA); // its own cutscene: Esc skips one at a time (the ride, then this); skipping this one lands on the card
       await api.moment(GRADUATION);
       api.thought(AFTER);
       await wait(3500); // let the thought be read before the chapter-complete card

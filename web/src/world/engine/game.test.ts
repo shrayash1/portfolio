@@ -235,6 +235,7 @@ describe("Game", () => {
     api.thought("hm");
     expect(store.get().thought).toBe("hm");
     expect(() => api.setTime("dusk")).not.toThrow();
+    expect(sky.calls.at(-1)?.[0]).toBe("dusk"); // a chapter-driven switch (Ch.3's rise to dusk) reaches the sky
   });
 
   it("a disposed game's api does nothing", async () => {
@@ -288,11 +289,34 @@ describe("Game", () => {
       const { gg, api } = await boot();
       void api.sequence(seq({ title: "Graduation day · Pokhara" }));
       expect(store.get()).toMatchObject({ rec: null, seqTitle: "Graduation day · Pokhara" });
-      gg.step(5);
+      gg.step(5); await Promise.resolve(); // the letterbox clears once no cutscene follows on
       expect(store.get().seqTitle).toBeNull();
       void api.sequence(seq({ rec: true, title: "Vlog" }));
       expect(store.get()).toMatchObject({ rec: { title: "Vlog" }, seqTitle: null }); // a vlog keeps its title in the REC badge
       gg.skip();
+    });
+    it("skipping one of two chained cutscenes: no campus frame and no overlay flicker in between (I2)", async () => {
+      const { gg, api } = await boot();
+      const cam = (gg as unknown as { camera: THREE.PerspectiveCamera }).camera;
+      const seen: boolean[] = [];
+      const off = store.subscribe((s) => seen.push(s.cinema));
+      const second = seq({ points: [[50, 9, 50], [60, 9, 60]] as [number, number, number][] });
+      let both = false;
+      void api.sequence(seq()).then(() => api.sequence(second)).then(() => { both = true; });
+      gg.step(1);
+      const railPos = cam.position.clone();
+      inp.pause = true; gg.step(0.016); inp.pause = false; // Esc skips the first one only
+      expect(cam.position.toArray()).toEqual(railPos.toArray()); // this frame renders the rail shot, not the follow camera
+      for (let i = 0; i < 5; i++) await Promise.resolve(); // the chapter starts the next cutscene
+      expect(seen.includes(false)).toBe(false); // the letterbox never dropped between them
+      gg.step(0.016);
+      expect(cam.position.distanceTo(new THREE.Vector3(50, 9, 50))).toBeLessThan(1); // straight into the second shot
+      expect(both).toBe(false);
+      inp.pause = true; gg.step(0.016); inp.pause = false; // Esc again skips the second one (one cutscene per press)
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      expect(both).toBe(true);
+      expect(store.get().cinema).toBe(false);
+      off();
     });
     it("Esc skips: resolves, controls return, no pause menu", async () => {
       const onPause = vi.fn();

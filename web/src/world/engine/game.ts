@@ -183,8 +183,9 @@ export class Game {
   private endSeq() {
     const q = this.seq; this.seq = null;
     if (!q) return;
-    if (!this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, subtitle: null });
     q.done();
+    // drop the letterbox only if no cutscene follows straight on: the chapter's `await` resumes first (it was queued by done())
+    queueMicrotask(() => { if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, subtitle: null }); });
   }
 
   private open(lines: DialogueLine[], completes?: string): Promise<void> {
@@ -223,7 +224,8 @@ export class Game {
     this.pitch = THREE.MathUtils.clamp(this.pitch + inp.lookDY * 0.003, -0.15, 0.7);
     this.input.consumeLook();
     const busy = !!this.seq || !!this.momentDone || !!this.miniDone; // a sequence, moment card or mini game owns the screen: no walking, no talking
-    if (inp.pause) { if (this.seq) this.skip(); else if (this.miniDone) this.endMiniGame(); else this.opts.onPause?.(); }
+    if (inp.pause && this.seq) { this.skip(); return; } // this frame keeps the rail shot: a chained cutscene starts before the next one
+    if (inp.pause) { if (this.miniDone) this.endMiniGame(); else this.opts.onPause?.(); }
     if (inp.interact && !busy) this.interact();
 
     // movement is relative to the camera, and frozen while someone is talking

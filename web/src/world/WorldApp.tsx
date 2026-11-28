@@ -16,7 +16,7 @@ import { Hud } from "./ui/Hud";
 import { Moment } from "./ui/Moment";
 import { Cinema } from "./ui/Cinema";
 import { MiniGame } from "./ui/MiniGame";
-import { PauseMenu, type Settings } from "./ui/PauseMenu";
+import { PauseMenu, timeFor, type Settings } from "./ui/PauseMenu";
 
 type Screen = "start" | "select" | "play";
 const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2, 3: chapter3, 4: chapter4 };
@@ -26,7 +26,7 @@ export function WorldApp() {
   const [chapterId, setChapterId] = useState(1);
   const [paused, setPaused] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [settings, setSettings] = useState<Settings>({ quality: defaultQuality(matchMedia("(hover: none)").matches), time: "golden", subtitles: true });
+  const [settings, setSettings] = useState<Settings>({ quality: defaultQuality(matchMedia("(hover: none)").matches), time: "auto", subtitles: true });
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const pauseRef = useRef<() => void>(() => {});
@@ -49,7 +49,7 @@ export function WorldApp() {
     void g.start(SCENES[chapterId]).then(() => {
       if (game.current !== g) return; // left or switched chapter while loading
       if (!el.querySelector("canvas")) setFailed(true); // no WebGL: the note says why
-      else { g.setQuality(live.current.quality); g.setTime(live.current.time); }
+      else { g.setQuality(live.current.quality); if (live.current.time !== "auto") g.setTime(live.current.time); } // Auto: the chapter's own time, already lit
     }).catch(() => {
       if (game.current === g) { store.set({ loading: false }); setFailed(true); } // a load error must not leave the loading screen up forever
     });
@@ -64,7 +64,7 @@ export function WorldApp() {
   const resume = () => { setPaused(false); game.current?.resume(); };
   const change = (s: Settings) => {
     if (s.quality !== settings.quality) game.current?.setQuality(s.quality);
-    if (s.time !== settings.time) game.current?.setTime(s.time);
+    if (s.time !== settings.time) game.current?.setTime(timeFor(s.time, SCENES[chapterId].time));
     setSettings(s);
   };
 
@@ -85,7 +85,7 @@ export function WorldApp() {
       )}
       {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} />}
       {screen === "play" && !failed && !ui.loading && <Moment onContinue={() => game.current?.continueMoment()} />}
-      {screen === "play" && !failed && !ui.loading && ui.miniGame && <MiniGame onWin={() => game.current?.miniGameWon()} onQuit={() => game.current?.endMiniGame()} />}
+      {screen === "play" && !failed && !ui.loading && ui.miniGame && <MiniGame paused={paused} onWin={() => game.current?.miniGameWon()} onQuit={() => game.current?.endMiniGame()} />}
       {screen === "play" && ui.complete && !paused && (
         <main className="screen endcard" role="dialog" aria-label="Chapter complete">
           <p className="label">Chapter {chapterId}</p>

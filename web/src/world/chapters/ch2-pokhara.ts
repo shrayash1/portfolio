@@ -5,21 +5,22 @@ import { poster, canvasTexture, kitMats } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import type { Character } from "../engine/characters";
 
-// Pokhara, off-map to the west (x ≈ -420): Phewa Lake with doonga boats, Machhapuchhre's fishtail and the Annapurna
-// range behind, and the Pokhara University convocation on the south shore. Everything lives in one group that is only
-// visible while the graduation sequence plays. Layout is relative to (PKX, PKZ); north is -z.
+// Pokhara, off-map to the west (x ≈ -420): a wide Phewa Lake with doonga boats, densely forested hills, Machhapuchhre's
+// fishtail and the Annapurna range beyond, and the Pokhara University convocation on the far shore. Everything lives in
+// one group that is only visible while the graduation sequence plays. Layout is relative to (PKX, PKZ). Every shot looks
+// south (+z): the morning sun stands in the north-east, behind the camera, so nothing is shot into the glare.
 export const PKX = -420, PKZ = 0;
-const LAKE = { x: PKX, z: PKZ - 40, rx: 90, rz: 55 };
+const LAKE = { x: PKX + 20, z: PKZ - 14, rx: 150, rz: 62 };
 const AISLE = PKX + 40, STAGE_Z = PKZ + 80; // the venue's centre line and the stage's front edge
 const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lakeE = (x: number, z: number) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
 
-/** Ground height: the lake bed, the flat venue, forested hills rising around (higher to the north, Sarangkot's side). */
+/** Ground height: the lake, the flat venue on the far shore, forested hills rising around (highest beyond the venue). */
 export function pokharaHeight(x: number, z: number) {
   const e = lakeE(x, z);
   if (e < 1) return -1.5;
-  const venue = Math.hypot((x - AISLE) / 62, (z - (PKZ + 70)) / 48), north = smooth(PKZ + 40, PKZ - 140, z);
-  return smooth(1.08, 2.0, e) * smooth(1.0, 1.7, venue) * (12 + (14 + 26 * north) * wave(x, z, 7));
+  const venue = Math.hypot((x - AISLE) / 62, (z - (PKZ + 70)) / 48), south = smooth(PKZ + 60, PKZ + 220, z);
+  return smooth(1.06, 1.9, e) * smooth(1.0, 1.7, venue) * (10 + (12 + 28 * south) * wave(x, z, 7));
 }
 
 // Machhapuchhre: two sharp, concave-faced summits a little apart (the fishtail) on a broad shoulder
@@ -30,6 +31,17 @@ function fishtail(cx: number, cz: number, H: number) {
     const shoulder = H * 0.42 * Math.max(0, 1 - Math.abs(z - cz) / 200 - Math.abs(x - cx) / 520) ** 1.2;
     return Math.max(a, b, shoulder) * (0.94 + 0.12 * wave(x * 3, z * 3, 13)) - 6;
   };
+}
+
+// a tiling normal map of soft crossing ripples (data texture: no canvas)
+function ripples() {
+  const N = 64, data = new Uint8Array(N * N * 4), h = (x: number, y: number) => Math.sin((x / N) * Math.PI * 2 * 3 + Math.sin((y / N) * Math.PI * 2) * 1.5) + 0.6 * Math.sin((y / N) * Math.PI * 2 * 5 + (x / N) * Math.PI * 2 * 2);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = h(x + 1, y) - h(x - 1, y), dy = h(x, y + 1) - h(x, y - 1), l = Math.hypot(dx, dy, 2);
+    data.set([(-dx / l * 0.5 + 0.5) * 255, (-dy / l * 0.5 + 0.5) * 255, (2 / l * 0.5 + 0.5) * 255, 255], (y * N + x) * 4);
+  }
+  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
+  return t;
 }
 
 export const GRADS = [ // young graduates; the two friends face the camera's last framing, the rest face the stage
@@ -45,11 +57,12 @@ export const FACULTY = [ // adults on the stage
   { name: "male-32", x: 44.5, z: 84.4, ry: 0, clip: undefined as string | undefined },
 ];
 
-// the rail: wide over the lake on the fishtail, a pan right across the east shore, down into the aisle facing the stage
-const peak: [number, number, number] = [PKX + 4, 250, PKZ - 470];
+// the rail: low over the near water among the doongas, the lake wide before it and Machhapuchhre above the far shore;
+// then gliding across the lake to the venue and down into the aisle facing the stage
+const FX = PKX + 40, FZ = PKZ + 560; // Machhapuchhre
 export const RAIL = {
-  points: [[PKX - 22, 26, PKZ + 22], [PKX - 6, 21, PKZ + 30], [PKX + 12, 14, PKZ + 42], [PKX + 26, 8, PKZ + 54], [PKX + 36, 3.6, PKZ + 64], [AISLE, 1.85, PKZ + 70.5]] as [number, number, number][],
-  look: [peak, [PKX + 20, 210, PKZ - 450], [PKX + 330, 60, PKZ - 260], [PKX + 300, 12, PKZ + 120], [AISLE, 3, STAGE_Z + 6], [AISLE, 4, STAGE_Z + 9]] as [number, number, number][],
+  points: [[PKX + 10, 6, PKZ - 70], [PKX + 14, 8, PKZ - 50], [PKX + 20, 10, PKZ - 16], [PKX + 30, 8, PKZ + 26], [PKX + 37, 3.8, PKZ + 56], [AISLE, 1.85, PKZ + 70.5]] as [number, number, number][],
+  look: [[FX, 95, FZ], [FX, 90, FZ], [FX, 60, FZ - 60], [AISLE, 12, PKZ + 200], [AISLE, 3.5, STAGE_Z + 6], [AISLE, 4, STAGE_Z + 9]] as [number, number, number][],
 };
 
 export function buildPokhara() {
@@ -59,27 +72,30 @@ export function buildPokhara() {
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const BOX = new THREE.BoxGeometry(1, 1, 1);
 
-  // ---------- the valley: terrain, lake, boats, trees ----------
-  put("terrain@pkr", heightfield(PKX + 20, PKZ - 60, 1000, 900, 80, 72, pokharaHeight, (y, steep, x, z) => {
+  // ---------- the valley: terrain (a hole under the lake, for the reflections), lake, doongas, forest ----------
+  const terrain = heightfield(PKX + 20, PKZ + 80, 1000, 800, 80, 64, pokharaHeight, (y, steep, x, z) => {
     const e = lakeE(x, z);
     if (e < 1.05) return 0xb9a684; // the shore
-    const g = new THREE.Color(0x3f6a35).lerp(new THREE.Color(0x6d9248), wave(x * 2, z * 2, 5));
-    return (y < 0.3 ? g.lerp(new THREE.Color(0x7aa055), 0.4) : g.lerp(new THREE.Color(0x6a655a), smooth(0.35, 0.6, steep))).getHex();
-  }), 0, 0, 0);
-  put("lake@pkr", new THREE.CircleGeometry(1, 64), LAKE.x, 0.04, LAKE.z, 0, -Math.PI / 2, 0, LAKE.rx, LAKE.rz, 1);
-  // doonga boats: long, narrow, brightly painted, a plank deck; one with a little canopy
+    if (y < 0.3) return new THREE.Color(0x5f8a45).lerp(new THREE.Color(0x7aa055), wave(x * 3, z * 3, 5)).getHex(); // the flat venue lawn
+    const g = new THREE.Color(0x2c4f27).lerp(new THREE.Color(0x46733a), wave(x * 4, z * 4, 5)); // forest floor and canopy shadow
+    return g.lerp(new THREE.Color(0x6a655a), smooth(0.45, 0.7, steep)).getHex();
+  });
+  { // drop the triangles under the water: looking into the lake you see the mirrored world, not a lake bed
+    const pos = terrain.getAttribute("position"), idx = terrain.getIndex()!, keep: number[] = [];
+    const wet = (i: number) => lakeE(pos.getX(i), pos.getZ(i)) < 0.995;
+    for (let i = 0; i < idx.count; i += 3) { const [p, q, r] = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]; if (!(wet(p) && wet(q) && wet(r))) keep.push(p, q, r); }
+    terrain.setIndex(keep);
+  }
+  put("terrain@pkr", terrain, 0, 0, 0);
+  put("lake@pkr", new THREE.CircleGeometry(1, 96), LAKE.x, 0.04, LAKE.z, 0, -Math.PI / 2, 0, LAKE.rx, LAKE.rz, 1);
+  // doongas: long, narrow, brightly painted, a plank deck; some with a canopy. Five near the camera's start, two further out
   const hull = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-  for (const [bx, bz, ry, col, trim, roof] of [[-20, -28, 0.4, 0xc8342a, 0xf2c230, 1], [16, -52, -0.3, 0x2f6fb5, 0xf4efe6, 0], [-46, -60, 1.2, 0xf2c230, 0x2f8a4a, 1]]) {
+  for (const [bx, bz, ry, col, trim, roof] of [[-6, -58, 0.5, 0xc8342a, 0xf2c230, 1], [18, -52, -0.35, 0x2f6fb5, 0xf4efe6, 0], [3, -44, 1.3, 0xf2c230, 0x2f8a4a, 1], [-22, -40, -0.9, 0x2f8a4a, 0xf28c1a, 0], [30, -34, 0.2, 0xe8407e, 0xf4efe6, 1], [-40, 0, 0.8, 0x2f6fb5, 0xf2c230, 0], [60, 10, -0.6, 0xc8342a, 0xf4efe6, 1]]) {
     const x = PKX + bx, z = PKZ + bz;
     c("vc@pkr", hull, col, x, 0.32, z, ry, 0, 0, 0.6, 0.38, 3.1);
     c("vc@pkr", BOX, 0x7a5232, x, 0.33, z, ry, 0, 0, 0.95, 0.04, 5.2);
     c("vc@pkr", BOX, trim, x, 0.3, z, ry, 0, 0, 1.22, 0.06, 4.6);
     if (roof) c("vc@pkr", new THREE.CylinderGeometry(0.6, 0.6, 1.6, 10, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), trim, x, 0.34, z, ry); // an arch along the boat
-  }
-  for (let i = 0; i < 60; i++) { // trees around the shore and up the hills, never in the venue or the water
-    const a = rnd() * Math.PI * 2, e = 1.1 + rnd() * 1.6, x = LAKE.x + Math.cos(a) * LAKE.rx * e, z = LAKE.z + Math.sin(a) * LAKE.rz * e;
-    if (Math.hypot((x - AISLE) / 50, (z - (PKZ + 70)) / 34) < 1.2) continue;
-    broadleaf("vc@pkr", x, pokharaHeight(x, z) - 0.2, z, 1 + rnd() * 0.7, rnd);
   }
   for (const [x, z] of [[-6, 62], [-2, 86], [80, 64], [84, 88], [12, 96], [70, 100]]) broadleaf("vc@pkr", PKX + x, 0, PKZ + z, 1.2 + rnd() * 0.4, rnd);
 
@@ -121,20 +137,52 @@ export function buildPokhara() {
   for (const dx of [-17, 17]) { c("vc@pkr", BOX, 0x15161c, AISLE + dx, 1.6, STAGE_Z + 1, 0, 0, 0, 0.7, 1.1, 0.6); c("vc@pkr", BOX, 0x15161c, AISLE + dx, 0.5, STAGE_Z + 1, 0, 0, 0, 0.06, 1, 0.06); }
 
   // ---------- the Himalaya: Machhapuchhre in front, the Annapurna range behind (no fog: a clear morning) ----------
-  const H = 260, fx = PKX + 30, fz = PKZ - 470;
-  put("peaks@pkr", heightfield(fx, fz, 520, 400, 104, 80, fishtail(fx, fz, H), (y, steep, x, z) => {
-    const snowLine = H * 0.36 + 26 * wave(x, z, 2);
-    if (y > snowLine) return steep > 0.8 ? 0x5d6270 : 0xf1f4fa;
-    return y > H * 0.16 ? (steep > 0.6 ? 0x575a62 : 0x737582) : 0x3e5a3a;
+  const H = 260;
+  put("peaks@pkr", heightfield(FX, FZ, 520, 400, 104, 80, fishtail(FX, FZ, H), (y, steep, x, z) => {
+    const snowLine = H * 0.34 + 26 * wave(x, z, 2);
+    if (y > snowLine) return steep > 0.85 ? 0x737987 : 0xf6f8fc;
+    return y > H * 0.16 ? (steep > 0.6 ? 0x60636c : 0x7b7e8a) : 0x3e5a3a;
   }), 0, 0, 0);
-  put("peaks@pkr", mountainRange(PKX - 20, PKZ - 580, 1700, 240, 230, 21), 0, 0, 0);
+  put("peaks@pkr", mountainRange(PKX + 20, PKZ + 680, 1700, 240, 230, 21), 0, 0, 0);
 
   const mats = {
     terrain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
-    lake: new THREE.MeshStandardMaterial({ color: 0x2c5d6c, roughness: 0.04, metalness: 0.35 }),
+    lake: new THREE.MeshStandardMaterial({ color: 0x2f6474, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.6, normalMap: ripples(), normalScale: new THREE.Vector2(0.18, 0.18) }),
     peaks: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false }),
   };
-  mergeBuckets(root, { ...kitMats(), ...mats });
+  const set = mergeBuckets(root, { ...kitMats(), ...mats });
+  mats.lake.normalMap!.repeat.set(30, 12);
+  // the reflection: the peaks and hills mirrored below the water line, over a sky-coloured floor, seen through the lake
+  const glass = (m: THREE.Mesh, tone: number, fog: boolean) => {
+    const r = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(tone, tone, tone * 1.04), fog }));
+    r.scale.y = -1; root.add(r);
+  };
+  glass(set["peaks@pkr"], 0.82, false);
+  glass(set["terrain@pkr"], 0.62, true);
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshBasicMaterial({ color: 0xa9c3da, fog: false }));
+  under.rotation.x = -Math.PI / 2; under.position.set(PKX, -420, PKZ); root.add(under);
+  // dense forest on every hill: one instanced tree (three squashed leafy blobs on a stub of trunk), tinted per instance
+  {
+    const leaf = new THREE.IcosahedronGeometry(1, 0);
+    const tree = mergeGeometries([
+      tint(new THREE.CylinderGeometry(0.12, 0.2, 1.4, 5).translate(0, 0.7, 0), 0x4a3426),
+      tint(leaf.clone().scale(1.3, 1.0, 1.3).translate(0, 2.0, 0), 0x3f6b34),
+      tint(leaf.clone().scale(0.95, 0.8, 0.95).translate(0.7, 2.5, 0.3), 0x4d7d3b),
+      tint(leaf.clone().scale(0.9, 0.75, 0.9).translate(-0.6, 2.6, -0.35), 0x5b8a40),
+    ])!;
+    const spots: THREE.Matrix4[] = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < 4000 && spots.length < 1100; i++) {
+      const x = PKX + 20 + (rnd() - 0.5) * 900, z = PKZ - 60 + rnd() * 500; // the far side and flanks: what the camera sees
+      if (lakeE(x, z) < 1.1 || Math.hypot((x - AISLE) / 52, (z - (PKZ + 72)) / 36) < 1.25) continue;
+      const y = pokharaHeight(x, z), s2 = 1.6 + rnd() * 1.4;
+      if (y < 0.5 && rnd() < 0.6) continue; // thinner on the flat
+      spots.push(m.clone().compose(new THREE.Vector3(x, y - 0.3, z), q.setFromAxisAngle(up, rnd() * 6), new THREE.Vector3(s2, s2 * (0.9 + rnd() * 0.3), s2)));
+    }
+    const forest = new THREE.InstancedMesh(tree, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), spots.length);
+    const tintC = new THREE.Color();
+    spots.forEach((mm, i) => { forest.setMatrixAt(i, mm); forest.setColorAt(i, tintC.setScalar(0.75 + rnd() * 0.4)); });
+    forest.receiveShadow = true; root.add(forest);
+  }
 
   const banner = canvasTexture(1024, 160, (g) => {
     g.fillStyle = "#14306b"; g.fillRect(0, 0, 1024, 160);
@@ -171,7 +219,8 @@ export function buildPokhara() {
       const robe = { c, gown: new THREE.Mesh(gownGeo, robeMat), cap: new THREE.Mesh(capGeo, robeMat), pelvis, head };
       root.add(robe.gown, robe.cap); robes.push(robe);
     },
-    update() {
+    update(t = 0) {
+      mats.lake.normalMap!.offset.set(t * 0.004, t * 0.009); // gentle ripples drifting
       for (const r of robes) {
         r.pelvis.getWorldPosition(v); r.gown.position.set(v.x, r.c.root.position.y + 0.9, v.z); r.gown.rotation.y = r.c.root.rotation.y;
         r.head.getWorldPosition(v); r.cap.position.set(v.x, v.y + 0.13, v.z); r.cap.rotation.y = r.c.root.rotation.y + 0.3;

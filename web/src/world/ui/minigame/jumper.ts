@@ -14,6 +14,13 @@ export const create = (seed = 1): Jumper => ({ y: 0, vy: 0, blocks: [], score: 0
 
 const rnd = (s: Jumper) => (s.seed = (s.seed * 16807) % 2147483647 || 1) / 2147483647;
 
+/** One animation frame of the overlay: advances the run unless frozen (page hidden, or the game paused under the pause
+ *  menu), and returns the new "last frame" time, so a long freeze never turns into one huge step on resume. */
+export function frame(s: Jumper, last: number, now: number, jump: boolean, frozen: boolean): number {
+  if (!frozen) step(s, (now - last) / 1000, jump);
+  return now;
+}
+
 export function step(s: Jumper, dt: number, jump: boolean): Jumper {
   dt = Math.min(dt, 0.05);
   s.t += dt;

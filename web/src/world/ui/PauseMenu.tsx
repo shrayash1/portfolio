@@ -2,7 +2,11 @@ import { useEffect } from "react";
 import type { Quality } from "../engine/renderer";
 import type { TimeName } from "../engine/sky";
 
-export interface Settings { quality: Quality; time: TimeName; subtitles: boolean }
+export type TimeSetting = TimeName | "auto";
+export interface Settings { quality: Quality; time: TimeSetting; subtitles: boolean }
+
+/** The time of day to show: Auto is the chapter's own; a picked time overrides it for the session. */
+export const timeFor = (setting: TimeSetting, chapterTime: TimeName): TimeName => (setting === "auto" ? chapterTime : setting);
 
 function Seg<T extends string | boolean>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
@@ -33,7 +37,7 @@ export function PauseMenu({ settings, onSettings, onResume, onSelect }: { settin
         <a className="btn" href="portfolio.html#work">See the games →</a>
         <a className="btn" href="index.html">Back to the website</a>
         <Seg label="Quality" value={settings.quality} onChange={(quality) => set({ quality })} options={[["high", "High"], ["lite", "Lite"]]} />
-        <Seg label="Time of day" value={settings.time} onChange={(time) => set({ time })} options={[["morning", "Morning"], ["golden", "Golden hour"], ["dusk", "Dusk"]]} />
+        <Seg label="Time of day" value={settings.time} onChange={(time) => set({ time })} options={[["auto", "Auto"], ["morning", "Morning"], ["golden", "Golden hour"], ["dusk", "Dusk"]]} />
         <Seg label="Subtitles" value={settings.subtitles} onChange={(subtitles) => set({ subtitles })} options={[[true, "On"], [false, "Off"]]} />
       </div>
     </div>

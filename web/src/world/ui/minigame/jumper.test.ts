@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { create, step, GOAL, GRAVITY, JUMP, PX, SIZE } from "./jumper";
+import { create, step, frame, GOAL, GRAVITY, JUMP, PX, SIZE } from "./jumper";
 
 const run = (s: ReturnType<typeof create>, secs: number, jump = (_: ReturnType<typeof create>) => false) => {
   for (let t = 0; t < secs; t += 1 / 60) step(s, 1 / 60, jump(s));
@@ -71,5 +71,19 @@ describe("the square that jumps", () => {
 
   it("never wins if you never jump", () => {
     expect(run(create(3), 30).won).toBe(false);
+  });
+});
+
+describe("the overlay's frame clock", () => {
+  it("freezes while the page is hidden or the game is paused, and resumes without a jump in time", () => {
+    const s = create(1);
+    let last = frame(s, 0, 0, false, false);
+    last = frame(s, last, 16, false, false);
+    const t = s.t;
+    for (let now = 32; now < 5000; now += 16) last = frame(s, last, now, true, true); // paused: a jump press is ignored too
+    expect(s.t).toBe(t);
+    expect(s.vy).toBe(0);
+    frame(s, last, last + 16, false, false);
+    expect(s.t).toBeCloseTo(t + 0.016);
   });
 });

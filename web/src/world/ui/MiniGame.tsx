@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { create, step, W, H, GROUND, PX, SIZE, GOAL, type Jumper } from "./minigame/jumper";
+import { create, frame, W, H, GROUND, PX, SIZE, GOAL, type Jumper } from "./minigame/jumper";
 
 const JUMP_KEYS = [" ", "arrowup", "w"];
 
@@ -32,24 +32,24 @@ function draw(c: CanvasRenderingContext2D, s: Jumper) {
 
 /** The lab PC's screen: a 2D canvas game drawn with code. Space / ↑ / W / click / tap jumps. It keeps going after the goal
  *  (reported once through onWin); only Quit, or Esc (handled by the game), closes it. */
-export function MiniGame({ onWin, onQuit }: { onWin: () => void; onQuit: () => void }) {
+export function MiniGame({ onWin, onQuit, paused = false }: { onWin: () => void; onQuit: () => void; paused?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const win = useRef(onWin); win.current = onWin;
+  const frozen = useRef(paused); frozen.current = paused; // the game's pause menu is open: the run holds still
   useEffect(() => {
     const c = canvas.current!.getContext("2d");
     const s = create((Date.now() % 100000) + 1);
     let jump = false, raf = 0, last = performance.now(), told = false;
-    const key = (e: KeyboardEvent) => { if (JUMP_KEYS.includes(e.key.toLowerCase())) { e.preventDefault(); jump = true; } };
+    const key = (e: KeyboardEvent) => { if (!frozen.current && JUMP_KEYS.includes(e.key.toLowerCase())) { e.preventDefault(); jump = true; } };
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      if (document.hidden) { last = now; return; } // paused while the page is hidden
-      step(s, (now - last) / 1000, jump); jump = false; last = now;
+      last = frame(s, last, now, jump, document.hidden || frozen.current); jump = false; // held while hidden or paused
       if (c) draw(c, s);
       if (s.won && !told) { told = true; win.current(); }
     };
     addEventListener("keydown", key);
     raf = requestAnimationFrame(loop);
-    canvas.current!.onpointerdown = (e) => { e.preventDefault(); jump = true; };
+    canvas.current!.onpointerdown = (e) => { e.preventDefault(); if (!frozen.current) jump = true; };
     canvas.current!.focus();
     return () => { cancelAnimationFrame(raf); removeEventListener("keydown", key); };
   }, []);
