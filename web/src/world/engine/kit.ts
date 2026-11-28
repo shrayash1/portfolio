@@ -42,12 +42,31 @@ export function roomBoxes(r: RoomSpec): THREE.Box3[] {
   return out;
 }
 
+/** The boxes with every hole cut out of them (each box split into up to six around a hole): see-through window
+ *  openings in drawn walls. Pure. The colliders stay the uncut boxes, so the camera still can't leave the room. */
+export function carve(boxes: THREE.Box3[], holes: THREE.Box3[]): THREE.Box3[] {
+  const B = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => new THREE.Box3(new THREE.Vector3(ax, ay, az), new THREE.Vector3(bx, by, bz));
+  const solid = (b: THREE.Box3) => b.max.x - b.min.x > 1e-6 && b.max.y - b.min.y > 1e-6 && b.max.z - b.min.z > 1e-6;
+  const cut = (b: THREE.Box3, h: THREE.Box3): THREE.Box3[] => {
+    const i = b.clone().intersect(h);
+    if (i.isEmpty() || !solid(i)) return [b];
+    const { min: m, max: M } = b;
+    return [
+      B(m.x, m.y, m.z, i.min.x, M.y, M.z), B(i.max.x, m.y, m.z, M.x, M.y, M.z), // either side in x
+      B(i.min.x, m.y, m.z, i.max.x, M.y, i.min.z), B(i.min.x, m.y, i.max.z, i.max.x, M.y, M.z), // either side in z
+      B(i.min.x, m.y, i.min.z, i.max.x, i.min.y, i.max.z), B(i.min.x, i.max.y, i.min.z, i.max.x, M.y, i.max.z), // below and above
+    ].filter(solid);
+  };
+  return holes.reduce((bs, h) => bs.flatMap((b) => cut(b, h)), boxes);
+}
+
 const BOX = new THREE.BoxGeometry(1, 1, 1), DARK = 0x1d2026, FABRIC = 0x2c4566, METAL = 0x8e949c;
 
-/** Draws the room (walls in the inside colour, floor, skirting, ceiling lamps) and returns its colliders. shell() dresses the outside. */
-export function room(r: RoomSpec, o: { wall?: number; floor?: number } = {}): THREE.Box3[] {
+/** Draws the room (walls in the inside colour, floor, skirting, ceiling lamps) and returns its colliders. shell() dresses the outside.
+ *  `holes` are window openings cut through the drawn walls only (see carve). */
+export function room(r: RoomSpec, o: { wall?: number; floor?: number; holes?: THREE.Box3[] } = {}): THREE.Box3[] {
   const boxes = roomBoxes(r), s = new THREE.Vector3(), c = new THREE.Vector3(), wall = o.wall ?? 0xd6cab4;
-  for (const b of boxes) { b.getSize(s); b.getCenter(c); put("k-in", tint(BOX, wall), c.x, c.y, c.z, 0, 0, 0, s.x, s.y, s.z); }
+  for (const b of carve(boxes, o.holes ?? [])) { b.getSize(s); b.getCenter(c); put("k-in", tint(BOX, wall), c.x, c.y, c.z, 0, 0, 0, s.x, s.y, s.z); }
   put("k-floor", tint(new THREE.PlaneGeometry(r.w, r.d), o.floor ?? 0x5c6066), r.x, 0.021, r.z, 0, -Math.PI / 2);
   for (const dz of [-r.d / 2 + 0.015, r.d / 2 - 0.015]) put("k-in", tint(BOX, 0x6b5a48), r.x, 0.06, r.z + dz, 0, 0, 0, r.w, 0.12, 0.03); // skirting
   // two rows of ceiling light panels, each in a metal trim

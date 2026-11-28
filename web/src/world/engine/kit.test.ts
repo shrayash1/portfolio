@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { roomBoxes, type RoomSpec } from "./kit";
+import { roomBoxes, carve, room, type RoomSpec } from "./kit";
 
 const LAB: RoomSpec = { x: 0, z: 0, w: 10, d: 8, h: 3.4, t: 0.3, door: { side: "e", width: 1.8, height: 2.4 } };
 const hit = (boxes: THREE.Box3[], from: THREE.Vector3, dir: THREE.Vector3) => {
@@ -39,5 +39,24 @@ describe("roomBoxes", () => {
     expect(hit(n, new THREE.Vector3(2, 1.6, 0), new THREE.Vector3(0, 0, -1))).toBeNull();
     expect(hit(n, new THREE.Vector3(0, 1.6, 0), new THREE.Vector3(0, 0, -1))).toBeCloseTo(4);
     expect(hit(n, head, new THREE.Vector3(1, 0, 0))).toBeCloseTo(5);
+  });
+});
+
+describe("carve (window openings)", () => {
+  const boxes = roomBoxes(LAB), head = new THREE.Vector3(0, 1.6, 0);
+  const hole = new THREE.Box3(new THREE.Vector3(-5.4, 0.9, -1.2), new THREE.Vector3(-4.6, 2.6, 1.2)); // through the west wall
+  const cut = carve(boxes, [hole]);
+
+  it("opens a see-through hole in a wall and leaves the rest of it solid", () => {
+    expect(hit(boxes, head, new THREE.Vector3(-1, 0, 0))).toBeCloseTo(5);
+    expect(hit(cut, head, new THREE.Vector3(-1, 0, 0))).toBeNull(); // through the window
+    expect(hit(cut, new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(-1, 0, 0))).toBeCloseTo(5); // below the sill
+    expect(hit(cut, new THREE.Vector3(0, 3.0, 0), new THREE.Vector3(-1, 0, 0))).toBeCloseTo(5); // above the head
+    expect(hit(cut, new THREE.Vector3(0, 1.6, 2), new THREE.Vector3(-1, 0, 0))).toBeCloseTo(5); // beside it
+    expect(hit(cut, head, new THREE.Vector3(0, 0, 1))).toBeCloseTo(4); // other walls untouched
+  });
+
+  it("room() draws the openings but still returns solid walls as colliders", () => {
+    expect(room(LAB, { holes: [hole] })).toEqual(boxes);
   });
 });

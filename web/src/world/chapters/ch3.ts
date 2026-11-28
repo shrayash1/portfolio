@@ -22,7 +22,6 @@ const WALKERS = [{ url: NPC("male-15"), x: KERB_E + 1.0, z: -12, dir: 1 }, { url
 let studio: ReturnType<typeof buildStudio> | null = null;
 let walkers: THREE.Object3D[] = [], chars: Character[] = [];
 let done = new Set<string>(), shipping = false, thought: (() => void) | null = null, visit = 0; // visit: which build() is current
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // the door: step out at eye height, rise up the front of the block as dusk falls, and settle on the lit billboard
 const B = BILLBOARD;
@@ -35,6 +34,10 @@ export const OUTSIDE: SequenceSpec = {
     walkers.forEach((g, k) => { g.visible = t01 < 1; g.position.z = WALKERS[k].z + WALKERS[k].dir * t01 * DUR * WALK; }); // drawn only during the rise
   },
 };
+
+// after a skipped rise: a still on the lit billboard while the thought is read, so control never comes back before Shipped
+const last = <T,>(a: T[]) => a[a.length - 1];
+export const HOLD: SequenceSpec = { duration: 3, points: [last(OUTSIDE.points), last(OUTSIDE.points)], look: [last(OUTSIDE.look), last(OUTSIDE.look)] };
 
 export const chapter3: ChapterScene = {
   id: 3,
@@ -78,26 +81,33 @@ export const chapter3: ChapterScene = {
       dialogue: [{ who: "You", text: "Found a bug. Then three more. Classic." }, { who: "You", text: "Fixed. Probably." }],
     },
     { id: "rack", label: "Push the release from the server rack", position: [IX0 + 2.0, Y, -5.95], radius: 1.5, completes: "deploy", dialogue: [{ who: "You", text: "Uploading to the Play Store… and… live!" }] },
-    { id: "door", label: "Step outside", position: [IX1 - 0.7, Y, DOOR_Z], radius: 1.3, completes: "outside" },
+    { id: "door", label: "The street door", position: [IX1 - 0.7, Y, DOOR_Z], radius: 1.3, completes: "outside" },
     { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 3, auto: true, thought: "Maitidevi. My first real desk at a real studio." },
   ],
   onInteract(id, api) {
     const obj = STATIONS[id];
     if (obj) { // say the lines, then tick the station off
-      void api.dialogue(chapter3.interactables.find((i) => i.id === id)!.dialogue!).then(() => { done.add(obj); api.complete(obj); });
+      const me = visit;
+      void api.dialogue(chapter3.interactables.find((i) => i.id === id)!.dialogue!).then(() => {
+        if (me !== visit) return; // a dialogue from an earlier visit
+        done.add(obj); api.complete(obj);
+      });
       return true;
     }
     if (id !== "door") return;
     if (shipping) return true; // already on the way out
     if (done.size < 4) { void api.dialogue(NOT_YET); return true; }
     shipping = true;
+    const me = visit;
     let said = false;
     thought = () => { if (!said) { said = true; api.thought(THOUGHT); } };
     void (async () => {
       api.setTime("dusk");
       await api.sequence(OUTSIDE);
-      if (!said) { thought?.(); await wait(3500); } // skipped (or never got that far): let the thought be read first
+      if (me !== visit) return; // left and came back mid-way
+      if (!said) { thought?.(); await api.sequence(HOLD); if (me !== visit) return; } // skipped early: hold on the billboard for the thought
       await api.moment(SHIPPED);
+      if (me !== visit) return;
       api.complete("outside");
     })();
     return true;

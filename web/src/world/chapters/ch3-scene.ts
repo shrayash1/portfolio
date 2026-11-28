@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
-import { room, desk, monitor, chair, plant, windowLight, poster, canvasTexture, kitMats, type RoomSpec } from "../engine/kit";
+import { room, carve, desk, monitor, chair, plant, poster, canvasTexture, kitMats, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
@@ -17,6 +17,9 @@ export const BOARD_X = -6.5; // the whiteboard, on the north wall
 export const TABLE: [number, number] = [-6.0, -2.6]; // the test-phone table
 export const BILLBOARD = { x: 13.6, y: 18.2, z: DOOR_Z, w: 14.4, h: 7.2 }; // the panel's centre, on the roof across the road
 export const BILLBOARD_IMG = "img/super-world-saga.jpg";
+/** The office's street windows: real openings, glazed, looking out on the street (z centre, width). */
+export const STREET_WINDOWS = [{ z: -5.4, w: 2.0 }, { z: 0.6, w: 2.6 }, { z: 3.8, w: 2.6 }];
+const SILL = 0.8, HEAD = 2.6; // their sill and head heights
 export const FRONT_W = -0.7, KERB_W = 2.6, KERB_E = 9.4, FRONT_E = 12.4; // building lines and kerbs (x), the road between the kerbs
 
 const IX0 = OFFICE.x - OFFICE.w / 2, IX1 = OFFICE.x + OFFICE.w / 2, IZ0 = OFFICE.z - OFFICE.d / 2, IZ1 = OFFICE.z + OFFICE.d / 2; // inner faces
@@ -110,6 +113,86 @@ function nameSign(bg: string, fg: string, sub: string) {
   };
 }
 
+// lit windows: one atlas (one draw call) of painted interiors, warm and never white. Top row: four rooms (curtains,
+// a TV-blue room with someone in it, a half-drawn blind, a dim lamp-lit room); bottom row: two shops and an office.
+const WIN_CELLS: [number, number, number, number][] = [[0, 0.5, 0.25, 1], [0.25, 0.5, 0.5, 1], [0.5, 0.5, 0.75, 1], [0.75, 0.5, 1, 1], [0, 0, 0.375, 0.5], [0.375, 0, 0.75, 0.5], [0.75, 0, 1, 0.5]];
+const SHOP_CELL = 4, OFFICE_CELL = 6;
+function windowAtlas(g: CanvasRenderingContext2D) {
+  const glow = (x: number, y: number, w: number, h: number, inner: string, outer: string, cx = 0.5, cy = 0.25) => {
+    const gr = g.createRadialGradient(x + w * cx, y + h * cy, 4, x + w * cx, y + h * cy, Math.max(w, h) * 0.85);
+    gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(x, y, w, h);
+  };
+  // rooms
+  glow(0, 0, 256, 256, "#e8a868", "#6e3c22");
+  g.fillStyle = "#5e1e1a"; g.fillRect(0, 0, 58, 256); g.fillRect(198, 0, 58, 256);
+  g.fillStyle = "rgba(0,0,0,.25)"; for (const x of [12, 30, 46, 210, 228, 244]) g.fillRect(x, 0, 6, 256);
+  glow(256, 0, 256, 256, "#c98a5a", "#4a2c22", 0.3, 0.3);
+  g.fillStyle = "rgba(90,130,200,.45)"; g.fillRect(256 + 150, 120, 106, 136);
+  g.fillStyle = "#24160f"; g.beginPath(); g.arc(256 + 90, 160, 24, 0, Math.PI * 2); g.fill(); g.fillRect(256 + 50, 182, 80, 74);
+  glow(512, 0, 256, 256, "#ecb070", "#7a4426", 0.5, 0.7);
+  g.fillStyle = "#c9a878"; g.fillRect(512, 0, 256, 112); g.fillStyle = "rgba(80,50,30,.35)"; for (let y = 8; y < 112; y += 12) g.fillRect(512, y, 256, 3);
+  g.fillStyle = "#2a1a10"; g.fillRect(512 + 170, 190, 30, 66); g.beginPath(); g.arc(512 + 185, 180, 26, 0, Math.PI * 2); g.fill();
+  glow(768, 0, 256, 256, "#b8784a", "#3a2218", 0.75, 0.4);
+  g.fillStyle = "#24160f"; g.fillRect(768 + 20, 60, 90, 8); g.fillRect(768 + 20, 110, 90, 8); g.fillRect(768 + 20, 60, 8, 196);
+  g.fillStyle = "#5a3a24"; for (let k = 0; k < 6; k++) g.fillRect(768 + 32 + k * 13, 40 + (k % 2) * 4, 9, 20);
+  // shops: a bright ceiling strip, shelves of goods, a counter, the shopkeeper
+  const shop = (x: number, wall: string, goods: string[]) => {
+    glow(x, 256, 384, 256, wall, "#5a3a26", 0.5, 0.1);
+    g.fillStyle = "#f2d6a2"; g.fillRect(x + 20, 262, 344, 10);
+    for (let r = 0; r < 3; r++) {
+      g.fillStyle = "#4a3020"; g.fillRect(x + 16, 320 + r * 44, 352, 5);
+      for (let k = 0; k < 18; k++) { g.fillStyle = goods[(k + r) % goods.length]; g.fillRect(x + 20 + k * 19, 296 + r * 44, 14, 22 + ((k * 7 + r) % 3) * 2); }
+    }
+    g.fillStyle = "#3a2418"; g.fillRect(x, 452, 384, 60);
+    g.fillStyle = "#1e130c"; g.beginPath(); g.arc(x + 280, 432, 18, 0, Math.PI * 2); g.fill(); g.fillRect(x + 262, 448, 36, 20);
+  };
+  shop(0, "#e2b47a", ["#c0392b", "#2a55a8", "#e8c040", "#2f9e44", "#e8e0d0"]);
+  shop(384, "#d8c89a", ["#e8e0d0", "#7fb08a", "#c8d8e8", "#e8a0a0"]);
+  // an office floor: ceiling panels, desks and screens
+  glow(768, 256, 256, 256, "#d8c8a0", "#4a4036", 0.5, 0.1);
+  g.fillStyle = "#f0e2c0"; for (const x of [800, 900]) g.fillRect(x, 270, 60, 8);
+  g.fillStyle = "#2a2620"; g.fillRect(768, 430, 256, 82);
+  g.fillStyle = "#6a9ad0"; for (const x of [790, 860, 930]) g.fillRect(x, 400, 44, 28);
+}
+/** A 1 x 1 plane facing +z showing cell k of the window atlas. */
+function winPlane(k: number) {
+  const [u0, v0, u1, v1] = WIN_CELLS[k], g = new THREE.PlaneGeometry(1, 1), uv = g.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+  return g;
+}
+
+// the dusk sky: Ch.3's own evening over Maitidevi. An afterglow band low down (it climbs higher toward the glow, behind
+// the billboard), then pink, purple and deep blue overhead. Drawn at the far plane after the scene, so it only fills
+// what is still sky, and only at dusk.
+const DOME_VS = [
+  "varying vec3 vDir;",
+  "void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vDir = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; gl_Position.z = gl_Position.w; }",
+].join("\n");
+const DOME_FS = [
+  "uniform vec3 cH, cP, cM, cU, cZ, warm; varying vec3 vDir;",
+  "void main() {",
+  "  vec3 d = normalize(vDir);",
+  "  float g = max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), warm), 0.0);",
+  "  float y = max(d.y, 0.0) / (1.0 + 1.7 * g * g);",
+  "  vec3 c = mix(cH, cP, smoothstep(0.0, 0.08, y));",
+  "  c = mix(c, cM, smoothstep(0.06, 0.22, y));",
+  "  c = mix(c, cU, smoothstep(0.18, 0.45, y));",
+  "  c = mix(c, cZ, smoothstep(0.42, 0.9, y));",
+  "  c *= 1.0 + 0.45 * g * (1.0 - smoothstep(0.0, 0.3, y));",
+  "  gl_FragColor = vec4(c, 1.0);",
+  "}",
+].join("\n");
+function duskDome() {
+  const L = (hex: number) => new THREE.Color(hex).multiplyScalar(0.55); // linear, scaled down for the ACES curve at dusk exposure
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { cH: { value: L(0xff8a4c) }, cP: { value: L(0xe86a7e) }, cM: { value: L(0x7a4f8e) }, cU: { value: L(0x2d3470) }, cZ: { value: L(0x1a2250) }, warm: { value: new THREE.Vector3(1, 0, 0.25).normalize() } },
+    vertexShader: DOME_VS, fragmentShader: DOME_FS, side: THREE.BackSide, depthWrite: false,
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), mat);
+  m.name = "dusk-sky"; m.renderOrder = 1; m.frustumCulled = false; m.visible = false;
+  return m;
+}
+
 // the shop signs on the street, one canvas (one draw call): eight 1024 × 128 rows
 const SIGNS: [string, string, string, string][] = [
   ["#b8322a", "#fff3d6", "Maitidevi Momo House", "मैतीदेवी"],
@@ -158,19 +241,30 @@ export function buildStudio(scene: THREE.Scene) {
   const signTex = canvasTexture(1024, 1024, signAtlas);
   const mats: Record<string, THREE.Material> = {
     // lit windows and shopfronts: a warm glow by day, bright at dusk (setLamps)
-    win: new THREE.MeshStandardMaterial({ color: 0x2a2520, roughness: 0.15, metalness: 0.4, emissive: 0xffc47a, emissiveIntensity: 0.2 }),
+    win: new THREE.MeshStandardMaterial({ name: "win", color: 0x0e0c0a, roughness: 0.2, metalness: 0.3, emissive: 0xffffff, emissiveMap: canvasTexture(1024, 512, windowAtlas), emissiveIntensity: 0.12 }),
+    pane: new THREE.MeshStandardMaterial({ color: 0xa9c2d2, transparent: true, opacity: 0.14, roughness: 0.05, metalness: 0.1, depthWrite: false }), // window glass
     signs: new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.55, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.12 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xfff1c8, emissive: 0xffd28a, emissiveIntensity: 0 }),
     bike: bikeMaterial(),
   };
 
   // ---------- the office ----------
-  room(OFFICE, { wall: 0xebe6dc, floor: 0x9a7856 });
-  for (const z of [-5.4, 0.6, 3.8]) windowLight(IX1, 1.65, z, -Math.PI / 2, z < -4 ? 2.0 : 2.4, 1.5); // street-side windows
-  for (const x of [-8.6, -5.0]) windowLight(x, 1.65, IZ1, Math.PI, 2.2, 1.5); // over the side alley
-  windowLight(IX1, 1.2, DOOR_Z, -Math.PI / 2, 1.6, 2.3); // the glass double door
-  c("k-in-metal", BOX, 0x9ea4ac, IX1 - 0.06, 1.05, DOOR_Z - 0.18, 0, 0, 0, 0.04, 0.32, 0.03); // door handles
-  c("k-in-metal", BOX, 0x9ea4ac, IX1 - 0.06, 1.05, DOOR_Z + 0.18, 0, 0, 0, 0.04, 0.32, 0.03);
+  // the street wall has real openings, glazed and framed, so you see Maitidevi outside (the colliders stay solid)
+  const T = OFFICE.t!, gx = IX1 + T / 2; // the glass sits mid-wall
+  const holes = STREET_WINDOWS.map(({ z, w }) => new THREE.Box3(V(IX1 - 0.05, SILL, z - w / 2), V(IX1 + T + 0.05, HEAD, z + w / 2)));
+  room(OFFICE, { wall: 0xebe6dc, floor: 0x9a7856, holes });
+  const glaze = (z: number, w: number, y0: number, y1: number, split: number) => { // a pane in a dark frame, split into leaves
+    put("pane", BOX, gx, (y0 + y1) / 2, z, 0, 0, 0, 0.02, y1 - y0, w);
+    for (let k = 0; k <= split; k++) c("k-in-metal", BOX, 0x2b2f35, gx, (y0 + y1) / 2, z - w / 2 + (w * k) / split, 0, 0, 0, 0.09, y1 - y0, 0.06);
+    for (const y of [y0, y1]) c("k-in-metal", BOX, 0x2b2f35, gx, y, z, 0, 0, 0, 0.09, 0.06, w + 0.06);
+  };
+  for (const { z, w } of STREET_WINDOWS) {
+    glaze(z, w, SILL, HEAD, 2);
+    c("k-in", BOX, 0xf4f1ea, IX1 - 0.07, SILL - 0.02, z, 0, 0, 0, 0.18, 0.04, w + 0.12); // the inside sill
+  }
+  glaze(DOOR_Z, 1.8, 0, 2.4, 2); // the glass double door
+  c("k-in-metal", BOX, 0x2b2f35, gx, 1.0, DOOR_Z, 0, 0, 0, 0.09, 0.12, 1.8); // kick rail
+  for (const dx of [-0.12, 0.12]) for (const dz of [-0.14, 0.14]) c("k-in-metal", BOX, 0x9ea4ac, gx + dx, 1.05, DOOR_Z + dz, 0, 0, 0, 0.03, 0.4, 0.03); // pull handles, both sides
   c("k-floor", BOX, 0x4a4f57, IX1 - 0.7, 0.024, DOOR_Z, 0, 0, 0, 1.2, 0.006, 1.8); // door mat
 
   // the desks: two rows of three, your desk at the window end of row A
@@ -257,18 +351,19 @@ export function buildStudio(scene: THREE.Scene) {
   {
     const t = OFFICE.t!, bx0 = IX0 - t, bx1 = IX1 + t, bz0 = IZ0 - t, bz1 = IZ1 + t, top = 4 * FH + 0.4, fx = bx1; // fx: the street face
     c("vc", rbox(bx1 - bx0, top - (OFFICE.h + t), bz1 - bz0, 0.06), 0xd6d2ca, (bx0 + bx1) / 2, (top + OFFICE.h + t) / 2, (bz0 + bz1) / 2); // the floors above
-    c("vc", BOX, 0x30343a, fx + 0.02, (OFFICE.h + t) / 2, 0, 0, 0, 0, 0.04, OFFICE.h + t, bz1 - bz0); // ground-floor cladding
+    const cladding = new THREE.Box3(V(fx, 0, bz0), V(fx + 0.04, OFFICE.h + t, bz1)), sz = new THREE.Vector3(), cc = new THREE.Vector3();
+    const openings = [...STREET_WINDOWS.map(({ z, w }) => new THREE.Box3(V(fx - 0.1, SILL, z - w / 2), V(fx + 0.2, HEAD, z + w / 2))), new THREE.Box3(V(fx - 0.1, 0, DOOR_Z - 0.9), V(fx + 0.2, 2.4, DOOR_Z + 0.9))];
+    for (const b of carve([cladding], openings)) { b.getSize(sz); b.getCenter(cc); c("vc", BOX, 0x30343a, cc.x, cc.y, cc.z, 0, 0, 0, sz.x, sz.y, sz.z); } // ground-floor cladding, open at the glass
     c("vc", BOX, 0x30343a, fx + 0.1, 3.25, 0, 0, 0, 0, 0.2, 0.7, bz1 - bz0 + 0.1); // the fascia over the windows
-    for (const [z, w] of [[-5.4, 2.0], [0.6, 2.4], [3.8, 2.4], [DOOR_Z, 1.6]] as const) { // street glass, matching the windows inside
-      const h = w === 1.6 ? 2.3 : 1.5, y = w === 1.6 ? 1.2 : 1.65;
-      put("win", BOX, fx + 0.05, y, z, 0, 0, 0, 0.04, h, w);
-      c("vc-metal", BOX, 0x8e949c, fx + 0.08, y, z, 0, 0, 0, 0.05, h + 0.1, 0.06); // centre mullion
-      for (const s of [-1, 1]) { c("vc-metal", BOX, 0x8e949c, fx + 0.08, y, z + s * (w / 2 + 0.03), 0, 0, 0, 0.06, h + 0.12, 0.06); c("vc-metal", BOX, 0x8e949c, fx + 0.08, y + s * (h / 2 + 0.03), z, 0, 0, 0, 0.06, 0.06, w + 0.12); }
-    }
     c("flat", rbox(0.9, 0.12, 2.2, 0.03), 0x8f8a80, fx + 0.45, 0.06, DOOR_Z); // the step
     for (let f = 1; f < 4; f++) { // office floors above: glass bands with mullions
       const y = f * FH + 1.7;
-      put(rnd() < 0.6 ? "win" : "k-glass", BOX, fx + 0.03, y, 0, 0, 0, 0, 0.04, 1.8, bz1 - bz0 - 1.2);
+      const lit = rnd() < 0.6, pw = (bz1 - bz0 - 1.2) / 6;
+      for (let k = 0; k < 6; k++) { // six panes between the mullions, some desks still lit
+        const pz = bz0 + 0.6 + (k + 0.5) * pw;
+        if (lit && (k + f) % 3) put("win", winPlane(OFFICE_CELL), fx + 0.055, y, pz, Math.PI / 2, 0, 0, pw, 1.8, 1);
+        else put("k-glass", BOX, fx + 0.03, y, pz, 0, 0, 0, 0.04, 1.8, pw);
+      }
       for (let z = bz0 + 0.6; z <= bz1 - 0.6 + 1e-6; z += (bz1 - bz0 - 1.2) / 6) c("vc-metal", BOX, 0x50555c, fx + 0.07, y, z, 0, 0, 0, 0.06, 1.8, 0.07);
       c("vc", BOX, 0xbab5ac, fx + 0.08, f * FH + 0.4, 0, 0, 0, 0, 0.16, 0.25, bz1 - bz0 + 0.1);
     }
@@ -294,7 +389,7 @@ export function buildStudio(scene: THREE.Scene) {
   // the blocks either side: plastered concrete in Kathmandu's pastels, 3–6 storeys, shops on the ground floor with
   // backlit signs, shutters or glass, balconies, black water tanks on the roofs
   const BODY = [0xe6dccb, 0xe3c98f, 0xd7a184, 0xbfcdb8, 0xcfcac2, 0xa8553c, 0xe8e2d4, 0xc9b79c, 0xd9c2c9];
-  let sign = 0;
+  let sign = 0, roomN = 0;
   const block = (side: -1 | 1, z0: number, z1: number, floors: number, body: number) => {
     const fx = side < 0 ? FRONT_W : FRONT_E, out = -side, w = z1 - z0, cz = (z0 + z1) / 2, h = floors * FH + 0.4, D = 12, ry = out * Math.PI / 2;
     const at = (d: number) => fx + out * d; // d metres out from the facade
@@ -304,7 +399,7 @@ export function buildStudio(scene: THREE.Scene) {
     // the shop: glass or a rolling shutter, a sign above, sometimes an awning
     const sw = Math.min(w - 1.2, 6.5);
     if (rnd() < 0.55) {
-      put("win", BOX, at(0.03), 1.4, cz, 0, 0, 0, 0.05, 2.2, sw);
+      put("win", winPlane(SHOP_CELL + (sign % 2)), at(0.03), 1.4, cz, ry, 0, 0, sw, 2.2, 1);
       c("vc-metal", BOX, 0x3a3d42, at(0.06), 1.4, cz, 0, 0, 0, 0.05, 2.28, 0.06);
       c("vc-metal", BOX, 0x3a3d42, at(0.06), 2.5, cz, 0, 0, 0, 0.06, 0.06, sw + 0.06);
     } else {
@@ -321,7 +416,8 @@ export function buildStudio(scene: THREE.Scene) {
       const n = Math.max(1, Math.floor((w - 0.8) / 2.3)), balcony = rnd() < 0.3;
       for (let k = 0; k < n; k++) {
         const wz = cz + (k - (n - 1) / 2) * ((w - 0.8) / n), y = f * FH + 1.65;
-        put(rnd() < 0.5 ? "win" : "k-glass", BOX, at(0.02), y, wz, 0, 0, 0, 0.04, 1.45, 1.3);
+        if (rnd() < 0.5) put("win", winPlane(roomN++ % 4), at(0.045), y, wz, ry, 0, 0, 1.3, 1.45, 1); // a lit room
+        else put("k-glass", BOX, at(0.02), y, wz, 0, 0, 0, 0.04, 1.45, 1.3);
         c("vc", BOX, trim, at(0.06), y - 0.8, wz, 0, 0, 0, 0.14, 0.08, 1.5); // sill
         c("vc", BOX, trim, at(0.06), y + 0.78, wz, 0, 0, 0, 0.12, 0.12, 1.5); // lintel
         c("vc-metal", BOX, 0x3a3d42, at(0.05), y, wz, 0, 0, 0, 0.03, 1.45, 0.04); // mullion
@@ -377,6 +473,9 @@ export function buildStudio(scene: THREE.Scene) {
   img.onload = () => { billboardArt((art.image as HTMLCanvasElement).getContext("2d")!, img); art.needsUpdate = true; };
   img.src = BILLBOARD_IMG;
   const boardLight = new THREE.PointLight(0xfff0d8, 0, 20, 1.6); boardLight.position.set(BILLBOARD.x - 3, BILLBOARD.y - 2, BILLBOARD.z); scene.add(boardLight);
+  // lamp-lit warmth at dusk: pools of light under the two street lamps either side of the view across from the door
+  const pools = [[9.75 - 1.35, -20], [9.75 - 1.35, 12]].map(([x, z]) => { const l = new THREE.PointLight(0xffc27a, 0, 16, 1.6); l.position.set(x, 6.5, z); scene.add(l); return l; });
+  const dome = duskDome(); dome.position.set(6, 0, 0); scene.add(dome);
 
   // poles, tangled wires and street lamps; parked bikes; two trees
   {
@@ -401,7 +500,7 @@ export function buildStudio(scene: THREE.Scene) {
       const fx = p.x < 6 ? FRONT_W : FRONT_E;
       wire(p.clone().add(V(0, -0.3, 0)), V(fx, 5.4 + rnd() * 2, p.z + (rnd() - 0.5) * 6), 0.4);
     }
-    [[1.9, -5.2, 0xa83a2e], [1.9, -6.0, 0x1b1b22], [1.95, -6.8, 0x2f5f9a], [10.2, -11.2, 0x3f7a52], [10.2, 4.4, 0xe9e4da]]
+    [[1.9, -5.2, 0xa83a2e], [1.9, -6.0, 0x1b1b22], [1.95, -6.8, 0x2f5f9a], [10.2, -16, 0x3f7a52], [10.2, 4.4, 0xe9e4da]]
       .forEach(([x, z, col]) => put("bike", motorbikeGeometry(col), x, 0.15, z, (x < 6 ? -Math.PI / 2 : Math.PI / 2) + (rnd() - 0.5) * 0.3));
     for (const [z, s] of [[18, 0.9], [-27, 1]]) broadleaf("vc", 11.3, 0.15, z, s, rnd);
   }
@@ -430,7 +529,9 @@ export function buildStudio(scene: THREE.Scene) {
       leds.instanceColor!.needsUpdate = true;
     },
     setLamps(level: number) {
-      (mats.win as THREE.MeshStandardMaterial).emissiveIntensity = 0.2 + level * 1.6;
+      (mats.win as THREE.MeshStandardMaterial).emissiveIntensity = 0.12 + level * 0.73; // painted interiors, at most 0.85: lit rooms, not white
+      for (const l of pools) l.intensity = level * 14;
+      dome.visible = level > 0.5;
       (mats.signs as THREE.MeshStandardMaterial).emissiveIntensity = 0.12 + level * 0.8;
       (mats.lamp as THREE.MeshStandardMaterial).emissiveIntensity = level * 4;
       (board.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.25 + level * 0.9;

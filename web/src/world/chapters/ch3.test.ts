@@ -6,7 +6,7 @@ const lamps = vi.fn();
 vi.mock("./ch3-scene", async (orig) => ({ ...(await orig<typeof import("./ch3-scene")>()), buildStudio: () => ({ update() {}, setLamps: lamps }) }));
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
 
-import { chapter3, OUTSIDE, SHIPPED } from "./ch3";
+import { chapter3, OUTSIDE, SHIPPED, HOLD } from "./ch3";
 import { OFFICE, DESK_X, ROW_A, ROW_B, HERO_X, DOOR_Z, BILLBOARD, BILLBOARD_IMG, OFFICE_FURNITURE } from "./ch3-scene";
 import { followCamera, pullInDistance, pushOut, BODY_R } from "../engine/camera";
 import { Objectives } from "../story/objectives";
@@ -102,14 +102,16 @@ describe("chapter 3", () => {
     expect(api.setTime).toHaveBeenCalledWith("dusk");
     expect(api.sequence).toHaveBeenCalledWith(OUTSIDE);
     chapter3.onInteract?.("door", api); // pressing E again mid-way does not restart it
-    await vi.advanceTimersByTimeAsync(5000);
+    await flush(); // no timers: nothing waits with the player in control
     expect(log).toEqual([
       "time:dusk",
       "sequence",
       "thought:Super World Saga. My game, lit up over Maitidevi.",
+      "sequence", // the still on the billboard while the thought is read
       "moment:Shipped",
       "complete:outside",
     ]);
+    expect(api.sequence).toHaveBeenLastCalledWith(HOLD);
     expect(api.moment).toHaveBeenCalledWith({ title: "Shipped", sub: "Super World Saga · 2 Player Football · Nimble Noggins · Ludo Super", image: "img/super-world-saga.jpg", kind: "billboard" });
   });
 
@@ -121,6 +123,43 @@ describe("chapter 3", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(log).toEqual(["time:dusk", "sequence", "thought:Super World Saga. My game, lit up over Maitidevi.", "moment:Shipped", "complete:outside"]);
     expect(api.thought).toHaveBeenCalledTimes(1);
+  });
+
+  it("Esc during the rise (R1): the thought and Shipped follow at once, in a held shot on the billboard, never handing back control", async () => {
+    const { api, log } = fakeApi();
+    api.sequence.mockImplementation(async (s: SequenceSpec) => { log.push("sequence"); s.onFrame?.(1); }); // skipped straight away
+    await doStations(api);
+    log.length = 0;
+    chapter3.onInteract?.("door", api);
+    await flush(); // no timers advanced
+    expect(log).toEqual(["time:dusk", "sequence", "thought:Super World Saga. My game, lit up over Maitidevi.", "sequence", "moment:Shipped", "complete:outside"]);
+    const end = OUTSIDE.points[OUTSIDE.points.length - 1], look = OUTSIDE.look[OUTSIDE.look.length - 1];
+    expect(HOLD.points.every((p) => p.every((v, i) => v === end[i]))).toBe(true); // the camera stays on the billboard
+    expect(HOLD.look.every((p) => p.every((v, i) => v === look[i]))).toBe(true);
+    expect(HOLD.duration).toBeGreaterThanOrEqual(2.5);
+  });
+
+  it("a station or the finale from an earlier visit never touches the new play-through (R2)", async () => {
+    const { api } = fakeApi();
+    let finish!: () => void;
+    api.dialogue.mockImplementationOnce(() => new Promise<void>((r) => { finish = r; }));
+    chapter3.onInteract?.("whiteboard", api); // its dialogue is still open...
+    await chapter3.build(new THREE.Scene()); // ...when the player leaves and comes back
+    finish(); await flush();
+    expect(api.complete).not.toHaveBeenCalled();
+    await doStations(api, ["unity", "phones", "rack"]);
+    chapter3.onInteract?.("door", api); await flush();
+    expect(api.sequence).not.toHaveBeenCalled(); // the stale whiteboard did not count
+    // and a finale still running from the old visit stops at the next step
+    await doStations(api, ["whiteboard"]);
+    let rise!: () => void;
+    api.sequence.mockImplementationOnce(() => new Promise<void>((r) => { rise = r; }));
+    api.complete.mockClear();
+    chapter3.onInteract?.("door", api); await flush();
+    await chapter3.build(new THREE.Scene());
+    rise(); await flush();
+    expect(api.moment).not.toHaveBeenCalled();
+    expect(api.complete).not.toHaveBeenCalled();
   });
 
   it("a new play-through starts with the door shut again", async () => {

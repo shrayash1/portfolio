@@ -26,7 +26,7 @@ export function tint(geo: THREE.BufferGeometry, color: number): THREE.BufferGeom
 }
 
 // flat or far things that never need to cast a shadow (each caster is drawn again in the shadow pass)
-const NO_CAST = ["ground", "road", "mountain", "snow", "far1", "far2", "far3", "hill", "hill2", "flat", "far", "glow", "pool", "foam", "k-floor", "k-screen", "k-glow", "k-glass", "win", "signs", "lamp"];
+const NO_CAST = ["ground", "road", "mountain", "snow", "far1", "far2", "far3", "hill", "hill2", "flat", "far", "glow", "pool", "foam", "k-floor", "k-screen", "k-glow", "k-glass", "win", "signs", "lamp", "pane"];
 const NO_RECEIVE = ["mountain", "snow", "bulb", "far", "glow", "k-glow", "k-screen", "lamp"];
 
 // one mesh per material, added to the scene; the buckets are emptied. "key@area" merges apart from "key" (so a far-off
