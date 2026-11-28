@@ -14,3 +14,23 @@ it("tracks required and optional objectives", () => {
   expect(o.isDone("walk-to-school")).toBe(true);
   expect(o.allRequiredDone()).toBe(true);
 });
+
+it("a group of objectives shows as one counted line, in any order, until the group is done", () => {
+  const o = new Objectives([
+    { id: "i1", text: "Help the interns", group: "interns" },
+    { id: "i2", text: "Help the interns", group: "interns" },
+    { id: "i3", text: "Help the interns", group: "interns" },
+    { id: "wall", text: "See what the team shipped" },
+  ]);
+  expect(o.text()).toBe("Help the interns: 0/3");
+  o.complete("i3");
+  expect(o.text()).toBe("Help the interns: 1/3");
+  o.complete("i3"); // once only
+  expect(o.text()).toBe("Help the interns: 1/3");
+  o.complete("i1");
+  expect(o.text()).toBe("Help the interns: 2/3");
+  o.complete("i2");
+  expect(o.text()).toBe("See what the team shipped");
+  o.complete("wall");
+  expect(o.text()).toBeNull();
+});

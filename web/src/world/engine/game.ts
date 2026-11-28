@@ -199,7 +199,7 @@ export class Game {
 
   private objectiveText() {
     const opt = this.chapter.objectives.find((o) => o.optional && !this.objectives.isDone(o.id));
-    return { objective: this.objectives.active()?.text ?? null, optional: opt?.text ?? null };
+    return { objective: this.objectives.text(), optional: opt?.text ?? null };
   }
 
   private complete(id: string) {

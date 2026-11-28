@@ -19,6 +19,7 @@ export interface Objective {
   id: string;
   text: string;
   optional?: boolean;
+  group?: string; // objectives sharing a group show as one counted line, "text: done/total", in any order
 }
 
 export interface Interactable {

@@ -187,6 +187,18 @@ describe("Game", () => {
     expect(store.get().dialogue).toBeNull();
   });
 
+  it("a counted objective group updates the objective line live", async () => {
+    const g12 = new Game({ host: {} as HTMLElement });
+    let api!: Parameters<NonNullable<ChapterScene["onInteract"]>>[1];
+    await g12.start({ ...chapter, objectives: [{ id: "x1", text: "Fix", group: "x" }, { id: "x2", text: "Fix", group: "x" }, { id: "o2", text: "Then B" }], onInteract: (_id, a) => { api = a; return true; } });
+    expect(store.get().objective).toBe("Fix: 0/2");
+    g12.step(0.016); inp.interact = true; g12.step(0.016); inp.interact = false;
+    api.complete("x2");
+    expect(store.get().objective).toBe("Fix: 1/2");
+    api.complete("x1");
+    expect(store.get().objective).toBe("Then B");
+  });
+
   it("api.complete marks the objective and fires onComplete once", async () => {
     const onComplete = vi.fn();
     store.set({ complete: false });
