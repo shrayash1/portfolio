@@ -259,6 +259,15 @@ describe("chapter 5", () => {
     }
   });
 
+  it("Y3: at spawn the follow camera sits at its normal distance, nothing in the way", () => {
+    const p = chapter5.spawn.clone(), { pos } = followCamera(p, 0, 0.16, 4.4);
+    const head = new THREE.Vector3(p.x, p.y + 1.6, p.z), dir = pos.clone().sub(head), len = dir.length(), hp = new THREE.Vector3();
+    const ray = new THREE.Ray(head, dir.divideScalar(len));
+    let best: number | null = null;
+    for (const b of chapter5.colliders!) if (ray.intersectBox(b, hp)) { const d = hp.distanceTo(head); if (best === null || d < best) best = d; }
+    expect(pullInDistance(best, len)).toBe(len);
+  });
+
   it("has its own golden hour that doesn't wash out", () => {
     expect(chapter5.sky?.golden?.hemi).toBeLessThan(0.6);
     expect(chapter5.sky?.golden?.dens).toBeLessThan(0.0022);

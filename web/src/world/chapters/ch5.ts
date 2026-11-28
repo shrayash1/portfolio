@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildStudio, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, SCREEN, SHAPES, SAT0, YETI_START, YETI_END, Y } from "./ch5-scene";
+import { buildStudio, yetiCoat, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, SCREEN, SHAPES, SAT0, YETI_START, YETI_END, Y } from "./ch5-scene";
 import { roomBoxes } from "../engine/kit";
 import { loadNpc, type Character } from "../engine/characters";
 
@@ -26,7 +26,7 @@ const NOT_YET_SCREEN: DialogueLine[] = [{ who: "You", text: "Not yet. The yeti's
 const THANKS: DialogueLine[] = [{ who: "Yeti", text: "My village has colours again! Thank you, friend." }];
 export const LAUNCH_MOMENT: Moment = { title: "KidSage Colorbook launches", sub: "Led development · DarkMatter Production · 2024", image: "img/kidsage-colorbook.jpg", kind: "launch" };
 const AFTER = "Next stop… somewhere far from home.";
-const SPAWN = new THREE.Vector3(0, Y, IZ1 - 1.3);
+const SPAWN = new THREE.Vector3(0, Y, 0.8); // far enough from the south wall for the follow camera to sit at its normal distance
 
 const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -36,7 +36,7 @@ export const INTRO: SequenceSpec = {
   duration: 5,
   hidePlayer: true, // you'd be standing right in front of the screen
   points: [[2.4, 1.55, -0.4], [1.9, 1.6, -1.0], [1.4, 1.65, -1.4]],
-  look: [[-0.6, 1.7, SCREEN.z], [-1.2, 1.6, -4.6], [-1.5, 1.5, -4.2]],
+  look: [[-0.9, 1.7, SCREEN.z], [-1.8, 1.6, -4.6], [-2.1, 1.5, -4.2]],
   onFrame(t01) {
     const k = smooth(0.25, 0.85, t01);
     studio?.setGlow(1 + 1.6 * Math.sin(Math.PI * Math.min(1, t01 / 0.6))); // the screen flares as he comes through
@@ -79,10 +79,7 @@ export const chapter5: ChapterScene = {
         if (me !== visit) return; // left (or came back) while it loaded
         c.root.scale.setScalar(YETI.scale);
         c.root.position.set(...YETI_START); c.root.rotation.y = Math.PI; c.root.visible = false; // waiting inside the screen, facing the room
-        c.root.traverse((o) => { // a little cold glow, so the white reads as fur in snow light rather than flat paint
-          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-          if (m?.isMeshStandardMaterial) { m.emissive.setHex(0xcfe2ff); m.emissiveIntensity = 0.12; m.roughness = 1; }
-        });
+        yetiCoat(c.root); // shaggy fur, a big head, a friendly blue face
         c.setMotion(0.75);
         c.play("idle");
         scene.add(c.root); yeti = c;
@@ -100,7 +97,7 @@ export const chapter5: ChapterScene = {
     { id: "launch", text: "Launch KidSage Colorbook" },
   ],
   interactables: [
-    { id: "yeti-intro", label: "", position: [0, Y, -1.8], radius: 2.4, auto: true }, // on first approach to the screen
+    { id: "yeti-intro", label: "", position: [0, Y, -2.6], radius: 2.0, auto: true }, // on first approach to the screen
     { id: "circle", label: "Pick up the glowing circle", position: [DESK_X[0], Y, ROW_A - 1.25], radius: 1.4, completes: "shape-circle" },
     { id: "triangle", label: "Take the glowing triangle", position: [IX0 + 1.3, Y, -3.4], radius: 1.5, completes: "shape-triangle" },
     { id: "square", label: "Pick up the glowing square", position: [IX1 - 2.7, Y, IZ0 + 1.2], radius: 1.5, completes: "shape-square" },

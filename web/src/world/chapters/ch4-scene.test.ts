@@ -4,7 +4,9 @@ import * as THREE from "three";
 import { buildRoom, OFFICE, WINDOWS, WALL_Z } from "./ch4-scene";
 
 // jsdom has no 2D canvas: a context whose every call is a no-op is enough to build the scene's geometry
-const noop: unknown = new Proxy(() => noop, { get: (_t, k) => (k === "canvas" ? document.createElement("canvas") : noop), apply: () => noop });
+const texts: string[] = []; // every string the canvases draw
+const fillText = (t: string) => { texts.push(t); };
+const noop: unknown = new Proxy(() => noop, { get: (_t, k) => (k === "canvas" ? document.createElement("canvas") : k === "fillText" || k === "strokeText" ? fillText : noop), apply: () => noop });
 vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => noop as CanvasRenderingContext2D);
 
 const build = () => {
@@ -55,4 +57,13 @@ it("the windows are real: from inside you see the street, the houses and the sky
   rc.set(new THREE.Vector3(WINDOWS[0].x, 0.4, iz0 + 1.5), new THREE.Vector3(0, 0, -1));
   expect(rc.intersectObjects(solid, false)[0].point.z).toBeGreaterThan(iz0 - 0.5); // below the sill: wall
   expect(meshes.some((m) => (m.material as THREE.Material).transparent)).toBe(true); // glass
+});
+
+it("the workplace is ChimpVine, a Danson company: the office sign and the poster credits", () => {
+  texts.length = 0;
+  build();
+  expect(texts).toContain("CHIMPVINE");
+  expect(texts.some((t) => /A Danson company/.test(t))).toBe(true);
+  expect(texts.filter((t) => t === "CHIMPVINE").length).toBeGreaterThanOrEqual(8); // the sign and the seven poster footers
+  expect(texts.some((t) => /DANSON SOLUTIONS/i.test(t))).toBe(false);
 });

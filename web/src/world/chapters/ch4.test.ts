@@ -36,7 +36,7 @@ describe("chapter 4", () => {
   beforeEach(async () => { room.posters.length = 0; room.helped.length = 0; await chapter4.build(new THREE.Scene()); });
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it("is Danson in the morning: three counted intern objectives, then the wall", () => {
+  it("is ChimpVine (a Danson company) in the morning: three counted intern objectives, then the wall", () => {
     expect(chapter4.id).toBe(4);
     expect(chapter4.time).toBe("morning");
     expect(chapter4.objectives).toEqual([

@@ -14,7 +14,7 @@ it("chapters 2-7 have the right titles, eras and places", () => {
   const rest = CHAPTERS.slice(1);
   expect(rest.map((c) => c.en)).toEqual(["Engineer in training", "First studio", "Team lead", "The yeti", "Take-off", "Now"]);
   expect(rest.map((c) => c.era)).toEqual(["college", "college", "college", "me", "me", "me"]);
-  expect(rest.map((c) => c.place)).toEqual(["NCIT, Lalitpur", "Neo Digital, Maitidevi", "Danson, Gairidhara", "DarkMatter, Baneshwor", "Kathmandu → USA", "Maryland"]);
+  expect(rest.map((c) => c.place)).toEqual(["NCIT, Lalitpur", "Neo Digital, Maitidevi", "ChimpVine, Gairidhara", "DarkMatter, Baneshwor", "Kathmandu → USA", "Maryland"]);
 });
 
 it("has the agreed years and Devanagari titles", () => {

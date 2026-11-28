@@ -5,7 +5,7 @@ import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, type
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
-// Danson, Gairidhara: the team room. Real windows in the north wall look out on a quiet residential lane (houses,
+// ChimpVine (a Danson company), Gairidhara: the team room. Real windows in the north wall look out on a quiet residential lane (houses,
 // compound walls, trees) with the morning sun coming in; the long south wall is the poster wall, seven empty frames
 // that the ending pan fills. The interns sit under the windows, the team table runs down the middle, bean bags to
 // the west, the kettle corner by the door (east).
@@ -55,7 +55,7 @@ function titleBlock(g: CanvasRenderingContext2D, x: number, y: number, title: st
     g.lineWidth = size * 0.22; g.strokeStyle = stroke; g.strokeText(l, x + PW / 2, ly, PW - 40);
     g.fillStyle = fill; g.fillText(l, x + PW / 2, ly, PW - 40);
   });
-  g.font = "700 15px Arial, sans-serif"; g.fillStyle = "rgba(255,255,255,.75)"; g.fillText("DANSON SOLUTIONS", x + PW / 2, y + PH - 16);
+  g.font = "700 15px Arial, sans-serif"; g.fillStyle = "rgba(255,255,255,.75)"; g.fillText("CHIMPVINE", x + PW / 2, y + PH - 16);
   g.restore();
 }
 function grad(g: CanvasRenderingContext2D, x: number, y: number, stops: string[], vertical = true) {
@@ -149,11 +149,11 @@ function bubble(g: CanvasRenderingContext2D) { // a small speech bubble with a "
   g.fillStyle = "#ffffff"; g.fillRect(54, 86, 20, 10);
   g.fillStyle = "#f08a1c"; g.font = "900 70px Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", 64, 54);
 }
-function danson(g: CanvasRenderingContext2D) {
+function chimpvine(g: CanvasRenderingContext2D) {
   g.fillStyle = "#1c2b3a"; g.fillRect(0, 0, 640, 160);
   g.fillStyle = "#f2a93a"; g.beginPath(); g.arc(70, 80, 42, 0, Math.PI * 2); g.fill(); g.fillStyle = "#1c2b3a"; g.beginPath(); g.arc(84, 80, 26, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#f4f1ea"; g.textBaseline = "middle"; g.font = "800 54px Arial, sans-serif"; g.fillText("DANSON SOLUTIONS", 130, 66);
-  g.font = "500 28px Arial, sans-serif"; g.fillStyle = "#b9c6d4"; g.fillText("Gairidhara · Kathmandu", 134, 118);
+  g.fillStyle = "#f4f1ea"; g.textBaseline = "middle"; g.font = "800 54px Arial, sans-serif"; g.fillText("CHIMPVINE", 130, 66);
+  g.font = "500 28px Arial, sans-serif"; g.fillStyle = "#b9c6d4"; g.fillText("A Danson company · Gairidhara", 134, 118);
 }
 
 // ---------- the scene ----------
@@ -252,7 +252,7 @@ export function buildRoom(scene: THREE.Scene) {
   const posters = new THREE.Mesh(posterGeo, new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.45, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.12, envMapIntensity: 0.35 }));
   posters.name = "posters"; posters.receiveShadow = true; scene.add(posters);
 
-  poster(scene, IX0 + 0.02, 2.35, MATES.beanbag[1], Math.PI / 2, 2.6, 0.65, canvasTexture(640, 160, danson), 0.3, true);
+  poster(scene, IX0 + 0.02, 2.35, MATES.beanbag[1], Math.PI / 2, 2.6, 0.65, canvasTexture(640, 160, chimpvine), 0.3, true);
 
   // the interns' ? bubbles (sprites: not in the shadow or AO passes)
   const bubbleTex = canvasTexture(128, 128, bubble);
