@@ -380,3 +380,51 @@ Defaults until the owner gives timestamps:
 Keep the values in `story/vlogs.ts` so they're easy to edit.
 
 **Tests:** the overlay renders only while the sequence is active; the URL includes mute, start and end; it is removed on skip and on dispose.
+
+---
+
+## Milestone 3 (owner request 2026-11-29): Chapter 7 Take-off and Chapter 8 Now
+
+### Task 15: Ch.7 "Take-off": the visa interview quiz plus the goodbyes
+
+**Interview scene.** Interior of the US Embassy, Kathmandu: a queue area, a consular window with glass, the officer (an adult model), the player at the window. It's a generic room: no real seals or logos, only a plain "Consular Section" sign.
+
+**Quiz** (KBC-style; pure logic module `story/visaQuiz.ts` plus a `ui/Quiz.tsx` overlay):
+- **Question bank:** 20 F-1 student-visa style questions in `story/visaQuestions.ts`. Each has 4 options (A–D) with exactly one best answer. The best answers reward honest, specific, consistent replies: study plan, why this program and university (WUST), funding, ties to Nepal, plans after graduation. Wrong options are vague, inconsistent or overstated.
+- **Disclaimer:** one discreet line on the quiz screen: "A game, not visa advice."
+- **Per attempt:** 7 questions with no repeats. Each retry prefers questions not yet seen.
+- **Scoring:** +10 for a correct answer and −5 for a wrong one (negative marking). A live score and a ✓/✗ counter are shown.
+- **Pass and fail:** approved as soon as 5 are correct; failed as soon as 3 are wrong. On a fail: "Your interview didn't go well. Try again." and a retry with fresh questions.
+- **Feel:** a 30 s timer per question (timeout counts as wrong), a dramatic lock-in, then a green or red reveal, the "lock kiya jaye?"-style beat, and the sound designer's stingers.
+- **Controls:** keyboard 1–4 / A–D plus Enter; touch-friendly buttons.
+
+**Cutscenes after approval:** a moment card "Visa approved 🎓" (no flag emoji needed), then three short scenes:
+1. a goodbye at DarkMatter: colleagues wave, the yeti waves from the big screen;
+2. a goodbye at home with family, as generic adult figures with no names or faces invented;
+3. Tribhuvan International Airport: boarding, then the plane taking off over the Kathmandu valley at golden hour, with a PiP clip of Crossing Continents (5RQ5dm7t3mI).
+
+Then a card "Kathmandu → USA" with a "Watch the real vlog" button, then the chapter completes. Era: me (suit) in the embassy and office, hoodie at the airport. Ch.7 becomes available.
+
+### Task 16 + 17: Ch.8 "Now · Maryland"
+
+**Opening cutscene (Task 16).**
+- Class at Washington University of Science and Technology (WUST): a lecture room, a professor at the board ("Software Design & Management"), the player among classmates.
+- Then the player walks out of the WUST building into the street.
+- Use a generic university building with a "WUST" sign only.
+
+**Sandbox (Task 17).** Free roam with no ending; the player stops when they choose.
+- **The area:** a US suburban downtown with grid streets, crosswalks, traffic lights, sidewalks, trees, parking, a few blocks.
+- **Car:** enter and exit a car (E near it). Arcade driving: WASD or the touch joystick, throttle and brake, a camera that follows the car.
+- **AI traffic:** cars follow lanes and stop at red lights.
+- **Bumping:** collisions jolt both cars with a honk, and nothing breaks.
+- **Rules:** run a red light or speed and a "Ticket!" toast appears, with a tickets counter. Obey the rules and a "Good driver" streak builds.
+- **Job hunt:** an "Applications sent: n" counter, with 4–6 spots to apply:
+  - a tech office ("Now hiring: Game Developer");
+  - a café where you open your laptop;
+  - a career fair tent;
+  - a game studio;
+  - a library computer.
+
+  Each gives a short line in the owner's voice. A board says "Open to roles", with a button linking to the portfolio contact (portfolio.html#contact).
+- **Vlog:** the NYC vlog (C8r1ldQQn-Y) button on a city billboard or bus-stop ad.
+- **Rules from earlier milestones:** markers, sound, budget, visit guards, mobile controls. Respect the draw-call budget with instanced traffic and buildings.
