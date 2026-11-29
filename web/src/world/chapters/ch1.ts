@@ -3,12 +3,15 @@ import type { ChapterScene } from "./types";
 import { AMB1 } from "./ambience";
 import { buildStreet, ROAD, WALK, CAFE_Z, TEA_Z, GATE_Z } from "./ch1-street";
 import { loadCreature } from "../engine/characters";
+import { takeSolids, pushOutPosts, type Post } from "../engine/build";
+import { BODY_R } from "../engine/camera";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
 const DOG: [number, number, number] = [2.1, 0.01, -18]; // asleep at the edge of the road
 let street: ReturnType<typeof buildStreet> | null = null;
 let dog: { update(dt: number): void } | null = null;
 let visit = 0; // which build() is current
+let posts: Post[] = []; // the street's poles, lamps, trees, stools and the dog: solid for the body only
 
 export const chapter1: ChapterScene = {
   id: 1,
@@ -16,9 +19,12 @@ export const chapter1: ChapterScene = {
   ambience: AMB1,
   colliders: [],
   async build(scene) {
+    takeSolids(); // (nothing left over from another chapter's build)
     street = buildStreet(scene);
+    const solids = takeSolids();
     chapter1.colliders!.length = 0;
-    chapter1.colliders!.push(...street.colliders);
+    chapter1.colliders!.push(...street.colliders, ...solids.boxes); // the houses and the school; the parked bikes, the tea counter
+    posts = [...solids.posts, { x: DOG[0], z: DOG[2], r: 0.4 }];
     dog = null;
     const me = ++visit;
     // the dog is scenery: if it fails to load, the street still plays
@@ -35,6 +41,7 @@ export const chapter1: ChapterScene = {
   spawn: new THREE.Vector3(0.8, 0.16, 8),
   bounds: { minX: -(WALK - 0.4), maxX: WALK - 0.4, minZ: GATE_Z + 1.5, maxZ: 14 },
   groundY: (x) => (Math.abs(x) > ROAD ? 0.16 : 0.01),
+  constrain: (p) => pushOutPosts(p, posts, BODY_R),
   objectives: [
     { id: "walk-to-school", text: "Walk to school", target: "school-gate" },
     { id: "cyber-cafe", text: "Optional: the cyber café is open early today", optional: true, target: "cyber-cafe" },

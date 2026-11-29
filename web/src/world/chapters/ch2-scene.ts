@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { put, rbox, mergeBuckets, tint, solidBox, solidPost } from "../engine/build";
 import { room, shell, desk, monitor, chair, plant, windowLight, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, roadCut, grassRock, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
@@ -168,11 +168,12 @@ export function buildCampus(scene: THREE.Scene) {
     poster(scene, WALL_X + 0.21, 3.7, GATE_Z, Math.PI / 2, 3.7, 0.46, gateSign, 0.2); // and on the street side: it reads from both ways
     // five parked motorbikes (the friends' and yours)
     [0xa83a2e, 0x1b1b22, 0x2f5f9a, 0xe9e4da, 0x1b1b22].forEach((col, i) => put("bike", motorbikeGeometry(col), 9.8 + i * 0.9, Y, 9.1 + (i % 2) * 0.15, 0.08 * (i - 2)));
+    solidBox(9.35, 8.05, 13.85, 10.3, 1.15); // the parked row: you can't walk through the bikes
   }
 
   // the lawn: broad-leaf trees (clear of the canteen, the library, the tent and the court) and a bench
-  for (const [x, z, s] of [[-6.0, 15.8, 1], [3.4, 16.6, 0.9], [5.5, 12.5, 1.1], [6.5, -2.5, 1], [9.5, -11, 1.2], [-2.8, -12.5, 0.85], [12, -4, 0.95], [12.6, 37.5, 1.15], [4.4, 41.6, 1.0], [-13.2, 42, 0.9], [-1.0, 42.4, 0.85]]) broadleaf("vc", x, 0, z, s, rnd);
-  c("vc", rbox(1.8, 0.08, 0.45, 0.02), 0x7a5232, -4.6, 0.45, 10.5, Math.PI / 2);
+  for (const [x, z, s] of [[-6.0, 15.8, 1], [3.4, 16.6, 0.9], [5.5, 12.5, 1.1], [6.5, -2.5, 1], [9.5, -11, 1.2], [-2.8, -12.5, 0.85], [12, -4, 0.95], [12.6, 37.5, 1.15], [4.4, 41.6, 1.0], [-13.2, 42, 0.9], [-1.0, 42.4, 0.85]]) { broadleaf("vc", x, 0, z, s, rnd); solidPost(x, z, 0.22 * s); } // trunks: solid
+  c("vc", rbox(1.8, 0.08, 0.45, 0.02), 0x7a5232, -4.6, 0.45, 10.5, Math.PI / 2); solidBox(-4.85, 9.6, -4.35, 11.4, 0.5);
   for (const dz of [-0.7, 0.7]) c("vc-metal", BOX, 0x9ea4ac, -4.6, 0.22, 10.5 + dz, 0, 0, 0, 0.45, 0.44, 0.06);
 
   const grounds = buildGrounds(scene, rnd); // the expo, the court, the canteen, the library, the notice board, the finds

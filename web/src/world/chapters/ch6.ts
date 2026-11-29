@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildStudio, yetiCoat, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, SCREEN, SHAPES, SAT0, YETI_START, YETI_END, Y } from "./ch6-scene";
+import { buildStudio, yetiCoat, OFFICE, DOOR_BOX, BENCH_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, SCREEN, SHAPES, SAT0, YETI_START, YETI_END, Y } from "./ch6-scene";
 import { roomBoxes } from "../engine/kit";
 import { AMB6, AMB_LAUNCH } from "./ambience";
 import { loadNpc, type Character } from "../engine/characters";
@@ -71,7 +71,7 @@ export const chapter6: ChapterScene = {
   time: "golden",
   ambience: AMB6,
   sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 } },
-  colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE],
+  colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, BENCH_BOX], // and the media bench under the screen
   async build(scene) {
     const me = ++visit;
     met = false; found = new Set(); introStarted = false; launching = false; yeti = null; yetiWalking = false;

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put, rbox, tint } from "../engine/build";
+import { put, rbox, tint, solidPost } from "../engine/build";
 import { desk, monitor, chair, canvasTexture, fitFont } from "../engine/kit";
 import { localThumb, VLOGS } from "../story/vlogs";
 
@@ -47,14 +47,13 @@ export const CAMPUS_FURNITURE: THREE.Box3[] = [
   B(LIBRARY.x0, ROOF_Y - 0.05, LIBRARY.z0 - 0.15, LIBRARY.x1 + 0.2, ROOF_Y + 0.3, LIBRARY.z1 + 0.15),
   B(LIBRARY.x0, 0, LIBRARY.z0 + TW, -14.1, 2.3, LIBRARY.z1 - TW),
   B(-13.9, 0, LIBRARY.z0 + TW, -10.4, 1.6, 13.95),
-  B(-12.85, 0, 14.25, -10.75, 0.8, 16.55),
+  B(-12.85, 0, 13.95, -10.75, 0.8, 16.55), // (from the low shelf: no body-thin gap between them)
   B(-13.65, 0, 17.2, -12.15, 1.3, LIBRARY.z1 - TW),
   // the expo: each stall (desk + poster board), the big screen on its truss, the tent poles
   ...STALLS.map((s) => (s.ry > 0 ? B(3.85, 0, s.z - 0.85, 5.4, 2.4, s.z + 0.85) : B(11.0, 0, s.z - 0.85, 12.55, 2.4, s.z + 0.85))),
   B(5.3, 0, SCREEN[2] - 0.45, 11.1, 3.3, SCREEN[2] + 0.2), // with its speakers
-  ...POLES.map(([x, z, h]) => B(x - 0.08, 0, z - 0.08, x + 0.08, h, z + 0.08)),
   // the court: the hoop's post, the bench; the notice board
-  B(HOOP_X - 0.15, 0, 40.25, HOOP_X + 0.15, 3.5, 40.55), B(-13.22, 0, 27.1, -12.78, 0.5, 28.9),
+  B(-13.22, 0, 27.1, -12.78, 0.5, 28.9), // (the tent poles and the hoop's post are thin: body-only posts, see buildGrounds)
   B(NOTICE.x - 0.1, 0, NOTICE.z - 0.95, NOTICE.x + 0.1, 2.3, NOTICE.z + 0.95),
 ];
 
@@ -212,7 +211,7 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
 
   // ---- the NEXT expo tent: striped canopy on poles, a banner over the entrance, a red carpet down the aisle ----
   {
-    for (const [x, z, h] of POLES) c("vc-metal", CYL(0.06, h), 0xb9bec4, x, h / 2, z);
+    for (const [x, z, h] of POLES) { c("vc-metal", CYL(0.06, h), 0xb9bec4, x, h / 2, z); solidPost(x, z, 0.08); }
     const run = RIDGE_X - EXPO.x0, rise = RIDGE - EAVE, th = Math.atan2(rise, run), len = Math.hypot(run, rise) + 0.12;
     for (let k = 0; k < 12; k++) {
       const z = EXPO.z0 + 0.5 + k, col = k % 2 ? 0xf0e6d2 : 0xb8322a;
@@ -268,7 +267,7 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
     c("flat", new THREE.RingGeometry(1.775, 1.825, 40), L, HOOP_X, ly, ft, 0, -Math.PI / 2);
     c("flat", new THREE.RingGeometry(1.775, 1.825, 32, 1, Math.PI, Math.PI), L, HOOP_X, ly, z0 + 0.3, 0, -Math.PI / 2); // half the centre circle
     // the hoop: post, arm, backboard with its square, the rim and the net
-    c("vc-metal", CYL(0.09, 3.5, 12), 0x2f5f9a, HOOP_X, 1.75, 40.4);
+    c("vc-metal", CYL(0.09, 3.5, 12), 0x2f5f9a, HOOP_X, 1.75, 40.4); solidPost(HOOP_X, 40.4, 0.17);
     c("vc", CYL(0.16, 1.2, 12), 0x1b1b22, HOOP_X, 0.6, 40.4); // the padding
     c("vc-metal", BOX, 0x2f5f9a, HOOP_X, 3.3, 40.0, 0, 0, 0, 0.1, 0.1, 0.8);
     c("vc", rbox(1.8, 1.05, 0.05, 0.015), 0xf4f4f0, HOOP_X, 3.42, 39.6);

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, STUDY_PROPS, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM } from "./ch-break-scene";
+import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, SEAT_BOXES, STUDY_PROPS, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM } from "./ch-break-scene";
 import { roomBoxes } from "../engine/kit";
 import { AMB5, AMB_SUNRISE } from "./ambience";
 
@@ -65,7 +65,7 @@ export const chapterBreak: ChapterScene = {
     golden: { az: 95, elev: 5, sun: 0xffb07a, si: 4.2, hemi: 0.42, fog: 0xe6c4ae, dens: 0.0008, exp: 0.66 },
     dusk: { fog: 0x4a4466, dens: 0.0009, exp: 1.0 }, // never the shared dusk fog (≈3.7× this): no whiteout at Api; altitude still scales it
   },
-  colliders: [...roomBoxes(ROOM), ROOM_DOOR, ...ROOM_FURNITURE, ...TRAIL_FURNITURE],
+  colliders: [...roomBoxes(ROOM), ROOM_DOOR, ...ROOM_FURNITURE, ...TRAIL_FURNITURE, ...SEAT_BOXES],
   async build(scene) {
     visit++;
     reached = new Set(); introStarted = false; rising = false; campDone = false;

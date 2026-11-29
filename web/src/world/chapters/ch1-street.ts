@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put as rawPut, rbox, mergeBuckets, tint } from "../engine/build";
+import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost } from "../engine/build";
 import { fitFont } from "../engine/kit";
 
 // Kathmandu street at golden hour, ported from the approved look test (seed 7, same layout)
@@ -287,7 +287,7 @@ export function buildStreet(scene: THREE.Scene) {
     const x = s * (ROAD + 0.6), zz = z + (s > 0 ? -11 : 0);
     put("concrete", new THREE.CylinderGeometry(0.11, 0.16, 9, 8), x, 4.5, zz);
     put("concrete", BOX, x, 8.4, zz, 0, 0, 0, 1.6, 0.12, 0.12);
-    poles.push(new THREE.Vector3(x, 8.4, zz)); polesXZ.push([x, zz]);
+    poles.push(new THREE.Vector3(x, 8.4, zz)); polesXZ.push([x, zz]); solidPost(x, zz, 0.16);
   }
   function catenary(a: THREE.Vector3, b: THREE.Vector3, sag: number, r = 0.018) {
     const mid = a.clone().lerp(b, 0.5); mid.y -= sag;
@@ -307,6 +307,7 @@ export function buildStreet(scene: THREE.Scene) {
     put("concrete", new THREE.CylinderGeometry(0.06, 0.08, 5.2, 8), x, 2.6, zz);
     put("concrete", BOX, x - s * 0.5, 5.15, zz, 0, 0, 0, 1, 0.08, 0.08);
     put("bulb", new THREE.SphereGeometry(0.18, 12, 8), x - s * 0.95, 4.95, zz);
+    solidPost(x, zz, 0.08);
   }
 
   // trees
@@ -314,7 +315,7 @@ export function buildStreet(scene: THREE.Scene) {
   for (const [x, z, s] of [[-7.5, 9.6, 1], [17.5, -22, 1.7], [-17.5, -52, 1.7], [-9, -78, 1], [16, -80, 1], [-16, -90, 1]]) {
     put("bark", new THREE.CylinderGeometry(0.16, 0.24, 3.2, 8), x, 1.6 * s, z, 0, 0, 0, s, s, s);
     for (let k = 0; k < 5; k++) put("leaf", new THREE.IcosahedronGeometry(1.3 + rnd() * 0.7, 1), x + (rnd() - 0.5) * 1.8 * s, (3.6 + rnd() * 1.6) * s, z + (rnd() - 0.5) * 1.8 * s, 0, 0, 0, s, s, s);
-    trees.push([x, z]);
+    trees.push([x, z]); solidPost(x, z, 0.24 * s);
   }
 
   // Galaxy Public School closes the end of the street (a T-junction): gate across the road, courtyard, two-storey building, flagpole
@@ -337,7 +338,7 @@ export function buildStreet(scene: THREE.Scene) {
     put("sidewalk", BOX, 0, 0.08, (GATE_Z + FZ) / 2, 0, 0, 0, WALK * 2, 0.16, GATE_Z - FZ); // courtyard paving
     // gate across the road: two pillars and a sign board
     for (const dx of [-1, 1]) {
-      put("cream", rbox(0.7, 4.2, 0.7, 0.06), dx * (WALK - 0.3), 2.1, GATE_Z);
+      put("cream", rbox(0.7, 4.2, 0.7, 0.06), dx * (WALK - 0.3), 2.1, GATE_Z); solidBox(dx * (WALK - 0.3) - 0.35, GATE_Z - 0.35, dx * (WALK - 0.3) + 0.35, GATE_Z + 0.35, 4.5);
       put("blueBand", rbox(0.8, 0.3, 0.8, 0.04), dx * (WALK - 0.3), 4.35, GATE_Z);
     }
     put("blueBand", rbox(WALK * 2 - 0.6, 0.3, 0.3, 0.04), 0, 3.0, GATE_Z);
@@ -351,13 +352,13 @@ export function buildStreet(scene: THREE.Scene) {
     board.position.set(0, 3.7, GATE_Z + 0.17); scene.add(board); // faces +z, toward the player
     const back = new THREE.Mesh(BOX, mats.blueBand); back.scale.set(6.6, 1.3, 0.3); back.position.set(0, 3.7, GATE_Z); scene.add(back);
     // flagpole beside the gate
-    put("steel", new THREE.CylinderGeometry(0.06, 0.08, 9, 8), 3.2, 4.5, GATE_Z - 2);
+    put("steel", new THREE.CylinderGeometry(0.06, 0.08, 9, 8), 3.2, 4.5, GATE_Z - 2); solidPost(3.2, GATE_Z - 2, 0.08);
     put("shutterR", BOX, 3.9, 8.3, GATE_Z - 2, 0, 0, 0, 1.2, 0.8, 0.04);
     colliders.push(new THREE.Box3(new THREE.Vector3(-bw / 2, 0, FZ - bd), new THREE.Vector3(bw / 2, bh + 1, FZ)));
   }
 
   // the tea shop on the left sidewalk: counter, kettles, glasses, stools, a board, a little steam
-  put("wood", rbox(0.7, 1, 2.4, 0.04), -4.25, 0.66, TEA_Z);
+  put("wood", rbox(0.7, 1, 2.4, 0.04), -4.25, 0.66, TEA_Z); solidBox(-4.6, TEA_Z - 1.2, -3.9, TEA_Z + 1.2, 1.2); // the counter
   put("awning", BOX, -4.0, 2.7, TEA_Z, 0, 0, 0.3, 1.6, 0.06, 3);
   for (const dz of [-0.55, 0.55]) {
     put("steel", new THREE.CylinderGeometry(0.15, 0.19, 0.3, 14), -4.2, 1.31, TEA_Z + dz);
@@ -365,6 +366,7 @@ export function buildStreet(scene: THREE.Scene) {
     put("steel", new THREE.ConeGeometry(0.05, 0.22, 8), -4.02, 1.4, TEA_Z + dz, 0, 0, -1.1);
   }
   for (let k = 0; k < 8; k++) put("white", new THREE.CylinderGeometry(0.04, 0.032, 0.1, 8), -3.98, 1.21, TEA_Z - 1.0 + k * 0.28);
+  for (const [x, dz] of [[-3.1, -1.4], [-3.0, 0.1], [-3.15, 1.5]]) solidPost(x, TEA_Z + dz, 0.2); // the stools
   for (const [x, dz] of [[-3.1, -1.4], [-3.0, 0.1], [-3.15, 1.5]]) put("wood", new THREE.CylinderGeometry(0.2, 0.17, 0.36, 10), x, 0.34, TEA_Z + dz);
   const teaTex = boardTexture(256, 96, (c) => {
     c.fillStyle = "#6e3a26"; c.fillRect(0, 0, 256, 96);
@@ -447,6 +449,7 @@ export function buildStreet(scene: THREE.Scene) {
   for (const [x, z, c] of [[2.7, -8, 0xa83a2e], [2.75, -9.4, 0x1b1b22], [-2.7, -33, 0x2f5f9a]]) {
     const b = new THREE.Mesh(motorbikeGeometry(c), bikeMat);
     b.castShadow = true; b.position.set(x, 0.01, z); b.rotation.y = 0.15; scene.add(b);
+    solidBox(x - 0.45, z - 1.05, x + 0.45, z + 1.05, 1.15); // you can't walk through a parked bike
   }
 
   return { glass: mats.glass, bulb: mats.bulb, updateFlags, colliders, houses, doors, trees, poles: polesXZ, painted };

@@ -146,9 +146,13 @@ export const TRAIL_FURNITURE = [
   solid(CAIRN[0] - 1.0, CAIRN[1] - 1.0, CAIRN[0] + 1.0, CAIRN[1] + 1.0, 1.8, campY),
   ...TENTS.map(([x, z]) => solid(x - 1.3, z - 1.3, x + 1.3, z + 1.3, 1.3, campY)),
   solid(SIGN[0] - 0.9, SIGN[1] - 0.2, SIGN[0] + 0.9, SIGN[1] + 0.2, 2, campY),
+  solid(1.85, -2.6, 2.35, 7.0, 0.85), // the mani wall (you walk round it)
+  solid(-4.0, 3.6, -3.6, 5.6, 0.5), // the teahouse bench
 ];
 /** Log benches for the sitting trekkers: [x, seat height, z, facing]: past the bridge, and at camp. */
 export const SEATS: [number, number, number, number][] = [[1.7, terrain(1.7, -129) + 0.45, -129, Math.PI * 0.85], [1.6, CAMP_Y + 0.45, -222 + 3.8, 0]];
+/** The log benches, solid: each log (1.3 m, along its facing turned a quarter) as its box. */
+export const SEAT_BOXES = SEATS.map(([x, y, z, ry]) => { const hx = Math.abs(Math.cos(ry)) * 0.65 + 0.22, hz = Math.abs(Math.sin(ry)) * 0.65 + 0.22; return solid(x - hx, z - hz, x + hx, z + hz, 0.5, y - 0.45); });
 /** Trail sample nearest to a given z (for placing things along the route). */
 const atZ = (z: number) => TRAIL.reduce((a, p) => (Math.abs(p.z - z) < Math.abs(a.z - z) ? p : a));
 /** The five confidence checkpoints, in route order: the forest gate, a hairpin, before the bridge, mid-bridge, camp. */

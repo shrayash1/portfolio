@@ -43,3 +43,26 @@ export function mergeBuckets(scene: THREE.Object3D, mats: Record<string, THREE.M
   }
   return out;
 }
+
+// ---------- solids: what a scene builder places that the body must not walk through ----------
+/** A thin round solid (a pole, a trunk, a stool): the body only. The camera passes it, so thin things never make it jitter. */
+export type Post = { x: number; z: number; r: number };
+const solidBoxes: THREE.Box3[] = [], solidPosts: Post[] = [];
+/** Registers (and returns) a solid box footprint x0..x1, z0..z1, from y0 up to y0 + h: a collider for the body and the camera. */
+export function solidBox(x0: number, z0: number, x1: number, z1: number, h = 2, y0 = 0): THREE.Box3 {
+  const b = new THREE.Box3(new THREE.Vector3(Math.min(x0, x1), y0, Math.min(z0, z1)), new THREE.Vector3(Math.max(x0, x1), y0 + h, Math.max(z0, z1)));
+  solidBoxes.push(b); return b;
+}
+/** Registers a thin round solid of radius r at (x, z): body only (see Post). */
+export function solidPost(x: number, z: number, r: number) { solidPosts.push({ x, z, r }); }
+/** Everything registered since the last take (and clears it): a chapter takes its scenery's solids after building it. */
+export function takeSolids() { return { boxes: solidBoxes.splice(0), posts: solidPosts.splice(0) }; }
+/** Pushes a body of radius r at p out of every post (mutates p). */
+export function pushOutPosts(p: THREE.Vector3, posts: Post[], r: number) {
+  for (const q of posts) {
+    const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), min = q.r + r;
+    if (d >= min) continue;
+    if (d < 1e-6) { p.x = q.x + min; continue; }
+    p.x = q.x + (dx / d) * min; p.z = q.z + (dz / d) * min;
+  }
+}
