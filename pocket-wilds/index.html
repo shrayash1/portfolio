@@ -191,6 +191,7 @@ body.playing #fsbtn { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0p
 .btn { padding: 11px 24px; border-radius: 8px; border: 3px solid var(--panel-edge); background: var(--gold); color: var(--ink); font-family: var(--display); font-size: 1.25rem; }
 .btn:hover { background: #ffd566; }
 .btn.ghost { background: var(--panel); }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .btn.ghost:hover { background: #fffbef; }
 .small { font-size: .92rem; color: #d7dbe6; }
 .sheet { padding: 18px 20px; display: grid; gap: 14px; text-align: left; }
@@ -498,6 +499,7 @@ label.btn.file { cursor: pointer; display: inline-block; }
       <button class="btn ghost" data-open="help">How to play</button>
       <button class="btn ghost" data-open="settings">Settings</button>
       <button class="btn ghost" data-open="credits">Credits</button>
+      <a class="btn ghost" href="/">Portfolio home</a>
     </div>
     <span class="press">Press Enter to play</span>
   </div>
@@ -642,6 +644,7 @@ label.btn.file { cursor: pointer; display: inline-block; }
       <button class="btn ghost" data-open="dex">Wild Dex</button>
       <button class="btn ghost" data-open="help">Help</button>
       <button class="btn ghost" data-open="settings">Settings</button>
+      <a class="btn ghost" href="/">Portfolio home</a>
       <button class="btn" id="resumebtn">Continue</button>
     </div>
   </div>
