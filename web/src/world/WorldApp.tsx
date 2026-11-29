@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import "./world.css";
 import { Game } from "./engine/game";
 import { defaultQuality } from "./engine/renderer";
@@ -17,6 +17,7 @@ import { StartScreen } from "./ui/StartScreen";
 import { ChapterSelect } from "./ui/ChapterSelect";
 import { Hud } from "./ui/Hud";
 import { Moment } from "./ui/Moment";
+import { vlogHooksFor } from "./ui/VlogPlayer";
 import { ClipPip } from "./ui/ClipPip";
 import { Cinema } from "./ui/Cinema";
 import { MiniGame } from "./ui/MiniGame";
@@ -70,7 +71,7 @@ export function WorldApp() {
 
   const play = (id: number) => { setChapterId(id); setScreen("play"); };
   // the real vlog over a moment card: the game holds still and goes quiet (no pause menu), then carries on
-  const vlogHooks = { pause: () => game.current?.pause(), resume: () => { if (!pausedRef.current) game.current?.resume(); }, duck: (on: boolean) => audio.duck(on) };
+  const vlogHooks = useMemo(() => vlogHooksFor(() => game.current, () => pausedRef.current, (on) => audio.duck(on)), []);
   const resume = () => { setPaused(false); game.current?.resume(); };
   const change = (s: Settings) => {
     if (s.quality !== settings.quality) game.current?.setQuality(s.quality);

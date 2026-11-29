@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 import { Moment } from "./Moment";
-import { VlogPlayer } from "./VlogPlayer";
+import { VlogPlayer, vlogHooksFor } from "./VlogPlayer";
 import { ClipPip } from "./ClipPip";
 import { store } from "../store";
 import { VLOGS, CLIPS, embedUrl, clipUrl, thumbUrl } from "../story/vlogs";
@@ -99,4 +99,41 @@ describe("the in-sequence clip (picture-in-picture)", () => {
     expect(f.src).toContain("mute=1"); expect(f.src).toContain("start=30"); expect(f.src).toContain("end=45");
     expect(f.closest(".clippip")!.getAttribute("aria-hidden")).toBe("true");
   });
+});
+
+describe("fix round", () => {
+  it("no vlog buttons at all when the card has no player hooks", async () => {
+    store.set({ moment: { title: "Graduation day", vlog: [VLOGS.simbaFalls] } });
+    await mount(<Moment onContinue={() => {}} />);
+    expect(document.body.textContent).not.toContain("Watch the real vlog");
+  });
+
+  it("closing the player puts the focus back on the button that opened it", async () => {
+    store.set({ moment: { title: "Graduation day", vlog: [VLOGS.simbaFalls, VLOGS.pokharaCycling] } });
+    await mount(<Moment onContinue={() => {}} vlogHooks={hooks()} />);
+    const b = [...document.querySelectorAll("button")].filter((x) => x.textContent?.includes("Watch the real vlog"))[1];
+    await act(async () => { b.focus(); b.click(); });
+    await key("Escape");
+    expect(document.activeElement).toBe(b);
+  });
+
+  it("the hooks only resume the game that was paused, and not under the pause menu", () => {
+    const g1 = { pause: vi.fn(), resume: vi.fn() }, g2 = { pause: vi.fn(), resume: vi.fn() };
+    let cur: typeof g1 | null = g1, menu = false;
+    const duck = vi.fn(), h = vlogHooksFor(() => cur, () => menu, duck);
+    h.pause(); h.duck(true); h.resume();
+    expect(g1.pause).toHaveBeenCalledTimes(1); expect(g1.resume).toHaveBeenCalledTimes(1); expect(duck).toHaveBeenCalledWith(true);
+    h.pause(); cur = g2; h.resume(); // the chapter changed while it was open
+    expect(g1.resume).toHaveBeenCalledTimes(1); expect(g2.resume).not.toHaveBeenCalled();
+    cur = g1; h.pause(); menu = true; h.resume();
+    expect(g1.resume).toHaveBeenCalledTimes(1);
+    cur = null; h.pause(); h.resume(); // no game: nothing to do
+  });
+
+  it("ids are URL-encoded", () => {
+    expect(embedUrl("a b/c")).toContain("/embed/a%20b%2Fc?");
+    expect(thumbUrl("a/b")).toBe("https://i.ytimg.com/vi/a%2Fb/hqdefault.jpg");
+    expect(clipUrl({ id: "a&b", start: 1, end: 2 })).toContain("playlist=a%26b");
+  });
+
 });

@@ -20,3 +20,9 @@ it("on a narrow phone (≤ 480 px) the objective panel is compact and the option
   expect(m![1]).toMatch(/\.objective \{[^}]*max-width:[^}]*font-size: 1[12]px/);
   expect(m![1]).toMatch(/\.objective \.opt \{[^}]*display: none/);
 });
+
+it("short landscape phones: screens centre safely (they scroll, the top is never cut off) and the vlog buttons are 44 px tall", () => {
+  expect(css).toMatch(/\.screen \{[^}]*justify-content: flex-start/);
+  expect(css).toMatch(/\.screen::before, \.screen::after \{[^}]*flex: 1 0 0/);
+  expect(css).toMatch(/\.vlogbtn \{[^}]*min-height: 44px/);
+});

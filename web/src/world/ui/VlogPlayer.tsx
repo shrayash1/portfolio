@@ -3,6 +3,17 @@ import { embedUrl, thumbUrl, watchUrl, type Vlog } from "../story/vlogs";
 
 export type VlogHooks = { pause(): void; resume(): void; duck(on: boolean): void };
 
+/** The player's hooks for a game: pause it (and remember which game), resume only that same game, and only if the pause
+ *  menu isn't open; duck the audio. A chapter switch or a not-yet-started game while it was open is left alone. */
+export function vlogHooksFor(current: () => { pause(): void; resume(): void } | null, menuOpen: () => boolean, duck: (on: boolean) => void): VlogHooks {
+  let paused: { pause(): void; resume(): void } | null = null;
+  return {
+    pause() { paused = current(); paused?.pause(); },
+    resume() { const g = paused; paused = null; if (g && g === current() && !menuOpen()) g.resume(); },
+    duck,
+  };
+}
+
 /** The owner's real vlog in an overlay: the game holds still and its sound goes quiet while it is open. The thumbnail
  *  shows until the video loads; if it never does, a link opens it on YouTube. Focus stays inside; Esc or Close ends it. */
 export function VlogPlayer({ vlog, hooks, onClose }: { vlog: Vlog; hooks: VlogHooks; onClose: () => void }) {

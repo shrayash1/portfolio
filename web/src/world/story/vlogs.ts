@@ -18,7 +18,8 @@ export const CLIPS = {
 } satisfies Record<string, Clip>;
 
 const NOCOOKIE = "https://www.youtube-nocookie.com/embed/";
-export const embedUrl = (id: string) => `${NOCOOKIE}${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
-export const clipUrl = (c: Clip) => `${NOCOOKIE}${c.id}?autoplay=1&mute=1&controls=0&start=${c.start}&end=${c.end}&playsinline=1&loop=1&playlist=${c.id}&rel=0`;
-export const thumbUrl = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+const e = encodeURIComponent;
+export const embedUrl = (id: string) => `${NOCOOKIE}${e(id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+export const clipUrl = (c: Clip) => `${NOCOOKIE}${e(c.id)}?autoplay=1&mute=1&controls=0&start=${Math.floor(c.start)}&end=${Math.floor(c.end)}&playsinline=1&loop=1&playlist=${e(c.id)}&rel=0`;
+export const thumbUrl = (id: string) => `https://i.ytimg.com/vi/${e(id)}/hqdefault.jpg`;
+export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${e(id)}`;
