@@ -297,3 +297,36 @@ Rename `chapter5` (DarkMatter) to id 6 and update SCENES. Ch.5's "Next stop…" 
 - Roaming continues after the moment.
 - "Head back" completes.
 - `groundY` follows the trail.
+
+### Task 9: Sound (sound designer role)
+
+**Goal:** give every chapter sound: ambience, footsteps, UI, cinematic stingers and a light score. It must feel premium and calm, never noisy.
+
+**Assets:** original only (see the memory rule: no ripped game SFX).
+- Synthesize everything with the Web Audio API: noise and oscillators, filters, envelopes, convolution from a generated impulse response.
+- CC0 files (e.g. Kenney) are allowed only if a sound really can't be synthesized well. Credit them in CREDITS.txt and keep each file under ~100 KB.
+
+**Files:**
+- `engine/audio.ts`: the AudioContext, buses (master/music/sfx/ambience), unlock on the first user gesture (iOS), and a pause/hidden ducking hook.
+- `engine/sfx.ts`: the synth voices.
+- Chapter specs: `ChapterScene.ambience?: AmbienceSpec`.
+- Hook points: `game.ts` (footsteps from player speed and surface, interact/talk blip, dialogue line tick, objective complete chime, sequence start whoosh, moment stinger, chapter complete flourish) and the UI (button hover and click).
+
+**Ambience per chapter:**
+1. **Kathmandu street:** distant traffic hum, horns far off, a shopkeeper bell, flags flapping, morning birds.
+2. **Campus:** birds, wind in the trees. The lab has a computer hum and keyboard clicks. The ride has an engine drone plus wind; the Pokhara scene has lake lapping and a crowd cheer swell.
+3. **Office:** HVAC room tone and soft typing. Dusk street: evening traffic and a horn.
+4. **Team office:** room tone, a kettle, soft chatter murmur.
+5. **Trail:** a river roar near the gorge that fades with distance, wind that grows with altitude, prayer-flag flutter, crunchy footsteps on scree and stone. Base camp: a cold wind and silence, plus a warm swell at sunrise.
+6. **DarkMatter:** muffled grey room tone. The launch blooms into a bright chime cascade, and the yeti gets a gentle low "hoo" voice blip.
+
+**Music:** a soft generative pad per chapter in a pentatonic, Nepal-flavoured mode (madal-like soft pulse optional), ducked under dialogue.
+
+**Settings:** the pause menu gets Sound On/Off and a Volume slider. The default is ON, but audio only starts after the first tap or click (browser rule). Remember the setting per session.
+
+**Budget and rules:**
+- No new dependencies. Audio code is lazy-loaded with the world entry.
+- No sound plays while paused or while the page is hidden.
+- The page must never throw if Web Audio is missing.
+
+**Tests:** the bus and unlock logic, ducking on pause/hidden, the per-chapter ambience spec is wired, and footstep cadence follows speed. Audio nodes are mocked in jsdom.
