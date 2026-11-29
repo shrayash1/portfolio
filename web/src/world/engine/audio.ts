@@ -6,6 +6,7 @@ export type Bus = "music" | "amb" | "sfx" | "ui";
 export const MAX_VOICES = 24; // one-shot voices sounding at once (sfx, music notes); more are dropped
 const MIX: Record<Bus, number> = { music: 0.42, amb: 0.8, sfx: 0.75, ui: 0.6 }; // the bus levels under the master volume
 const DUCK = 0.35; // music level while someone is talking
+const HIDE_FADE = 0.12, HIDE_SUSPEND_MS = 150; // the hide fade reaches 0 before the suspend
 
 type Make = () => AudioContext | null;
 const defaultMake: Make = () => {
@@ -25,6 +26,8 @@ export class AudioEngine {
   private ends: number[] = [];
   private failed = false;
   private visTok = 0; // the latest hide/show: a quick show cancels a pending suspend
+  private visTimer: ReturnType<typeof setTimeout> | undefined;
+  private clearVis() { clearTimeout(this.visTimer); this.visTimer = undefined; }
   enabled = true; volume = 0.7; paused = false; hidden = false; ducked = false;
 
   constructor(private make: Make = defaultMake) {}
@@ -73,14 +76,19 @@ export class AudioEngine {
   setEnabled(on: boolean) { this.enabled = on; this.apply(); }
   setVolume(v: number) { this.volume = Math.min(1, Math.max(0, v)); this.apply(); }
   setPaused(p: boolean) { this.paused = p; this.apply(); }
-  /** Hide: fade the master out, then suspend ~150 ms later (suspending at once freezes the fade: a pop). Show: resume from silence and fade in. */
+  /** Hide: a linear fade that reaches exactly 0 at 120 ms, then suspend at 150 ms (suspending mid-fade freezes it: a pop). Show: resume from silence and fade in. */
   setHidden(h: boolean) {
+    const was = this.hidden;
     this.hidden = h;
     const ctx = this.ctx, tok = ++this.visTok;
-    if (!ctx) return;
+    this.clearVis();
+    if (!ctx || h === was) return; // a visible page that is told it's visible doesn't dip
     try {
-      if (h) { this.apply(); setTimeout(() => { if (tok === this.visTok && this.hidden) void ctx.suspend?.()?.catch(() => {}); }, 150); }
-      else {
+      if (h) {
+        const g = this.master.gain, t = ctx.currentTime;
+        g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + HIDE_FADE);
+        this.visTimer = setTimeout(() => { this.visTimer = undefined; if (tok === this.visTok && this.hidden) void ctx.suspend?.()?.catch(() => {}); }, HIDE_SUSPEND_MS);
+      } else {
         this.master.gain.cancelScheduledValues(ctx.currentTime);
         this.master.gain.setValueAtTime(0, ctx.currentTime);
         void ctx.resume?.()?.catch(() => {});
@@ -98,7 +106,7 @@ export class AudioEngine {
   private apply() {
     if (!this.ctx) return;
     const t = this.now;
-    this.master.gain.setTargetAtTime(this.live ? this.volume : 0, t, 0.06);
+    if (!this.hidden) this.master.gain.setTargetAtTime(this.live ? this.volume : 0, t, 0.06); // hidden: the hide fade owns the master
     this.game.gain.setTargetAtTime(this.paused ? 0 : 1, t, 0.05);
     this.bus.music.gain.setTargetAtTime(MIX.music * (this.ducked ? DUCK : 1), t, 0.35); // a duck asked for before the unlock
   }
@@ -148,6 +156,7 @@ export class AudioEngine {
     doc.addEventListener("click", click, true);
     vis();
     return () => {
+      this.clearVis();
       evs.forEach((k) => target.removeEventListener(k, gesture, { capture: true }));
       doc.removeEventListener("visibilitychange", vis);
       doc.removeEventListener("pointerover", over as EventListener);

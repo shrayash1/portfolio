@@ -145,12 +145,17 @@ export class Soundscape {
     play(this.a, name, { dry: this.out!.sfx, wet: this.out!.verb }, { gain });
   }
 
-  /** Silences this chapter at once and stops every source it started. Safe to call twice. */
+  /** Fades this chapter out (~0.15 s, no hard cut on "Continue to Chapter N"), stops every source it started, then disconnects. Safe to call twice. */
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.base?.dispose(); this.seqLayer?.dispose();
-    if (this.out) for (const n of Object.values(this.out)) { n.gain.value = 0; n.disconnect(); }
+    this.base?.dispose(0.15); this.seqLayer?.dispose(0.15);
+    const outs = this.out ? Object.values(this.out) : [];
+    try {
+      const t = this.a.now;
+      for (const n of outs) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(0, t + 0.15); }
+    } catch { /* ignore */ }
+    setTimeout(() => { for (const n of outs) n.disconnect(); }, 250); // one-shot; after the fade, the nodes are garbage
     this.out = null; this.base = this.seqLayer = null; this.music = null;
   }
 }

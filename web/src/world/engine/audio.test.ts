@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AudioEngine, MAX_VOICES, loadSoundPrefs, saveSoundPrefs, setUiVoice } from "./audio";
 import { FakeAudioContext, FakeNode } from "./audio-fake";
 import { play } from "./sfx";
@@ -10,7 +10,43 @@ const engine = () => { const ctx = new FakeAudioContext(); const a = new AudioEn
 const priv = (a: AudioEngine) => a as unknown as { master: { gain: { value: number } }; game: { gain: { value: number } } };
 const still = { x: 0, y: 0, z: 0, speed: 0, talking: false, seq: null };
 
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); }); // runs even when a test fails: fake timers never leak into the next test
+
+type MasterGain = { value: number; setValueAtTime: (v: number, t: number) => unknown; linearRampToValueAtTime: (v: number, t: number) => unknown };
+const masterGain = (a: AudioEngine) => (a as unknown as { master: { gain: MasterGain } }).master.gain;
+
 describe("the audio engine", () => {
+  it("hiding: a linear fade that reaches exactly 0 before the suspend", () => {
+    vi.useFakeTimers();
+    const { a, ctx } = engine(); a.unlock();
+    ctx.currentTime = 5;
+    const ramp = vi.spyOn(masterGain(a), "linearRampToValueAtTime");
+    a.setHidden(true);
+    expect(ramp).toHaveBeenCalledWith(0, 5.12); // silent at 120 ms
+    vi.advanceTimersByTime(140);
+    expect(ctx.state).toBe("running");
+    vi.advanceTimersByTime(20); // 160 ms: past the fade, now suspend
+    expect(ctx.state).toBe("suspended");
+  });
+
+  it("a page that was never hidden doesn't dip when told it's visible", () => {
+    const { a } = engine(); a.unlock();
+    const pin = vi.spyOn(masterGain(a), "setValueAtTime");
+    a.setHidden(false);
+    expect(pin).not.toHaveBeenCalled();
+  });
+
+  it("teardown clears a pending suspend", () => {
+    vi.useFakeTimers();
+    const { a, ctx } = engine(); a.unlock();
+    const disarm = a.arm(window, document);
+    a.setHidden(true);
+    disarm();
+    vi.advanceTimersByTime(500);
+    expect(ctx.state).toBe("running");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("does nothing, and never throws, without Web Audio", () => {
     const a = new AudioEngine(() => null);
     expect(() => { a.unlock(); a.setPaused(true); a.setHidden(true); a.duck(true); a.setVolume(0.2); }).not.toThrow();
@@ -56,7 +92,6 @@ describe("the audio engine", () => {
     expect(priv(a).master.gain.value).toBe(0);
     a.setEnabled(true); a.setVolume(0.3);
     expect(priv(a).master.gain.value).toBeCloseTo(0.3);
-    vi.useRealTimers();
   });
 
   it("hiding fades out before it suspends (no pop); a quick show cancels the suspend and fades back in from silence", () => {
@@ -73,7 +108,6 @@ describe("the audio engine", () => {
     vi.advanceTimersByTime(300);
     expect(ctx.state).toBe("running"); // the stale suspend was cancelled
     expect(priv(a).master.gain.value).toBeCloseTo(0.7);
-    vi.useRealTimers();
   });
 
   it("the Talk button gets no ui click (its blip says it); other buttons do", () => {
@@ -100,7 +134,6 @@ describe("the audio engine", () => {
     expect(a.hidden).toBe(true);
     vi.advanceTimersByTime(200);
     expect(ctx.state).toBe("suspended");
-    vi.useRealTimers();
     Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
     document.dispatchEvent(new Event("visibilitychange"));
     expect(a.hidden).toBe(false);
@@ -195,7 +228,8 @@ describe("the soundscape", () => {
     expect(ctx.playing().length).toBeGreaterThan(0);
   });
 
-  it("dispose stops every source it started and disconnects its outputs; nothing after", () => {
+  it("dispose fades out, stops every source it started and then disconnects its outputs; nothing after", () => {
+    vi.useFakeTimers();
     const { a, ctx } = engine(); a.unlock();
     const before = ctx.nodes.length;
     const spec: AmbienceSpec = { beds: [{ freq: 300, gain: 1, wobble: 0.5 }, { tone: { type: "sine", freq: 120 }, freq: 400, gain: 1 }], spots: [{ sfx: "bird", every: [0.1, 0.2] }], music: { root: 200, mode: "durga" } };
@@ -204,6 +238,9 @@ describe("the soundscape", () => {
     const mine = ctx.nodes.slice(before);
     expect(ctx.playing().length).toBeGreaterThanOrEqual(3); // two beds and an LFO (one-shots schedule their own stop)
     s.dispose();
+    const outs = ctx.nodes.slice(before, before + 4);
+    expect(outs.every((n) => n.gain.value === 0 && !n.disconnected)).toBe(true); // fading, not cut
+    vi.advanceTimersByTime(300);
     expect(mine.filter((n) => (n.kind === "source" || n.kind === "osc") && n.started && !n.stopped)).toHaveLength(0);
     expect(ctx.nodes.slice(before, before + 4).every((n) => n.disconnected)).toBe(true); // the four outputs
     const n = ctx.nodes.length;
