@@ -169,11 +169,29 @@ export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingCon
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-/** A flat poster or board facing ry (+z when ry = 0), added straight to the scene (one draw call). */
-export function poster(scene: THREE.Object3D, x: number, y: number, z: number, ry: number, w: number, h: number, tex: THREE.Texture, glow = 0, indoor = false) {
+/** A flat poster or board facing ry (+z when ry = 0), added straight to the scene (one draw call). `back`: a free-standing
+ *  sign gets a solid wooden panel behind its face (one more call), so from behind it reads as a board, not two posts. */
+export function poster(scene: THREE.Object3D, x: number, y: number, z: number, ry: number, w: number, h: number, tex: THREE.Texture, glow = 0, indoor = false, back = false) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: glow ? 0xffffff : 0, emissiveMap: glow ? tex : null, emissiveIntensity: glow, envMapIntensity: indoor ? 0.35 : 1 }));
   mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.receiveShadow = true; scene.add(mesh);
+  if (back) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.05), new THREE.MeshStandardMaterial({ color: 0x5e4128, roughness: 0.85 }));
+    b.position.z = -0.03; b.castShadow = true; b.receiveShadow = true; mesh.add(b);
+  }
   return mesh;
+}
+
+/** Sets g.font to `weight size family`, shrinking the size until `text` fits `maxWidth` (canvas px): signs never clip.
+ *  Returns the size used. */
+export function fitFont(g: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, weight = "700", family = "Arial, sans-serif"): number {
+  let s = size;
+  for (let k = 0; k < 12; k++) {
+    g.font = `${weight} ${s}px ${family}`;
+    const m = g.measureText(text), w = typeof m?.width === "number" ? m.width : 0; // (a stand-in context may not measure)
+    if (w <= maxWidth) return s;
+    s = Math.max(6, Math.floor(s * (maxWidth / w) * 0.98));
+  }
+  return s;
 }
 
 // an editor full of code, shared by every ordinary lab screen

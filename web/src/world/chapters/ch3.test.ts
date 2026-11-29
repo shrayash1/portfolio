@@ -38,7 +38,7 @@ describe("chapter 3", () => {
   it("is Neo Digital at golden hour with the five objectives, Step outside last", () => {
     expect(chapter3.id).toBe(3);
     expect(chapter3.time).toBe("golden");
-    expect(chapter3.objectives).toEqual([
+    expect(chapter3.objectives.map((o) => { const { target, icon, ...rest } = o; void target; void icon; return rest; })).toEqual([
       { id: "design", text: "Sketch the levels" },
       { id: "build", text: "Build it in Unity" },
       { id: "test", text: "Test on the phones" },

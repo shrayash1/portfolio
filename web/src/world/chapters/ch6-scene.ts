@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
-import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, type RoomSpec } from "../engine/kit";
+import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 
 // DarkMatter Production, Baneshwor: a modern studio around a floor-to-ceiling LED wall (north). Desks in two blocks
 // either side of a central aisle that runs from the door (south) to the wall. The whole room starts drained of
@@ -59,7 +59,7 @@ function screenArt(g: CanvasRenderingContext2D, img?: HTMLImageElement) { // Kid
 function sign(g: CanvasRenderingContext2D) {
   g.fillStyle = "#101018"; g.fillRect(0, 0, 768, 192);
   g.fillStyle = "#7a5cff"; g.beginPath(); g.arc(96, 96, 54, 0, Math.PI * 2); g.fill(); g.fillStyle = "#101018"; g.beginPath(); g.arc(118, 84, 40, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#f4f1ff"; g.textBaseline = "middle"; g.font = "900 66px Arial, sans-serif"; g.fillText("DARKMATTER", 176, 76);
+  g.fillStyle = "#f4f1ff"; g.textBaseline = "middle"; fitFont(g, "DARKMATTER", 768 - 176 - 24, 66, "900"); g.fillText("DARKMATTER", 176, 76);
   g.font = "600 38px Arial, sans-serif"; g.fillStyle = "#b9a8ff"; g.fillText("PRODUCTION · Baneshwor", 180, 140);
 }
 function colorbookPages(g: CanvasRenderingContext2D) { // three framed colouring pages, half coloured in
@@ -143,18 +143,39 @@ export function buildStudio(scene: THREE.Scene) {
     const m = new THREE.Mesh(shapeGeo[s.kind], mat); m.name = `shape-${s.kind}`; m.position.set(...s.pos); m.rotation.y = faces[s.kind]; m.castShadow = true;
     scene.add(m); return m; // the glow is emissive + bloom (no light each: fewer lights)
   });
+  // so they can be found: a soft column of light rising from each shape, and a few sparkles drifting up it
+  const fade = canvasTexture(8, 128, (g) => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.7, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,.9)"); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); });
+  const beams = SHAPES.map((s) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 3.0, 16, 1, true).translate(0, 1.5, 0), new THREE.MeshBasicMaterial({ color: s.color, map: fade, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    m.name = `beam-${s.kind}`; m.position.set(s.pos[0], s.pos[1] - 0.12, s.pos[2]); m.material.userData.keepColour = true; scene.add(m); return m;
+  });
+  const sparks = SHAPES.map((s, k) => {
+    const n = 7, pos = new Float32Array(n * 3);
+    const p = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: s.color, size: 0.07, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    p.name = `sparks-${s.kind}`; p.position.set(...s.pos); p.userData.k = k; p.frustumCulled = false; scene.add(p); return p;
+  });
 
   const uSat = { value: SAT0 };
   desaturate(studio, uSat);
 
   return {
-    update(t: number) { shapes.forEach((m, k) => { m.rotation.z = Math.sin(t * 1.3 + k) * 0.15; m.position.y = SHAPES[k].pos[1] + Math.sin(t * 2 + k * 2) * 0.02; }); },
+    update(t: number, player?: THREE.Vector3) {
+      shapes.forEach((m, k) => {
+        m.rotation.z = Math.sin(t * 1.3 + k) * 0.15; m.position.y = SHAPES[k].pos[1] + Math.sin(t * 2 + k * 2) * 0.02;
+        const near = player ? 1 - THREE.MathUtils.smoothstep(Math.hypot(player.x - SHAPES[k].pos[0], player.z - SHAPES[k].pos[2]), 1.5, 4) : 0; // a pulse when you're close
+        (beams[k].material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.08 * Math.sin(t * 2.5 + k) + near * (0.35 + 0.15 * Math.sin(t * 7));
+        const a = sparks[k].geometry.getAttribute("position") as THREE.BufferAttribute;
+        for (let i = 0; i < a.count; i++) { const ph = (t * 0.35 + i / a.count + k * 0.13) % 1, an = i * 2.4 + t * 0.8; a.setXYZ(i, Math.cos(an) * 0.22, ph * 2.6, Math.sin(an) * 0.22); }
+        a.needsUpdate = true;
+        (sparks[k].material as THREE.PointsMaterial).size = 0.07 + near * 0.05;
+      });
+    },
     /** 0 = grey, 1 = full colour; one write recolours the whole studio. */
     setSaturation(s: number) { uSat.value = s; },
     /** The screen's brightness (1 = normal); the yeti's arrival and the launch pulse it, and its glow blooms. */
     setGlow(g: number) { screenMat.emissiveIntensity = 0.85 * g; screenLight.intensity = 4 * g; },
     /** Shape k has been collected: it and its light go. */
-    collect(k: number) { if (shapes[k]) shapes[k].visible = false; },
+    collect(k: number) { for (const o of [shapes[k], beams[k], sparks[k]]) if (o) o.visible = false; },
   };
 }
 

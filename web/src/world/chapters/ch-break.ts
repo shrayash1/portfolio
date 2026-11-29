@@ -74,9 +74,9 @@ export const chapterBreak: ChapterScene = {
   groundY,
   constrain,
   objectives: [
-    { id: "ielts", text: "Study for the IELTS" },
-    { id: "camp", text: "Climb to Api Base Camp" },
-    { id: "home", text: "Head back to Kathmandu" },
+    { id: "ielts", text: "Study for the IELTS", target: "study" },
+    { id: "camp", text: "Climb to Api Base Camp", target: "sunrise" },
+    { id: "home", text: "Head back to Kathmandu", target: "home" },
   ],
   interactables: [
     { id: "study", label: "Study for the IELTS", position: [DESK[0], Y_ROOM, DESK[1] + 1.25], radius: 1.2, completes: "ielts" },
@@ -88,6 +88,13 @@ export const chapterBreak: ChapterScene = {
     { id: "sunrise", label: "Watch the sunrise over Api", position: [CAIRN[0] + 2.2, campY, CAIRN[1] + 1.5], radius: 2.2, completes: "camp" },
     { id: "home", label: "Head back to Kathmandu", position: [SIGN[0] - 1.2, campY, SIGN[1] - 1.0], radius: 1.8, completes: "home" },
   ],
+  markerTarget(id) { // on the climb, point at the next checkpoint not yet reached; then the camp's own spot
+    if (id !== "camp") return undefined;
+    const k = CHECKPOINTS.findIndex((_, i) => !reached.has(`cp${i + 1}`));
+    if (k < 0) return undefined;
+    const [x, z] = CHECKPOINTS[k];
+    return [x, groundY(x, z), z];
+  },
   onInteract(id, api) {
     const me = visit;
     if (id === "study") {

@@ -59,10 +59,10 @@ export const chapter4: ChapterScene = {
   spawn: SPAWN,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.85, maxZ: IZ1 - 0.4 }, // minZ: the camera never slips past the window glass (M3)
   objectives: [
-    { id: "intern1", text: "Help the interns", group: "interns" },
-    { id: "intern2", text: "Help the interns", group: "interns" },
-    { id: "intern3", text: "Help the interns", group: "interns" },
-    { id: "wall", text: "See what the team shipped" },
+    { id: "intern1", text: "Help the interns", group: "interns", target: "intern1" },
+    { id: "intern2", text: "Help the interns", group: "interns", target: "intern2" },
+    { id: "intern3", text: "Help the interns", group: "interns", target: "intern3" },
+    { id: "wall", text: "See what the team shipped", target: "wall" },
   ],
   interactables: [
     {

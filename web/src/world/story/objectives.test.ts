@@ -34,3 +34,14 @@ it("a group of objectives shows as one counted line, in any order, until the gro
   o.complete("wall");
   expect(o.text()).toBeNull();
 });
+
+it("a group whose members have icons shows them, found ones filled (Find the shapes: ● △ □)", () => {
+  const o = new Objectives([
+    { id: "c", text: "Find the shapes", group: "s", icon: ["○", "●"] },
+    { id: "t", text: "Find the shapes", group: "s", icon: ["△", "▲"] },
+    { id: "q", text: "Find the shapes", group: "s", icon: ["□", "■"] },
+  ]);
+  expect(o.text()).toBe("Find the shapes: ○ △ □");
+  o.complete("q");
+  expect(o.text()).toBe("Find the shapes: ○ △ ■");
+});

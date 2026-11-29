@@ -244,3 +244,25 @@ it("I2: its own dusk (and morning): never the shared dusk fog's whiteout at Api;
     expect(chapterBreak.sky![t]!.dens!, t).toBeLessThanOrEqual(0.0009);
   }
 });
+
+it("B3: the sitting trekkers sit on something (a log bench under each)", async () => {
+  const { SEATS } = await import("./ch-break-scene");
+  for (const n of chapterBreak.npcs.filter((n) => n.clip?.includes("sitting"))) {
+    const seat = SEATS.find((s) => Math.hypot(s[0] - n.position[0], s[2] - n.position[2]) < 0.3);
+    expect(seat, n.url).toBeDefined();
+    expect(seat![1] - n.position[1]).toBeGreaterThan(0.35); // seat height above the feet
+    expect(seat![1] - n.position[1]).toBeLessThan(0.55);
+  }
+});
+
+it("the climb's marker points at the next checkpoint not yet reached, then the camp", async () => {
+  const { CHECKPOINTS } = await import("./ch-break-scene");
+  await chapterBreak.build(new THREE.Scene());
+  const at = (id: string) => chapterBreak.markerTarget!(id);
+  expect(at("camp")!.slice(0, 1).concat(at("camp")![2])).toEqual([CHECKPOINTS[0][0], CHECKPOINTS[0][1]]);
+  const api = { thought() {}, setMeter() {} } as unknown as import("./types").ChapterApi;
+  chapterBreak.onInteract?.("cp1", api); chapterBreak.onInteract?.("cp3", api);
+  expect([at("camp")![0], at("camp")![2]]).toEqual([CHECKPOINTS[1][0], CHECKPOINTS[1][1]]);
+  for (const k of [2, 4, 5]) chapterBreak.onInteract?.(`cp${k}`, api);
+  expect(at("camp")).toBeUndefined(); // all reached: the objective's own target (the sunrise spot)
+});

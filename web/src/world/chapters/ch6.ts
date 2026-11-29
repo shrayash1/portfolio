@@ -89,15 +89,15 @@ export const chapter6: ChapterScene = {
       })
       .catch((e) => console.warn("the yeti failed to load", e));
   },
-  update(t, dt) { studio?.update(t); yeti?.update(dt); },
+  update(t, dt, player) { studio?.update(t, player); yeti?.update(dt); },
   spawn: SPAWN,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.4, maxZ: IZ1 - 0.4 },
   objectives: [
-    { id: "yeti", text: "Meet the visitor from the screen" },
-    { id: "shape-circle", text: "Find the shapes", group: "shapes" },
-    { id: "shape-triangle", text: "Find the shapes", group: "shapes" },
-    { id: "shape-square", text: "Find the shapes", group: "shapes" },
-    { id: "launch", text: "Launch KidSage Colorbook" },
+    { id: "yeti", text: "Meet the visitor from the screen", target: "yeti-intro" },
+    { id: "shape-circle", text: "Find the shapes", group: "shapes", icon: ["○", "●"], target: "circle" },
+    { id: "shape-triangle", text: "Find the shapes", group: "shapes", icon: ["△", "▲"], target: "triangle" },
+    { id: "shape-square", text: "Find the shapes", group: "shapes", icon: ["□", "■"], target: "square" },
+    { id: "launch", text: "Launch KidSage Colorbook", target: "screen" },
   ],
   interactables: [
     { id: "yeti-intro", label: "", position: [0, Y, -2.6], radius: 2.0, auto: true }, // on first approach to the screen

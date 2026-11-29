@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets } from "../engine/build";
+import { fitFont } from "../engine/kit";
 
 // Kathmandu street at golden hour, ported from the approved look test (seed 7, same layout)
 export const ROAD = 3.2; // road half-width
@@ -285,7 +286,7 @@ export function buildStreet(scene: THREE.Scene) {
     const signTex = boardTexture(512, 128, (c) => {
       c.fillStyle = "#2f5f9a"; c.fillRect(0, 0, 512, 128);
       c.strokeStyle = "#f4efe6"; c.lineWidth = 4; c.strokeRect(6, 6, 500, 116);
-      c.fillStyle = "#f4efe6"; c.font = "700 42px Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillStyle = "#f4efe6"; fitFont(c, "Galaxy Public School", 512 - 40, 42); c.textAlign = "center"; c.textBaseline = "middle";
       c.fillText("Galaxy Public School", 256, 68);
     });
     const board = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.1), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.8 }));
@@ -315,6 +316,7 @@ export function buildStreet(scene: THREE.Scene) {
   });
   const teaBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.64), new THREE.MeshStandardMaterial({ map: teaTex, roughness: 0.8 }));
   teaBoard.rotation.y = Math.PI / 2; teaBoard.position.set(-3.22, 2.55, TEA_Z); scene.add(teaBoard);
+  const teaBack = new THREE.Mesh(BOX, mats.wood); teaBack.scale.set(1.78, 0.72, 0.05); teaBack.position.z = -0.03; teaBoard.add(teaBack); // a solid board from behind
   const blob = blobTexture();
   const steam = [-0.55, 0.55].flatMap((dz) => [0, 0.5].map((off) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: blob, transparent: true, depthWrite: false, opacity: 0 }));

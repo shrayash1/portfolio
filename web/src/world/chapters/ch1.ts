@@ -36,8 +36,8 @@ export const chapter1: ChapterScene = {
   bounds: { minX: -(WALK - 0.4), maxX: WALK - 0.4, minZ: GATE_Z + 1.5, maxZ: 14 },
   groundY: (x) => (Math.abs(x) > ROAD ? 0.16 : 0.01),
   objectives: [
-    { id: "walk-to-school", text: "Walk to school" },
-    { id: "cyber-cafe", text: "Optional: the cyber café is open early today", optional: true },
+    { id: "walk-to-school", text: "Walk to school", target: "school-gate" },
+    { id: "cyber-cafe", text: "Optional: the cyber café is open early today", optional: true, target: "cyber-cafe" },
   ],
   interactables: [
     {

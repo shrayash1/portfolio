@@ -20,6 +20,8 @@ export interface Objective {
   text: string;
   optional?: boolean;
   group?: string; // objectives sharing a group show as one counted line, "text: done/total", in any order
+  icon?: [string, string]; // in a group: this member's glyph, to find / found (the line shows them instead of a count)
+  target?: string | [number, number, number]; // where the marker points: an interactable's id, or a world position
 }
 
 export interface Interactable {

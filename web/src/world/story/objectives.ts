@@ -14,6 +14,7 @@ export class Objectives {
     const a = this.active();
     if (!a?.group) return a?.text ?? null;
     const g = this.list.filter((o) => o.group === a.group);
+    if (g.every((o) => o.icon)) return `${a.text}: ${g.map((o) => o.icon![this.doneIds.has(o.id) ? 1 : 0]).join(" ")}`;
     return `${a.text}: ${g.filter((o) => this.doneIds.has(o.id)).length}/${g.length}`;
   }
   isDone(id: string): boolean {

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
-import { room, shell, desk, monitor, chair, plant, windowLight, poster, canvasTexture, kitMats, type RoomSpec } from "../engine/kit";
+import { room, shell, desk, monitor, chair, plant, windowLight, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, roadCut, grassRock, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
@@ -159,9 +159,10 @@ export function buildCampus(scene: THREE.Scene) {
     c("vc", rbox(0.4, 0.5, 3.9, 0.05), 0x1f4e8c, WALL_X, 3.7, GATE_Z);
     const gateSign = canvasTexture(512, 64, (g) => {
       g.fillStyle = "#1f4e8c"; g.fillRect(0, 0, 512, 64);
-      g.fillStyle = "#fff"; g.font = "700 34px Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("NCIT · Balkumari, Lalitpur", 256, 34);
+      g.fillStyle = "#fff"; fitFont(g, "NCIT · Balkumari, Lalitpur", 512 - 32, 34); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("NCIT · Balkumari, Lalitpur", 256, 34);
     });
     poster(scene, WALL_X - 0.21, 3.7, GATE_Z, -Math.PI / 2, 3.7, 0.46, gateSign, 0.2);
+    poster(scene, WALL_X + 0.21, 3.7, GATE_Z, Math.PI / 2, 3.7, 0.46, gateSign, 0.2); // and on the street side: it reads from both ways
     // five parked motorbikes (the friends' and yours)
     [0xa83a2e, 0x1b1b22, 0x2f5f9a, 0xe9e4da, 0x1b1b22].forEach((col, i) => put("bike", motorbikeGeometry(col), 9.8 + i * 0.9, Y, 9.1 + (i % 2) * 0.15, 0.08 * (i - 2)));
   }

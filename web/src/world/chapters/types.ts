@@ -44,7 +44,8 @@ export interface ChapterScene {
   colliders?: THREE.Box3[]; // static wall boxes the camera must not pass through
   setLamps?(level: number): void; // 0 = lamps off (day), 1 = fully lit (dusk)
   update?(t: number, dt: number, player?: THREE.Vector3): void; // per-frame scenery, e.g. fluttering flags; player: where the player stands
-  showWorld?(visible: boolean): void; // hide / show the chapter's own statics around a hideWorld (off-map) shot
+  showWorld?(visible: boolean): void;
+  markerTarget?(objectiveId: string): [number, number, number] | null | undefined; // point the marker somewhere else for now (undefined: the objective's own target) // hide / show the chapter's own statics around a hideWorld (off-map) shot
   onInteract?(id: string, api: ChapterApi): boolean | void; // return true = handled: skips the default dialogue/complete
   groundY?(x: number, z: number): number; // feet height at a spot; defaults to spawn.y (the follow camera also stays above it)
   ambience?: AmbienceSpec; // its sound: beds, spots, music, footstep surfaces (chapters/ambience.ts)

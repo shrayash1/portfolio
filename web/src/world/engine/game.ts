@@ -10,6 +10,7 @@ import { CHAPTERS } from "../story/chapters";
 import type { DialogueLine, Interactable } from "../story/types";
 import type { ChapterApi, ChapterScene, Moment, SequenceSpec } from "../chapters/types";
 import { sampleSequence } from "./sequence";
+import { Waypoint, pickTarget } from "./markers";
 import { store } from "../store";
 import { audio } from "./audio";
 import { Soundscape } from "./ambience";
@@ -38,6 +39,7 @@ export class Game {
   private fired = new Set<string>(); private thoughtT = 0; private completed = false;
   private ray = new THREE.Ray(); private head = new THREE.Vector3(); private camDir = new THREE.Vector3(); private hitP = new THREE.Vector3();
   private sound: Soundscape | null = null; private seqEndT = -1; // seqEndT: when the last sequence ended (a chained one starts at the same t: no second whoosh)
+  private wp: Waypoint | null = null; markersOn = true; // the "where to go" marker
   private t = 0; private last = 0; private raf = 0; private paused = false; private disposed = false;
   private onResize = () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.r.resize(); if (this.paused) this.render(); };
   private onWheel = (e: WheelEvent) => { this.dist = THREE.MathUtils.clamp(this.dist + e.deltaY * 0.004, 2.6, 9); };
@@ -76,6 +78,7 @@ export class Game {
     const { pos, look } = followCamera(this.player.position, this.yaw, this.pitch, this.dist);
     this.camera.position.copy(pos); this.camLook.copy(look);
     this.sound = new Soundscape(audio, chapter.ambience);
+    if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") this.wp = new Waypoint(this.scene, this.opts.host);
     store.set({ loading: false, ...this.objectiveText() });
     if (import.meta.env.DEV) (globalThis as unknown as { __world: unknown }).__world = { game: this, step: (dt: number) => { this.step(dt); this.render(); } };
     this.step(1); this.render();
@@ -99,6 +102,7 @@ export class Game {
     if (clip && store.get().clip === clip) store.set({ clip: null }); // our clip: it must not outlive the chapter
     if (this.pc) this.pc.root.visible = true;
     this.showWorld(true);
+    this.wp?.dispose(); this.wp = null;
     delete (globalThis as { __world?: unknown }).__world;
     this.pause();
     this.sound?.dispose(); this.sound = null; audio.duck(false);
@@ -343,6 +347,7 @@ export class Game {
       if (f.line?.text !== store.get().subtitle?.text) store.set({ subtitle: f.line });
       if (f.t01 >= 1) this.endSeq();
       this.sky.followShadow(f.look); // shadows where the rail camera looks (a sequence may be far from the player)
+      this.wp?.hide();
       return;
     }
     const { pos, look } = followCamera(p, this.yaw, this.pitch, this.dist);
@@ -365,5 +370,17 @@ export class Game {
     this.camLook.lerp(look, 1 - Math.exp(-dt * 10));
     this.camera.lookAt(this.camLook);
     this.sky.followShadow(p);
+    if (this.wp) {
+      this.camera.updateMatrixWorld();
+      const target = pickTarget(this.objectives, this.chapter.objectives, (t) => this.resolveTarget(t), p, (id) => this.chapter.markerTarget?.(id));
+      this.wp.update(target, p, this.camera, this.t, talking, this.markersOn);
+    }
+  }
+
+  private resolveTarget(t: string | [number, number, number] | undefined): THREE.Vector3 | null {
+    if (!t) return null;
+    if (typeof t !== "string") return new THREE.Vector3(...t);
+    const it = this.chapter.interactables.find((i) => i.id === t);
+    return it ? new THREE.Vector3(...it.position) : null;
   }
 }

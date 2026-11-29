@@ -39,7 +39,7 @@ describe("chapter 4", () => {
   it("is ChimpVine (a Danson company) in the morning: three counted intern objectives, then the wall", () => {
     expect(chapter4.id).toBe(4);
     expect(chapter4.time).toBe("morning");
-    expect(chapter4.objectives).toEqual([
+    expect(chapter4.objectives.map((o) => { const { target, icon, ...rest } = o; void target; void icon; return rest; })).toEqual([
       { id: "intern1", text: "Help the interns", group: "interns" },
       { id: "intern2", text: "Help the interns", group: "interns" },
       { id: "intern3", text: "Help the interns", group: "interns" },

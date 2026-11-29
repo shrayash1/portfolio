@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
-import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, type RoomSpec } from "../engine/kit";
+import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
@@ -152,7 +152,7 @@ function bubble(g: CanvasRenderingContext2D) { // a small speech bubble with a "
 function chimpvine(g: CanvasRenderingContext2D) {
   g.fillStyle = "#1c2b3a"; g.fillRect(0, 0, 640, 160);
   g.fillStyle = "#f2a93a"; g.beginPath(); g.arc(70, 80, 42, 0, Math.PI * 2); g.fill(); g.fillStyle = "#1c2b3a"; g.beginPath(); g.arc(84, 80, 26, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#f4f1ea"; g.textBaseline = "middle"; g.font = "800 54px Arial, sans-serif"; g.fillText("CHIMPVINE", 130, 66);
+  g.fillStyle = "#f4f1ea"; g.textBaseline = "middle"; fitFont(g, "CHIMPVINE", 640 - 130 - 20, 54, "800"); g.fillText("CHIMPVINE", 130, 66);
   g.font = "500 28px Arial, sans-serif"; g.fillStyle = "#b9c6d4"; g.fillText("A Danson company · Gairidhara", 134, 118);
 }
 

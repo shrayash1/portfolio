@@ -69,11 +69,11 @@ export const chapter3: ChapterScene = {
   spawn: SPAWN,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.4, maxZ: OFFICE.z + OFFICE.d / 2 - 0.4 },
   objectives: [
-    { id: "design", text: "Sketch the levels" },
-    { id: "build", text: "Build it in Unity" },
-    { id: "test", text: "Test on the phones" },
-    { id: "deploy", text: "Ship it" },
-    { id: "outside", text: "Step outside" }, // last: the objective line only reaches it once the four are done
+    { id: "design", text: "Sketch the levels", target: "whiteboard" },
+    { id: "build", text: "Build it in Unity", target: "unity" },
+    { id: "test", text: "Test on the phones", target: "phones" },
+    { id: "deploy", text: "Ship it", target: "rack" },
+    { id: "outside", text: "Step outside", target: "door" }, // last: the objective line only reaches it once the four are done
   ],
   interactables: [
     { id: "lead", label: "Talk to the lead developer", position: [LEAD[0], Y, LEAD[1]], radius: 1.8, dialogue: [{ who: "Lead", text: "Welcome to Neo Digital. Your desk's by the window. Coffee's wherever you find it." }] },

@@ -138,9 +138,9 @@ export const chapter2: ChapterScene = {
   spawn: new THREE.Vector3(0, Y, 12),
   bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: -15.2, maxZ: 16 },
   objectives: [
-    { id: "lab", text: "Build your first game in the lab" },
-    { id: "ride", text: "Meet your friends at the gate" },
-    { id: "classmate", text: "Say hi to a classmate", optional: true },
+    { id: "lab", text: "Build your first game in the lab", target: "lab-pc" },
+    { id: "ride", text: "Meet your friends at the gate", target: "gate-friend" },
+    { id: "classmate", text: "Say hi to a classmate", optional: true, target: "classmate" },
   ],
   interactables: [
     { id: "lab-pc", label: "Sit at the glowing computer", position: [HERO_X, Y, ROW_A + 1.1], radius: 1.4, completes: "lab", dialogue: LAB_LINES },

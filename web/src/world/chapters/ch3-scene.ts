@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
-import { room, carve, desk, monitor, chair, plant, poster, canvasTexture, kitMats, type RoomSpec } from "../engine/kit";
+import { room, carve, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
@@ -108,7 +108,7 @@ function postersStrip(g: CanvasRenderingContext2D) { // the studio's other games
 function nameSign(bg: string, fg: string, sub: string) {
   return (g: CanvasRenderingContext2D) => {
     g.fillStyle = bg; g.fillRect(0, 0, 512, 128);
-    g.fillStyle = fg; g.textBaseline = "middle"; g.font = "800 58px Arial, sans-serif"; g.fillText("NEO DIGITAL", 34, 56);
+    g.fillStyle = fg; g.textBaseline = "middle"; fitFont(g, "NEO DIGITAL", 512 - 34 - 20, 58, "800"); g.fillText("NEO DIGITAL", 34, 56);
     g.font = "500 22px Arial, sans-serif"; g.globalAlpha = 0.75; g.fillText(sub, 36, 104); g.globalAlpha = 1;
   };
 }
@@ -209,7 +209,7 @@ function signAtlas(g: CanvasRenderingContext2D) {
     const y = k * 128;
     g.fillStyle = bg; g.fillRect(0, y, 1024, 128);
     g.strokeStyle = fg; g.globalAlpha = 0.6; g.lineWidth = 6; g.strokeRect(8, y + 8, 1008, 112); g.globalAlpha = 1;
-    g.fillStyle = fg; g.textBaseline = "middle"; g.font = "800 56px Arial, sans-serif"; g.fillText(name, 36, y + 66);
+    g.fillStyle = fg; g.textBaseline = "middle"; fitFont(g, name, 640, 56, "800"); g.fillText(name, 36, y + 66); // leaves room for the Devanagari on the right
     g.font = "600 40px 'Noto Sans Devanagari', 'Nirmala UI', sans-serif"; g.textAlign = "right"; g.fillText(dv, 990, y + 66); g.textAlign = "left";
   });
 }

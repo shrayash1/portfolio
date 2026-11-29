@@ -8,7 +8,7 @@ import { chapter1 } from "./ch1";
 describe("chapter 1", () => {
   it("is golden hour with the two objectives", () => {
     expect(chapter1.time).toBe("golden");
-    expect(chapter1.objectives).toEqual([
+    expect(chapter1.objectives.map((o) => { const { target, icon, ...rest } = o; void target; void icon; return rest; })).toEqual([
       { id: "walk-to-school", text: "Walk to school" },
       { id: "cyber-cafe", text: "Optional: the cyber café is open early today", optional: true },
     ]);

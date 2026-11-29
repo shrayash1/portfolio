@@ -60,3 +60,31 @@ describe("carve (window openings)", () => {
     expect(room(LAB, { holes: [hole] })).toEqual(boxes);
   });
 });
+
+describe("fitFont (signs never clip)", () => {
+  // a measuring stand-in: every character is 0.6 of the font size wide
+  const fake = () => { const g = { font: "", measureText: (t: string) => ({ width: t.length * 0.6 * parseFloat(/(\d+(?:\.\d+)?)px/.exec(g.font)![1]) }) }; return g; };
+  it("shrinks a long line to fit the width less the padding, and leaves a short one alone", async () => {
+    const { fitFont } = await import("./kit");
+    const g = fake();
+    const size = fitFont(g as unknown as CanvasRenderingContext2D, "API BASE CAMP · DARCHULA · FAR-WEST NEPAL", 384 - 2 * 16, 54, "900", "Arial");
+    expect(size).toBeLessThan(54);
+    expect(g.measureText("API BASE CAMP · DARCHULA · FAR-WEST NEPAL").width).toBeLessThanOrEqual(384 - 32);
+    expect(g.font).toContain("900");
+    expect(fitFont(g as unknown as CanvasRenderingContext2D, "API", 352, 54)).toBe(54);
+  });
+});
+
+describe("poster backs (signs seen from behind)", () => {
+  it("a sign with a back gets a solid wooden panel behind its face", async () => {
+    const { poster } = await import("./kit");
+    const scene = new THREE.Scene(), tex = new THREE.Texture();
+    const m = poster(scene, 0, 1, 0, 0, 1.6, 0.6, tex, 0, false, true);
+    const back = m.children[0] as THREE.Mesh;
+    expect(back).toBeDefined();
+    const box = new THREE.Box3().setFromObject(back);
+    expect(box.max.z).toBeLessThanOrEqual(0.001); // behind the face (the face looks +z)
+    expect(box.max.x - box.min.x).toBeGreaterThanOrEqual(1.6);
+    expect(poster(new THREE.Scene(), 0, 1, 0, 0, 1, 1, tex).children).toHaveLength(0); // wall signs: no panel
+  });
+});

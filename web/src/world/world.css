@@ -225,3 +225,12 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
   .moment-body.has-photos { gap: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .polaroid, .polaroid:nth-child(2) { transform: none; } }
+
+/* where to go: the marker's distance label, and the edge arrow when the target is off screen (positioned by the game) */
+.wp-label, .wp-arrow { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none; font: 600 16px/1 var(--display); letter-spacing: .06em; color: var(--ink); text-shadow: 0 1px 4px rgba(27, 15, 46, .95), 0 0 12px rgba(27, 15, 46, .8); will-change: transform; }
+.wp-label[hidden], .wp-arrow[hidden] { display: none; }
+.wp-label { padding: 2px 8px; border-radius: 999px; background: rgba(22, 14, 34, .55); }
+.wp-arrow { display: grid; place-items: center; width: 54px; height: 54px; }
+.wp-arrow i { position: absolute; inset: 0; border-radius: 50%; background: rgba(22, 14, 34, .55); border: 2px solid var(--accent); }
+.wp-arrow i::after { content: ""; position: absolute; right: -9px; top: 50%; margin-top: -8px; border: 8px solid transparent; border-left: 11px solid var(--accent); filter: drop-shadow(0 0 4px rgba(255, 179, 71, .7)); }
+.wp-arrow b { position: relative; font-weight: 600; font-size: 15px; }

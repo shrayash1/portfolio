@@ -45,7 +45,7 @@ describe("chapter 6 (DarkMatter)", () => {
     expect(chapter6.id).toBe(6);
     expect(chapter6.time).toBe("golden");
     expect(CHAPTERS[chapter6.id - 1].era).toBe("me"); // Game.start loads the avatar from this (game.test: "loads the avatar for the chapter's era")
-    expect(chapter6.objectives).toEqual([
+    expect(chapter6.objectives.map((o) => { const { target, icon, ...rest } = o; void target; void icon; return rest; })).toEqual([
       { id: "yeti", text: "Meet the visitor from the screen" },
       { id: "shape-circle", text: "Find the shapes", group: "shapes" },
       { id: "shape-triangle", text: "Find the shapes", group: "shapes" },
@@ -54,8 +54,8 @@ describe("chapter 6 (DarkMatter)", () => {
     ]);
     const o = new Objectives(chapter6.objectives);
     expect(o.text()).toBe("Meet the visitor from the screen");
-    o.complete("yeti"); expect(o.text()).toBe("Find the shapes: 0/3");
-    o.complete("shape-square"); expect(o.text()).toBe("Find the shapes: 1/3");
+    o.complete("yeti"); expect(o.text()).toBe("Find the shapes: ○ △ □");
+    o.complete("shape-square"); expect(o.text()).toBe("Find the shapes: ○ △ ■");
     o.complete("shape-circle"); o.complete("shape-triangle"); expect(o.text()).toBe("Launch KidSage Colorbook");
   });
 

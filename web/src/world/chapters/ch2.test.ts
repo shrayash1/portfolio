@@ -40,7 +40,7 @@ describe("chapter 2", () => {
   it("is NCIT in the morning light with the three objectives", () => {
     expect(chapter2.id).toBe(2);
     expect(chapter2.time).toBe("morning");
-    expect(chapter2.objectives).toEqual([
+    expect(chapter2.objectives.map((o) => { const { target, icon, ...rest } = o; void target; void icon; return rest; })).toEqual([
       { id: "lab", text: "Build your first game in the lab" },
       { id: "ride", text: "Meet your friends at the gate" },
       { id: "classmate", text: "Say hi to a classmate", optional: true },

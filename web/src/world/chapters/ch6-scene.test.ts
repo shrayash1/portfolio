@@ -120,3 +120,19 @@ it("Y1: the yeti's coat is one skinned mesh on the body's own skeleton: tufts fo
   const moved = coat.applyBoneTransform(i0, new THREE.Vector3().fromBufferAttribute(pos, i0));
   expect(moved.distanceTo(rest)).toBeGreaterThan(0.2);
 });
+
+it("each shape has a light column and sparkles you can see across the room; they go with it", () => {
+  const { scene, s } = build();
+  const cols = SHAPES.map((x) => scene.getObjectByName(`beam-${x.kind}`) as THREE.Mesh);
+  const sparks = SHAPES.map((x) => scene.getObjectByName(`sparks-${x.kind}`) as THREE.Points);
+  for (const c of cols) { expect(c).toBeDefined(); expect((c.material as THREE.Material).blending).toBe(THREE.AdditiveBlending); expect(c.castShadow).toBe(false); }
+  for (const p of sparks) expect(p).toBeDefined();
+  const height = new THREE.Box3().setFromObject(cols[0]).getSize(new THREE.Vector3()).y;
+  expect(height).toBeGreaterThan(2); // tall: it rises above the desks
+  const far = new THREE.Vector3(0, 0, 4), near = new THREE.Vector3(SHAPES[1].pos[0] + 1, 0, SHAPES[1].pos[2]);
+  s.update(1, far); const o1 = (cols[1].material as THREE.MeshBasicMaterial).opacity;
+  s.update(1, near); const o2 = (cols[1].material as THREE.MeshBasicMaterial).opacity;
+  expect(o2).toBeGreaterThan(o1); // a pulse when you're close
+  s.collect(1);
+  expect(cols[1].visible || sparks[1].visible).toBe(false);
+});

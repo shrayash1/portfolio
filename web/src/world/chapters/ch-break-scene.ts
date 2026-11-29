@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
-import { room, desk, chair, plant, poster, canvasTexture, kitMats, type RoomSpec } from "../engine/kit";
+import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { wave } from "../engine/nature";
 
 // The break: a small home study (the IELTS, at night), far off at x -400, and the trail to Api Base Camp, Darchula.
@@ -139,6 +139,8 @@ export const TRAIL_FURNITURE = [
   ...TENTS.map(([x, z]) => solid(x - 1.3, z - 1.3, x + 1.3, z + 1.3, 1.3, campY)),
   solid(SIGN[0] - 0.9, SIGN[1] - 0.2, SIGN[0] + 0.9, SIGN[1] + 0.2, 2, campY),
 ];
+/** Log benches for the sitting trekkers: [x, seat height, z, facing]: past the bridge, and at camp. */
+export const SEATS: [number, number, number, number][] = [[1.7, terrain(1.7, -129) + 0.45, -129, Math.PI * 0.85], [1.6, CAMP_Y + 0.45, -222 + 3.8, 0]];
 /** Trail sample nearest to a given z (for placing things along the route). */
 const atZ = (z: number) => TRAIL.reduce((a, p) => (Math.abs(p.z - z) < Math.abs(a.z - z) ? p : a));
 /** The five confidence checkpoints, in route order: the forest gate, a hairpin, before the bridge, mid-bridge, camp. */
@@ -166,13 +168,13 @@ function nightWindow(g: CanvasRenderingContext2D) {
 }
 function teaSign(g: CanvasRenderingContext2D) {
   g.fillStyle = "#5a3a22"; g.fillRect(0, 0, 320, 112); g.strokeStyle = "#e8c48a"; g.lineWidth = 5; g.strokeRect(6, 6, 308, 100);
-  g.fillStyle = "#fff1d6"; g.textAlign = "center"; g.font = "700 22px Arial"; g.fillText("NAMASTE", 160, 36); g.font = "800 40px Arial"; g.fillText("TEA HOUSE", 160, 80);
+  g.fillStyle = "#fff1d6"; g.textAlign = "center"; g.font = "700 22px Arial"; g.fillText("NAMASTE", 160, 36); fitFont(g, "TEA HOUSE", 320 - 40, 40, "800"); g.fillText("TEA HOUSE", 160, 80);
   g.font = "600 16px 'Noto Sans Devanagari', 'Nirmala UI', sans-serif"; g.fillText("चिया · खाना · बास", 160, 102);
 }
 function campSign(g: CanvasRenderingContext2D) {
   g.fillStyle = "#6a4a2a"; g.fillRect(0, 0, 384, 160); g.strokeStyle = "#f2d6a2"; g.lineWidth = 6; g.strokeRect(8, 8, 368, 144);
-  g.fillStyle = "#fff6e6"; g.textAlign = "center"; g.font = "900 54px Arial, sans-serif"; g.fillText("API BASE CAMP", 192, 78);
-  g.font = "600 24px Arial, sans-serif"; g.fillText("Darchula · far-west Nepal", 192, 122);
+  g.fillStyle = "#fff6e6"; g.textAlign = "center"; fitFont(g, "API BASE CAMP", 384 - 2 * 28, 54, "900"); g.fillText("API BASE CAMP", 192, 78);
+  fitFont(g, "Darchula · far-west Nepal", 384 - 2 * 28, 24, "600"); g.fillText("Darchula · far-west Nepal", 192, 122);
 }
 
 // ---------- the scene ----------
@@ -315,7 +317,9 @@ export function buildBreak(scene: THREE.Scene) {
   riverGeo.translate(0, 0, RIVER_Z); riverGeo.computeVertexNormals();
   const river = new THREE.Mesh(riverGeo, new THREE.MeshStandardMaterial({ color: 0x9fd0cc, map: streak, roughness: 0.22, metalness: 0.05, emissive: 0x4a7a78, emissiveIntensity: 0.12 }));
   river.receiveShadow = true; scene.add(river);
-  c("vc", new THREE.DodecahedronGeometry(0.42, 0), 0x6a655e, 1.7, terrain(1.7, -129.25) + 0.18, -129.25, 0.4, 1.1, 0, 1, 0.8, 1); // a rock to rest on past the bridge
+  for (const [sx, sy, sz, ry] of SEATS) { // log benches for the sitting trekkers (seat top at sy)
+    c("vc", new THREE.CylinderGeometry(0.2, 0.22, 1.3, 10), 0x6a4a2e, sx, sy - 0.2, sz, ry, 0, Math.PI / 2);
+  }
   for (let k = 0; k < 26; k++) { const x = (rnd() - 0.5) * 120, r = 0.4 + rnd() * 1.1; c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(0x4a4642, 0x6a6560, rnd()), x, riverBed(x) + 0.4, RIVER_Z + (rnd() - 0.5) * 4, rnd() * 3, rnd() * 3); }
 
   // the suspension bridge: towers, a plank deck that sags, hand cables, hangers
@@ -432,8 +436,7 @@ export function buildBreak(scene: THREE.Scene) {
     }
     for (let a = 2.2; a < 4.4; a += 0.16) c("vc", rbox(0.5, 0.6, 0.4, 0.05), lerpHex(0x6e6a64, 0x8e8a82, rnd()), -4.3 + Math.cos(a) * 3.2, y + 0.3, CAMP.z + 2.8 + Math.sin(a) * 3.2, a); // a dry-stone windbreak
     for (const dx of [-0.7, 0.7]) c("vc", BOX, 0x5a3a22, SIGN[0] + dx, y + 0.9, SIGN[1], 0, 0, 0, 0.1, 1.8, 0.1);
-    poster(scene, SIGN[0], y + 1.6, SIGN[1] + 0.06, 0, 1.6, 0.66, canvasTexture(384, 160, campSign), 0.1);
-    c("vc", new THREE.DodecahedronGeometry(0.4, 0), 0x6a655e, 1.6, y + 0.2, CAMP.z + 3.8, 1, 2); // a sitting rock
+    poster(scene, SIGN[0], y + 1.6, SIGN[1] + 0.06, 0, 1.6, 0.66, canvasTexture(384, 160, campSign), 0.1, false, true); // a solid board from behind
   }
 
   // prayer flags: every line, one instanced mesh, fluttering
