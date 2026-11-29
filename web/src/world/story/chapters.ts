@@ -8,5 +8,5 @@ export const CHAPTERS: ChapterInfo[] = [
   { id: 5, en: "The break", dv: "आत्मविश्वास", place: "Api Base Camp, Darchula", years: "2023–2024", era: "college", available: true },
   { id: 6, en: "The yeti", dv: "यती", place: "DarkMatter, Baneshwor", years: "2024", era: "me", available: true },
   { id: 7, en: "Take-off", dv: "बिदाइ", place: "Kathmandu → USA", years: "2024", era: "me", available: true },
-  { id: 8, en: "Now", dv: "अहिले", place: "Maryland", years: "2024–now", era: "me", available: false },
+  { id: 8, en: "Now", dv: "अहिले", place: "Maryland", years: "2024–now", era: "me", available: true },
 ];

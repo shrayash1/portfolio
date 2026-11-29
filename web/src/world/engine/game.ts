@@ -8,7 +8,8 @@ import { Dialogue } from "../story/dialogue";
 import { Objectives } from "../story/objectives";
 import { CHAPTERS } from "../story/chapters";
 import type { DialogueLine, Interactable } from "../story/types";
-import type { ChapterApi, ChapterScene, Moment, SequenceSpec } from "../chapters/types";
+import type { ChapterApi, ChapterScene, DriveInput, DriveView, Moment, SequenceSpec } from "../chapters/types";
+import { Minimap } from "./minimap";
 import { sampleSequence } from "./sequence";
 import { Waypoint, pickTarget } from "./markers";
 import { store } from "../store";
@@ -28,6 +29,8 @@ function cullable(c: Character) {
     try { m.computeBoundingSphere(); m.boundingSphere!.radius *= 1.25; m.frustumCulled = true; } catch { /* no skeleton: left always drawn */ }
   });
 }
+
+const STILL: DriveInput = { throttle: 0, steer: 0, brake: false, horn: false };
 
 export class Game {
   private scene = new THREE.Scene();
@@ -54,7 +57,9 @@ export class Game {
   private ray = new THREE.Ray(); private head = new THREE.Vector3(); private camDir = new THREE.Vector3(); private hitP = new THREE.Vector3();
   private sound: Soundscape | null = null; private seqEndT = -1; // seqEndT: when the last sequence ended (a chained one starts at the same t: no second whoosh)
   private skippedGroup: string | null = null; private escHeld = 0; // a skipped trip: its later shots resolve at once; how long Esc has been held
+  private wasRiding = false;
   private wp: Waypoint | null = null; markersOn = true; // the "where to go" marker
+  private map: Minimap | null = null; private ride: DriveView | null = null; // the corner map; the vehicle the player rides, if any
   private t = 0; private last = 0; private raf = 0; private paused = false; private disposed = false;
   private onResize = () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.r.resize(); if (this.paused) this.render(); };
   private onWheel = (e: WheelEvent) => { this.dist = THREE.MathUtils.clamp(this.dist + e.deltaY * 0.004, 2.6, 9); };
@@ -73,7 +78,7 @@ export class Game {
     await chapter.build(this.scene);
     chapter.setLamps?.(lamps); // after build: the chapter only has its lamp materials once built
     if (this.disposed) return;
-    this.pc = await loadPlayer(CHAPTERS[chapter.id - 1].era, (note) => store.set({ note }));
+    this.pc = await loadPlayer(chapter.era ?? CHAPTERS[chapter.id - 1].era, (note) => store.set({ note }));
     if (this.disposed) return;
     this.pc.root.position.copy(chapter.spawn);
     this.scene.add(this.pc.root);
@@ -94,7 +99,7 @@ export class Game {
     const { pos, look } = followCamera(this.player.position, this.yaw, this.pitch, this.dist);
     this.camera.position.copy(pos); this.camLook.copy(look);
     this.sound = new Soundscape(audio, chapter.ambience);
-    if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") this.wp = new Waypoint(this.scene, this.opts.host);
+    if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") { this.wp = new Waypoint(this.scene, this.opts.host); if (chapter.minimap) this.map = new Minimap(this.opts.host, chapter.minimap); }
     store.set({ loading: false, ...this.objectiveText() });
     if (import.meta.env.DEV) (globalThis as unknown as { __world: unknown }).__world = { game: this, step: (dt: number) => { this.step(dt); this.render(); } };
     this.step(1); this.render();
@@ -123,7 +128,7 @@ export class Game {
     this.ambClip = null;
     if (this.pc) this.pc.root.visible = true;
     this.showWorld(true);
-    this.wp?.dispose(); this.wp = null;
+    this.wp?.dispose(); this.wp = null; this.map?.dispose(); this.map = null;
     delete (globalThis as { __world?: unknown }).__world;
     this.pause();
     this.sound?.dispose(); this.sound = null; audio.duck(false);
@@ -200,7 +205,12 @@ export class Game {
       return new Promise((res) => { this.miniDone = res; store.set({ miniGame: true, miniKind: kind, prompt: null }); });
     },
     toast: (text) => { if (this.disposed) return; this.toastT = 3; store.set({ toast: text }); },
+    sfx: (name, gain) => this.cue(name, gain),
   };
+
+  /** The touch Brake button (held) and Horn button. */
+  brake(on: boolean) { this.input?.setBrake(on); }
+  horn() { this.input?.honk(); }
 
   /** The overlay reached the mini game's goal; the game keeps running until Quit / Esc. */
   miniGameWon() { if (this.miniDone) this.miniWon = true; }
@@ -284,7 +294,8 @@ export class Game {
 
   private objectiveText() {
     const opt = this.chapter.objectives.find((o) => o.optional && !this.objectives.isDone(o.id));
-    return { objective: this.objectives.text(), optional: opt?.text ?? null };
+    const g = opt?.group ? this.chapter.objectives.filter((o) => o.group === opt.group) : null; // an optional group: counted ("Side quests: 2/8")
+    return { objective: this.objectives.text(), optional: opt ? (g ? `${opt.text}: ${g.filter((o) => this.objectives.isDone(o.id)).length}/${g.length}` : opt.text) : null };
   }
 
   private complete(id: string) {
@@ -315,29 +326,38 @@ export class Game {
     if (this.seq?.spec.group && inp.held) { if ((this.escHeld += dt) >= 0.7) { this.escHeld = 0; this.skipGroup(); return; } } else this.escHeld = 0; // holding Esc: the whole trip
     if (inp.pause) { if (this.miniDone) this.endMiniGame(); else if (!this.momentDone) this.opts.onPause?.(); } // a moment card ignores Esc (the menu would open behind it)
     if (inp.interact && !busy) this.interact();
+    // a vehicle (Ch.8's car): the chapter steps it; while it returns a view the player rides it, hidden, and the camera chases it
+    const still = busy || !!this.dialogue;
+    const ride = this.chapter.drive?.(dt, still ? STILL : { throttle: inp.move.y, steer: inp.move.x, brake: inp.brake, horn: inp.horn }, this.api) ?? null;
+    if (!!ride !== !!this.ride) store.set({ driving: !!ride });
+    this.ride = ride;
+    if (ride && this.pc) this.pc.root.visible = false;
+    else if (!ride && this.wasRiding && this.pc) this.pc.root.visible = true;
+    this.wasRiding = !!ride;
 
     // movement is relative to the camera, and frozen while someone is talking
     const talking = !!this.dialogue || busy;
     const fw = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), rt = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const want = talking ? new THREE.Vector3() : fw.multiplyScalar(inp.move.y).add(rt.multiplyScalar(inp.move.x));
+    const want = talking || ride ? new THREE.Vector3() : fw.multiplyScalar(inp.move.y).add(rt.multiplyScalar(inp.move.x));
     if (want.lengthSq() > 1) want.normalize();
     this.vel.lerp(want.multiplyScalar(2.6 * (inp.run ? 2.7 : 1)), 1 - Math.exp(-dt * 10));
     const p = this.player.position, b = this.chapter.bounds;
-    p.addScaledVector(this.vel, dt);
+    if (ride) { p.x = ride.seat.x; p.z = ride.seat.z; this.player.rotation.y = ride.yaw; this.vel.set(0, 0, 0); }
+    else p.addScaledVector(this.vel, dt);
     p.x = THREE.MathUtils.clamp(p.x, b.minX, b.maxX);
     p.z = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
     if (this.chapter.colliders?.length) pushOut(p, this.chapter.colliders, BODY_R); // walls block the body too, not just the camera
     this.chapter.constrain?.(p);
     p.y = this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y;
     const speed = this.vel.length();
-    if (speed > 0.15) {
+    if (speed > 0.15 && !ride) {
       let d = Math.atan2(-this.vel.x, -this.vel.z) - this.player.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.player.rotation.y += d * (1 - Math.exp(-dt * 12));
     }
     this.pc.setMotion(speed); this.pc.update(dt);
     const sq = this.seq;
-    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
+    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride ? ride.speed : null, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     this.chapter.update?.(this.t, dt, p);
     // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless
     // a cutscene (its own clip), a card or a mini game has the screen
@@ -387,7 +407,8 @@ export class Game {
       this.wp?.hide();
       return;
     }
-    const { pos, look } = followCamera(p, this.yaw, this.pitch, this.dist);
+    const { pos, look } = ride ? { pos: ride.cam.clone(), look: ride.look.clone() } : followCamera(p, this.yaw, this.pitch, this.dist);
+    if (ride) this.yaw = ride.yaw; // getting out: the follow camera starts behind the car's heading
     // one ray from the head toward the wanted camera spot: if a wall box is in the way, sit just in front of it
     let rate = 8;
     const cols = this.chapter.colliders;
@@ -412,6 +433,7 @@ export class Game {
       const target = pickTarget(this.objectives, this.chapter.objectives, (t) => this.resolveTarget(t), p, (id) => this.chapter.markerTarget?.(id));
       this.wp.update(target, p, this.camera, this.t, talking, this.markersOn);
     }
+    this.map?.update(dt, p.x, p.z, this.player.rotation.y, !talking);
   }
 
   private resolveTarget(t: string | [number, number, number] | undefined): THREE.Vector3 | null {

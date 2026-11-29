@@ -1,0 +1,100 @@
+import type * as THREE from "three";
+import { CAR, forward, newCar, type CarState } from "./car";
+import { along, newAi, stepTraffic, type AiCar, type Loop } from "./traffic";
+
+// Every car in town, as pure state (tested): parked ones, AI traffic, and the one the player drives. Any car can be taken
+// ("E · Drive"): an AI car leaves the traffic and its driver steps out; a car you leave stays parked where you left it;
+// the traffic is topped up off-screen so it stays about the same size.
+
+export interface Vehicle { id: number; body: CarState; paint: number; ai: AiCar | null; driven: boolean; stuck: number }
+export type Walker = { x: number; z: number; bx: number; bz: number; dx: number; dz: number }; // a released driver: where they stand; first back along the car (b), then off to the sidewalk (d)
+
+const PAINT = [0xc8302a, 0xe8e6e0, 0x2d3540, 0x3a6ea5, 0x9aa3ab, 0x2f5d3a, 0xd9a23a, 0x6a2a3a, 0x1f1f24, 0xb5b9be, 0x7a4a2a];
+const left = (c: CarState): [number, number] => { const [fx, fz] = forward(c.yaw); return [fz, -fx]; }; // the driver's side (US cars: left)
+
+/** Where someone stands at the driver's door. */
+export const driverDoor = (c: CarState, off = 1.6): [number, number] => { const [lx, lz] = left(c); return [c.x + lx * off, c.z + lz * off]; };
+
+/** A safe spot to step out: the driver's side first, then the other side, behind, ahead; never in a wall box, another car
+ *  or outside the bounds. Null if boxed in. */
+export function exitSpot(c: CarState, boxes: THREE.Box3[], bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, cars: CarState[] = [], r = 0.6): [number, number] | null {
+  const [fx, fz] = forward(c.yaw), [lx, lz] = left(c);
+  const tries: [number, number][] = [[lx * 1.8, lz * 1.8], [-lx * 1.8, -lz * 1.8], [-fx * 3.4, -fz * 3.4], [fx * 3.4, fz * 3.4], [lx * 2.8, lz * 2.8], [-lx * 2.8, -lz * 2.8]];
+  for (const [ox, oz] of tries) {
+    const x = c.x + ox, z = c.z + oz;
+    if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) continue;
+    if (boxes.some((b) => b.min.y < 1.5 && b.max.y > 0.3 && x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r)) continue;
+    if (cars.some((o) => o !== c && Math.hypot(o.x - x, o.z - z) < CAR.half + r)) continue;
+    return [x, z];
+  }
+  return null;
+}
+
+export class Fleet {
+  cars: Vehicle[] = [];
+  private next = 0;
+  constructor(public loops: Loop[], public cap = 30) {}
+
+  park(x: number, z: number, yaw: number, paint = PAINT[this.next % PAINT.length]): Vehicle {
+    const v: Vehicle = { id: this.next++, body: newCar(x, z, yaw), paint, ai: null, driven: false, stuck: 0 };
+    this.cars.push(v); return v;
+  }
+  addAi(loop: Loop, s: number): Vehicle {
+    const ai = newAi(loop, s);
+    const v: Vehicle = { id: this.next++, body: ai.body, paint: PAINT[this.next % PAINT.length], ai, driven: false, stuck: 0 };
+    this.cars.push(v); return v;
+  }
+  get traffic() { return this.cars.filter((v) => v.ai); }
+
+  /** The nearest car the player could take (not the one they're in), within r of (x, z). */
+  nearest(x: number, z: number, r = 3.4): Vehicle | null {
+    let best: Vehicle | null = null, bd = r;
+    for (const v of this.cars) { if (v.driven) continue; const d = Math.hypot(v.body.x - x, v.body.z - z); if (d < bd) { bd = d; best = v; } }
+    return best;
+  }
+
+  /** The player takes v: an AI car stops and leaves the traffic; its driver steps out at the door and heads for the
+   *  sidewalk (the right of the car's heading, away from the road's middle). Returns that driver, or null for a parked car. */
+  take(v: Vehicle): Walker | null {
+    const had = v.ai;
+    v.ai = null; v.driven = true; v.stuck = 0;
+    v.body.speed = 0; v.body.kx = v.body.kz = 0;
+    if (!had) return null;
+    const [x, z] = driverDoor(v.body, 1.3), [fx, fz] = forward(v.body.yaw);
+    return { x, z, bx: -fx, bz: -fz, dx: -fz, dz: fx };
+  }
+  /** The player gets out: v stays parked where it is. */
+  leave(v: Vehicle) { v.driven = false; v.body.speed = 0; }
+
+  /** Steps the traffic (AI) and lets parked cars settle after a knock. `extra`: the player on foot, if so. */
+  step(junctions: [number, number][], t: number, dt: number, extra: { x: number; z: number }[] = []) {
+    const ai = this.traffic.map((v) => v.ai!);
+    stepTraffic(ai, junctions, t, dt, [...this.cars.filter((v) => !v.ai).map((v) => v.body), ...extra]);
+    const d = Math.exp(-dt * CAR.knockDecay);
+    for (const v of this.cars) {
+      if (v.ai) { v.stuck = v.ai.speed < 0.2 ? v.stuck + dt : 0; continue; }
+      if (v.driven) continue;
+      v.body.x += v.body.kx * dt; v.body.z += v.body.kz * dt; v.body.kx *= d; v.body.kz *= d;
+    }
+  }
+
+  /** Keeps the traffic at `target` cars: new ones join on a lane at a spot far from the player (off-screen) and clear of
+   *  other cars; a car stuck for a long while far away moves to such a spot; past the cap, the farthest abandoned parked
+   *  car goes. */
+  respawn(target: number, player: { x: number; z: number }, rnd: () => number, far = 45) {
+    const clear = (x: number, z: number, self?: Vehicle) => Math.hypot(x - player.x, z - player.z) > far && this.cars.every((o) => o === self || Math.hypot(o.body.x - x, o.body.z - z) > 10);
+    const spot = (self?: Vehicle): [Loop, number] | null => {
+      for (let k = 0; k < 24; k++) { const l = this.loops[Math.floor(rnd() * this.loops.length)], s = rnd() * l.len, p = along(l, s); if (clear(p.x, p.z, self)) return [l, s]; }
+      return null;
+    };
+    for (const v of this.traffic) if (v.stuck > 20 && Math.hypot(v.body.x - player.x, v.body.z - player.z) > far) {
+      const sp = spot(v); if (sp) { v.ai!.loop = sp[0]; v.ai!.s = sp[1]; v.ai!.ox = v.ai!.oz = 0; v.stuck = 0; }
+    }
+    while (this.traffic.length < target) { const sp = spot(); if (!sp) break; this.addAi(sp[0], sp[1]); }
+    while (this.cars.length > this.cap) {
+      const idle = this.cars.filter((v) => !v.ai && !v.driven).sort((a, b) => Math.hypot(b.body.x - player.x, b.body.z - player.z) - Math.hypot(a.body.x - player.x, a.body.z - player.z))[0];
+      if (!idle || Math.hypot(idle.body.x - player.x, idle.body.z - player.z) < far) break;
+      this.cars.splice(this.cars.indexOf(idle), 1);
+    }
+  }
+}

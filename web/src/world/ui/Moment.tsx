@@ -22,9 +22,15 @@ export function Moment({ onContinue, vlogHooks }: { onContinue: () => void; vlog
   const text = (
     <>
       {m.image && <img className="momentimg" src={m.image} alt="" />}
+      {m.tag && <p className="label momenttag">{m.tag}</p>}
       <h2 className="big small">{m.title}</h2>
       {m.sub && <p className="sub">{m.sub}</p>}
       <button type="button" className="btn primary" autoFocus={!open} onClick={onContinue}>Continue</button>
+      {m.links && m.links.length > 0 && (
+        <nav className="vlogs" aria-label="Links">
+          {m.links.map((l) => <a key={l.label} className="btn vlogbtn" href={l.href} {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{l.label}</a>)}
+        </nav>
+      )}
       {vlogs.length > 0 && (
         <nav className="vlogs" aria-label="The real vlogs">
           {vlogs.map((v) => <button key={v.id} type="button" className="btn vlogbtn" onClick={(e) => { opener.current = e.currentTarget; setOpen(v); }}>▶ Watch the real vlog{vlogs.length > 1 ? ` · ${v.label}` : ""}</button>)}

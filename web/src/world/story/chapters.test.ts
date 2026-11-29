@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { CHAPTERS } from "./chapters";
 
-it("has 8 chapters in order (ids 1-8), 1-7 available and 8 coming soon", () => {
+it("has 8 chapters in order (ids 1-8), all available", () => {
   expect(CHAPTERS).toHaveLength(8);
   expect(CHAPTERS.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   expect(CHAPTERS[0]).toEqual({
     id: 1, en: "School days", dv: "बाल्यकाल", place: "Gyaneshwor, Kathmandu", years: "Childhood",
     era: "school", available: true,
   });
-  expect(CHAPTERS.map((c) => c.available)).toEqual([true, true, true, true, true, true, true, false]);
+  expect(CHAPTERS.map((c) => c.available)).toEqual([true, true, true, true, true, true, true, true]);
 });
 
 it("chapters 2-8 have the right titles, eras and places; The break is 5, DarkMatter (the yeti) 6", () => {

@@ -4,6 +4,9 @@ import type { Preset, TimeName } from "../engine/sky";
 import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec } from "../engine/ambience";
 import type { MiniKind } from "../store";
+import type { Era } from "../story/types";
+import type { SfxName } from "../engine/sfx";
+import type { MinimapSpec } from "../engine/minimap";
 
 export interface NpcSpec {
   url: string;
@@ -15,7 +18,7 @@ export interface NpcSpec {
   clip?: string; // a looping clip from journey/clips/ (e.g. sitting-writing) played instead of `motion`
 }
 
-export type Moment = { title: string; sub?: string; image?: string; kind?: "graduation" | "launch" | "billboard" | "wall"; vlog?: Vlog | Vlog[]; photos?: { src: string; caption: string }[] }; // vlog: "▶ Watch the real vlog" button(s); photos: the owner's own, as 1-2 polaroids
+export type Moment = { title: string; sub?: string; image?: string; kind?: "graduation" | "launch" | "billboard" | "wall"; vlog?: Vlog | Vlog[]; photos?: { src: string; caption: string }[]; tag?: string; links?: { label: string; href: string; external?: boolean }[] }; // tag: a small label over the title (e.g. "Side quest found"); links: buttons to pages (the portfolio) // vlog: "▶ Watch the real vlog" button(s); photos: the owner's own, as 1-2 polaroids
 
 // placeholder shape: Task 2 adds the player and the behaviour
 export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; hideWorld?: boolean; ambience?: AmbienceSpec; clip?: Clip; group?: string }; // group: chained shots of one trip: "Skip trip" (or holding Esc) skips the rest of the group // clip: a muted picture-in-picture of the real vlog while it plays // hideWorld: an off-map shot: the player, the NPCs and the chapter's statics (showWorld) are hidden while it plays // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
@@ -32,7 +35,13 @@ export interface ChapterApi {
   toast(text: string): void; // a short HUD note (e.g. "Found 2/5"), gone after a few seconds
   placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind
   setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it
+  sfx(name: SfxName, gain?: number): void; // a one-shot sound (a car horn, a bump)
 }
+
+/** A vehicle's controls this frame (all zero while a cutscene, card or dialogue holds the screen). */
+export type DriveInput = { throttle: number; steer: number; brake: boolean; horn: boolean };
+/** While the player rides: where they sit (hidden), the way the car faces, the chase camera, the speed (the engine's pitch). */
+export type DriveView = { seat: THREE.Vector3; yaw: number; cam: THREE.Vector3; look: THREE.Vector3; speed: number };
 
 export interface ChapterScene {
   id: number;
@@ -53,5 +62,8 @@ export interface ChapterScene {
   groundY?(x: number, z: number): number; // feet height at a spot; defaults to spawn.y (the follow camera also stays above it)
   ambience?: AmbienceSpec; // its sound: beds, spots, music, footstep surfaces (chapters/ambience.ts)
   ambientClip?(player: THREE.Vector3): Clip | null; // a screen in the world playing the real vlog: its muted clip (in the corner) while this returns one; nothing loads otherwise
+  era?: Era; // the player's avatar here, if not CHAPTERS[id].era (e.g. the hoodie in Ch.8's Maryland)
+  drive?(dt: number, ctl: DriveInput, api: ChapterApi): DriveView | null; // a vehicle: called every frame; while it returns a view, the player rides
+  minimap?: MinimapSpec; // a small round map in the corner
   constrain?(p: THREE.Vector3): void; // keeps the body on the chapter's walkable area (e.g. a trail); runs after the walls, before groundY
 }

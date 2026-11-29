@@ -4,9 +4,9 @@ import type { Moment } from "./chapters/types";
 
 export type MiniKind = "jumper" | "hoops" | "quiz"; // the lab's square that jumps, the court's free throws, Ch.7's visa interview
 
-export type UiState = { objective: string | null; optional: string | null; prompt: string | null; dialogue: DialogueLine | null; note: string | null; loading: boolean; thought: string | null; last: boolean; complete: boolean; moment: Moment | null; subtitle: { who: string; text: string } | null; rec: { title: string } | null; cinema: boolean; seqTitle: string | null; seqGroup: string | null; miniGame: boolean; miniKind: MiniKind; meter: { label: string; value: number } | null; clip: Clip | null; toast: string | null };
+export type UiState = { objective: string | null; optional: string | null; prompt: string | null; dialogue: DialogueLine | null; note: string | null; loading: boolean; thought: string | null; last: boolean; complete: boolean; moment: Moment | null; subtitle: { who: string; text: string } | null; rec: { title: string } | null; cinema: boolean; seqTitle: string | null; seqGroup: string | null; miniGame: boolean; miniKind: MiniKind; meter: { label: string; value: number } | null; clip: Clip | null; toast: string | null; driving: boolean };
 
-let state: UiState = { objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null };
+let state: UiState = { objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false };
 const subs = new Set<(s: UiState) => void>();
 
 export const store = {

@@ -6,7 +6,7 @@ export type Surface = "road" | "stone" | "grass" | "wood" | "carpet" | "snow" | 
 export type SfxName =
   | "hover" | "click" // ui
   | "blip" | "tick" | "hoo" | "chime" | "flourish" | "whoosh" | "stinger" | "cascade" | "swell" | "cheer" // story
-  | "horn" | "bell" | "bird" | "keys" | "kettle" | "murmur" | "lap" | "flag"; // ambience spots
+  | "horn" | "honk" | "bell" | "bird" | "keys" | "kettle" | "murmur" | "lap" | "flag"; // ambience spots
 /** Where a voice goes: the dry bus input, and optionally the reverb send. */
 export type Out = { dry: AudioNode; wet?: AudioNode };
 export type Opts = { gain?: number; pan?: number };
@@ -145,6 +145,13 @@ const V: Record<SfxName, Voice> = {
       const lp = a.ctx!.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = R(900, 1400); lp.connect(g);
       const f = R(330, 420), d = R(0.15, 0.4), twice = Math.random() < 0.35;
       for (const at of twice ? [0, d + 0.12] : [0]) for (const k of [1, 1.26]) tone(a, lp, { type: "sawtooth", freq: f * k, at, att: 0.02, dec: d, peak: 0.6 });
+    },
+  },
+  honk: { // a car horn right here (yours, or the car you bumped): the same two saws, brighter and held
+    dur: 0.6, gain: 0.09,
+    play: (a, g) => {
+      const lp = a.ctx!.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; lp.connect(g);
+      for (const k of [1, 1.26]) tone(a, lp, { type: "sawtooth", freq: 400 * k * jit(0.03), att: 0.015, dec: 0.45, peak: 0.6 });
     },
   },
   bell: { dur: 1.4, gain: 0.03, wet: 0.3, play: (a, g) => { const f = R(1900, 2300); bell(a, g, f, 0, 1.0); if (Math.random() < 0.6) bell(a, g, f, 0.18, 0.9, 0.7); } },

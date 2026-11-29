@@ -117,6 +117,14 @@ export async function loadNpc(url: string, tint?: Record<string, number>, clip?:
   return build(copy, clips, shared ? loop : undefined); // ponytail: loops are Mesh2Motion-rig only; retarget them if a non-M2M NPC ever needs one
 }
 
+/** The player's own avatar as a cutscene actor (a second copy, not the player), looping a clip retargeted from the
+ *  Mesh2Motion rig (e.g. sitting-writing); setMotion() moves it on to walking. */
+export async function loadAvatarActor(era: Era, clipUrl: string): Promise<Character> {
+  const [{ model, clips }, { scene }, loop] = await Promise.all([prepare(`journey/${era}.glb`), loadClips(), loadLoop(clipUrl)]);
+  const copy = cloneSkinned(model); copy.rotation.set(0, 0, 0); copy.position.set(0, 0, 0); // at rest, as prepare() retargeted it
+  return build(copy, clips, retarget(copy, scene, [loop])[0]);
+}
+
 // an animal (or any model) looping one clip made for its own rig, e.g. the Mesh2Motion dog asleep
 export async function loadCreature(url: string, clipUrl: string, scale = 1): Promise<{ root: THREE.Object3D; update(dt: number): void }> {
   const [gltf, anim] = await Promise.all([loader.loadAsync(url), loader.loadAsync(clipUrl)]);

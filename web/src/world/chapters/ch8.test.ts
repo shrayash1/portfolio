@@ -1,0 +1,141 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import * as THREE from "three";
+
+vi.mock("./ch8-scene", async (orig) => ({ ...(await orig<typeof import("./ch8-scene")>()), buildTown: () => ({ lecture: new THREE.Group(), town: new THREE.Group(), tintCabinets() {}, updateLights() {}, drawCars() {}, setLamps() {} }) }));
+vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(async () => { throw new Error("no models in tests"); }), loadAvatarActor: vi.fn(async () => { throw new Error("no"); }) }));
+
+import { chapter8, ch8State, JOBS, OPEN_TO_ROLES, QUESTS, N_AI, LECTURE, WALK_OUT, INTRO_CARD } from "./ch8";
+import { APPLY, PLAYER_CAR, SPAWN, COLLIDERS, BOUNDS, SLAB } from "./ch8-scene";
+import { CHAPTERS } from "../story/chapters";
+import { Objectives } from "../story/objectives";
+import { pickTarget } from "../engine/markers";
+import { driverDoor } from "../engine/fleet";
+import type { ChapterApi, SequenceSpec, Moment } from "./types";
+
+vi.spyOn(console, "warn").mockImplementation(() => {}); // the figures fail to load in tests, on purpose
+const fakeApi = () => {
+  const log: string[] = [];
+  const api = {
+    complete: vi.fn((id: string) => { log.push(`complete:${id}`); }),
+    moment: vi.fn(async (m: Moment) => { log.push(`moment:${m.title}`); }),
+    sequence: vi.fn(async (s: SequenceSpec) => { log.push(s === LECTURE ? "lecture" : s === WALK_OUT ? "walk-out" : "seq"); s.onFrame?.(1); }),
+    thought: vi.fn(), dialogue: vi.fn(async (l: { text: string }[]) => { log.push(`dialogue:${l[0].text}`); }),
+    setTime: vi.fn(), restoreTime: vi.fn(), miniGame: vi.fn(async () => false),
+    toast: vi.fn((t: string) => { log.push(`toast:${t}`); }),
+    placePlayer: vi.fn((x: number, z: number) => { log.push(`place:${x.toFixed(2)},${z.toFixed(2)}`); }),
+    setMeter: vi.fn(), sfx: vi.fn((n: string) => { log.push(`sfx:${n}`); }),
+  };
+  return { api: api as unknown as ChapterApi & typeof api, log };
+};
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const at = (x: number, z: number) => new THREE.Vector3(x, SLAB, z);
+const STILL = { throttle: 0, steer: 0, brake: false, horn: false };
+
+describe("Ch.8 · Now · Maryland", () => {
+  beforeEach(async () => { await chapter8.build(new THREE.Scene()); });
+
+  it("is registered and available: chapter 8, the hoodie outdoors (an era override), a sandbox with no ending", () => {
+    expect(CHAPTERS[7]).toMatchObject({ id: 8, en: "Now", place: "Maryland", available: true });
+    expect(chapter8.id).toBe(8); expect(chapter8.era).toBe("college");
+    const o = new Objectives(chapter8.objectives);
+    expect(o.text()).toBe("Applications sent: 0/5");
+    for (const j of JOBS) o.complete(`app-${j}`);
+    expect(o.allRequiredDone()).toBe(false); // the town carries on
+  });
+
+  it("opens in the WUST lecture room, walks you out into the street, then hands over under a card", async () => {
+    const { api, log } = fakeApi();
+    expect(chapter8.onInteract?.("intro", api)).toBe(true);
+    chapter8.onInteract?.("intro", api); await flush();
+    expect(log).toEqual(["lecture", "walk-out", `place:${SPAWN[0].toFixed(2)},${SPAWN[1].toFixed(2)}`, `moment:${INTRO_CARD.title}`]);
+    expect(LECTURE.hideWorld && LECTURE.hidePlayer && WALK_OUT.hidePlayer).toBe(true);
+    expect(LECTURE.group).toBe("intro"); expect(WALK_OUT.group).toBe("intro"); // holding Esc skips the whole opening
+  });
+
+  it("five applications, each a line in your voice; after the fifth, the Open to roles card with the contact link", async () => {
+    const { api, log } = fakeApi();
+    for (const j of JOBS) { chapter8.onInteract?.(`apply-${j}`, api); await flush(); }
+    expect(log.filter((l) => l.startsWith("complete:"))).toEqual(JOBS.map((j) => `complete:app-${j}`));
+    expect(log.filter((l) => l.startsWith("dialogue:"))).toHaveLength(5);
+    expect(log.at(-1)).toBe("moment:Open to roles");
+    expect(OPEN_TO_ROLES.links![0].href).toBe("portfolio.html#contact");
+    chapter8.onInteract?.("apply-tech", api); await flush();
+    expect(log.at(-1)).toMatch(/Already sent/); expect(api.complete).toHaveBeenCalledTimes(5);
+  });
+
+  it("the marker points at the nearest application not yet sent", () => {
+    const o = new Objectives(chapter8.objectives);
+    const resolve = (t: unknown) => { const it = chapter8.interactables.find((i) => i.id === t); return it ? new THREE.Vector3(...it.position) : null; };
+    const near = (x: number, z: number) => pickTarget(o, chapter8.objectives, resolve as never, at(x, z));
+    expect(near(APPLY.tech[0] + 2, APPLY.tech[1])!.x).toBeCloseTo(APPLY.tech[0]);
+    expect(near(APPLY.library[0], APPLY.library[1] - 3)!.z).toBeCloseTo(APPLY.library[1]);
+    o.complete("app-library");
+    expect(near(APPLY.library[0], APPLY.library[1] - 3)!.z).not.toBeCloseTo(APPLY.library[1]);
+  });
+
+  it("E · Drive by your car: the driver's door, in, you drive; E again gets you out on a clear spot, the car left parked", async () => {
+    const { api, log } = fakeApi();
+    chapter8.update?.(0, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4));
+    expect(ch8State().carIt.label).toBe("Drive"); expect(ch8State().carIt.position[0]).toBeCloseTo(PLAYER_CAR.x);
+    expect(chapter8.drive?.(0.016, STILL, api)).toBeNull(); // on foot
+    chapter8.onInteract?.("car", api); await flush();
+    const [dx, dz] = driverDoor(ch8State().driving!.body);
+    expect(log[0]).toBe(`place:${dx.toFixed(2)},${dz.toFixed(2)}`); expect(log[1]).toBe("seq");
+    const v = chapter8.drive?.(0.016, { ...STILL, throttle: 1 }, api)!;
+    expect(v).not.toBeNull(); expect(v.cam.distanceTo(v.seat)).toBeGreaterThan(5); // the chase camera, behind
+    for (let k = 0; k < 60; k++) chapter8.drive?.(0.016, { ...STILL, throttle: 1 }, api);
+    chapter8.onInteract?.("car", api); expect(log.at(-1)).toBe("toast:Slow down to get out");
+    for (let k = 0; k < 200; k++) chapter8.drive?.(0.016, { ...STILL, brake: true }, api);
+    const car = ch8State().driving!;
+    chapter8.onInteract?.("car", api);
+    expect(ch8State().driving).toBeNull(); expect(car.driven).toBe(false); expect(car.ai).toBeNull();
+    const [x, z] = /place:(.+),(.+)/.exec(log.at(-1)!)!.slice(1).map(Number);
+    expect(COLLIDERS.some((b) => x > b.min.x - 0.5 && x < b.max.x + 0.5 && z > b.min.z - 0.5 && z < b.max.z + 0.5 && b.min.y < 1.5)).toBe(false);
+    expect(x > BOUNDS.minX && x < BOUNDS.maxX).toBe(true);
+    chapter8.update?.(5, 0.016, at(x, z));
+    expect(ch8State().cols.length).toBeGreaterThan(COLLIDERS.length); // parked cars are solid
+  });
+
+  it("any traffic car: it stops, leaves the traffic, you take it; the traffic is topped up again off-screen", async () => {
+    const { api } = fakeApi();
+    const ai = ch8State().fleet.traffic[0];
+    expect(ch8State().fleet.traffic).toHaveLength(N_AI);
+    chapter8.update?.(1, 0, at(ai.body.x + 1.5, ai.body.z));
+    chapter8.onInteract?.("car", api); await flush();
+    expect(ch8State().driving).toBe(ai); expect(ai.ai).toBeNull();
+    expect(ch8State().fleet.traffic).toHaveLength(N_AI - 1);
+    for (let k = 0; k < 90; k++) { chapter8.update?.(1 + k * 0.016, 0.016, at(ai.body.x, ai.body.z)); chapter8.drive?.(0.016, STILL, api); }
+    expect(ch8State().fleet.traffic).toHaveLength(N_AI);
+  });
+
+  it("bumping a traffic car: a honk and a jolt, nothing breaks; the horn is on H", async () => {
+    const { api, log } = fakeApi();
+    chapter8.update?.(0, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
+    const target = ch8State().fleet.traffic[0], me = ch8State().driving!;
+    me.body.x = target.body.x; me.body.z = target.body.z; me.body.yaw = target.body.yaw;
+    const [fx, fz] = [-Math.sin(target.body.yaw), -Math.cos(target.body.yaw)];
+    me.body.x -= fx * 3.6; me.body.z -= fz * 3.6; me.body.speed = 8; // right behind it, closing
+    chapter8.drive?.(0.016, STILL, api);
+    expect(log).toContain("sfx:honk");
+    expect(Math.hypot(target.ai!.kx, target.ai!.kz)).toBeGreaterThan(1);
+    log.length = 0; chapter8.drive?.(0.016, { ...STILL, horn: true }, api); expect(log).toContain("sfx:honk");
+  });
+
+  it("arcade cabinets are side quests: E · Play, a Side quest found card with Play and Details, counted once", async () => {
+    const { api, log } = fakeApi();
+    expect(QUESTS.length).toBeGreaterThanOrEqual(6); expect(QUESTS.length).toBeLessThanOrEqual(8);
+    expect(chapter8.interactables.find((i) => i.id === "cab-0")!.label).toBe(`Play: ${QUESTS[0].n}`);
+    chapter8.onInteract?.("cab-0", api); chapter8.onInteract?.("cab-0", api); await flush();
+    expect(log.filter((l) => l === "complete:sq-0")).toHaveLength(1);
+    const card = api.moment.mock.calls[0][0] as Moment;
+    expect(card.tag).toBe("Side quest found"); expect(card.links!.map((l) => l.label)).toEqual(["Play ↗", "Details"]);
+    expect(card.links![1].href).toBe("portfolio.html#work");
+    expect(new Objectives(chapter8.objectives).text()).toBe("Applications sent: 0/5"); // optional: never in the way
+  });
+
+  it("the bus-stop ad plays the NYC vlog", () => {
+    const { api } = fakeApi();
+    chapter8.onInteract?.("nyc", api);
+    expect((api.moment.mock.calls[0][0] as Moment).vlog).toMatchObject({ id: "C8r1ldQQn-Y" });
+  });
+});

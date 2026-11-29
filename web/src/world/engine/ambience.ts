@@ -84,7 +84,7 @@ class Layer {
 }
 
 /** feet: the foot bones' heights (steps land when a foot plants); without them (the stand-in) a speed cadence stands in. */
-export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null; feet?: [number, number] | null };
+export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null; feet?: [number, number] | null; engine?: number | null }; // engine: a car's speed (m/s) while the player drives; its hum follows it
 
 export class Soundscape {
   private out: Outs | null = null;
@@ -93,6 +93,7 @@ export class Soundscape {
   private music: Music | null = null;
   private phase = 0.5; private side: 1 | -1 = 1;
   private footfall = new Footfall();
+  private hum: { o: OscillatorNode[]; f: BiquadFilterNode; g: GainNode } | null = null;
   private disposed = false;
   steps = 0; // footsteps played (for tests and tuning)
 
@@ -131,6 +132,7 @@ export class Soundscape {
     this.base!.update(dt, h, this.seqLayer ? 0 : 1);
     this.seqLayer?.update(dt, h, 1);
     this.music?.update(dt);
+    this.engineHum(f.engine ?? null);
     // footsteps: none standing, turning on the spot, talking or in a sequence (the game passes speed 0 then)
     if (f.speed < STEP_MIN_SPEED || f.seq) { this.phase = 0.5; this.footfall.reset(); return; }
     let sides: (1 | -1)[] = [];
@@ -140,6 +142,23 @@ export class Soundscape {
       this.steps++;
       if (a.playing) footstep(a, this.surface(f.x, f.z, f.y), { dry: out.sfx }, side, Math.min(1.2, 0.8 + f.speed * 0.06));
     }
+  }
+
+  /** A car engine: two detuned saws through a lowpass, made on first use; pitch and level follow the speed, silent on foot. */
+  private engineHum(speed: number | null) {
+    const a = this.a, ctx = a.ctx!;
+    if (speed === null && !this.hum) return;
+    try {
+      if (!this.hum) {
+        const g = ctx.createGain(), f = ctx.createBiquadFilter(); g.gain.value = 0; f.type = "lowpass"; f.frequency.value = 300; f.Q.value = 2;
+        const o = [0, 7].map((cents) => { const n = ctx.createOscillator(); n.type = "sawtooth"; n.frequency.value = 42; n.detune.value = cents; n.connect(f); n.start(0); return n; });
+        f.connect(g); g.connect(this.out!.sfx); this.hum = { o, f, g };
+      }
+      const v = Math.abs(speed ?? 0), gear = v % 7 / 7, t = a.now; // a hint of gear changes as it climbs
+      for (const n of this.hum.o) n.frequency.setTargetAtTime(38 + v * 2.6 + gear * 14, t, 0.12);
+      this.hum.f.frequency.setTargetAtTime(260 + v * 40, t, 0.15);
+      this.hum.g.gain.setTargetAtTime(speed === null ? 0 : 0.05 + Math.min(1, v / 20) * 0.06, t, 0.2);
+    } catch { /* no hum */ }
   }
 
   /** A story one-shot (a chime, a blip, the yeti's hoo). */
@@ -159,6 +178,7 @@ export class Soundscape {
       for (const n of outs) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(0, t + 0.15); }
     } catch { /* ignore */ }
     setTimeout(() => { for (const n of outs) n.disconnect(); }, 250); // one-shot; after the fade, the nodes are garbage
+    if (this.hum) { const h = this.hum; try { for (const n of h.o) n.stop(this.a.now + 0.2); } catch { /* stopped */ } this.hum = null; }
     this.out = null; this.base = this.seqLayer = null; this.music = null;
   }
 }

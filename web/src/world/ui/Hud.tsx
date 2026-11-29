@@ -10,7 +10,7 @@ export const hudClass = (s: { cinema: boolean; dialogue: unknown; moment: unknow
   "hud" + (s.cinema ? " cinema" : s.dialogue || s.moment || s.miniGame ? " busy" : "");
 
 /** Everything drawn over the game: title card, objective, prompt, dialogue, controls and touch buttons. */
-export function Hud({ chapter, subtitles, onTalk, onPause }: { chapter: ChapterInfo; subtitles: boolean; onTalk: () => void; onPause: () => void }) {
+export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn }: { chapter: ChapterInfo; subtitles: boolean; onTalk: () => void; onPause: () => void; onBrake?: (on: boolean) => void; onHorn?: () => void }) {
   const s = useSyncExternalStore(store.subscribe, store.get);
   const [card, setCard] = useState(true);
   useEffect(() => {
@@ -52,13 +52,22 @@ export function Hud({ chapter, subtitles, onTalk, onPause }: { chapter: ChapterI
         </div>
       )}
       <div className="panel help">
-        <span className="keys"><b>WASD</b> or arrows to walk · <b>Shift</b> run · <b>drag</b> to look · <b>E</b> interact · <b>Esc</b> pause</span>
-        <span className="touch"><b>Left thumb</b> to walk · <b>right thumb</b> drag to look</span>
+        {s.driving ? <>
+          <span className="keys"><b>W/S</b> gas and brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>H</b> horn · <b>E</b> get out</span>
+          <span className="touch"><b>Left thumb</b> to drive · <b>Brake</b> and <b>Horn</b> on the right</span>
+        </> : <>
+          <span className="keys"><b>WASD</b> or arrows to walk · <b>Shift</b> run · <b>drag</b> to look · <b>E</b> interact · <b>Esc</b> pause</span>
+          <span className="touch"><b>Left thumb</b> to walk · <b>right thumb</b> drag to look</span>
+        </>}
       </div>
       <button type="button" className="tbtn pausebtn" aria-label="Pause" onClick={onPause}>II</button>
       <div className="ring" aria-hidden="true"><i ref={knob} /></div>
       {!s.dialogue && <span className="lookhint">Drag to look</span>}
       <div className="touchbtns">
+        {s.driving && !s.dialogue && <>
+          <button type="button" className="tbtn" onClick={onHorn}>Horn</button>
+          <button type="button" className="tbtn" onPointerDown={() => onBrake?.(true)} onPointerUp={() => onBrake?.(false)} onPointerCancel={() => onBrake?.(false)} onPointerLeave={() => onBrake?.(false)}>Brake</button>
+        </>}
         {(s.prompt || s.dialogue) && <button type="button" className="tbtn talk" onClick={onTalk}>{s.dialogue ? "Next" : "Interact"}</button>}
       </div>
     </div>

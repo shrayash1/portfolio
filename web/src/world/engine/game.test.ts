@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import * as THREE from "three";
 
-const inp = { move: { x: 0, y: 0 }, run: false, lookDX: 0, lookDY: 0, interact: false, pause: false, held: false };
+const inp = { move: { x: 0, y: 0 }, run: false, lookDX: 0, lookDY: 0, interact: false, pause: false, held: false, brake: false, horn: false };
 vi.mock("./input", () => ({
   createInput: () => ({ state: () => ({ ...inp }), consumeLook() {}, dispose() {} }),
 }));
@@ -40,6 +40,29 @@ describe("Game", () => {
     inp.interact = false; inp.move = { x: 0, y: 0 };
     g = new Game({ host: {} as HTMLElement });
     await g.start(chapter);
+  });
+
+  it("a chapter's vehicle: while drive() returns a view the player rides it (hidden, at the seat), W/S/A/D/Space/H reach it, the camera chases it; then back on foot", async () => {
+    let on = true; const seen: unknown[] = [];
+    const view = { seat: new THREE.Vector3(0.5, 0, -3), yaw: 1, cam: new THREE.Vector3(0, 3, 4), look: new THREE.Vector3(0, 1, -6), speed: 9 };
+    const g2 = new Game({ host: {} as HTMLElement });
+    await g2.start({ ...chapter, era: "college", drive: (_dt, ctl) => { seen.push(ctl); return on ? view : null; } });
+    expect(vi.mocked(loadPlayer).mock.calls.at(-1)![0]).toBe("college"); // the chapter's own era wins
+    inp.move = { x: 1, y: 1 }; g2.step(0.016); inp.move = { x: 0, y: 0 };
+    expect(seen.at(-1)).toMatchObject({ throttle: 1, steer: 1, brake: false });
+    expect(g2.player.visible).toBe(false); expect(g2.player.position.x).toBe(0.5); expect(g2.player.position.z).toBe(-3);
+    expect(store.get().driving).toBe(true);
+    on = false; g2.step(0.016);
+    expect(g2.player.visible).toBe(true); expect(store.get().driving).toBe(false);
+  });
+
+  it("an optional group is counted on the optional line (Side quests: 1/2)", async () => {
+    const g2 = new Game({ host: {} as HTMLElement });
+    const objectives = [{ id: "o1", text: "Meet A" }, { id: "s1", text: "Side quests", group: "sq", optional: true }, { id: "s2", text: "Side quests", group: "sq", optional: true }];
+    await g2.start({ ...chapter, objectives, interactables: [{ id: "q", label: "Play", position: [0, 0, 0], completes: "s1" }] });
+    expect(store.get().optional).toBe("Side quests: 0/2");
+    g2.step(0.016); inp.interact = true; g2.step(0.016); inp.interact = false; g2.step(0.016);
+    expect(store.get().optional).toBe("Side quests: 1/2");
   });
 
   it("prompts near an interactable, talks, completes the objective", () => {
