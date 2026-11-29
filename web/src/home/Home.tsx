@@ -5,6 +5,7 @@ import { MotionToggle } from "../shared/MotionToggle";
 import { MOTION, TOUCH, wait } from "../shared/motion";
 import { legacy } from "../shared/links";
 import { PanelText } from "./panels";
+import { dragIntent, grabOffset, overSlot, type Grab, type Intent } from "./drag";
 import { ProfileScreen, QuestLog } from "./screens";
 
 export type CartId = "about" | "portfolio" | "art" | "career";
@@ -49,7 +50,11 @@ export function Home() {
   const cartRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const cardRefs = useRef<Record<GameId, HTMLButtonElement | null>>({ island: null, wilds: null });
   // pos is the drum's angle in cartridge steps; it can sit between two cartridges while scrolling or dragging.
-  const st = useRef({ pos: 0, cur: 0, busy: false, dragged: false, hoverGame: false, screenOpen: false, x0: null as number | null, pos0: 0, settleT: 0 });
+  // mode: what the current press is doing (turning the drum, holding the front cartridge, or neither); d: each cartridge's last place on the drum.
+  const st = useRef({
+    pos: 0, cur: 0, busy: false, dragged: false, hoverGame: false, screenOpen: false, x0: null as number | null, y0: 0, lastY: 0, pos0: 0, settleT: 0,
+    mode: "pending" as Intent, onFront: false, g: { base: 0, max: 0, w: 0 } as Grab, d: [] as number[],
+  });
 
   // ---------- drum ----------
   function layout() {
@@ -61,9 +66,17 @@ export function Home() {
       let d = (((i - s.pos) % N) + N) % N;
       if (d > N / 2) d -= N;
       const a = Math.abs(d);
+      // The drum is not a full circle, so a cartridge passing the back jumps from one end to the other (d +2 <-> -2).
+      // Animated, that jump swept it through the front, across the other cartridges. Make that one change instantly.
+      const jump = s.d[i] !== undefined && Math.abs(d - s.d[i]) > N / 2;
+      s.d[i] = d;
+      if (jump) el.style.transition = "none";
       el.style.setProperty("--t", `translateZ(${-R}px) rotateY(${d * STEP}deg) translateZ(${R}px)`);
+      if (jump) { void el.offsetWidth; el.style.transition = ""; }
       el.style.setProperty("--dim", Math.min(0.75, a * 0.5).toFixed(3));
-      el.style.visibility = a > 1.6 ? "hidden" : "visible";
+      // fade out toward the ends instead of popping out of sight
+      el.style.setProperty("--fade", Math.max(0, Math.min(1, (1.8 - a) / 0.4)).toFixed(3));
+      el.style.pointerEvents = a > 1.6 ? "none" : "";
       el.classList.toggle("front-card", a < 0.5);
     });
     if (!s.hoverGame) setPanel(CARTS[s.cur].id);
@@ -115,7 +128,9 @@ export function Home() {
     el.classList.add("inserting");
     // the front cartridge sits nearer the viewer, so 1px of lift moves it more than 1px on screen: divide by that scale
     const scale = cr.height / el.offsetHeight;
-    el.style.setProperty("--lift", `${(slotY - cr.bottom + Math.min(cr.height * 0.45, dk.bottom - slotY - 14)) / scale}px`);
+    const lift0 = parseFloat(el.style.getPropertyValue("--lift")) || 0; // a dragged cartridge is already part of the way down
+    el.classList.remove("spring");
+    el.style.setProperty("--lift", `${lift0 + (slotY - cr.bottom + Math.min(cr.height * 0.45, dk.bottom - slotY - 14)) / scale}px`);
     await wait(650);
     setDockOn(true);
     flash();
@@ -127,6 +142,8 @@ export function Home() {
     const s = st.current, el = cartRefs.current[s.cur];
     el?.classList.remove("inserting");
     el?.style.removeProperty("--lift");
+    el?.style.removeProperty("--gx");
+    el?.style.removeProperty("--rz");
     setDockOn(false);
     s.busy = false;
   }
@@ -173,10 +190,40 @@ export function Home() {
   // ---------- tilt the front cartridge toward the pointer ----------
   function tilt(e: RPointerEvent<HTMLButtonElement>, i: number) {
     const s = st.current;
-    if (i !== s.cur || s.busy || !MOTION.on || e.pointerType !== "mouse") return;
+    if (i !== s.cur || s.busy || s.mode === "grab" || !MOTION.on || e.pointerType !== "mouse") return;
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--rx", `${-((e.clientY - r.top) / r.height - 0.5) * 14}deg`);
     e.currentTarget.style.setProperty("--ry", `${((e.clientX - r.left) / r.width - 0.5) * 18}deg`);
+  }
+
+  // ---------- grab the front cartridge and drop it into the slot ----------
+  function startGrab() {
+    const s = st.current, el = cartRefs.current[s.cur], slot = slotRef.current;
+    if (!el || !slot) return;
+    const base = parseFloat(getComputedStyle(el).getPropertyValue("--lift")) || 0; // the hover lift, so it does not jump
+    const cr = el.getBoundingClientRect(), sr = slot.getBoundingClientRect();
+    s.g = { base, max: base + (sr.top + sr.height / 2 - cr.bottom) / (cr.height / el.offsetHeight), w: el.offsetWidth };
+    el.classList.add("grabbed");
+  }
+  function moveGrab(dx: number, dy: number) {
+    const s = st.current, el = cartRefs.current[s.cur], o = grabOffset(dx, dy, s.g);
+    el?.style.setProperty("--gx", `${o.x}px`);
+    el?.style.setProperty("--lift", `${o.y}px`);
+    el?.style.setProperty("--rz", `${o.rz}deg`);
+  }
+  function dropGrab(canInsert: boolean) {
+    const s = st.current, el = cartRefs.current[s.cur], slot = slotRef.current;
+    if (!el || !slot) return;
+    const over = canInsert && overSlot(el.getBoundingClientRect(), slot.getBoundingClientRect());
+    el.style.setProperty("--gx", "0px");
+    el.style.setProperty("--rz", "0deg");
+    void el.offsetWidth; // straighten it now, so the insert measures it upright
+    el.classList.remove("grabbed");
+    if (over) { insertCart(); return; }
+    // dropped anywhere else: spring back onto the drum
+    el.classList.add("spring");
+    el.style.removeProperty("--lift");
+    setTimeout(() => el.classList.remove("spring"), 600);
   }
 
   useEffect(() => {
@@ -184,26 +231,44 @@ export function Home() {
     layout();
     const stepPx = () => (cartRefs.current[0]?.offsetWidth ?? 168) * 1.1;
     // drag or swipe: the drum follows live, then settles on the nearest cartridge
-    const down = (e: PointerEvent) => { if (s.busy) return; s.x0 = e.clientX; s.pos0 = s.pos; s.dragged = false; };
+    // A mostly sideways drag turns it; a mostly downward drag on the front cartridge picks that cartridge up.
+    const down = (e: PointerEvent) => {
+      if (s.busy || e.button > 0) return;
+      s.x0 = e.clientX; s.y0 = s.lastY = e.clientY; s.pos0 = s.pos; s.dragged = false; s.mode = "pending";
+      s.onFront = !!cartRefs.current[s.cur]?.contains(e.target as Node);
+    };
     const move = (e: PointerEvent) => {
       if (s.x0 === null) return;
-      const dx = e.clientX - s.x0;
-      if (!s.dragged && Math.abs(dx) < 8) return;
-      s.dragged = true;
-      ringRef.current?.classList.add("live");
-      resetTilt();
-      s.pos = s.pos0 - dx / stepPx();
-      layout();
+      const dx = e.clientX - s.x0, dy = e.clientY - s.y0;
+      if (s.mode === "pending") {
+        s.mode = dragIntent(dx, dy, s.onFront);
+        if (s.mode === "pending") return;
+        s.dragged = true;
+        resetTilt();
+        if (s.mode === "grab") startGrab();
+      }
+      if (s.mode === "turn") {
+        ringRef.current?.classList.add("live");
+        s.pos = s.pos0 - dx / stepPx();
+        layout();
+      } else if (s.mode === "grab") moveGrab(dx, dy);
+      // The front cartridge keeps touches to itself (touch-action: none) so it can be dragged down; an upward swipe on it scrolls the page by hand.
+      // ponytail: no scroll momentum here; a swipe anywhere else on the page scrolls normally
+      else if (e.pointerType === "touch" && s.onFront) scrollBy(0, s.lastY - e.clientY);
+      s.lastY = e.clientY;
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
       if (s.x0 === null) return;
       s.x0 = null;
-      if (s.dragged) { settle(0); setTimeout(() => { s.dragged = false; }, 0); }
+      if (s.mode === "grab") dropGrab(e.type === "pointerup");
+      else if (s.mode === "turn") settle(0);
+      s.mode = "pending";
+      if (s.dragged) setTimeout(() => { s.dragged = false; }, 0);
     };
     // wheel and trackpad: on the one-screen desktop layout, scrolling turns the drum; on phones only a sideways scroll does
     const oneScreen = matchMedia("(min-width: 1024px)");
     const wheel = (e: WheelEvent) => {
-      if (s.busy) return;
+      if (s.busy || s.x0 !== null) return;
       const delta = oneScreen.matches ? (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) : e.deltaX;
       if (!delta) return;
       e.preventDefault();
@@ -226,6 +291,7 @@ export function Home() {
     drum.addEventListener("pointerdown", down);
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
     stage.addEventListener("wheel", wheel, { passive: false });
     addEventListener("keydown", key);
     addEventListener("resize", layout);
@@ -248,6 +314,7 @@ export function Home() {
       drum.removeEventListener("pointerdown", down);
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", up);
       stage.removeEventListener("wheel", wheel);
       removeEventListener("keydown", key);
       removeEventListener("resize", layout);
@@ -301,14 +368,17 @@ export function Home() {
             ))}
           </div>
         </div>
-        <div className="drumhint">{TOUCH ? "Swipe to turn · tap the front cartridge to insert" : "Scroll or drag to turn · click the front cartridge to insert"}</div>
+        <div className="drumhint">{TOUCH ? "Swipe to turn · drag a cartridge down, or tap the slot" : "Scroll or drag to turn · drag a cartridge into the slot, or click the slot"}</div>
 
         {/* the console: page cartridges go in here */}
         {/* its back half sits behind the cartridges (z 2 < drum 3), the front lip in front, so a cartridge goes into the slot */}
         <div className="dock back" aria-hidden="true"><div className="top"><div className="slot" /></div><div className="body" /></div>
-        <div className={`dock${dockOn ? " on" : ""}`} ref={dockRef} aria-hidden="true">
-          <div className="top"><div className="slot" ref={slotRef} /></div>
-          <div className="body"><span className="led" /><span className="brand">SP-1</span><span className="vents" /></div>
+        <div className={`dock${dockOn ? " on" : ""}`} ref={dockRef}>
+          <div className="top">
+            <div className="slot" ref={slotRef} aria-hidden="true" />
+            <button type="button" className="slothit" aria-label={`Insert the ${CARTS[s.cur].name} cartridge into the console`} onClick={insertCart} />
+          </div>
+          <div className="body" aria-hidden="true"><span className="led" /><span className="brand">SP-1</span><span className="vents" /></div>
         </div>
 
         {/* the floating handheld: each game has its own card */}

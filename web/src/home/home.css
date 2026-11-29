@@ -82,13 +82,14 @@ a { color: var(--ink); }
 .drum { position: absolute; left: 0; width: 84%; top: 3%; height: 60%; perspective: 1700px; z-index: 3; outline: none; touch-action: pan-y; cursor: grab; }
 .drum:focus-visible { box-shadow: inset 0 0 0 3px #6aa2ff; border-radius: 12px; }
 .ring { position: absolute; inset: 0; transform-style: preserve-3d; }
-.cart { --w: 168px; --h: 200px; --d: 18px; --lift: 0px; --rx: 0deg; --ry: 0deg; --dim: 0;
+.cart { --w: 168px; --h: 200px; --d: 18px; --lift: 0px; --gx: 0px; --rz: 0deg; --rx: 0deg; --ry: 0deg; --dim: 0; --fade: 1;
   position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--h); margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2);
   border: 0; padding: 0; background: none; cursor: pointer; transform-style: preserve-3d;
-  transform: var(--t) translateY(var(--lift)) rotateX(var(--rx)) rotateY(var(--ry));
+  transform: var(--t) translate(var(--gx), var(--lift)) rotateZ(var(--rz)) rotateX(var(--rx)) rotateY(var(--ry));
   transition: transform .65s cubic-bezier(.2, .8, .2, 1); }
 .cart:focus-visible { outline: none; }
-.cart .f { position: absolute; backface-visibility: hidden; }
+/* the fade sits on the faces: opacity on the cartridge itself would flatten its 3D box */
+.cart .f { position: absolute; backface-visibility: hidden; opacity: var(--fade); transition: opacity .3s; }
 .cart .f::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #04060a; opacity: var(--dim); transition: opacity .45s; pointer-events: none; }
 .cart .front { inset: 0; transform: translateZ(calc(var(--d) / 2)); border-radius: 10px 10px 6px 6px;
   background: linear-gradient(155deg, #555b68 0%, #3a3f4a 38%, #2c3039 100%);
@@ -115,6 +116,10 @@ a { color: var(--ink); }
 /* While scrolling or dragging, cartridges follow the input closely; on release they settle with the normal easing. */
 .ring.live .cart { transition: transform .12s linear; }
 .drumhint { position: absolute; left: 42%; top: 61%; transform: translateX(-50%); z-index: 4; font-size: .72rem; color: #7f889b; white-space: nowrap; pointer-events: none; }
+/* grabbed: follows the pointer exactly; dropped short of the slot: springs back with a small overshoot */
+.cart.front-card { touch-action: none; cursor: grab; }
+.cart.grabbed { transition: none; cursor: grabbing; }
+.cart.spring { transition: transform .55s cubic-bezier(.3, 1.45, .55, 1); }
 .cart.inserting { transition: transform .62s cubic-bezier(.55, 0, .85, .35); }
 /* ---------- console screen: About and Career boot here instead of opening a page ---------- */
 .tv { position: absolute; left: 5%; right: 5%; top: 4%; bottom: 30%; z-index: 8; display: flex; flex-direction: column; border-radius: 18px; background: #08100b; border: 10px solid #1d2028;
@@ -159,7 +164,10 @@ a { color: var(--ink); }
 .dock .top { position: relative; height: 30px; border-radius: 16px 16px 4px 4px; background: linear-gradient(#4a505c, #2d313a); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
 .dock .slot { position: absolute; left: 50%; top: 9px; width: 196px; margin-left: -98px; height: 10px; border-radius: 5px; background: #040507; box-shadow: inset 0 3px 4px #000, 0 1px 0 rgba(255,255,255,.12); }
 .dock .body { height: 58px; border-radius: 0 0 20px 20px; background: linear-gradient(#272b33, #15181e); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
-.dock { pointer-events: none; } /* decoration only */
+.dock { pointer-events: none; } /* decoration, apart from the slot button */
+.dock .slothit { position: absolute; left: 50%; top: -7px; width: 230px; margin-left: -115px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; pointer-events: auto; }
+.dock .slothit:hover, .dock .slothit:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(106,162,255,.55), 0 0 18px rgba(106,162,255,.35); }
+.dock .slothit:focus-visible { box-shadow: 0 0 0 3px #6aa2ff; }
 .dock.back { z-index: 2; filter: none; }
 .dock.back .body { visibility: hidden; }
 .dock:not(.back) .top { background: linear-gradient(transparent 14px, #3d424d 14px, #2d313a); box-shadow: none; }
@@ -242,12 +250,12 @@ a { color: var(--ink); }
 @media (max-width: 480px) {
   .cart { --w: 128px; --h: 152px; --d: 14px; }
   .label { top: 25px; bottom: 36px; } .label .strip { height: 18px; font-size: 9px; } .label .art { bottom: 18px; } .emboss { bottom: 20px; }
-  .dock { width: 240px; margin-left: -120px; } .dock .slot { width: 150px; margin-left: -75px; }
+  .dock { width: 240px; margin-left: -120px; } .dock .slot { width: 150px; margin-left: -75px; } .dock .slothit { width: 190px; margin-left: -95px; }
   .stage { height: 640px; }
 }
 /* Motion off (device setting or the switch) */
 html.still .star, html.still .hh-float, html.still .gcard, html.still .scr .blink, html.still .tv, html.still .quests .now .st { animation: none !important; }
-html.still .cart, html.still .gcard, html.still .loading .bar2 i { transition: none !important; }
+html.still .cart, html.still .cart .f, html.still .gcard, html.still .loading .bar2 i { transition: none !important; }
 .mtoggle { position: absolute; right: 16px; top: 12px; z-index: 8; display: flex; gap: 7px; align-items: center; border: 1px solid #2c3343; background: rgba(7,9,16,.75); color: #e8ebf0; border-radius: 999px; padding: 5px 11px; font-size: .72rem; font-weight: 600; cursor: pointer; }
 .mtoggle i { width: 8px; height: 8px; border-radius: 50%; background: #4dff88; box-shadow: 0 0 8px #4dff88; }
 html.still .mtoggle i { background: #ff6b6b; box-shadow: none; }
