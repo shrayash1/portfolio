@@ -80,9 +80,10 @@ export class AudioEngine {
   setHidden(h: boolean) {
     const was = this.hidden;
     this.hidden = h;
+    if (h === was) return; // a repeat: a visible page doesn't dip, a pending suspend stays armed
     const ctx = this.ctx, tok = ++this.visTok;
     this.clearVis();
-    if (!ctx || h === was) return; // a visible page that is told it's visible doesn't dip
+    if (!ctx) return;
     try {
       if (h) {
         const g = this.master.gain, t = ctx.currentTime;

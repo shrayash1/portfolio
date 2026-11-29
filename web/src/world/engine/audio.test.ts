@@ -29,6 +29,16 @@ describe("the audio engine", () => {
     expect(ctx.state).toBe("suspended");
   });
 
+  it("a repeated hide keeps the pending suspend armed", () => {
+    vi.useFakeTimers();
+    const { a, ctx } = engine(); a.unlock();
+    a.setHidden(true);
+    vi.advanceTimersByTime(80);
+    a.setHidden(true); // e.g. visibilitychange and a blur both report hidden
+    vi.advanceTimersByTime(100);
+    expect(ctx.state).toBe("suspended");
+  });
+
   it("a page that was never hidden doesn't dip when told it's visible", () => {
     const { a } = engine(); a.unlock();
     const pin = vi.spyOn(masterGain(a), "setValueAtTime");
