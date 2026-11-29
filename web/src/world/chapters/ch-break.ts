@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, DESK, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM } from "./ch-break-scene";
+import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, STUDY_PROPS, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM } from "./ch-break-scene";
 import { roomBoxes } from "../engine/kit";
 import { AMB5, AMB_SUNRISE } from "./ambience";
 
@@ -16,7 +16,19 @@ const CHECK_LINES = [ // spoken by the count reached, whichever checkpoint it is
   "The bridge shakes. I don't.",
   "Base camp. I can do hard things. IELTS, a new country… bring it on.",
 ];
-const STUDY: DialogueLine[] = [{ who: "You", text: "Listening, reading, writing, speaking. One section at a time." }];
+// the opening: getting ready for the USA, at the desk (a cutscene; nothing to play here)
+const [B, S, P, F, M] = [STUDY_PROPS.books, STUDY_PROPS.sheet, STUDY_PROPS.passport, STUDY_PROPS.folder, STUDY_PROPS.map];
+const over = ([x, , z]: [number, number, number], dx = -0.15): [number, number, number] => [x + dx, 1.3, z + 0.5]; // above and in front of a prop
+export const GETTING_READY: SequenceSpec = {
+  duration: 11,
+  hidePlayer: true,
+  points: [over(B), over(S), over(P), over(F), [M[0] + 1.1, 1.6, M[2] + 1.6], [M[0] + 1.0, 1.62, M[2] + 1.75]],
+  look: [B, S, P, F, M, M],
+  lines: [
+    { at: 0.6, who: "You", text: "Six months. One test, one big decision." },
+    { at: 6.0, who: "You", text: "Getting ready for the USA… but first, one long walk." },
+  ],
+};
 const BREAK_CARD: Moment = { title: "Six months off. One big walk.", sub: "Api Base Camp · Darchula, far-west Nepal" };
 export const CAMP_MOMENT: Moment = {
   title: "Api Base Camp", sub: "Six months · IELTS · one long walk · Darchula",
@@ -41,7 +53,7 @@ let world: ReturnType<typeof buildBreak> | null = null;
 let fogScene: THREE.Scene | null = null, fogRef: THREE.FogExp2 | null = null, fogMax = 0, fogK = -1;
 const FOG_LOW = 0.32;
 const fogTarget = (y: number) => FOG_LOW + (1 - FOG_LOW) * THREE.MathUtils.smoothstep(y, 0, campY - 2);
-let reached = new Set<string>(), studied = false, rising = false, campDone = false, visit = 0;
+let reached = new Set<string>(), introStarted = false, rising = false, campDone = false, visit = 0;
 
 export const chapterBreak: ChapterScene = {
   id: 5,
@@ -56,7 +68,7 @@ export const chapterBreak: ChapterScene = {
   colliders: [...roomBoxes(ROOM), ROOM_DOOR, ...ROOM_FURNITURE, ...TRAIL_FURNITURE],
   async build(scene) {
     visit++;
-    reached = new Set(); studied = false; rising = false; campDone = false;
+    reached = new Set(); introStarted = false; rising = false; campDone = false;
     world = buildBreak(scene);
     fogScene = scene; fogRef = null; fogK = -1;
   },
@@ -74,12 +86,11 @@ export const chapterBreak: ChapterScene = {
   groundY,
   constrain,
   objectives: [
-    { id: "ielts", text: "Study for the IELTS", target: "study" },
     { id: "camp", text: "Climb to Api Base Camp", target: "sunrise" },
     { id: "home", text: "Head back to Kathmandu", target: "home" },
   ],
   interactables: [
-    { id: "study", label: "Study for the IELTS", position: [DESK[0], Y_ROOM, DESK[1] + 1.25], radius: 1.2, completes: "ielts" },
+    { id: "intro", label: "", position: [SPAWN.x, Y_ROOM, SPAWN.z], radius: 3, auto: true }, // you start inside it: the opening cutscene plays at once
     {
       id: "didi", label: "Talk to the teahouse didi", position: [-4.0, 0, 4.2], radius: 1.8,
       dialogue: [{ who: "Didi", text: "Going up to Api? Drink your tea first, bhai." }, { who: "You", text: "Yes, didi. Slowly, slowly." }],
@@ -97,14 +108,13 @@ export const chapterBreak: ChapterScene = {
   },
   onInteract(id, api) {
     const me = visit;
-    if (id === "study") {
-      if (studied) return true;
-      studied = true;
+    if (id === "intro") { // the getting-ready cutscene, then the cut to the trailhead under the card
+      if (introStarted) return true;
+      introStarted = true;
       void (async () => {
-        await api.dialogue(STUDY);
+        await api.sequence(GETTING_READY);
         if (me !== visit) return;
-        api.complete("ielts");
-        api.placePlayer(TRAIL_START[0], TRAIL_START[1], 0); // the cut: under the card, you're at the trailhead, facing up the valley
+        api.placePlayer(TRAIL_START[0], TRAIL_START[1], 0); // facing up the valley
         api.setMeter({ label: CONFIDENCE, value: 0 });
         await api.moment(BREAK_CARD);
       })();

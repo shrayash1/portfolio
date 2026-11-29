@@ -4,8 +4,8 @@ import * as THREE from "three";
 // the scenery needs a browser (canvas signs); the chapter logic and the trail maths do not
 vi.mock("./ch-break-scene", async (orig) => ({ ...(await orig<typeof import("./ch-break-scene")>()), buildBreak: () => ({ update() {} }) }));
 
-import { chapterBreak, SUNRISE, CAMP_MOMENT, CONFIDENCE } from "./ch-break";
-import { TRAIL, TRAIL_START, CHECKPOINTS, CAMP, TEAHOUSE, BRIDGE, ROOM, ROOM_ZONE, groundY, constrain, nearest, riverBed, campY, TRAIL_FURNITURE, ROOM_FURNITURE } from "./ch-break-scene";
+import { chapterBreak, SUNRISE, CAMP_MOMENT, CONFIDENCE, GETTING_READY } from "./ch-break";
+import { STUDY_PROPS, TRAIL, TRAIL_START, CHECKPOINTS, CAMP, TEAHOUSE, BRIDGE, ROOM, ROOM_ZONE, groundY, constrain, nearest, riverBed, campY, TRAIL_FURNITURE, ROOM_FURNITURE } from "./ch-break-scene";
 import { pushOut, BODY_R } from "../engine/camera";
 import { CHAPTERS } from "../story/chapters";
 import type { ChapterApi, SequenceSpec } from "./types";
@@ -40,27 +40,36 @@ describe("the break (chapter 5)", () => {
   beforeEach(async () => { await chapterBreak.build(new THREE.Scene()); });
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it("is chapter 5, The break, at Api Base Camp, in the morning; objectives: the IELTS, the climb, the way home", () => {
+  it("is chapter 5, The break, at Api Base Camp, in the morning; objectives: the climb and the way home (the IELTS is a cutscene now)", () => {
     expect(chapterBreak.id).toBe(5);
     expect(CHAPTERS[4]).toMatchObject({ id: 5, en: "The break", dv: "आत्मविश्वास", place: "Api Base Camp, Darchula", years: "2023–2024", era: "college", available: true });
     expect(chapterBreak.time).toBe("morning");
-    expect(chapterBreak.objectives.map((o) => o.id)).toEqual(["ielts", "camp", "home"]);
+    expect(chapterBreak.objectives.map((o) => o.id)).toEqual(["camp", "home"]);
+    expect(chapterBreak.interactables.some((i) => i.id === "study")).toBe(false); // nothing to play at the desk
     expect(Math.hypot(chapterBreak.spawn.x - ROOM.x, chapterBreak.spawn.z - ROOM.z)).toBeLessThan(2); // you start in the study
   });
 
-  it("the IELTS desk: the line, the objective, then the cut to the trail under the card, the meter at 0", async () => {
+  it("it opens with the getting-ready cutscene in the study (on the spot, once), then the cut to the trail under the card, the meter at 0", async () => {
     const { api, log } = fakeApi();
-    expect(chapterBreak.onInteract?.("study", api)).toBe(true);
-    chapterBreak.onInteract?.("study", api); // once
+    const intro = it_("intro");
+    expect(intro.auto).toBe(true); // fires the moment the chapter starts: you spawn inside it
+    expect(Math.hypot(intro.position[0] - chapterBreak.spawn.x, intro.position[2] - chapterBreak.spawn.z)).toBeLessThan(intro.radius! - 0.5);
+    expect(chapterBreak.onInteract?.("intro", api)).toBe(true);
+    chapterBreak.onInteract?.("intro", api); // once
     await flush();
-    expect(log).toEqual([
-      "dialogue:Listening, reading, writing, speaking. One section at a time.",
-      "complete:ielts",
-      `place:${TRAIL_START[0]},${TRAIL_START[1]}`,
-      "meter:0",
-      "moment:Six months off. One big walk.",
-    ]);
-    expect(it_("study").label).toBe("Study for the IELTS");
+    expect(log).toEqual(["seq", `place:${TRAIL_START[0]},${TRAIL_START[1]}`, "meter:0", "moment:Six months off. One big walk."]);
+    expect(api.sequence).toHaveBeenCalledWith(GETTING_READY);
+    expect(api.complete).not.toHaveBeenCalled();
+  });
+
+  it("the cutscene: ~10-12 s over the desk (books, the Band 7 sheet, the passport, the USA visa folder, the map), the avatar hidden, the owner's two lines", () => {
+    expect(GETTING_READY.duration).toBeGreaterThanOrEqual(10); expect(GETTING_READY.duration).toBeLessThanOrEqual(12);
+    expect(GETTING_READY.hidePlayer).toBe(true);
+    expect(GETTING_READY.lines!.map((l) => [l.who, l.text])).toEqual([["You", "Six months. One test, one big decision."], ["You", "Getting ready for the USA… but first, one long walk."]]);
+    for (const p of GETTING_READY.points) expect(p[0]).toBeLessThan(ROOM_ZONE); // all in the study
+    // it looks at each prop in turn
+    const looks = GETTING_READY.look.map((l) => new THREE.Vector3(...l));
+    for (const prop of Object.values(STUDY_PROPS)) expect(Math.min(...looks.map((l) => l.distanceTo(new THREE.Vector3(...prop)))), JSON.stringify(prop)).toBeLessThan(0.3);
   });
 
   it("five checkpoints raise confidence 0 → 100 in 20s, each once, the thoughts following the count whatever the order", async () => {
@@ -118,8 +127,8 @@ describe("the break (chapter 5)", () => {
   it("callbacks from an earlier visit never touch a new one", async () => {
     const { api } = fakeApi();
     let finish!: () => void;
-    api.dialogue.mockImplementationOnce(() => new Promise<void>((r) => { finish = r; }));
-    chapterBreak.onInteract?.("study", api);
+    api.sequence.mockImplementationOnce(() => new Promise<void>((r) => { finish = r; }));
+    chapterBreak.onInteract?.("intro", api);
     await chapterBreak.build(new THREE.Scene());
     finish(); await flush();
     expect(api.complete).not.toHaveBeenCalled();

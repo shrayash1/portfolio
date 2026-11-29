@@ -19,6 +19,14 @@ export const ROOM_ZONE = -300; // x below this is the room; above, the trail
 export const DESK: [number, number] = [ROOM.x, RZ0 + 0.45];
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const solid = (ax: number, az: number, bx: number, bz: number, h: number, y0 = 0) => new THREE.Box3(V(ax, y0, az), V(bx, y0 + h, bz));
+/** The things on the desk the opening cutscene looks at, in turn (their centres): getting ready for the USA. */
+export const STUDY_PROPS: Record<"books" | "sheet" | "passport" | "folder" | "map", [number, number, number]> = {
+  books: [DESK[0] - 0.55, 0.84, DESK[1] + 0.15],
+  sheet: [DESK[0] - 0.2, 0.772, DESK[1] + 0.2],
+  passport: [DESK[0] + 0.12, 0.78, DESK[1] + 0.22],
+  folder: [DESK[0] + 0.48, 0.778, DESK[1] + 0.15],
+  map: [ROOM.x - 1.25, 1.72, ROOM.z - ROOM.d / 2 + 0.02],
+};
 export const ROOM_DOOR = solid(ROOM.x - 0.45, RZ1, ROOM.x + 0.45, RZ1 + (ROOM.t ?? 0.3), 2.1);
 export const ROOM_FURNITURE = [
   solid(DESK[0] - 0.75, RZ0, DESK[0] + 0.75, DESK[1] + 1.01, 1.3), // the desk and its chair
@@ -157,6 +165,40 @@ function stickyNote(g: CanvasRenderingContext2D) {
   g.fillStyle = "#ffe66a"; g.fillRect(0, 0, 128, 128); g.fillStyle = "rgba(0,0,0,.08)"; g.fillRect(0, 0, 128, 14);
   g.fillStyle = "#1a2a6a"; g.font = "600 22px 'Segoe Print', 'Comic Sans MS', cursive"; g.textAlign = "center"; g.fillText("Band goal:", 64, 58); g.font = "700 46px 'Segoe Print', cursive"; g.fillText("7", 64, 106);
 }
+function scoreSheet(g: CanvasRenderingContext2D) { // the result, as a plain printed sheet: no fake breakdown, just the band
+  g.fillStyle = "#fbfaf6"; g.fillRect(0, 0, 256, 320);
+  g.fillStyle = "#c8202e"; g.fillRect(0, 0, 256, 44); g.fillStyle = "#fff"; g.font = "800 26px Arial"; g.textAlign = "center"; g.fillText("IELTS", 128, 31);
+  g.fillStyle = "#2a2a30"; g.font = "600 18px Arial"; g.fillText("Test Report", 128, 80);
+  g.fillStyle = "#c9c4b8"; for (let k = 0; k < 6; k++) g.fillRect(28, 102 + k * 16, 200 - (k % 3) * 30, 5);
+  g.fillStyle = "#2a2a30"; g.font = "700 20px Arial"; g.fillText("Overall Band", 128, 230);
+  g.strokeStyle = "#c8202e"; g.lineWidth = 5; g.beginPath(); g.arc(128, 272, 30, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "#c8202e"; g.font = "900 38px Arial"; g.fillText("7", 128, 286);
+}
+function passportCover(g: CanvasRenderingContext2D) { // a generic passport, no real seal
+  g.fillStyle = "#6a1a22"; g.fillRect(0, 0, 128, 176);
+  g.strokeStyle = "#d9b25a"; g.lineWidth = 3; g.beginPath(); g.arc(64, 82, 26, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(64, 82, 14, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "#d9b25a"; g.textAlign = "center"; g.font = "700 15px Georgia, serif"; g.fillText("PASSPORT", 64, 36); g.font = "600 12px Georgia, serif"; g.fillText("NEPAL", 64, 140);
+}
+function visaFolder(g: CanvasRenderingContext2D) {
+  g.fillStyle = "#d9b67a"; g.fillRect(0, 0, 256, 320); g.fillStyle = "#c9a468"; g.fillRect(0, 0, 256, 28);
+  g.fillStyle = "#fbfaf6"; g.fillRect(48, 110, 160, 70); g.strokeStyle = "#2a2a30"; g.lineWidth = 2; g.strokeRect(48, 110, 160, 70);
+  g.fillStyle = "#1f3a6a"; g.textAlign = "center"; g.font = "800 30px Arial"; g.fillText("USA", 128, 146); g.font = "600 18px Arial"; g.fillText("Visa", 128, 170);
+  g.fillStyle = "#8a6a3a"; g.font = "500 14px 'Segoe Print', cursive"; g.fillText("DS-160 · I-20 · bank letter", 128, 230);
+}
+function worldMap(g: CanvasRenderingContext2D) { // a simple world map with the route marked: Kathmandu → the USA
+  g.fillStyle = "#e8e2d0"; g.fillRect(0, 0, 512, 288); g.strokeStyle = "#5a4a3a"; g.lineWidth = 8; g.strokeRect(0, 0, 512, 288);
+  g.fillStyle = "#9ab08a";
+  const blob = (pts: number[][]) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const [x, y] of pts.slice(1)) g.lineTo(x, y); g.closePath(); g.fill(); };
+  blob([[40, 60], [130, 50], [150, 90], [120, 120], [95, 160], [70, 130], [50, 100]]); // North America
+  blob([[105, 165], [130, 170], [140, 210], [120, 260], [105, 230], [98, 190]]); // South America
+  blob([[230, 60], [300, 45], [420, 55], [470, 90], [430, 120], [370, 130], [330, 115], [290, 100], [250, 95]]); // Eurasia
+  blob([[240, 120], [290, 120], [305, 170], [280, 230], [255, 200], [235, 160]]); // Africa
+  blob([[420, 200], [470, 195], [480, 230], [440, 240]]); // Australia
+  const ktm = [352, 112], usa = [118, 92];
+  g.strokeStyle = "#c8202e"; g.lineWidth = 4; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(ktm[0], ktm[1]); g.quadraticCurveTo(240, 10, usa[0], usa[1]); g.stroke(); g.setLineDash([]);
+  g.fillStyle = "#c8202e"; for (const [x, y] of [ktm, usa]) { g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = "#2a2a30"; g.font = "700 18px Arial"; g.fillText("Kathmandu", ktm[0] - 30, ktm[1] + 28); g.fillText("USA", usa[0] - 18, usa[1] + 28);
+}
 function nightWindow(g: CanvasRenderingContext2D) {
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#070b1e"); gr.addColorStop(1, "#1e2a52"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
   let s = 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -240,14 +282,24 @@ export function buildBreak(scene: THREE.Scene) {
   // ---------- the study ----------
   room(ROOM, { wall: 0xd9cdb8, floor: 0x7a5a3e });
   desk(DESK[0], DESK[1]); chair(DESK[0], DESK[1] + 0.75);
-  c("k-in-metal", rbox(0.34, 0.018, 0.24, 0.006), 0x9aa0a8, DESK[0] + 0.15, 0.775, DESK[1] + 0.05); // the laptop
-  c("k-in-metal", rbox(0.34, 0.23, 0.012, 0.006), 0x9aa0a8, DESK[0] + 0.15, 0.89, DESK[1] - 0.07, 0, -0.25);
-  put("k-screen", new THREE.PlaneGeometry(0.3, 0.19), DESK[0] + 0.15, 0.892, DESK[1] - 0.062, 0, -0.25);
-  const book = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.25).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: canvasTexture(256, 320, bookCover), roughness: 0.6, envMapIntensity: 0.35 }));
-  book.position.set(DESK[0] - 0.35, 0.79, DESK[1] + 0.12); book.rotation.y = 0.25; scene.add(book);
-  c("k-in", BOX, 0xe8e0d0, DESK[0] - 0.35, 0.775, DESK[1] + 0.12, 0.25, 0, 0, 0.2, 0.03, 0.25); // its pages
-  c("k-in", new THREE.CylinderGeometry(0.04, 0.034, 0.08, 12), 0xf4efe6, DESK[0] + 0.5, 0.8, DESK[1] + 0.2); // tea
-  c("k-in", new THREE.CylinderGeometry(0.03, 0.026, 0.006, 12), 0x8a5a2a, DESK[0] + 0.5, 0.838, DESK[1] + 0.2);
+  c("k-in-metal", rbox(0.34, 0.018, 0.24, 0.006), 0x9aa0a8, DESK[0] + 0.05, 0.775, DESK[1] - 0.16); // the laptop, pushed back
+  c("k-in-metal", rbox(0.34, 0.23, 0.012, 0.006), 0x9aa0a8, DESK[0] + 0.05, 0.89, DESK[1] - 0.28, 0, -0.25);
+  put("k-screen", new THREE.PlaneGeometry(0.3, 0.19), DESK[0] + 0.05, 0.892, DESK[1] - 0.272, 0, -0.25);
+  const flat = (tex: THREE.Texture, w: number, d: number, [x, y, z]: [number, number, number], ry: number) => { // a printed thing lying on the desk
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, envMapIntensity: 0.35 }));
+    m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
+  };
+  { // the IELTS prep books: a stack, the top one open to its cover
+    const [bx, by, bz] = STUDY_PROPS.books;
+    [0x2a55a8, 0xe8a020, 0x2f9e44].forEach((col, k) => c("k-in", BOX, col, bx, 0.78 + k * 0.03, bz, 0.25 + k * 0.12, 0, 0, 0.2, 0.028, 0.26));
+    flat(canvasTexture(256, 320, bookCover), 0.2, 0.25, [bx, by + 0.012, bz], 0.25 + 0.24);
+  }
+  flat(canvasTexture(256, 320, scoreSheet), 0.21, 0.27, STUDY_PROPS.sheet, -0.08); // Band 7
+  { const [px, py, pz] = STUDY_PROPS.passport; c("k-in", BOX, 0x6a1a22, px, py - 0.006, pz, 0.3, 0, 0, 0.09, 0.012, 0.125); flat(canvasTexture(128, 176, passportCover), 0.088, 0.123, [px, py + 0.001, pz], 0.3); }
+  { const [fx, fy, fz] = STUDY_PROPS.folder; c("k-in", BOX, 0xc9a468, fx, fy - 0.008, fz, -0.12, 0, 0, 0.24, 0.014, 0.31); flat(canvasTexture(256, 320, visaFolder), 0.235, 0.3, [fx, fy + 0.001, fz], -0.12); }
+  poster(scene, ...STUDY_PROPS.map, 0, 1.0, 0.56, canvasTexture(512, 288, worldMap), 0, true); // Kathmandu → USA
+  c("k-in", new THREE.CylinderGeometry(0.04, 0.034, 0.08, 12), 0xf4efe6, DESK[0] + 0.58, 0.8, DESK[1] - 0.22); // tea
+  c("k-in", new THREE.CylinderGeometry(0.03, 0.026, 0.006, 12), 0x8a5a2a, DESK[0] + 0.58, 0.838, DESK[1] - 0.22);
   poster(scene, DESK[0] - 0.1, 1.28, RZ0 + 0.02, 0, 0.14, 0.14, canvasTexture(128, 128, stickyNote), 0, true); // Band goal: 7
   c("k-in-metal", new THREE.CylinderGeometry(0.06, 0.07, 0.02, 12), 0x2a2d33, DESK[0] - 0.6, 0.77, DESK[1] - 0.2); // the desk lamp
   c("k-in-metal", BOX, 0x2a2d33, DESK[0] - 0.6, 0.98, DESK[1] - 0.2, 0, 0, 0, 0.02, 0.42, 0.02);
