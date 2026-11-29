@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { embedUrl, thumbUrl, watchUrl, type Vlog } from "../story/vlogs";
+import { embedUrl, localThumb, thumbUrl, watchUrl, type Vlog } from "../story/vlogs";
 
 export type VlogHooks = { pause(): void; resume(): void; duck(on: boolean): void };
 
@@ -43,7 +43,7 @@ export function VlogPlayer({ vlog, hooks, onClose }: { vlog: Vlog; hooks: VlogHo
           <button type="button" className="btn" ref={closeBtn} onClick={() => close.current()}>Close</button>
         </div>
         <div className="vlog-screen">
-          {!loaded && <img src={thumbUrl(vlog.id)} alt="" />}
+          {!loaded && <img src={localThumb(vlog.id)} alt="" onError={(e) => { const i = e.currentTarget, yt = thumbUrl(vlog.id); if (i.src !== yt) i.src = yt; }} />}
           <iframe src={embedUrl(vlog.id)} title={vlog.title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
             onLoad={() => { setLoaded(true); setFailed(false); }} onError={() => setFailed(true)} />
         </div>

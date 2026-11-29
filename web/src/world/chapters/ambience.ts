@@ -2,7 +2,7 @@
 // Levels are relative (the buses and master set the mix); `level` functions place a sound in the map.
 import type { AmbienceSpec, Here } from "../engine/ambience";
 import { ROAD, TEA_Z, CAFE_Z } from "./ch1-street";
-import { LAB, GATE_Z } from "./ch2-scene";
+import { LAB, GATE_Z, COURT, CANTEEN, LIBRARY, EXPO, SCREEN } from "./ch2-scene";
 import { MATES } from "./ch4-scene";
 import { ROOM_ZONE, RIVER_Z, BRIDGE, TEAHOUSE, CAMP, campY, snowAt, nearest, TRAIL, SNOW_START, SNOW_FULL } from "./ch-break-scene";
 import type { Surface } from "../engine/sfx";
@@ -44,11 +44,15 @@ export const AMB2: AmbienceSpec = {
   music: { root: 164.81, mode: "durga" }, // E
   surface: (x, z) => ch2Ground(x, z),
 };
-/** NCIT's paving (as ch2-scene lays it): the main path, the lab path and floor, the gate path; the bike parking is asphalt; the rest is lawn. */
+/** NCIT's paving (as ch2-scene lays it): the main path, the lab path and floor, the gate path, the court and the sheds' floors;
+ *  the bike parking is asphalt; the expo has its carpet; the rest is lawn. */
 export function ch2Ground(x: number, z: number): Surface {
   const inBox = (cx: number, cz: number, w: number, d: number) => Math.abs(x - cx) <= w / 2 && Math.abs(z - cz) <= d / 2;
   if (inBox(11.6, 9.1, 4.8, 2.8)) return "road";
-  if (inLab({ x, z, y: 0, seq: -1 }) || inBox(0, -0.5, 3.2, 33) || inBox(-2.6, LAB.z, 2.4, 2.4) || inBox(8.1, GATE_Z, 13.2, 2.6)) return "stone";
+  const inArea = (a: { x0: number; x1: number; z0: number; z1: number }) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1;
+  if (inLab({ x, z, y: 0, seq: -1 }) || inBox(0, 11.75, 3.2, 57.5) || inBox(-2.6, LAB.z, 2.4, 2.4) || inBox(8.1, GATE_Z, 13.2, 2.6)) return "stone";
+  if (inArea(COURT) || inArea(CANTEEN) || inArea(LIBRARY) || inBox(2.25, 26.5, 1.6, 2.5) || inBox(-2.45, 30, 2.0, 2.5)) return "stone"; // concrete: the court, the sheds' floors, the paths off the main one
+  if (inBox(SCREEN[0], (EXPO.z0 + SCREEN[2]) / 2, 4.2, SCREEN[2] - EXPO.z0)) return "carpet"; // the expo's red carpet
   return "grass";
 }
 export const AMB_RIDE: AmbienceSpec = {

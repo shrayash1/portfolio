@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { VLOGS, CLIPS } from "../story/vlogs";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildCampus, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y } from "./ch2-scene";
+import { buildCampus, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y, WALL_S, CAMPUS_FURNITURE, SCREEN, MY_STALL, HOOP_X, NOTICE, FINDS } from "./ch2-scene";
+import { loadFinds, addFind } from "../story/finds";
 import { motorbikeGeometry, bikeMaterial } from "./ch1-street";
 import { buildPokhara, GRADS, FACULTY, RAIL } from "./ch2-pokhara";
 import { roomBoxes } from "../engine/kit";
@@ -26,6 +27,28 @@ const NOT_YET: DialogueLine[] = [{ who: "Friend", text: "Finish your game first,
 export const GRADUATION: Moment = { title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT · Pokhara", kind: "graduation", vlog: [VLOGS.simbaFalls, VLOGS.pokharaCycling, VLOGS.ncitWelcome],
   photos: [{ src: "img/journey/graduation.jpg", caption: "Convocation · Pokhara, 2023" }, { src: "img/journey/simba-falls.jpg", caption: "Simba Falls" }] };
 const AFTER = "Five years ago it was a square that jumped. Now it's a degree.";
+
+// ---- around the campus: all optional ----
+export const NEXT_EXPO: Moment = { title: "NEXT · NCIT's IT expo", sub: "The vlogs from the expo: the stalls, the demos, the people", vlog: [VLOGS.next1, VLOGS.next2, VLOGS.next3, VLOGS.next4] };
+const STALL_LINES: DialogueLine[] = [
+  { who: "Student", text: "Wait, you made this? Can I try?" },
+  { who: "You", text: "Go for it. Fair warning: the blocks get faster." },
+];
+const STALL_EMPTY = "My stall. Nothing to show yet: the game comes first. The lab.";
+const CANTEEN_LINES: DialogueLine[] = [
+  { who: "Canteen dai", text: "Same as always, bhai? One chiya, one samosa?" },
+  { who: "You", text: "Two samosas today, dai. I'm debugging. It's an emergency." },
+];
+const NOTEBOOK = "Page one, in pencil: \"a square that jumps over things. make it fun??\" My first game idea, before a single line of code.";
+const NOTICES = "Exam routine, NEXT this Friday, the spring fest… and someone lost a USB drive with their whole project on it. No backup. Classic.";
+const FIND_INFO: Record<keyof typeof FINDS, { name: string; thought: string }> = {
+  usb: { name: "Lost USB drive", thought: "A black 16 GB USB drive. Someone's whole project. Room 204 is going to be very happy." },
+  sketch: { name: "Old project sketch", thought: "A level map on squared paper. Somebody's first game, before it was code." },
+  cat: { name: "Sleeping cat", thought: "The campus cat, asleep on the wall. It has attended more lectures than most of us." },
+  ball: { name: "Cricket ball", thought: "Every lunch break ends with this ball in the grass and nobody owning up." },
+  key: { name: "Bike key", thought: "A bike key with a little Everest keyring. Somebody is walking home today." },
+};
+const FIND_IDS = Object.keys(FINDS) as (keyof typeof FINDS)[];
 
 // the ride: the camera is you, filming as you ride; the two friends ride ahead along the same road
 const CAM_END = 0.86; // how far along the road the camera gets (the falls clearing is at 1)
@@ -90,6 +113,7 @@ function placeRider(g: THREE.Group, t01: number, k: number) {
 let campus: ReturnType<typeof buildCampus> | null = null;
 let staticsWas: boolean[] = [];
 let labDone = false, riding = false, visit = 0; // visit: which build() is current, so a stale rider load is dropped
+let found = new Set<string>(); // the finds found so far (kept between visits in story/finds)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const chapter2: ChapterScene = {
@@ -98,12 +122,14 @@ export const chapter2: ChapterScene = {
   ambience: AMB2,
   // a clearer, crisper morning than the shared preset: less haze, less flat fill light, so the campus has contrast
   sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58 } },
-  colliders: [...roomBoxes(LAB), ...LAB_FURNITURE, COLLEGE],
+  colliders: [...roomBoxes(LAB), ...LAB_FURNITURE, COLLEGE, ...CAMPUS_FURNITURE],
   async build(scene) {
     // build-local lists: a load from an earlier visit (the player left and came back) never reaches this one
     const me = ++visit, myRiders: THREE.Group[] = [], myRiderChars: Character[] = [], myCast: Character[] = [];
     labDone = false; riding = false; riders = myRiders; riderChars = myRiderChars; castChars = myCast;
+    found = new Set(loadFinds(2));
     campus = buildCampus(scene);
+    campus.setFound?.([...found]);
     const pk = (pokhara = buildPokhara());
     scene.add(pk.root);
     // the two friends on their bikes, waiting off-map at the start of the falls road; a rider that fails to load is left out
@@ -136,7 +162,9 @@ export const chapter2: ChapterScene = {
     if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(t); }
   },
   spawn: new THREE.Vector3(0, Y, 12),
-  bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: -15.2, maxZ: 16 },
+  bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: -15.2, maxZ: WALL_S - 0.8 },
+  // the expo's big screen plays a muted clip of NEXT Part 1 in the corner, only while you are near it (nothing loads before)
+  ambientClip: (p) => (Math.hypot(p.x - SCREEN[0], p.z - SCREEN[2]) < 8 ? CLIPS.next : null),
   objectives: [
     { id: "lab", text: "Build your first game in the lab", target: "lab-pc" },
     { id: "ride", text: "Meet your friends at the gate", target: "gate-friend" },
@@ -154,6 +182,15 @@ export const chapter2: ChapterScene = {
     { id: "gate-friend", label: "Talk to your friends at the gate", position: [11.4, Y, GATE_Z + 0.8], radius: 2.4, completes: "ride", dialogue: GATE_LINES },
     { id: "t-spawn", label: "", position: [0, Y, 12], radius: 3, auto: true, thought: "NCIT. Four years of code, deadlines and too much chiya start here." },
     { id: "t-lab", label: "", position: [LAB.x + LAB.w / 2 + 1, Y, LAB.z], radius: 1.6, auto: true, thought: "The lab smells like warm computers." },
+    // around the campus (optional)
+    { id: "expo-vlogs", label: "Watch the NEXT expo vlogs", position: [SCREEN[0], Y, SCREEN[2] - 1.8], radius: 1.8 },
+    { id: "my-stall", label: "Show your game at your stall", position: [MY_STALL.x - 1.25, Y, MY_STALL.z], radius: 1.4 },
+    { id: "hoops", label: "Shoot some hoops", position: [HOOP_X, Y, 34.2], radius: 1.6 },
+    { id: "canteen", label: "Order at the canteen", position: [-11.7, Y, 7.4], radius: 1.5, dialogue: CANTEEN_LINES },
+    { id: "notebook", label: "Open your old idea notebook", position: [-11.0, Y, 17.15], radius: 1.5 },
+    { id: "notices", label: "Read the notice board", position: [NOTICE.x - 0.9, Y, NOTICE.z], radius: 1.4 },
+    { id: "t-expo", label: "", position: [SCREEN[0], Y, 19.6], radius: 2.2, auto: true, thought: "NEXT week. The whole college turns into one big demo day." },
+    ...FIND_IDS.map((k) => ({ id: `find-${k}`, label: "", position: [FINDS[k][0], Y, FINDS[k][2]] as [number, number, number], radius: k === "cat" ? 1.7 : 1.3, auto: true })),
   ],
   onInteract(id, api) {
     if (id === "lab-pc") { // say the first line, play the square that jumps; a win says the second line and finishes the lab
@@ -163,6 +200,25 @@ export const chapter2: ChapterScene = {
         await api.dialogue([LAB_LINES[1]]);
         labDone = true; api.complete("lab");
       })();
+      return true;
+    }
+    if (id.startsWith("find-")) { // a hidden find: counted once (and kept), with a toast and a thought; never blocks anything
+      const k = id.slice(5) as keyof typeof FINDS;
+      if (!(k in FINDS)) return;
+      if (!found.has(k)) {
+        found.add(k); addFind(2, k); campus?.setFound?.([...found]);
+        api.toast(`Found ${found.size}/${FIND_IDS.length} · ${FIND_INFO[k].name}`);
+        api.thought(FIND_INFO[k].thought);
+      }
+      return true;
+    }
+    if (id === "expo-vlogs") { void api.moment(NEXT_EXPO); return true; }
+    if (id === "hoops") { void api.miniGame("hoops"); return true; } // free throws, until you quit
+    if (id === "notebook") { api.thought(NOTEBOOK); return true; }
+    if (id === "notices") { api.thought(NOTICES); return true; }
+    if (id === "my-stall") { // once the game exists: a visitor asks, and you hand over the square that jumps
+      if (!labDone) { api.thought(STALL_EMPTY); return true; }
+      void (async () => { await api.dialogue(STALL_LINES); await api.miniGame(); })();
       return true;
     }
     if (id !== "gate-friend") return;
@@ -187,5 +243,15 @@ export const chapter2: ChapterScene = {
     { url: NPC("male-15"), position: [DESK_X[0], Y, ROW_A + 0.75], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") },
     { url: NPC("male-05"), position: [0.9, Y, 2], rotationY: 0, motion: "walk", patrol: { axis: "z", range: 5 } },
     { url: NPC("female-08"), position: [4.5, Y, 10], rotationY: 2.4, motion: "idle", clip: CLIP("idle-talkingphone") },
+    // the expo: students browsing the stalls (rotationY 0 faces -z; π/2 faces -x)
+    { url: NPC("male-15"), position: [6.5, Y, 24.6], rotationY: Math.PI / 2, motion: "talk" },
+    { url: NPC("female-08"), position: [9.9, Y, 29.3], rotationY: -Math.PI / 2, motion: "idle" },
+    { url: NPC("male-10"), position: [9.75, Y, 22.8], rotationY: -Math.PI / 2 + 0.3, motion: "idle" }, // at your stall
+    // the canteen: the dai behind the counter, two friends at a table
+    { url: NPC("male-32"), position: [-13.8, Y, 7.4], rotationY: -Math.PI / 2, motion: "idle" },
+    { url: NPC("male-05"), position: [-10.3, Y, 10.15], rotationY: 0, motion: "idle", clip: CLIP("sitting-talking") },
+    { url: NPC("female-09"), position: [-10.3, Y, 8.65], rotationY: Math.PI, motion: "idle", clip: CLIP("sitting-idle") },
+    // the library: the librarian at her desk
+    { url: NPC("female-31"), position: [-12.9, Y, 18.35], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") },
   ],
 };

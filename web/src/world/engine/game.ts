@@ -15,6 +15,19 @@ import { store } from "../store";
 import { audio } from "./audio";
 import { Soundscape } from "./ambience";
 import type { SfxName } from "./sfx";
+import type { Clip } from "../story/vlogs";
+
+/** An NPC is drawn only when on screen: its skinned meshes get a bounding sphere from their posed first frame, with room
+ *  for the animation, and frustum culling (characters.ts turns it off for the player's sake). */
+function cullable(c: Character) {
+  c.update(0);
+  c.root.updateMatrixWorld(true);
+  c.root.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh) return;
+    try { m.computeBoundingSphere(); m.boundingSphere!.radius *= 1.25; m.frustumCulled = true; } catch { /* no skeleton: left always drawn */ }
+  });
+}
 
 export class Game {
   private scene = new THREE.Scene();
@@ -36,7 +49,8 @@ export class Game {
   private vel = new THREE.Vector3();
   private camLook = new THREE.Vector3();
   private yaw = 0; private pitch = 0.16; private dist = 4.4;
-  private fired = new Set<string>(); private thoughtT = 0; private completed = false;
+  private fired = new Set<string>(); private thoughtT = 0; private toastT = 0; private completed = false;
+  private ambClip: Clip | null = null; // the chapter's ambient clip now in the store (a screen nearby)
   private ray = new THREE.Ray(); private head = new THREE.Vector3(); private camDir = new THREE.Vector3(); private hitP = new THREE.Vector3();
   private sound: Soundscape | null = null; private seqEndT = -1; // seqEndT: when the last sequence ended (a chained one starts at the same t: no second whoosh)
   private wp: Waypoint | null = null; markersOn = true; // the "where to go" marker
@@ -69,6 +83,7 @@ export class Game {
       c.root.position.set(...spec.position); c.root.rotation.y = spec.rotationY;
       if (!spec.clip) c.play(spec.motion); // a clip NPC already loops its own clip
       if (spec.motion === "walk" && !spec.clip) c.setMotion(1.1);
+      cullable(c);
       this.scene.add(c.root); this.npcs.push({ c, spec });
     }
     this.objectives = new Objectives(chapter.objectives);
@@ -100,6 +115,8 @@ export class Game {
     const clip = this.seq?.spec.clip;
     this.endSeq(); this.endMoment(); this.endMiniGame(false); // resolve anything a chapter is awaiting; all skip the store once disposed
     if (clip && store.get().clip === clip) store.set({ clip: null }); // our clip: it must not outlive the chapter
+    if (this.ambClip && store.get().clip === this.ambClip) store.set({ clip: null });
+    this.ambClip = null;
     if (this.pc) this.pc.root.visible = true;
     this.showWorld(true);
     this.wp?.dispose(); this.wp = null;
@@ -171,12 +188,13 @@ export class Game {
       this.camera.position.copy(pos); this.camLook.copy(look); this.camera.lookAt(look);
     },
     setMeter: (m) => { if (!this.disposed) store.set({ meter: m }); },
-    miniGame: () => {
+    miniGame: (kind = "jumper") => {
       if (this.disposed) return Promise.resolve(false);
       this.endMiniGame(false);
       this.miniWon = false;
-      return new Promise((res) => { this.miniDone = res; store.set({ miniGame: true, prompt: null }); });
+      return new Promise((res) => { this.miniDone = res; store.set({ miniGame: true, miniKind: kind, prompt: null }); });
     },
+    toast: (text) => { if (this.disposed) return; this.toastT = 3; store.set({ toast: text }); },
   };
 
   /** The overlay reached the mini game's goal; the game keeps running until Quit / Esc. */
@@ -277,6 +295,7 @@ export class Game {
   step(dt: number) {
     this.t += dt;
     if (this.thoughtT > 0 && (this.thoughtT -= dt) <= 0) store.set({ thought: null });
+    if (this.toastT > 0 && (this.toastT -= dt) <= 0) store.set({ toast: null });
     const inp = this.input.state();
     this.yaw -= inp.lookDX * 0.005;
     this.pitch = THREE.MathUtils.clamp(this.pitch + inp.lookDY * 0.003, -0.15, 0.7);
@@ -309,6 +328,13 @@ export class Game {
     const sq = this.seq;
     this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     this.chapter.update?.(this.t, dt, p);
+    // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless
+    // a cutscene (its own clip), a card or a mini game has the screen
+    if (sq) this.ambClip = null;
+    else {
+      const amb = this.momentDone || this.miniDone ? null : this.chapter.ambientClip?.(p) ?? null;
+      if (amb !== this.ambClip) { this.ambClip = amb; store.set({ clip: amb }); }
+    }
 
     for (const { c, spec } of this.npcs) {
       if (spec.patrol) {

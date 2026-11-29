@@ -43,6 +43,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause }: { chapter: ChapterI
         <div className="prompt" role="status"><kbd>E</kbd>{s.prompt}</div>
       )}
       {s.thought && !s.dialogue && <div className="thought" role="status">{s.thought}</div>}
+      {s.toast && !s.cinema && <div className="toast" role="status">{s.toast}</div>}
       {s.dialogue && (
         <div className={"panel dialogue" + (s.dialogue.who === "You" ? " you" : "")} role="status">
           {s.dialogue.who !== "You" && <span className="who">{s.dialogue.who}</span>}

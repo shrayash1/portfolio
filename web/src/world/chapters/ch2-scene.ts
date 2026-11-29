@@ -3,6 +3,8 @@ import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, shell, desk, monitor, chair, plant, windowLight, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, roadCut, grassRock, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
+import { buildGrounds, WALL_S } from "./ch2-grounds";
+export { WALL_S, EXPO, SCREEN, STALLS, MY_STALL, COURT, HOOP_X, CANTEEN, LIBRARY, NOTICE, FINDS, CAMPUS_FURNITURE } from "./ch2-grounds";
 
 // NCIT, Lalitpur: a campus lawn, the college block, the computer lab, the gate with the bikes, Lalitpur and the valley
 // rim beyond the wall; and Simba Falls far off-map (x ≈ 400), seen only by the ride's camera. Nearly everything is
@@ -52,14 +54,15 @@ export function buildCampus(scene: THREE.Scene) {
   // ---------- campus ----------
   put("ground", new THREE.PlaneGeometry(1400, 1400), 200, 0, 0, 0, -Math.PI / 2); // reaches the falls too
   // the lawn inside the compound: patchy greens, not one flat colour
-  put("flat", heightfield(0, 0.2, WALL_X * 2, 34.8, 36, 42, () => 0.005, (_y, _s, x, z) =>
+  put("flat", heightfield(0, (WALL_S - 17.2) / 2, WALL_X * 2, WALL_S + 17.2, 36, 74, () => 0.005, (_y, _s, x, z) =>
     new THREE.Color(0x55823f).lerp(new THREE.Color(0x7c9a52), wave(x * 5, z * 5, 3)).lerp(new THREE.Color(0x4a7239), 0.35 * wave(z * 11, x * 9, 8)).getHex()), 0, 0, 0);
-  c("flat", BOX, 0x9d958a, 0, Y / 2, -0.5, 0, 0, 0, 3, Y, 33); // main path, spawn → college
+  const PATH_S = 40.5; // the main path runs from the college past the spawn, the expo and the court
+  c("flat", BOX, 0x9d958a, 0, Y / 2, (PATH_S - 17) / 2, 0, 0, 0, 3, Y, PATH_S + 17); // main path, college → the south lawn
   c("flat", BOX, 0x9d958a, -2.6, Y / 2, LAB.z, 0, 0, 0, 2.2, Y, 2.2); // to the lab door
   c("flat", BOX, 0x9d958a, 8.1, Y / 2, GATE_Z, 0, 0, 0, 13.2, Y, 2.4); // to the gate
   c("flat", BOX, 0x3f4044, 11.6, Y / 2 - 0.002, 9.1, 0, 0, 0, 4.8, Y, 2.8); // the bike parking
-  for (let z = 15; z > -16; z -= 1.5) c("flat", BOX, 0x7f786d, 0, Y + 0.001, z, 0, 0, 0, 3, 0.002, 0.04); // paving joints
-  for (const s of [-1, 1]) c("flat", BOX, 0x8a847a, s * 1.56, 0.04, -0.5, 0, 0, 0, 0.12, 0.08, 33); // kerbs
+  for (let z = PATH_S - 1; z > -16; z -= 1.5) c("flat", BOX, 0x7f786d, 0, Y + 0.001, z, 0, 0, 0, 3, 0.002, 0.04); // paving joints
+  for (const s of [-1, 1]) c("flat", BOX, 0x8a847a, s * 1.56, 0.04, (PATH_S - 17) / 2, 0, 0, 0, 0.12, 0.08, PATH_S + 17); // kerbs
 
   // the college block: three storeys, glass bands, an NCIT sign on the parapet
   {
@@ -153,8 +156,8 @@ export function buildCampus(scene: THREE.Scene) {
       c("vc", BOX, 0x9a4632, x, 0.9, z, 0, 0, 0, sx, 1.8, sz);
       c("vc", BOX, 0xbdb5a6, x, 1.85, z, 0, 0, 0, sx + 0.1, 0.1, sz + 0.1);
     };
-    wall(WALL_X, (-17 + GATE_Z - 1.4) / 2, 0.3, GATE_Z - 1.4 + 17); wall(WALL_X, (GATE_Z + 1.4 + 17.4) / 2, 0.3, 17.4 - GATE_Z - 1.4);
-    wall(0, 17.4, WALL_X * 2, 0.3); wall(-WALL_X, 0.2, 0.3, 34.4);
+    wall(WALL_X, (-17 + GATE_Z - 1.4) / 2, 0.3, GATE_Z - 1.4 + 17); wall(WALL_X, (GATE_Z + 1.4 + WALL_S) / 2, 0.3, WALL_S - GATE_Z - 1.4);
+    wall(0, WALL_S, WALL_X * 2, 0.3); wall(-WALL_X, (WALL_S - 17) / 2, 0.3, WALL_S + 17);
     for (const dz of [-1.6, 1.6]) { c("vc", rbox(0.7, 3.2, 0.7, 0.05), 0x9a4632, WALL_X, 1.6, GATE_Z + dz); c("vc", rbox(0.85, 0.2, 0.85, 0.04), 0xbdb5a6, WALL_X, 3.3, GATE_Z + dz); }
     c("vc", rbox(0.4, 0.5, 3.9, 0.05), 0x1f4e8c, WALL_X, 3.7, GATE_Z);
     const gateSign = canvasTexture(512, 64, (g) => {
@@ -167,10 +170,12 @@ export function buildCampus(scene: THREE.Scene) {
     [0xa83a2e, 0x1b1b22, 0x2f5f9a, 0xe9e4da, 0x1b1b22].forEach((col, i) => put("bike", motorbikeGeometry(col), 9.8 + i * 0.9, Y, 9.1 + (i % 2) * 0.15, 0.08 * (i - 2)));
   }
 
-  // the lawn: broad-leaf trees and a bench
-  for (const [x, z, s] of [[-6.5, 9, 1], [-11, 13, 1.15], [-11.5, 5, 0.9], [5.5, 12.5, 1.1], [6.5, -2.5, 1], [9.5, -11, 1.2], [-2.8, -12.5, 0.85], [12, -4, 0.95]]) broadleaf("vc", x, 0, z, s, rnd);
+  // the lawn: broad-leaf trees (clear of the canteen, the library, the tent and the court) and a bench
+  for (const [x, z, s] of [[-6.0, 15.8, 1], [3.4, 16.6, 0.9], [5.5, 12.5, 1.1], [6.5, -2.5, 1], [9.5, -11, 1.2], [-2.8, -12.5, 0.85], [12, -4, 0.95], [12.6, 37.5, 1.15], [4.4, 41.6, 1.0], [-13.2, 42, 0.9], [-1.0, 42.4, 0.85]]) broadleaf("vc", x, 0, z, s, rnd);
   c("vc", rbox(1.8, 0.08, 0.45, 0.02), 0x7a5232, -4.6, 0.45, 10.5, Math.PI / 2);
   for (const dz of [-0.7, 0.7]) c("vc-metal", BOX, 0x9ea4ac, -4.6, 0.22, 10.5 + dz, 0, 0, 0, 0.45, 0.44, 0.06);
+
+  const grounds = buildGrounds(scene, rnd); // the expo, the court, the canteen, the library, the notice board, the finds
 
   // Lalitpur beyond the wall (Ch.1's layered city), the valley rim, the far Himalayas
   {
@@ -262,7 +267,9 @@ export function buildCampus(scene: THREE.Scene) {
   return {
     statics,
     far: merged.far, ground: merged.ground, // hidden while the Pokhara set is on screen (it brings its own valley and peaks)
+    setFound: grounds.setFound,
     update(t: number) {
+      grounds.update(t);
       streaks.offset.y = t * 0.9;
       for (const { sp, off } of mist) {
         const ph = (t * 0.25 + off) % 1;

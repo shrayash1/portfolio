@@ -53,6 +53,13 @@ describe("every chapter has its sound", () => {
     expect(surf(chapter2, 6, GATE_Z)).toBe("stone"); // the gate path
     expect(surf(chapter2, 11.6, 9.1)).toBe("road"); // the bike parking
     expect(surf(chapter2, -6, 10)).toBe("grass"); // the lawn
+    expect(surf(chapter2, 0, 30)).toBe("stone"); // the main path, out to the south lawn
+    expect(surf(chapter2, -8, 30)).toBe("stone"); // the court's concrete
+    expect(surf(chapter2, -11, 7.4)).toBe("stone"); // the canteen floor
+    expect(surf(chapter2, -11, 17)).toBe("stone"); // the library floor
+    expect(surf(chapter2, 8.2, 27)).toBe("carpet"); // the expo's carpet
+    expect(surf(chapter2, 2.25, 26.5)).toBe("stone"); // the path into the tent
+    expect(surf(chapter2, 6, 38)).toBe("grass"); // the south lawn
     // the trail: stone steps where it climbs, gravel where it runs level, snow at the top
     const steep = TRAIL.find((p, i) => !p.bridge && p.y < 12 && i > 2 && Math.abs(TRAIL[i + 2].y - TRAIL[i - 2].y) / Math.hypot(TRAIL[i + 2].x - TRAIL[i - 2].x, TRAIL[i + 2].z - TRAIL[i - 2].z) > 0.2)!;
     expect(surf(chapterBreak, steep.x, steep.z, steep.y)).toBe("stone");

@@ -12,7 +12,7 @@ vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new
 
 import { chapter2, RIDE, POKHARA } from "./ch2";
 import { loadNpc, type Character } from "../engine/characters";
-import { LAB, DESK_X, ROW_A, ROW_B, HERO_X } from "./ch2-scene";
+import { LAB, LAB_FURNITURE, DESK_X, ROW_A, ROW_B, HERO_X, SCREEN, FINDS, EXPO, CANTEEN, LIBRARY } from "./ch2-scene";
 import { followCamera, pullInDistance, pushOut, BODY_R } from "../engine/camera";
 import { roomBoxes } from "../engine/kit";
 import type { ChapterApi } from "./types";
@@ -27,7 +27,8 @@ const fakeApi = (wins = true) => {
     thought: vi.fn((t: string) => { log.push(`thought:${t}`); }),
     dialogue: vi.fn(async (lines: { text: string }[]) => { log.push(`dialogue:${lines[0].text}`); }),
     setTime: vi.fn(),
-    miniGame: vi.fn(async () => { log.push("miniGame"); return wins; }),
+    miniGame: vi.fn(async (kind?: string) => { log.push(kind ? `miniGame:${kind}` : "miniGame"); return wins; }),
+    toast: vi.fn((t: string) => { log.push(`toast:${t}`); }),
   };
   return { api: api as unknown as ChapterApi & typeof api, log };
 };
@@ -48,7 +49,7 @@ describe("chapter 2", () => {
   });
 
   it("has the lab computer, the classmate and the gate, plus the two thoughts", () => {
-    expect(chapter2.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["lab-pc", "classmate", "gate-friend"]);
+    expect(chapter2.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["lab-pc", "classmate", "gate-friend", "expo-vlogs", "my-stall", "hoops", "canteen", "notebook", "notices"]); // the path, then the campus extras
     expect(it_("t-spawn").thought).toBe("NCIT. Four years of code, deadlines and too much chiya start here.");
     expect(it_("t-lab").thought).toBe("The lab smells like warm computers.");
     expect(it_("lab-pc").completes).toBe("lab");
@@ -117,8 +118,9 @@ describe("chapter 2", () => {
   });
 
   it("the desk rows are solid, with free aisles to the glowing computer and the classmate (F1)", () => {
-    const cols = chapter2.colliders!, furniture = cols.length - roomBoxes(LAB).length - 1;
-    expect(furniture).toBeLessThanOrEqual(4); // one box per desk row (+ plants), not one per chair
+    const cols = chapter2.colliders!;
+    expect(LAB_FURNITURE.length).toBeLessThanOrEqual(4); // one box per desk row (+ plants), not one per chair
+    expect(cols).toEqual(expect.arrayContaining(LAB_FURNITURE));
     for (const row of [ROW_A, ROW_B]) {
       const p = new THREE.Vector3(DESK_X[1], 0.025, row);
       pushOut(p, cols, BODY_R);
@@ -189,8 +191,8 @@ describe("chapter 2", () => {
     const url = (n: string) => `journey/npcs/${n}.glb`;
     const urls = chapter2.npcs.map((n) => n.url);
     expect(urls).toEqual(expect.arrayContaining(["male-10", "male-06", "female-09", "male-05", "male-15", "female-08"].map(url)));
-    expect(urls).not.toContain(url("male-32"));
-    expect(urls).not.toContain(url("female-31"));
+    const old = chapter2.npcs.filter((n) => n.url === url("male-32") || n.url === url("female-31"));
+    expect(old.map((n) => n.url).sort()).toEqual([url("female-31"), url("male-32")]); // staff only: the canteen dai, the librarian
     expect(chapter2.npcs.every((n) => !n.tint)).toBe(true);
     const cm = chapter2.npcs.find((n) => n.url === url("female-09"))!;
     expect(cm.clip).toBe("journey/clips/sitting-writing.glb");
@@ -299,4 +301,169 @@ describe("the real vlogs", () => {
 it("the graduation card carries the owner's photos: the convocation and Simba Falls", async () => {
   const { GRADUATION } = await import("./ch2");
   expect(GRADUATION.photos).toEqual([{ src: "img/journey/graduation.jpg", caption: "Convocation · Pokhara, 2023" }, { src: "img/journey/simba-falls.jpg", caption: "Simba Falls" }]);
+});
+
+describe("the NCIT expansion: things to find and do around the campus", () => {
+  let mem: Record<string, string> = {};
+  beforeEach(async () => {
+    mem = {};
+    vi.stubGlobal("localStorage", { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; } });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await chapter2.build(new THREE.Scene());
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  const NEW = ["expo-vlogs", "my-stall", "hoops", "canteen", "notebook", "notices"];
+  const FIND_IDS = ["find-usb", "find-sketch", "find-cat", "find-ball", "find-key"];
+
+  it("all of it is optional: the objectives (and so the markers) are still the lab, the gate and the classmate", () => {
+    expect(chapter2.objectives.map((o) => [o.id, o.target])).toEqual([["lab", "lab-pc"], ["ride", "gate-friend"], ["classmate", "classmate"]]);
+    for (const id of [...NEW, ...FIND_IDS]) expect(it_(id), id).toBeDefined();
+    for (const id of [...NEW, ...FIND_IDS]) expect(it_(id).completes, id).toBeUndefined();
+    for (const id of FIND_IDS) expect(it_(id).auto, id).toBe(true); // walk up to it: found
+  });
+
+  it("the expo: 'Watch the NEXT expo vlogs' opens Parts 1-4, as often as you like", async () => {
+    const { VLOGS } = await import("../story/vlogs");
+    const { api } = fakeApi();
+    expect(it_("expo-vlogs").label).toBe("Watch the NEXT expo vlogs");
+    expect(chapter2.onInteract?.("expo-vlogs", api)).toBe(true);
+    chapter2.onInteract?.("expo-vlogs", api);
+    await flush();
+    expect(api.moment).toHaveBeenCalledTimes(2);
+    const m = api.moment.mock.calls[0][0] as unknown as { vlog: { id: string }[] };
+    expect(m.vlog.map((v) => v.id)).toEqual([VLOGS.next1, VLOGS.next2, VLOGS.next3, VLOGS.next4].map((v) => v.id));
+    expect(api.complete).not.toHaveBeenCalled();
+  });
+
+  it("your stall: empty until the lab's game exists; then a visitor asks and you hand over the square that jumps (it completes nothing)", async () => {
+    const { api, log } = fakeApi();
+    expect(chapter2.onInteract?.("my-stall", api)).toBe(true); // before the lab: nothing to show yet
+    await flush();
+    expect(log).toEqual([expect.stringMatching(/^thought:.*lab/i)]);
+    chapter2.onInteract?.("lab-pc", api); await flush(); // the lab's game is done
+    log.length = 0; api.complete.mockClear();
+    expect(chapter2.onInteract?.("my-stall", api)).toBe(true);
+    await flush();
+    expect(log[0]).toMatch(/^dialogue:/);
+    expect(log).toContain("miniGame");
+    expect(api.complete).not.toHaveBeenCalled();
+  });
+
+  it("the court: free throws until you quit, any number of times", async () => {
+    const { api, log } = fakeApi(false);
+    expect(it_("hoops").label).toBe("Shoot some hoops");
+    chapter2.onInteract?.("hoops", api); await flush();
+    chapter2.onInteract?.("hoops", api); await flush();
+    expect(log.filter((l) => l === "miniGame:hoops")).toHaveLength(2);
+    expect(api.complete).not.toHaveBeenCalled();
+  });
+
+  it("the canteen counter: the dai, then a funny line in your own voice", () => {
+    const d = it_("canteen").dialogue!;
+    expect(d.length).toBeGreaterThanOrEqual(2);
+    expect(d.at(-1)!.who).toBe("You");
+    expect(chapter2.onInteract?.("canteen", fakeApi().api)).toBeFalsy(); // the default dialogue
+  });
+
+  it("the library: the notebook where your first game idea lives is a thought; the notice board too", () => {
+    const { api } = fakeApi();
+    expect(it_("notebook").label).toMatch(/notebook/i);
+    expect(chapter2.onInteract?.("notebook", api)).toBe(true);
+    expect(api.thought).toHaveBeenLastCalledWith(expect.stringMatching(/game/i));
+    expect(chapter2.onInteract?.("notices", api)).toBe(true);
+    expect(api.thought).toHaveBeenLastCalledWith(expect.stringMatching(/USB/));
+  });
+
+  it("five hidden finds: each counts once with a 'Found n/5' toast and a thought, and stays found on the next visit", async () => {
+    const { api, log } = fakeApi();
+    for (const id of FIND_IDS) expect(chapter2.onInteract?.(id, api), id).toBe(true);
+    const toasts = log.filter((l) => l.startsWith("toast:"));
+    expect(toasts.map((t) => t.replace(/ ·.*/, ""))).toEqual([1, 2, 3, 4, 5].map((n) => `toast:Found ${n}/5`));
+    expect(api.thought).toHaveBeenCalledTimes(5);
+    log.length = 0;
+    chapter2.onInteract?.("find-usb", api); // again: nothing
+    expect(log).toEqual([]);
+    await chapter2.build(new THREE.Scene()); // a new visit
+    chapter2.onInteract?.("find-key", api);
+    expect(log).toEqual([]);
+    expect(JSON.parse(mem["journey-finds"])["2"]).toHaveLength(5);
+    expect(api.complete).not.toHaveBeenCalled();
+  });
+
+  it("a find on a later visit carries on the count", async () => {
+    const { api, log } = fakeApi();
+    chapter2.onInteract?.("find-usb", api); chapter2.onInteract?.("find-cat", api);
+    await chapter2.build(new THREE.Scene());
+    log.length = 0;
+    chapter2.onInteract?.("find-ball", api);
+    expect(log[0]).toMatch(/^toast:Found 3\/5 · /);
+  });
+
+  it("each find's spot is where the scene puts it", () => {
+    for (const [k, p] of Object.entries(FINDS)) {
+      const it = it_(`find-${k}`);
+      expect(Math.hypot(it.position[0] - p[0], it.position[2] - p[2]), k).toBeLessThan(0.01);
+    }
+  });
+
+  it("the expo's big screen: its muted clip of NEXT Part 1 loads only within ~8 m", async () => {
+    const { CLIPS } = await import("../story/vlogs");
+    const at = (dx: number, dz: number) => chapter2.ambientClip!(new THREE.Vector3(SCREEN[0] + dx, 0.025, SCREEN[2] + dz));
+    expect(chapter2.ambientClip!(chapter2.spawn)).toBeNull();
+    expect(at(0, -2)).toBe(CLIPS.next);
+    expect(at(0, -7.5)).toBe(CLIPS.next);
+    expect(at(0, -8.5)).toBeNull();
+    expect(at(6, -6)).toBeNull();
+  });
+
+  it("the bounds take in the new south lawn; every new spot is inside them", () => {
+    const b = chapter2.bounds;
+    expect(b.maxZ).toBeGreaterThan(40);
+    for (const id of [...NEW, ...FIND_IDS]) {
+      const [x, , z] = it_(id).position, r = it_(id).radius ?? 2.2;
+      expect(x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ, id).toBe(true);
+    }
+  });
+
+  it("walkable: from the spawn the body reaches every interactable, new and old, round the furniture (colliders)", () => {
+    const cols = chapter2.colliders!, b = chapter2.bounds, h = 0.2;
+    const free = (x: number, z: number) => { const p = new THREE.Vector3(x, 0.025, z); pushOut(p, cols, BODY_R); return Math.hypot(p.x - x, p.z - z) < 1e-6; };
+    const nx = Math.floor((b.maxX - b.minX) / h) + 1, nz = Math.floor((b.maxZ - b.minZ) / h) + 1, seen = new Uint8Array(nx * nz);
+    const ix = (x: number) => Math.round((x - b.minX) / h), iz = (z: number) => Math.round((z - b.minZ) / h);
+    const q = [ix(chapter2.spawn.x) + iz(chapter2.spawn.z) * nx]; seen[q[0]] = 1;
+    while (q.length) {
+      const c = q.pop()!, cx = c % nx, cz = (c - cx) / nx;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = cx + dx, z = cz + dz, k = x + z * nx;
+        if (x < 0 || z < 0 || x >= nx || z >= nz || seen[k]) continue;
+        if (!free(b.minX + x * h, b.minZ + z * h)) { seen[k] = 2; continue; }
+        seen[k] = 1; q.push(k);
+      }
+    }
+    for (const it of chapter2.interactables.filter((i) => i.label || i.id.startsWith("find-"))) {
+      const r = (it.radius ?? 2.2) - 0.15;
+      let ok = false;
+      for (let x = ix(it.position[0] - r); x <= ix(it.position[0] + r) && !ok; x++) for (let z = iz(it.position[2] - r); z <= iz(it.position[2] + r) && !ok; z++) {
+        if (x < 0 || z < 0 || x >= nx || z >= nz || seen[x + z * nx] !== 1) continue;
+        ok = Math.hypot(b.minX + x * h - it.position[0], b.minZ + z * h - it.position[2]) < r;
+      }
+      expect(ok, `${it.id} reachable`).toBe(true);
+    }
+  });
+
+  it("casts young students at the expo and in the canteen, the older models as the canteen dai and the librarian", () => {
+    const url = (n: string) => `journey/npcs/${n}.glb`, young = ["male-05", "male-06", "male-10", "male-15", "female-08", "female-09"].map(url);
+    const inBox = (n: { position: [number, number, number] }, a: { x0: number; x1: number; z0: number; z1: number }) => n.position[0] >= a.x0 - 1 && n.position[0] <= a.x1 + 1 && n.position[2] >= a.z0 - 1 && n.position[2] <= a.z1 + 1;
+    const expo = chapter2.npcs.filter((n) => inBox(n, EXPO));
+    expect(expo.length).toBeGreaterThanOrEqual(2);
+    expect(expo.length).toBeLessThanOrEqual(3);
+    expect(expo.every((n) => young.includes(n.url))).toBe(true);
+    const dai = chapter2.npcs.find((n) => n.url === url("male-32"))!, lib = chapter2.npcs.find((n) => n.url === url("female-31"))!;
+    expect(inBox(dai, CANTEEN)).toBe(true);
+    expect(inBox(lib, LIBRARY)).toBe(true);
+    const canteen = chapter2.npcs.filter((n) => inBox(n, CANTEEN) && n !== dai);
+    expect(canteen.length).toBeGreaterThanOrEqual(1);
+    expect(canteen.every((n) => young.includes(n.url) && /sitting/.test(n.clip ?? ""))).toBe(true);
+    expect(chapter2.npcs.every((n) => !n.tint)).toBe(true);
+  });
 });

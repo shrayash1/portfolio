@@ -8,7 +8,7 @@ import { Moment } from "./Moment";
 import { VlogPlayer, vlogHooksFor } from "./VlogPlayer";
 import { ClipPip } from "./ClipPip";
 import { store } from "../store";
-import { VLOGS, CLIPS, embedUrl, clipUrl, thumbUrl } from "../story/vlogs";
+import { VLOGS, CLIPS, embedUrl, clipUrl, thumbUrl, localThumb } from "../story/vlogs";
 
 let root: Root | null = null;
 const mount = async (el: React.ReactElement) => {
@@ -22,7 +22,14 @@ const key = async (k: string, opts: KeyboardEventInit = {}) => { await act(async
 
 describe("the registry (story/vlogs.ts)", () => {
   it("holds only the owner-approved ids, and builds youtube-nocookie URLs", () => {
-    expect(Object.values(VLOGS).map((v) => v.id).sort()).toEqual(["5RQ5dm7t3mI", "C8r1ldQQn-Y", "Gup68VCRwNI", "LQ-QJ7D0bXA", "kP0V7U4ckZY"].sort());
+    expect(Object.values(VLOGS).map((v) => v.id).sort()).toEqual([
+      "5RQ5dm7t3mI", "C8r1ldQQn-Y", "Gup68VCRwNI", "LQ-QJ7D0bXA", "kP0V7U4ckZY",
+      "bNaUX5a9Pbc", "AFmX0wocC6A", "ZUJj8L_EAZs", "n6MHwRq30s0", // NEXT, parts 1-4 (Ch.2's expo)
+      "UAntZSK2ueo", "I3sNA0ox85M", "Ch8In2ohxdc", "g41ejjG5YFE", // Sikkim and Darjeeling (registered for Task 14)
+    ].sort());
+    expect([VLOGS.next1, VLOGS.next2, VLOGS.next3, VLOGS.next4].map((v) => v.title)).toEqual([1, 2, 3, 4].map((n) => `What's NEXT for NCIT?? Part ${n}`));
+    expect(localThumb("bNaUX5a9Pbc")).toBe("img/journey/vlogs/bNaUX5a9Pbc.jpg");
+    expect(CLIPS.next.id).toBe("bNaUX5a9Pbc");
     expect(embedUrl("LQ-QJ7D0bXA")).toBe("https://www.youtube-nocookie.com/embed/LQ-QJ7D0bXA?autoplay=1&rel=0&modestbranding=1&playsinline=1");
     expect(thumbUrl("LQ-QJ7D0bXA")).toBe("https://i.ytimg.com/vi/LQ-QJ7D0bXA/hqdefault.jpg");
     expect(CLIPS.ride).toEqual({ id: "LQ-QJ7D0bXA", start: 30, end: 45 });
@@ -68,7 +75,10 @@ describe("the vlog player", () => {
     await mount(<VlogPlayer vlog={VLOGS.simbaFalls} hooks={hk} onClose={close} />);
     const dlg = document.querySelector("[role=dialog]")!;
     expect(dlg.getAttribute("aria-modal")).toBe("true");
-    expect(document.querySelector("img")!.src).toBe(thumbUrl(VLOGS.simbaFalls.id));
+    const img = document.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe(localThumb(VLOGS.simbaFalls.id)); // the owner's own copy, no i.ytimg request
+    await act(async () => { img.dispatchEvent(new Event("error")); }); // missing: YouTube's
+    expect(img.src).toBe(thumbUrl(VLOGS.simbaFalls.id));
     const focusables = [...dlg.querySelectorAll<HTMLElement>("button, a, iframe")];
     expect(document.activeElement).toBe(dlg.querySelector("button")); // Close has the focus
     focusables.at(-1)!.focus();

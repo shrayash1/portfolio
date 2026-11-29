@@ -3,6 +3,7 @@ import type * as THREE from "three";
 import type { Preset, TimeName } from "../engine/sky";
 import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec } from "../engine/ambience";
+import type { MiniKind } from "../store";
 
 export interface NpcSpec {
   url: string;
@@ -26,7 +27,8 @@ export interface ChapterApi {
   thought(text: string): void;
   dialogue(lines: DialogueLine[]): Promise<void>;
   setTime(name: TimeName): void;
-  miniGame(): Promise<boolean>; // the lab PC's "square that jumps": true on a win, false on Quit / Esc
+  miniGame(kind?: MiniKind): Promise<boolean>; // a mini game overlay (default: the lab PC's "square that jumps"): true if a level was cleared, false on Quit / Esc without one
+  toast(text: string): void; // a short HUD note (e.g. "Found 2/5"), gone after a few seconds
   placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind
   setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it
 }
@@ -49,5 +51,6 @@ export interface ChapterScene {
   onInteract?(id: string, api: ChapterApi): boolean | void; // return true = handled: skips the default dialogue/complete
   groundY?(x: number, z: number): number; // feet height at a spot; defaults to spawn.y (the follow camera also stays above it)
   ambience?: AmbienceSpec; // its sound: beds, spots, music, footstep surfaces (chapters/ambience.ts)
+  ambientClip?(player: THREE.Vector3): Clip | null; // a screen in the world playing the real vlog: its muted clip (in the corner) while this returns one; nothing loads otherwise
   constrain?(p: THREE.Vector3): void; // keeps the body on the chapter's walkable area (e.g. a trail); runs after the walls, before groundY
 }

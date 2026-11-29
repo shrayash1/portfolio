@@ -128,6 +128,20 @@ describe("Game", () => {
     expect(npc.play).not.toHaveBeenCalled();
   });
 
+  it("an NPC off screen is not drawn: its skinned meshes get a posed bounding sphere and frustum culling (draw calls)", async () => {
+    const geo = new THREE.BoxGeometry(0.5, 1.8, 0.3), n = geo.getAttribute("position").count;
+    geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(new Array(n * 4).fill(0), 4));
+    geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+    const mesh = new THREE.SkinnedMesh(geo, new THREE.MeshBasicMaterial()), bone = new THREE.Bone();
+    mesh.add(bone); mesh.bind(new THREE.Skeleton([bone])); mesh.frustumCulled = false;
+    const npc = fake(); npc.root.add(mesh);
+    vi.mocked(loadNpc).mockResolvedValueOnce(npc);
+    const g7 = new Game({ host: {} as HTMLElement });
+    await g7.start({ ...chapter, npcs: [{ url: "x.glb", position: [0, 0, 0], rotationY: 0, motion: "idle" }] });
+    expect(mesh.frustumCulled).toBe(true);
+    expect(mesh.boundingSphere!.radius).toBeGreaterThan(Math.hypot(0.25, 0.9, 0.15)); // with room for the animation
+  });
+
   it("walls (colliders) stop the player", async () => {
     const wall = new THREE.Box3(new THREE.Vector3(-5, 0, -1.2), new THREE.Vector3(5, 3, -1));
     const g6c = new Game({ host: {} as HTMLElement });
@@ -563,6 +577,51 @@ describe("Game", () => {
       expect(r).toBe(false); // dispose resolves it as a quit
       await expect(api.miniGame()).resolves.toBe(false);
       store.set({ miniGame: false });
+    });
+    it("a mini game names its kind: the lab's square by default, the court's free throws", async () => {
+      const { gg, api } = await boot();
+      void api.miniGame();
+      expect(store.get().miniKind).toBe("jumper");
+      gg.endMiniGame(); await Promise.resolve();
+      void api.miniGame("hoops");
+      expect(store.get()).toMatchObject({ miniGame: true, miniKind: "hoops" });
+      gg.endMiniGame(); await Promise.resolve();
+      expect(store.get().miniGame).toBe(false);
+    });
+    it("a toast shows for a few seconds, then goes", async () => {
+      const { gg, api } = await boot();
+      api.toast("Found 1/5");
+      expect(store.get().toast).toBe("Found 1/5");
+      gg.step(1); expect(store.get().toast).toBe("Found 1/5");
+      gg.step(1); gg.step(1.1);
+      expect(store.get().toast).toBeNull();
+      api.toast("Found 2/5"); gg.dispose();
+      api.toast("late"); expect(store.get().toast).not.toBe("late");
+      store.set({ toast: null });
+    });
+    it("a chapter's ambient clip (a screen in the world) loads only while the chapter asks for it, never over a cutscene, a card or a mini game", async () => {
+      const amb = { id: "amb", start: 1, end: 2 }, cut = { id: "cut", start: 1, end: 2 };
+      let near = false;
+      const { gg, api } = await boot({ ambientClip: () => (near ? amb : null) });
+      gg.step(0.016);
+      expect(store.get().clip).toBeNull(); // far: nothing loads
+      near = true; gg.step(0.016);
+      expect(store.get().clip).toEqual(amb);
+      void api.sequence(seq({ clip: cut })); gg.step(0.016);
+      expect(store.get().clip).toEqual(cut); // the cutscene's own clip wins
+      gg.skip(); await Promise.resolve(); await Promise.resolve(); gg.step(0.016);
+      expect(store.get().clip).toEqual(amb); // and the screen's comes back after it
+      void api.moment({ title: "Card" }); gg.step(0.016);
+      expect(store.get().clip).toBeNull();
+      gg.continueMoment(); gg.step(0.016);
+      expect(store.get().clip).toEqual(amb);
+      void api.miniGame(); gg.step(0.016);
+      expect(store.get().clip).toBeNull();
+      gg.endMiniGame(); gg.step(0.016);
+      near = false; gg.step(0.016);
+      expect(store.get().clip).toBeNull(); // walked away: it goes
+      near = true; gg.step(0.016); gg.dispose();
+      expect(store.get().clip).toBeNull(); // it never outlives the chapter
     });
     it("dispose resolves a running sequence and moment without touching the store", async () => {
       const { gg, api } = await boot();

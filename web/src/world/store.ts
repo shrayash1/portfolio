@@ -2,9 +2,11 @@ import type { Clip } from "./story/vlogs";
 import type { DialogueLine } from "./story/types";
 import type { Moment } from "./chapters/types";
 
-export type UiState = { objective: string | null; optional: string | null; prompt: string | null; dialogue: DialogueLine | null; note: string | null; loading: boolean; thought: string | null; last: boolean; complete: boolean; moment: Moment | null; subtitle: { who: string; text: string } | null; rec: { title: string } | null; cinema: boolean; seqTitle: string | null; miniGame: boolean; meter: { label: string; value: number } | null; clip: Clip | null };
+export type MiniKind = "jumper" | "hoops"; // the lab's square that jumps, the court's free throws
 
-let state: UiState = { objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, miniGame: false, meter: null, clip: null };
+export type UiState = { objective: string | null; optional: string | null; prompt: string | null; dialogue: DialogueLine | null; note: string | null; loading: boolean; thought: string | null; last: boolean; complete: boolean; moment: Moment | null; subtitle: { who: string; text: string } | null; rec: { title: string } | null; cinema: boolean; seqTitle: string | null; miniGame: boolean; miniKind: MiniKind; meter: { label: string; value: number } | null; clip: Clip | null; toast: string | null };
+
+let state: UiState = { objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null };
 const subs = new Set<(s: UiState) => void>();
 
 export const store = {

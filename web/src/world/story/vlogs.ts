@@ -9,12 +9,23 @@ export const VLOGS = {
   pokharaCycling: { id: "Gup68VCRwNI", title: "Cycling in Pokhara ‖ Vlog 18", label: "Cycling in Pokhara" },
   nepalToUsa: { id: "5RQ5dm7t3mI", title: "Crossing Continents: Nepal to USA Trip Vlog", label: "Nepal to USA" }, // for Ch.7, when it is built
   nycCelebrities: { id: "C8r1ldQQn-Y", title: "How Many 'Celebrities' Can You Meet in NYC?", label: "Celebrities in NYC" }, // for Ch.8
+  // NEXT, NCIT's IT expo (Ch.2's expo hall)
+  next1: { id: "bNaUX5a9Pbc", title: "What's NEXT for NCIT?? Part 1", label: "NEXT · Part 1" },
+  next2: { id: "AFmX0wocC6A", title: "What's NEXT for NCIT?? Part 2", label: "NEXT · Part 2" },
+  next3: { id: "ZUJj8L_EAZs", title: "What's NEXT for NCIT?? Part 3", label: "NEXT · Part 3" },
+  next4: { id: "n6MHwRq30s0", title: "What's NEXT for NCIT?? Part 4", label: "NEXT · Part 4" },
+  // Sikkim and Darjeeling: registered for the trip chapter, not shown anywhere yet
+  tsomgoLake: { id: "UAntZSK2ueo", title: "Tsomgo Lake", label: "Tsomgo Lake" },
+  gangtokNight: { id: "I3sNA0ox85M", title: "Gangtok · MG Marg at night", label: "MG Marg at night" },
+  darjeelingZoo: { id: "Ch8In2ohxdc", title: "Darjeeling Zoo", label: "Darjeeling Zoo" },
+  darjeelingViews: { id: "g41ejjG5YFE", title: "Chowrasta, Tiger Hill and Batasia", label: "Chowrasta · Tiger Hill · Batasia" },
 } satisfies Record<string, Vlog>;
 
 /** The muted picture-in-picture clips shown during cutscenes (seconds into the video). */
 export const CLIPS = {
   ride: { id: VLOGS.simbaFalls.id, start: 30, end: 45 },
   pokhara: { id: VLOGS.pokharaCycling.id, start: 30, end: 45 },
+  next: { id: VLOGS.next1.id, start: 20, end: 50 }, // on the expo's big screen, near it
 } satisfies Record<string, Clip>;
 
 const NOCOOKIE = "https://www.youtube-nocookie.com/embed/";
@@ -22,4 +33,7 @@ const e = encodeURIComponent;
 export const embedUrl = (id: string) => `${NOCOOKIE}${e(id)}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
 export const clipUrl = (c: Clip) => `${NOCOOKIE}${e(c.id)}?autoplay=1&mute=1&controls=0&start=${Math.floor(c.start)}&end=${Math.floor(c.end)}&playsinline=1&loop=1&playlist=${e(c.id)}&rel=0`;
 export const thumbUrl = (id: string) => `https://i.ytimg.com/vi/${e(id)}/hqdefault.jpg`;
+/** The owner's own copy of a thumbnail (public/img/journey/vlogs/): no request to YouTube before a video is opened.
+ *  The NEXT ones are 4:3 with letterbox bars: crop them to 16:9 (object-fit: cover, or the source rect on a canvas). */
+export const localThumb = (id: string) => `img/journey/vlogs/${e(id)}.jpg`;
 export const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${e(id)}`;
