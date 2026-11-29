@@ -17,7 +17,7 @@ export const QUESTIONS: Question[] = [
     "Whichever one gives me the visa.",
   ] },
   { q: "What will you study there?", answer: 0, options: [
-    "A master's program in information technology, building on my software engineering degree.",
+    "A Master's in Software Design & Management, building on my software engineering degree.",
     "Something with computers, probably.",
     "Business, medicine, or IT, I'll see when I get there.",
     "I'll pick a subject after I arrive.",
