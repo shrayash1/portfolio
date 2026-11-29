@@ -1,9 +1,8 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { hudClass } from "./Hud";
 
-const css = readFileSync(resolve(__dirname, "../world.css"), "utf8");
+const css = readFileSync(new URL("../world.css", import.meta.url), "utf8");
 const base = { cinema: false, dialogue: null, moment: null, miniGame: false };
 
 it("while a dialogue, moment or mini game is open the HUD is 'busy' (the joystick ring hides, so it never covers the text)", () => {
