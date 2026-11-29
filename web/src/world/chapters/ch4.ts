@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
+import { AMB4 } from "./ambience";
 import type { DialogueLine } from "../story/types";
 import { buildRoom, OFFICE, DOOR_BOX, OFFICE_FURNITURE, INTERN_X, INTERN_Z, FRAME_X, WALL_Z, MATES, Y } from "./ch4-scene";
 import { roomBoxes } from "../engine/kit";
@@ -40,6 +41,7 @@ let helped = new Set<string>(), asking = new Set<string>(), panning = false, vis
 export const chapter4: ChapterScene = {
   id: 4,
   time: "morning",
+  ambience: AMB4,
   // a clear, contrasty morning like Ch.2's (and a golden hour like Ch.3's, for the pause-menu time setting)
   sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58 }, golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 } },
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE],

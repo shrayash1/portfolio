@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./world.css";
 import { Game } from "./engine/game";
 import { defaultQuality } from "./engine/renderer";
+import { audio, loadSoundPrefs, saveSoundPrefs } from "./engine/audio";
 import { chapter1 } from "./chapters/ch1";
 import { chapter2 } from "./chapters/ch2";
 import { chapter3 } from "./chapters/ch3";
@@ -28,13 +29,16 @@ export function WorldApp() {
   const [chapterId, setChapterId] = useState(1);
   const [paused, setPaused] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [settings, setSettings] = useState<Settings>({ quality: defaultQuality(matchMedia("(hover: none)").matches), time: "auto", subtitles: true });
+  const [settings, setSettings] = useState<Settings>(() => ({ quality: defaultQuality(matchMedia("(hover: none)").matches), time: "auto", subtitles: true, ...loadSoundPrefs() }));
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const pauseRef = useRef<() => void>(() => {});
   const live = useRef(settings); live.current = settings;
   const ui = useSyncExternalStore(store.subscribe, store.get);
   const next = nextChapter(chapterId, SCENES, CHAPTERS);
+
+  // sound: on by default, but it starts on the first tap or key (the browser rule); hover/click sounds for every button
+  useEffect(() => { audio.setEnabled(live.current.sound); audio.setVolume(live.current.volume); return audio.arm(); }, []);
 
   useEffect(() => {
     if (screen !== "play" || !host.current) return;
@@ -67,6 +71,9 @@ export function WorldApp() {
   const change = (s: Settings) => {
     if (s.quality !== settings.quality) game.current?.setQuality(s.quality);
     if (s.time !== settings.time) game.current?.setTime(timeFor(s.time, SCENES[chapterId].time));
+    if (s.sound !== settings.sound) audio.setEnabled(s.sound);
+    if (s.volume !== settings.volume) audio.setVolume(s.volume);
+    if (s.sound !== settings.sound || s.volume !== settings.volume) saveSoundPrefs({ sound: s.sound, volume: s.volume });
     setSettings(s);
   };
 

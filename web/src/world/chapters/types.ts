@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { Preset, TimeName } from "../engine/sky";
 import type { DialogueLine, Interactable, Objective } from "../story/types";
+import type { AmbienceSpec } from "../engine/ambience";
 
 export interface NpcSpec {
   url: string;
@@ -15,7 +16,7 @@ export interface NpcSpec {
 export type Moment = { title: string; sub?: string; image?: string; kind?: "graduation" | "launch" | "billboard" | "wall" };
 
 // placeholder shape: Task 2 adds the player and the behaviour
-export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean }; // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
+export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; ambience?: AmbienceSpec }; // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
 
 export interface ChapterApi {
   complete(objectiveId: string): void;
@@ -44,5 +45,6 @@ export interface ChapterScene {
   update?(t: number, dt: number): void; // per-frame scenery, e.g. fluttering flags
   onInteract?(id: string, api: ChapterApi): boolean | void; // return true = handled: skips the default dialogue/complete
   groundY?(x: number, z: number): number; // feet height at a spot; defaults to spawn.y (the follow camera also stays above it)
+  ambience?: AmbienceSpec; // its sound: beds, spots, music, footstep surfaces (chapters/ambience.ts)
   constrain?(p: THREE.Vector3): void; // keeps the body on the chapter's walkable area (e.g. a trail); runs after the walls, before groundY
 }

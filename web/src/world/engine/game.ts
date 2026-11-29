@@ -11,6 +11,9 @@ import type { DialogueLine, Interactable } from "../story/types";
 import type { ChapterApi, ChapterScene, Moment, SequenceSpec } from "../chapters/types";
 import { sampleSequence } from "./sequence";
 import { store } from "../store";
+import { audio } from "./audio";
+import { Soundscape } from "./ambience";
+import type { SfxName } from "./sfx";
 
 export class Game {
   private scene = new THREE.Scene();
@@ -34,6 +37,7 @@ export class Game {
   private yaw = 0; private pitch = 0.16; private dist = 4.4;
   private fired = new Set<string>(); private thoughtT = 0; private completed = false;
   private ray = new THREE.Ray(); private head = new THREE.Vector3(); private camDir = new THREE.Vector3(); private hitP = new THREE.Vector3();
+  private sound: Soundscape | null = null; private seqEndT = -1; // seqEndT: when the last sequence ended (a chained one starts at the same t: no second whoosh)
   private t = 0; private last = 0; private raf = 0; private paused = false; private disposed = false;
   private onResize = () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.r.resize(); if (this.paused) this.render(); };
   private onWheel = (e: WheelEvent) => { this.dist = THREE.MathUtils.clamp(this.dist + e.deltaY * 0.004, 2.6, 9); };
@@ -71,6 +75,7 @@ export class Game {
     addEventListener("resize", this.onResize);
     const { pos, look } = followCamera(this.player.position, this.yaw, this.pitch, this.dist);
     this.camera.position.copy(pos); this.camLook.copy(look);
+    this.sound = new Soundscape(audio, chapter.ambience);
     store.set({ loading: false, ...this.objectiveText() });
     if (import.meta.env.DEV) (globalThis as unknown as { __world: unknown }).__world = { game: this, step: (dt: number) => { this.step(dt); this.render(); } };
     this.step(1); this.render();
@@ -80,8 +85,8 @@ export class Game {
   setTime(name: TimeName): void { const lamps = this.sky.setTime(name, this.chapter.sky?.[name]); this.chapter.setLamps?.(lamps); this.render(); }
   setQuality(q: Quality): void { this.r.setQuality(q); this.render(); }
 
-  pause() { this.paused = true; cancelAnimationFrame(this.raf); }
-  resume() { this.input?.state(); /* drop one-shot keys (the Esc that closed the menu) */ this.paused = false; this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.loop); }
+  pause() { this.paused = true; cancelAnimationFrame(this.raf); audio.setPaused(true); }
+  resume() { this.input?.state(); /* drop one-shot keys (the Esc that closed the menu) */ this.paused = false; audio.setPaused(false); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.loop); }
 
   dispose() {
     this.disposed = true;
@@ -89,6 +94,7 @@ export class Game {
     if (this.pc) this.pc.root.visible = true;
     delete (globalThis as { __world?: unknown }).__world;
     this.pause();
+    this.sound?.dispose(); this.sound = null; audio.duck(false);
     this.input?.dispose();
     this.r?.renderer.domElement.removeEventListener("wheel", this.onWheel);
     removeEventListener("resize", this.onResize);
@@ -115,11 +121,17 @@ export class Game {
 
   private render() { this.r.render(this.scene, this.camera); }
 
+  /** A story sound; never from a disposed game. */
+  private cue(name: SfxName, gain?: number) { if (!this.disposed) this.sound?.cue(name, gain); }
+  /** A dialogue line's sound: the yeti's hoo, a blip as a conversation opens, a tick per line after. */
+  private lineCue(line: DialogueLine | null, first: boolean) { if (line) this.cue(line.who === "Yeti" ? "hoo" : first ? "blip" : "tick"); }
+
   // E key or the Talk button: start the nearest conversation, or advance the open one
   interact() {
     if (this.dialogue) {
       const line = this.dialogue.next();
       store.set({ dialogue: line, last: this.dialogue.isLast() });
+      this.lineCue(line, false);
       if (!line) this.finish();
     } else if (this.pending) {
       const it = this.pending;
@@ -169,12 +181,14 @@ export class Game {
   private showMoment(m: Moment): Promise<void> {
     if (this.disposed) return Promise.resolve();
     this.endMoment();
+    this.cue("stinger");
     return new Promise((res) => { this.momentDone = res; store.set({ moment: m, prompt: null }); });
   }
 
   private playSequence(spec: SequenceSpec): Promise<void> {
     if (this.disposed || !spec.points.length || spec.duration <= 0) return Promise.resolve();
     this.endSeq();
+    if (this.seqEndT !== this.t) this.cue("whoosh"); // not between chained shots
     return new Promise((res) => {
       this.seq = { spec, t: 0, done: res };
       if (spec.hidePlayer && this.pc) this.pc.root.visible = false;
@@ -197,6 +211,7 @@ export class Game {
   private endSeq() {
     const q = this.seq; this.seq = null;
     if (!q) return;
+    this.seqEndT = this.t;
     q.done();
     // drop the letterbox only if no cutscene follows straight on: the chapter's `await` resumes first (it was queued by done())
     queueMicrotask(() => {
@@ -211,6 +226,7 @@ export class Game {
       this.dlgDone = () => { if (completes) this.complete(completes); res(); };
       const line = this.dialogue.current();
       store.set({ dialogue: line, prompt: null, last: this.dialogue.isLast() });
+      this.lineCue(line, true);
       if (!line) this.finish();
     });
   }
@@ -222,9 +238,11 @@ export class Game {
 
   private complete(id: string) {
     if (this.disposed) return;
+    const was = this.objectives.isDone(id);
     this.objectives.complete(id);
     store.set(this.objectiveText());
-    if (this.objectives.allRequiredDone() && !this.completed) { this.completed = true; this.opts.onComplete?.(); store.set({ complete: true }); }
+    if (this.objectives.allRequiredDone() && !this.completed) { this.completed = true; this.cue("flourish"); this.opts.onComplete?.(); store.set({ complete: true }); }
+    else if (!was && this.objectives.isDone(id)) this.cue("chime");
   }
 
   private finish() {
@@ -265,6 +283,8 @@ export class Game {
       this.player.rotation.y += d * (1 - Math.exp(-dt * 12));
     }
     this.pc.setMotion(speed); this.pc.update(dt);
+    const sq = this.seq;
+    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy ? 0 : speed, talking: !!this.dialogue || !!store.get().subtitle, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     this.chapter.update?.(this.t, dt);
 
     for (const { c, spec } of this.npcs) {

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ChapterScene } from "./types";
+import { AMB1 } from "./ambience";
 import { buildStreet, ROAD, WALK, CAFE_Z, TEA_Z, GATE_Z } from "./ch1-street";
 import { loadCreature } from "../engine/characters";
 
@@ -11,6 +12,7 @@ let dog: { update(dt: number): void } | null = null;
 export const chapter1: ChapterScene = {
   id: 1,
   time: "golden",
+  ambience: AMB1,
   colliders: [],
   async build(scene) {
     street = buildStreet(scene);

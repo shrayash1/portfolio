@@ -3,6 +3,7 @@ import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildStudio, yetiCoat, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, SCREEN, SHAPES, SAT0, YETI_START, YETI_END, Y } from "./ch6-scene";
 import { roomBoxes } from "../engine/kit";
+import { AMB6, AMB_LAUNCH } from "./ambience";
 import { loadNpc, type Character } from "../engine/characters";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
@@ -51,6 +52,7 @@ export const INTRO: SequenceSpec = {
 export const sat = (t01: number) => (t01 >= 1 ? 1 : SAT0 + (1 - SAT0) * smooth(0.15, 0.65, t01));
 export const LAUNCH: SequenceSpec = {
   duration: 6,
+  ambience: AMB_LAUNCH,
   hidePlayer: true,
   points: [[0, 1.9, 2.6], [0, 1.85, 1.2], [0.3, 1.8, 0.2]],
   look: [[0, 1.6, SCREEN.z], [-0.4, 1.6, SCREEN.z], [-0.6, 1.6, SCREEN.z]],
@@ -67,6 +69,7 @@ let met = false, found = new Set<string>(), introStarted = false, launching = fa
 export const chapter6: ChapterScene = {
   id: 6,
   time: "golden",
+  ambience: AMB6,
   sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 } },
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE],
   async build(scene) {

@@ -1,0 +1,156 @@
+// A chapter's soundscape: ambience beds and spot sounds, the music, footsteps, and the story one-shots.
+// One Soundscape per Game; it is stepped by the game loop (no timers) and dispose() silences and stops all of it.
+import type { AudioEngine, NoiseColor } from "./audio";
+import { footstep, play, type Out, type SfxName, type Surface } from "./sfx";
+import { Music, type MusicSpec } from "./music";
+
+/** Where the listener is: the player's spot, and the playing sequence's progress (0..1), or -1 when none plays. */
+export type Here = { x: number; y: number; z: number; seq: number };
+/** A continuous layer: looped noise (or a tone) through a filter, slowly breathing (wobble 0..1), its level by place. */
+export type Bed = { noise?: NoiseColor; tone?: { type: OscillatorType; freq: number }; filter?: BiquadFilterType; freq: number; q?: number; gain: number; wobble?: number; level?: (h: Here) => number };
+/** A sound now and then: every [min, max] seconds, its level by place (nothing below 0.05). */
+export type Spot = { sfx: SfxName; every: [number, number]; gain?: number; pan?: number; level?: (h: Here) => number };
+export interface AmbienceSpec {
+  beds?: Bed[];
+  spots?: Spot[];
+  music?: MusicSpec;
+  surface?: Surface | ((x: number, z: number, y: number) => Surface); // what the feet walk on (default stone)
+  cues?: { at: number; sfx: SfxName; gain?: number }[]; // a sequence's one-shots, at its progress 0..1
+}
+
+/** Seconds between footsteps at a speed (m/s): ~2.8 steps/s walking (2.6 m/s), ~4.8 running (7 m/s). */
+export const stepInterval = (speed: number) => 1 / (1.6 + 0.45 * speed);
+export const STEP_MIN_SPEED = 0.6;
+const R = (a: number, b: number) => a + Math.random() * (b - a);
+
+type Outs = { music: GainNode; amb: GainNode; sfx: GainNode; verb: GainNode };
+
+class Layer {
+  private beds: { spec: Bed; lvl: GainNode; nodes: AudioScheduledSourceNode[] }[] = [];
+  private spots: { spec: Spot; wait: number }[];
+  private fired = new Set<number>();
+  private since = 1;
+  constructor(private a: AudioEngine, readonly spec: AmbienceSpec, private out: Outs) {
+    this.spots = (spec.spots ?? []).map((s) => ({ spec: s, wait: R(s.every[0] * 0.3, s.every[1]) }));
+    const ctx = a.ctx!;
+    for (const b of spec.beds ?? []) {
+      const nodes: AudioScheduledSourceNode[] = [];
+      let src: AudioScheduledSourceNode;
+      if (b.tone) { const o = ctx.createOscillator(); o.type = b.tone.type; o.frequency.value = b.tone.freq; src = o; }
+      else { const s = ctx.createBufferSource(); s.buffer = a.noise(b.noise ?? "pink"); s.loop = true; s.playbackRate.value = R(0.97, 1.03); src = s; }
+      if (b.tone) src.start(0); else (src as AudioBufferSourceNode).start(0, R(0, 1.9)); // noise from a random spot in the loop
+      const f = ctx.createBiquadFilter(), wob = ctx.createGain(), lvl = ctx.createGain();
+      f.type = b.filter ?? "lowpass"; f.frequency.value = b.freq; f.Q.value = b.q ?? 0.7;
+      lvl.gain.value = 0;
+      src.connect(f); f.connect(wob); wob.connect(lvl); lvl.connect(out.amb);
+      nodes.push(src);
+      if (b.wobble) { // a slow swell so a bed never sounds like a held note
+        const lfo = ctx.createOscillator(), d = ctx.createGain();
+        lfo.frequency.value = R(0.05, 0.16); d.gain.value = Math.min(0.9, b.wobble);
+        lfo.connect(d); d.connect(wob.gain); lfo.start(0); nodes.push(lfo);
+      }
+      this.beds.push({ spec: b, lvl, nodes });
+    }
+  }
+
+  update(dt: number, h: Here, fade: number) {
+    const a = this.a;
+    if ((this.since += dt) >= 0.1) { // levels follow the listener ten times a second, smoothly
+      this.since = 0;
+      for (const b of this.beds) b.lvl.gain.setTargetAtTime(b.spec.gain * (b.spec.level?.(h) ?? 1) * fade, a.now, 0.35);
+    }
+    if (fade < 0.5) return;
+    for (const s of this.spots) {
+      if ((s.wait -= dt) > 0) continue;
+      s.wait = R(s.spec.every[0], s.spec.every[1]);
+      const l = s.spec.level?.(h) ?? 1;
+      if (l > 0.05) play(a, s.spec.sfx, { dry: this.out.amb, wet: this.out.verb }, { gain: (s.spec.gain ?? 1) * l, pan: s.spec.pan ?? R(-0.6, 0.6) });
+    }
+    (this.spec.cues ?? []).forEach((c, i) => {
+      if (h.seq >= c.at && h.seq < 1 && !this.fired.has(i)) { this.fired.add(i); play(a, c.sfx, { dry: this.out.sfx, wet: this.out.verb }, { gain: c.gain }); }
+    });
+  }
+
+  /** Fades the beds out over `secs` and stops them. */
+  dispose(secs = 0) {
+    const t = this.a.now;
+    for (const b of this.beds) {
+      b.lvl.gain.setTargetAtTime(0, t, Math.max(0.01, secs / 4));
+      for (const n of b.nodes) try { n.stop(t + secs + 0.05); } catch { /* already stopped */ }
+    }
+    this.beds = [];
+  }
+}
+
+export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null };
+
+export class Soundscape {
+  private out: Outs | null = null;
+  private base: Layer | null = null;
+  private seqLayer: Layer | null = null;
+  private music: Music | null = null;
+  private phase = 0.5; private side: 1 | -1 = 1;
+  private disposed = false;
+  steps = 0; // footsteps played (for tests and tuning)
+
+  constructor(private a: AudioEngine, private spec: AmbienceSpec = {}) {}
+
+  /** Lazily wires this chapter's outputs once audio is unlocked (it may unlock after the chapter starts). */
+  private ready(): boolean {
+    if (this.out) return true;
+    const a = this.a, ctx = a.ctx;
+    if (!ctx || this.disposed) return false;
+    try {
+      const g = (to: AudioNode) => { const n = ctx.createGain(); n.connect(to); return n; };
+      this.out = { music: g(a.bus.music), amb: g(a.bus.amb), sfx: g(a.bus.sfx), verb: g(a.reverb) };
+      this.base = new Layer(a, this.spec, this.out);
+      if (this.spec.music) this.music = new Music(a, this.spec.music, { dry: this.out.music, wet: this.out.verb });
+      return true;
+    } catch { this.out = null; return false; }
+  }
+
+  surface(x: number, z: number, y: number): Surface {
+    const s = this.spec.surface;
+    return typeof s === "function" ? s(x, z, y) : s ?? "stone";
+  }
+
+  update(dt: number, f: Frame) {
+    if (this.disposed || !this.ready()) return;
+    const a = this.a, out = this.out!;
+    a.duck(f.talking);
+    // a sequence with its own ambience takes over (the chapter's beds fade under it); the same spec carries on across chained shots
+    const amb = f.seq?.amb ?? null;
+    if ((this.seqLayer?.spec ?? null) !== amb) {
+      this.seqLayer?.dispose(0.8);
+      try { this.seqLayer = amb ? new Layer(a, amb, out) : null; } catch { this.seqLayer = null; }
+    }
+    const h: Here = { x: f.x, y: f.y, z: f.z, seq: f.seq ? f.seq.t01 : -1 };
+    this.base!.update(dt, h, this.seqLayer ? 0 : 1);
+    this.seqLayer?.update(dt, h, 1);
+    this.music?.update(dt);
+    // footsteps: the cadence follows speed; the first comes half a step after you set off
+    if (f.speed < STEP_MIN_SPEED) { this.phase = 0.5; return; }
+    this.phase += dt / stepInterval(f.speed);
+    if (this.phase >= 1) {
+      this.phase %= 1;
+      this.side = this.side === 1 ? -1 : 1;
+      this.steps++;
+      if (a.playing) footstep(a, this.surface(f.x, f.z, f.y), { dry: out.sfx }, this.side, Math.min(1.3, 0.75 + f.speed * 0.08));
+    }
+  }
+
+  /** A story one-shot (a chime, a blip, the yeti's hoo). */
+  cue(name: SfxName, gain?: number) {
+    if (this.disposed || !this.ready()) return;
+    play(this.a, name, { dry: this.out!.sfx, wet: this.out!.verb }, { gain });
+  }
+
+  /** Silences this chapter at once and stops every source it started. Safe to call twice. */
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.base?.dispose(); this.seqLayer?.dispose();
+    if (this.out) for (const n of Object.values(this.out)) { n.gain.value = 0; n.disconnect(); }
+    this.out = null; this.base = this.seqLayer = null; this.music = null;
+  }
+}

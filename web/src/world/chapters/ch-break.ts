@@ -3,6 +3,7 @@ import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, DESK, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM } from "./ch-break-scene";
 import { roomBoxes } from "../engine/kit";
+import { AMB5, AMB_SUNRISE } from "./ambience";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
 const CLIP = (name: string) => `journey/clips/${name}.glb`;
@@ -26,6 +27,7 @@ const SPAWN = new THREE.Vector3(ROOM.x + 0.8, Y_ROOM, ROOM.z + 0.8);
 export const SUNRISE: SequenceSpec = {
   duration: 8,
   hidePlayer: true,
+  ambience: AMB_SUNRISE,
   points: [[3.5, campY + 1.7, CAMP.z - 2], [2.0, campY + 2.4, CAMP.z - 7], [0.6, campY + 3.2, CAMP.z - 11]],
   look: [[0, campY + 30, -480], [0, campY + 120, -640], [0, campY + 190, -720]],
 };
@@ -36,6 +38,7 @@ let reached = new Set<string>(), studied = false, rising = false, campDone = fal
 export const chapterBreak: ChapterScene = {
   id: 5,
   time: "morning",
+  ambience: AMB5,
   // a clear, crisp mountain morning (the valley is long: thin haze, so Api reads), and a sunrise from the east for the camp
   sky: {
     morning: { az: 120, elev: 32, si: 4.6, hemi: 0.5, fog: 0xc8d4e0, dens: 0.0007, exp: 0.58 },

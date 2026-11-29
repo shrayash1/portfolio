@@ -24,7 +24,7 @@ vi.stubGlobal("document", { hidden: false });
 import { Game } from "./game";
 import { loadNpc, loadPlayer } from "./characters";
 import { store } from "../store";
-import type { ChapterScene } from "../chapters/types";
+import type { ChapterApi, ChapterScene } from "../chapters/types";
 
 const chapter: ChapterScene = {
   id: 1, time: "golden", build: async () => {}, spawn: new THREE.Vector3(0, 0, 0),
@@ -514,5 +514,54 @@ describe("Game", () => {
       expect(store.get().moment).toEqual({ title: "x" });
       store.set({ cinema: false, moment: null });
     });
+  });
+});
+
+describe("Game sound hooks", () => {
+  it("cues a blip, ticks, the yeti's hoo, a chime, a whoosh once per chain, a stinger and the flourish; dispose silences it all", async () => {
+    const { Soundscape } = await import("./ambience");
+    const cue = vi.spyOn(Soundscape.prototype, "cue").mockImplementation(() => {});
+    const disposeSpy = vi.spyOn(Soundscape.prototype, "dispose");
+    const cues = () => cue.mock.calls.map((c) => c[0]);
+    let api!: ChapterApi;
+    const g = new Game({ host: {} as HTMLElement });
+    await g.start({
+      ...chapter,
+      interactables: [{ id: "x", label: "Go", position: [0, 0, -1], dialogue: [{ who: "A", text: "hi" }, { who: "Yeti", text: "hoo" }] }],
+      onInteract: (_id, a) => { api = a; return false; },
+    });
+    g.step(0.016);
+    inp.interact = true; g.step(0.016); g.step(0.016); inp.interact = false; // open (blip), next (the yeti's line: hoo)
+    expect(cues()).toEqual(["blip", "hoo"]);
+    cue.mockClear();
+    api.complete("o1"); api.complete("o1"); // a chime once, not for a repeat
+    expect(cues()).toEqual(["chime"]);
+    cue.mockClear();
+    const spec = { points: [[0, 1, 0]] as [number, number, number][], look: [[0, 1, -1]] as [number, number, number][], duration: 1 };
+    void (async () => { await api.sequence(spec); await api.sequence(spec); })(); // a chained pair: one whoosh
+    g.step(1.1); await Promise.resolve(); await Promise.resolve();
+    g.step(1.1); await Promise.resolve();
+    void api.moment({ title: "m" });
+    api.complete("o2");
+    expect(cues()).toEqual(["whoosh", "stinger", "flourish"]);
+    g.dispose();
+    expect(disposeSpy).toHaveBeenCalled();
+    cue.mockClear();
+    api.complete("o1"); void api.moment({ title: "late" });
+    expect(cues()).toEqual([]); // no sound from a disposed game
+    cue.mockRestore(); disposeSpy.mockRestore();
+  });
+
+  it("feeds the soundscape the player's speed", async () => {
+    const { Soundscape } = await import("./ambience");
+    const upd = vi.spyOn(Soundscape.prototype, "update").mockImplementation(() => {});
+    const g = new Game({ host: {} as HTMLElement });
+    await g.start(chapter);
+    inp.move = { x: 0, y: 1 };
+    for (let i = 0; i < 30; i++) g.step(0.016);
+    expect(upd.mock.calls.at(-1)![1].speed).toBeGreaterThan(2);
+    inp.move = { x: 0, y: 0 };
+    upd.mockRestore();
+    g.dispose();
   });
 });

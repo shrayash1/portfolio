@@ -5,6 +5,7 @@ import { buildCampus, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X,
 import { motorbikeGeometry, bikeMaterial } from "./ch1-street";
 import { buildPokhara, GRADS, FACULTY, RAIL } from "./ch2-pokhara";
 import { roomBoxes } from "../engine/kit";
+import { AMB2, AMB_RIDE, AMB_POKHARA } from "./ambience";
 import { loadNpc, type Character } from "../engine/characters";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
@@ -35,6 +36,7 @@ let riderChars: Character[] = [];
 
 export const RIDE: SequenceSpec = {
   rec: true,
+  ambience: AMB_RIDE,
   title: "Shrayash's Vlogs · Way to Simba Falls",
   duration: 14,
   // eye height on the bike, with a little handheld bob
@@ -57,6 +59,7 @@ let pokhara: ReturnType<typeof buildPokhara> | null = null;
 let castChars: Character[] = [];
 export const POKHARA: SequenceSpec = {
   title: "Graduation day · Pokhara",
+  ambience: AMB_POKHARA,
   duration: 12,
   points: RAIL.points,
   look: RAIL.look,
@@ -85,6 +88,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const chapter2: ChapterScene = {
   id: 2,
   time: "morning",
+  ambience: AMB2,
   // a clearer, crisper morning than the shared preset: less haze, less flat fill light, so the campus has contrast
   sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58 } },
   colliders: [...roomBoxes(LAB), ...LAB_FURNITURE, COLLEGE],

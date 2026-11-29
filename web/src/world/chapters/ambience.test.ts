@@ -1,0 +1,65 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))), loadCreature: vi.fn(() => Promise.reject(new Error("404"))) }));
+
+import { chapter1 } from "./ch1";
+import { chapter2, RIDE, POKHARA } from "./ch2";
+import { chapter3, OUTSIDE, HOLD } from "./ch3";
+import { chapter4 } from "./ch4";
+import { chapterBreak, SUNRISE } from "./ch-break";
+import { chapter6, LAUNCH } from "./ch6";
+import { AMB5 } from "./ambience";
+import { CAMP, TEAHOUSE, RIVER_Z, ROOM, campY, groundY, TRAIL_START } from "./ch-break-scene";
+import { LAB } from "./ch2-scene";
+import type { Here } from "../engine/ambience";
+
+const surf = (c: { ambience?: { surface?: unknown } }, x: number, z: number, y = 0) => {
+  const s = c.ambience?.surface;
+  return typeof s === "function" ? s(x, z, y) : s;
+};
+const bed = (h: Here, i: number) => AMB5.beds![i].gain * (AMB5.beds![i].level?.(h) ?? 1);
+
+describe("every chapter has its sound", () => {
+  it("each built chapter has ambience beds, music and a footstep surface", () => {
+    for (const c of [chapter1, chapter2, chapter3, chapter4, chapterBreak, chapter6]) {
+      expect(c.ambience?.beds?.length, `ch ${c.id}`).toBeGreaterThan(0);
+      expect(c.ambience?.music, `ch ${c.id}`).toBeTruthy();
+      expect(c.ambience?.surface, `ch ${c.id}`).toBeTruthy();
+    }
+  });
+
+  it("the set pieces bring their own soundscape", () => {
+    for (const s of [RIDE, POKHARA, OUTSIDE, HOLD, SUNRISE, LAUNCH]) expect(s.ambience?.beds?.length).toBeGreaterThan(0);
+    expect(HOLD.ambience).toBe(OUTSIDE.ambience); // the hold carries the dusk street on, no restart
+    expect(POKHARA.ambience?.cues?.some((c) => c.sfx === "cheer")).toBe(true);
+    expect(SUNRISE.ambience?.cues?.some((c) => c.sfx === "swell")).toBe(true);
+    expect(LAUNCH.ambience?.cues?.some((c) => c.sfx === "cascade")).toBe(true);
+  });
+
+  it("the feet know the ground", () => {
+    expect(surf(chapter1, 0, 0)).toBe("road");
+    expect(surf(chapter1, 4, 0)).toBe("stone");
+    expect(surf(chapter2, LAB.x, LAB.z)).toBe("stone");
+    expect(surf(chapter2, 8, 10)).toBe("grass");
+    expect(surf(chapter3, 0, 0)).toBe("wood");
+    expect(surf(chapter4, 0, 0)).toBe("carpet");
+    expect(surf(chapter6, 0, 0)).toBe("carpet");
+    expect(surf(chapterBreak, ROOM.x, ROOM.z)).toBe("wood");
+    expect(surf(chapterBreak, 0, -112, groundY(0, -112))).toBe("wood"); // the bridge
+    expect(surf(chapterBreak, TEAHOUSE.x, TEAHOUSE.z)).toBe("stone");
+    expect(surf(chapterBreak, TRAIL_START[0], -30, groundY(TRAIL_START[0], -30))).toBe("scree");
+    expect(surf(chapterBreak, CAMP.x, CAMP.z, campY)).toBe("snow");
+  });
+
+  it("the trail: the river roars by the gorge and fades away; the wind grows with height; the room is quiet", () => {
+    const at = (x: number, z: number): Here => ({ x, z, y: groundY(x, z), seq: -1 });
+    const river = (h: Here) => bed(h, 1);
+    expect(river(at(0, RIVER_Z + 8))).toBeGreaterThan(river(at(0, -40)) * 3);
+    expect(river(at(CAMP.x, CAMP.z))).toBe(0);
+    const wind = (h: Here) => bed(h, 3) + bed(h, 4);
+    expect(wind(at(CAMP.x, CAMP.z))).toBeGreaterThan(wind(at(TRAIL_START[0], TRAIL_START[1])) * 1.8);
+    const room = at(ROOM.x, ROOM.z);
+    expect(river(room) + wind(room)).toBe(0);
+    expect(bed(room, 0)).toBeGreaterThan(0);
+  });
+});

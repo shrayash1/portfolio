@@ -3,6 +3,7 @@ import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildStudio, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, HERO_X, BOARD_X, TABLE, DOOR_Z, BILLBOARD, BILLBOARD_IMG, KERB_E, FRONT_E, Y } from "./ch3-scene";
 import { roomBoxes } from "../engine/kit";
+import { AMB3, AMB_DUSK } from "./ambience";
 import { loadNpc, type Character } from "../engine/characters";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
@@ -27,6 +28,7 @@ let done = new Set<string>(), shipping = false, thought: (() => void) | null = n
 const B = BILLBOARD;
 export const OUTSIDE: SequenceSpec = {
   duration: DUR,
+  ambience: AMB_DUSK,
   points: [[IX1 + 0.7, 1.65, DOOR_Z], [IX1 + 1.0, 2.4, DOOR_Z - 0.1], [IX1 + 1.3, 4.6, DOOR_Z - 0.25], [IX1 + 1.6, 7.6, DOOR_Z - 0.4], [IX1 + 1.9, 9.9, DOOR_Z - 0.4], [IX1 + 2.0, 10.4, DOOR_Z - 0.35]],
   look: [[KERB_E, 1.7, DOOR_Z], [KERB_E + 1, 4, DOOR_Z], [B.x, 9.5, B.z], [B.x, 14.5, B.z], [B.x, B.y - 0.2, B.z], [B.x, B.y, B.z]],
   onFrame(t01) {
@@ -37,11 +39,12 @@ export const OUTSIDE: SequenceSpec = {
 
 // after a skipped rise: a still on the lit billboard while the thought is read, so control never comes back before Shipped
 const last = <T,>(a: T[]) => a[a.length - 1];
-export const HOLD: SequenceSpec = { duration: 3, points: [last(OUTSIDE.points), last(OUTSIDE.points)], look: [last(OUTSIDE.look), last(OUTSIDE.look)] };
+export const HOLD: SequenceSpec = { duration: 3, ambience: AMB_DUSK, points: [last(OUTSIDE.points), last(OUTSIDE.points)], look: [last(OUTSIDE.look), last(OUTSIDE.look)] };
 
 export const chapter3: ChapterScene = {
   id: 3,
   time: "golden",
+  ambience: AMB3,
   // the studio's own light: less flat fill and haze than the shared golden hour (the room reads warm, not washed out),
   // and a dusk a touch darker than the preset so the billboard and shop signs carry the glow
   sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 }, dusk: { dens: 0.0018, exp: 1.05 } },

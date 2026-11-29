@@ -37,7 +37,7 @@ function floorY(z: number) {
   }
   return FLOOR[FLOOR.length - 1][1];
 }
-const RIVER_Z = -112;
+export const RIVER_Z = -112;
 export const riverBed = (x: number) => 3.4 + 0.012 * x;
 /** The raw land: valley floor, walls rising to snowy ridges, the river gorge cut across, and the Api massif at the head. */
 export function land(x: number, z: number) {
