@@ -15,7 +15,7 @@ import { play } from "../engine/sfx";
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
 const CLIP = (name: string) => `journey/clips/${name}.glb`;
 const IX0 = HALL.x - HALL.w / 2, IX1 = HALL.x + HALL.w / 2, IZ0 = HALL.z - HALL.d / 2, IZ1 = HALL.z + HALL.d / 2;
-const SPAWN = new THREE.Vector3(EX - 1.2, Y, 3.4); // standing by the chairs, token in hand
+const SPAWN = new THREE.Vector3(EX - 0.6, Y, 1.0); // in front of the chairs, token in hand, facing the windows: the follow camera (4.4 m behind) stays inside the hall
 
 // ---- waiting for your turn: the display serves 24, 25, 26, then calls your token, 27, to window 2 ----
 export const TOKEN = 27, SERVING = [24, 25, 26], STEP = 4.5; // seconds a number stays up

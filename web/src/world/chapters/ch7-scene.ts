@@ -16,6 +16,7 @@ export const WINDOWS = [EX - 5.4, EX - 1.8, EX + 1.8, EX + 5.4]; // windows 1-4:
 export const MY_WINDOW = WINDOWS[1];
 /** Where the applicants stand at a window, and where its officer sits behind the glass (facing them). */
 export const AT_WINDOW = (k: number) => ({ applicant: [WINDOWS[k], Y, COUNTER_Z + 0.7] as [number, number, number], officer: [WINDOWS[k], Y, COUNTER_Z - 1.55] as [number, number, number] });
+export const BOARD: [number, number, number] = [EX + 3.6, 3.3, COUNTER_Z + 0.03]; // the "now serving" display, over the windows
 export const SEATS = Array.from({ length: 12 }, (_, i) => [EX - 8 + 1.1 + (i % 6) * 0.85, 2.7 + Math.floor(i / 6) * 1.3] as [number, number]); // the waiting chairs (two rows of six)
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const B = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new THREE.Box3(V(x0, y0, z0), V(x1, y1, z1));
@@ -82,7 +83,7 @@ export function buildHall(scene: THREE.Scene) {
     g.fillStyle = "#ff6a3a"; centred(g, token ? `Token ${token}` : "—", 256, 98, 460, 64, "800");
     if (win) { g.fillStyle = "#ffd07a"; centred(g, `Window ${win}`, 256, 160, 460, 34, "700"); }
   }
-  poster(scene, EX + 3.6, 3.3, COUNTER_Z + 0.03, 0, 1.6, 0.6, board, 1, true);
+  poster(scene, ...BOARD, 0, 1.6, 0.6, board, 1, true);
   const notice = sign(256, 360, (g, w, h) => {
     g.fillStyle = "#f6f3ea"; g.fillRect(0, 0, w, h); g.fillStyle = "#1d2a3a"; g.fillRect(0, 0, w, 56);
     g.fillStyle = "#fff"; centred(g, "PLEASE NOTE", w / 2, 30, w - 20, 28);

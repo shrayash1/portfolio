@@ -19,7 +19,8 @@ vi.mock("./ch6-scene", async (orig) => ({
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
 
 import { chapter7, quizPhase, TOKEN, STEP, WAIT_THOUGHTS, GOODBYES, DM_GOODBYE, HOME_GOODBYE, AIRPORT, WHEELS_UP, HIMALAYAS, OCEAN_NIGHT, LANDING, APPROVED, TAKEOFF_CARD } from "./ch7";
-import { HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW } from "./ch7-scene";
+import { HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, BOARD } from "./ch7-scene";
+import { followCamera } from "../engine/camera";
 import { loadNpc } from "../engine/characters";
 import { blocks } from "../engine/walk";
 import { pushOut, BODY_R } from "../engine/camera";
@@ -242,5 +243,19 @@ describe("chapter 7: Take-off", () => {
     } finally {
       vi.mocked(loadNpc).mockImplementation(() => Promise.reject(new Error("404")));
     }
+  });
+
+  it("the opening shot: the camera starts inside the hall, nothing between it and you, and a clear view of the token board", () => {
+    const { pos } = followCamera(chapter7.spawn, 0, 0.16, 4.4); // the game's opening camera (yaw 0: facing the windows)
+    const [x0, x1, z0, z1] = [HALL.x - HALL.w / 2, HALL.x + HALL.w / 2, HALL.z - HALL.d / 2, HALL.z + HALL.d / 2];
+    expect(pos.x > x0 + 0.3 && pos.x < x1 - 0.3 && pos.z > z0 + 0.3 && pos.z < z1 - 0.3 && pos.y < HALL.h - 0.2).toBe(true);
+    const clear = (a: THREE.Vector3, b: THREE.Vector3) => {
+      const d = b.clone().sub(a), len = d.length(), ray = new THREE.Ray(a, d.normalize()), hit = new THREE.Vector3();
+      return chapter7.colliders!.every((box) => { const h = ray.intersectBox(box, hit); return !h || h.distanceTo(a) > len - 0.05; });
+    };
+    const head = chapter7.spawn.clone().add(new THREE.Vector3(0, 1.6, 0));
+    expect(clear(head, pos)).toBe(true); // no pull-in needed
+    expect(clear(pos, new THREE.Vector3(...BOARD))).toBe(true); // the board, in view
+    for (const k of [0, 1, 2]) expect(clear(pos, new THREE.Vector3(...AT_WINDOW(k).applicant).setY(1.5))).toBe(true); // the windows too
   });
 });
