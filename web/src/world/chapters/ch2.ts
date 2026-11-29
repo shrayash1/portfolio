@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { VLOGS, CLIPS } from "../story/vlogs";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildCampus, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y } from "./ch2-scene";
@@ -22,7 +23,7 @@ const GATE_LINES: DialogueLine[] = [
   { who: "You", text: "Already charged. Let's go." },
 ];
 const NOT_YET: DialogueLine[] = [{ who: "Friend", text: "Finish your game first, then we ride!" }];
-const GRADUATION: Moment = { title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT · Pokhara", kind: "graduation" };
+export const GRADUATION: Moment = { title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT · Pokhara", kind: "graduation", vlog: [VLOGS.simbaFalls, VLOGS.pokharaCycling, VLOGS.ncitWelcome] };
 const AFTER = "Five years ago it was a square that jumped. Now it's a degree.";
 
 // the ride: the camera is you, filming as you ride; the two friends ride ahead along the same road
@@ -35,6 +36,7 @@ let riders: THREE.Group[] = [];
 let riderChars: Character[] = [];
 
 export const RIDE: SequenceSpec = {
+  clip: CLIPS.ride, // the real ride, muted, in a corner
   hideWorld: true, // off-map: the campus, its people and the player are hidden while it plays
   rec: true,
   ambience: AMB_RIDE,
@@ -59,6 +61,7 @@ export const RIDE: SequenceSpec = {
 let pokhara: ReturnType<typeof buildPokhara> | null = null;
 let castChars: Character[] = [];
 export const POKHARA: SequenceSpec = {
+  clip: CLIPS.pokhara,
   hideWorld: true,
   title: "Graduation day · Pokhara",
   ambience: AMB_POKHARA,

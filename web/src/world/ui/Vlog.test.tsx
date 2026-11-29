@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+import { Moment } from "./Moment";
+import { VlogPlayer } from "./VlogPlayer";
+import { ClipPip } from "./ClipPip";
+import { store } from "../store";
+import { VLOGS, CLIPS, embedUrl, clipUrl, thumbUrl } from "../story/vlogs";
+
+let root: Root | null = null;
+const mount = async (el: React.ReactElement) => {
+  const host = document.createElement("div"); document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root!.render(el); });
+};
+afterEach(() => { act(() => root?.unmount()); root = null; document.body.replaceChildren(); store.set({ moment: null }); vi.useRealTimers(); });
+const hooks = () => ({ pause: vi.fn(), resume: vi.fn(), duck: vi.fn() });
+const key = async (k: string, opts: KeyboardEventInit = {}) => { await act(async () => { document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, ...opts })); dispatchEvent(new KeyboardEvent("keydown", { key: k, ...opts })); }); };
+
+describe("the registry (story/vlogs.ts)", () => {
+  it("holds only the owner-approved ids, and builds youtube-nocookie URLs", () => {
+    expect(Object.values(VLOGS).map((v) => v.id).sort()).toEqual(["5RQ5dm7t3mI", "C8r1ldQQn-Y", "Gup68VCRwNI", "LQ-QJ7D0bXA", "kP0V7U4ckZY"].sort());
+    expect(embedUrl("LQ-QJ7D0bXA")).toBe("https://www.youtube-nocookie.com/embed/LQ-QJ7D0bXA?autoplay=1&rel=0&modestbranding=1&playsinline=1");
+    expect(thumbUrl("LQ-QJ7D0bXA")).toBe("https://i.ytimg.com/vi/LQ-QJ7D0bXA/hqdefault.jpg");
+    expect(CLIPS.ride).toEqual({ id: "LQ-QJ7D0bXA", start: 30, end: 45 });
+    expect(CLIPS.pokhara).toEqual({ id: "Gup68VCRwNI", start: 30, end: 45 });
+    expect(clipUrl(CLIPS.ride)).toBe("https://www.youtube-nocookie.com/embed/LQ-QJ7D0bXA?autoplay=1&mute=1&controls=0&start=30&end=45&playsinline=1&loop=1&playlist=LQ-QJ7D0bXA&rel=0");
+  });
+});
+
+describe("the moment card's vlog buttons", () => {
+  it("no button without a vlog", async () => {
+    store.set({ moment: { title: "Shipped" } });
+    await mount(<Moment onContinue={() => {}} vlogHooks={hooks()} />);
+    expect(document.body.textContent).not.toContain("Watch the real vlog");
+  });
+
+  it("buttons for each vlog; no iframe until one is clicked; then the player: paused and ducked; Esc closes it and restores both", async () => {
+    store.set({ moment: { title: "Graduation day", vlog: [VLOGS.simbaFalls, VLOGS.pokharaCycling] } });
+    const hk = hooks(), cont = vi.fn();
+    await mount(<Moment onContinue={cont} vlogHooks={hk} />);
+    const buttons = [...document.querySelectorAll("button")].filter((b) => b.textContent?.includes("Watch the real vlog"));
+    expect(buttons).toHaveLength(2);
+    expect(document.querySelector("iframe")).toBeNull(); // privacy: nothing from YouTube yet
+    await act(async () => { buttons[1].click(); });
+    const f = document.querySelector("iframe")!;
+    expect(f.src).toBe(embedUrl(VLOGS.pokharaCycling.id));
+    expect(f.getAttribute("allow")).toBe("autoplay; encrypted-media; picture-in-picture");
+    expect(f.hasAttribute("allowfullscreen")).toBe(true);
+    expect(f.title).toContain("Cycling in Pokhara");
+    expect(hk.pause).toHaveBeenCalled(); expect(hk.duck).toHaveBeenLastCalledWith(true);
+    await key("Enter"); // the card's Enter doesn't fire under the player
+    expect(cont).not.toHaveBeenCalled();
+    await key("Escape");
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(hk.resume).toHaveBeenCalled(); expect(hk.duck).toHaveBeenLastCalledWith(false);
+    expect(document.body.textContent).toContain("Graduation day"); // back on the card
+  });
+});
+
+describe("the vlog player", () => {
+  it("shows the thumbnail until the video loads, traps focus, closes with its button, and offers YouTube if it fails", async () => {
+    vi.useFakeTimers();
+    const hk = hooks(), close = vi.fn();
+    await mount(<VlogPlayer vlog={VLOGS.simbaFalls} hooks={hk} onClose={close} />);
+    const dlg = document.querySelector("[role=dialog]")!;
+    expect(dlg.getAttribute("aria-modal")).toBe("true");
+    expect(document.querySelector("img")!.src).toBe(thumbUrl(VLOGS.simbaFalls.id));
+    const focusables = [...dlg.querySelectorAll<HTMLElement>("button, a, iframe")];
+    expect(document.activeElement).toBe(dlg.querySelector("button")); // Close has the focus
+    focusables.at(-1)!.focus();
+    await key("Tab");
+    expect(document.activeElement).toBe(focusables[0]); // wraps round inside
+    await key("Tab", { shiftKey: true });
+    expect(document.activeElement).toBe(focusables.at(-1));
+    expect(document.body.textContent).not.toContain("Open on YouTube");
+    await act(async () => { vi.advanceTimersByTime(9000); }); // never loaded
+    const a = [...document.querySelectorAll("a")].find((x) => x.textContent?.includes("Open on YouTube"))!;
+    expect(a.href).toBe("https://www.youtube.com/watch?v=" + VLOGS.simbaFalls.id);
+    expect(a.target).toBe("_blank"); expect(a.rel).toContain("noopener");
+    await act(async () => { document.querySelector("iframe")!.dispatchEvent(new Event("load")); });
+    expect(document.querySelector("img")).toBeNull(); // loaded: the thumbnail goes
+    await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Close"))!.click(); });
+    expect(close).toHaveBeenCalled();
+  });
+});
+
+describe("the in-sequence clip (picture-in-picture)", () => {
+  it("renders the muted clip only when given one, never blocking taps", async () => {
+    await mount(<ClipPip clip={null} />);
+    expect(document.querySelector("iframe")).toBeNull();
+    act(() => root?.unmount());
+    await mount(<ClipPip clip={CLIPS.ride} />);
+    const f = document.querySelector("iframe")!;
+    expect(f.src).toBe(clipUrl(CLIPS.ride));
+    expect(f.src).toContain("mute=1"); expect(f.src).toContain("start=30"); expect(f.src).toContain("end=45");
+    expect(f.closest(".clippip")!.getAttribute("aria-hidden")).toBe("true");
+  });
+});

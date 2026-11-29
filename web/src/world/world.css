@@ -179,3 +179,21 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
   .meter .bar { min-width: 40px; height: 6px; }
   .meter b { font-size: 16px; }
 }
+
+/* the real vlogs: buttons on the card, the overlay player, and the muted clip in a corner during a cutscene */
+.vlogs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+.vlogbtn { font-size: 14px; min-height: 40px; padding: 0 14px; }
+.vlog { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 16px; background: rgba(10, 6, 18, .78); backdrop-filter: blur(3px); }
+.vlog-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(960px, 100%); }
+.vlog-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.vlog-title { display: flex; align-items: center; gap: 8px; font: 600 20px/1.1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.vlog-title i, .clippip-tag i { width: 10px; height: 10px; border-radius: 50%; background: #ff3b3b; flex: none; }
+.vlog-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
+.vlog-screen img, .vlog-screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
+.vlog-screen img { z-index: 1; pointer-events: none; }
+.clippip { position: fixed; z-index: 1; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(12vh + 14px); width: 30vw; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; border: 2px solid rgba(255, 246, 230, .8); box-shadow: 0 10px 30px rgba(0, 0, 0, .55); pointer-events: none; }
+.clippip iframe { width: 100%; height: 100%; border: 0; }
+.clippip-tag { position: absolute; left: 8px; top: 6px; z-index: 1; display: flex; align-items: center; gap: 6px; font: 600 14px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 1px 4px #000; }
+@media (hover: none), (max-width: 640px) {
+  .clippip { width: min(40vw, 60vh); } /* top-right, clear of the subtitles and the skip hint at the bottom */
+}

@@ -159,3 +159,12 @@ describe("jumper polish", () => {
     expect(s.v).toBeCloseTo(speedOf(2), 1);
   });
 });
+
+it("a hit at level 2+ starts the new run at level 1's speed", () => {
+  const s = create(1);
+  s.score = 2 * GOAL; s.v = speedOf(3);
+  s.blocks.push({ x: PX + 2, w: 16, h: 24, passed: false });
+  step(s, 1 / 60, false);
+  expect(s.score).toBe(0);
+  expect(s.v).toBeCloseTo(SPEED, 0);
+});

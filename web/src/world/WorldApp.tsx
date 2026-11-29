@@ -17,6 +17,7 @@ import { StartScreen } from "./ui/StartScreen";
 import { ChapterSelect } from "./ui/ChapterSelect";
 import { Hud } from "./ui/Hud";
 import { Moment } from "./ui/Moment";
+import { ClipPip } from "./ui/ClipPip";
 import { Cinema } from "./ui/Cinema";
 import { MiniGame } from "./ui/MiniGame";
 import { PauseMenu, timeFor, type Settings } from "./ui/PauseMenu";
@@ -28,6 +29,7 @@ export function WorldApp() {
   const [screen, setScreen] = useState<Screen>("start");
   const [chapterId, setChapterId] = useState(1);
   const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false); pausedRef.current = paused;
   const [failed, setFailed] = useState(false);
   const [settings, setSettings] = useState<Settings>(() => ({ quality: defaultQuality(matchMedia("(hover: none)").matches), time: "auto", subtitles: true, ...loadSoundPrefs() }));
   const host = useRef<HTMLDivElement>(null);
@@ -61,12 +63,14 @@ export function WorldApp() {
     });
     return () => {
       g.dispose(); game.current = null; pauseRef.current = () => {}; el.replaceChildren();
-      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, miniGame: false, meter: null });
+      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, miniGame: false, meter: null, clip: null });
       setPaused(false);
     };
   }, [screen, chapterId]);
 
   const play = (id: number) => { setChapterId(id); setScreen("play"); };
+  // the real vlog over a moment card: the game holds still and goes quiet (no pause menu), then carries on
+  const vlogHooks = { pause: () => game.current?.pause(), resume: () => { if (!pausedRef.current) game.current?.resume(); }, duck: (on: boolean) => audio.duck(on) };
   const resume = () => { setPaused(false); game.current?.resume(); };
   const change = (s: Settings) => {
     if (s.quality !== settings.quality) game.current?.setQuality(s.quality);
@@ -93,7 +97,8 @@ export function WorldApp() {
         <Hud chapter={CHAPTERS[chapterId - 1]} subtitles={settings.subtitles} onTalk={() => game.current?.interact()} onPause={() => pauseRef.current()} />
       )}
       {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} />}
-      {screen === "play" && !failed && !ui.loading && <Moment onContinue={() => game.current?.continueMoment()} />}
+      {screen === "play" && !failed && !ui.loading && <ClipPip clip={paused ? null : ui.clip} />}
+      {screen === "play" && !failed && !ui.loading && <Moment onContinue={() => game.current?.continueMoment()} vlogHooks={vlogHooks} />}
       {screen === "play" && !failed && !ui.loading && ui.miniGame && <MiniGame paused={paused} onWin={() => game.current?.miniGameWon()} onQuit={() => game.current?.endMiniGame()} />}
       {screen === "play" && ui.complete && !paused && (
         <main className="screen endcard" role="dialog" aria-label="Chapter complete">

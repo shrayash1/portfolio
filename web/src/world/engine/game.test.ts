@@ -217,6 +217,26 @@ describe("Game", () => {
     expect(calls[0][2]).toBe(g21.player.position);
   });
 
+  it("a sequence's clip shows (in the store) while it plays, and goes on its end, on a skip and on dispose; a chained clip carries on", async () => {
+    let api!: import("../chapters/types").ChapterApi;
+    const g22 = new Game({ host: {} as HTMLElement });
+    await g22.start({ ...chapter, onInteract: (_id, a) => { api = a; return true; } });
+    g22.step(0.016); inp.interact = true; g22.step(0.016); inp.interact = false;
+    const seq = (extra = {}) => ({ points: [[0, 2, 5], [0, 2, -5]] as [number, number, number][], look: [[0, 1, 0]] as [number, number, number][], duration: 4, ...extra });
+    const c1 = { id: "LQ-QJ7D0bXA", start: 30, end: 45 }, c2 = { id: "Gup68VCRwNI", start: 30, end: 45 };
+    void api.sequence(seq({ clip: c1 })).then(() => api.sequence(seq({ clip: c2 }))).then(() => api.sequence(seq()));
+    expect(store.get().clip).toEqual(c1);
+    g22.step(5); for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(store.get().clip).toEqual(c2);
+    g22.skip(); for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(store.get().clip).toBeNull(); // the next shot has none
+    g22.skip(); for (let i = 0; i < 5; i++) await Promise.resolve();
+    void api.sequence(seq({ clip: c1 }));
+    expect(store.get().clip).toEqual(c1);
+    g22.dispose();
+    expect(store.get().clip).toBeNull();
+  });
+
   it("api.placePlayer moves the player (onto the ground), turns them, and snaps the camera behind", async () => {
     let api!: import("../chapters/types").ChapterApi;
     const g15 = new Game({ host: {} as HTMLElement });

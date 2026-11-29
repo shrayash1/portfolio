@@ -59,7 +59,7 @@ export function step(s: Jumper, dt: number, jump: boolean): Jumper {
     b.x -= v * dt;
     // a hit (with 2 px of forgiveness): the run starts over
     if (PX + 2 < b.x + b.w && PX + SIZE - 2 > b.x && s.y + 2 < b.h) {
-      Object.assign(s, { y: 0, vy: 0, blocks: [], score: 0, gap: START_GAP, flash: 0.6, level: 0 }); // and the "level complete" flash ends
+      Object.assign(s, { y: 0, vy: 0, blocks: [], score: 0, gap: START_GAP, flash: 0.6, level: 0, v: SPEED }); // and the "level complete" flash ends; a new run starts at level 1's speed
       return s;
     }
     if (!b.passed && b.x + b.w < PX) {

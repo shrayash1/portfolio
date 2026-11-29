@@ -1,3 +1,4 @@
+import type { Vlog, Clip } from "../story/vlogs";
 import type * as THREE from "three";
 import type { Preset, TimeName } from "../engine/sky";
 import type { DialogueLine, Interactable, Objective } from "../story/types";
@@ -13,10 +14,10 @@ export interface NpcSpec {
   clip?: string; // a looping clip from journey/clips/ (e.g. sitting-writing) played instead of `motion`
 }
 
-export type Moment = { title: string; sub?: string; image?: string; kind?: "graduation" | "launch" | "billboard" | "wall" };
+export type Moment = { title: string; sub?: string; image?: string; kind?: "graduation" | "launch" | "billboard" | "wall"; vlog?: Vlog | Vlog[] }; // vlog: "▶ Watch the real vlog" button(s)
 
 // placeholder shape: Task 2 adds the player and the behaviour
-export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; hideWorld?: boolean; ambience?: AmbienceSpec }; // hideWorld: an off-map shot: the player, the NPCs and the chapter's statics (showWorld) are hidden while it plays // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
+export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; hideWorld?: boolean; ambience?: AmbienceSpec; clip?: Clip }; // clip: a muted picture-in-picture of the real vlog while it plays // hideWorld: an off-map shot: the player, the NPCs and the chapter's statics (showWorld) are hidden while it plays // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
 
 export interface ChapterApi {
   complete(objectiveId: string): void;

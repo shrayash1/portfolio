@@ -93,7 +93,7 @@ describe("chapter 2", () => {
       { who: "You", text: "Already charged. Let's go." },
     ]);
     expect(api.sequence.mock.calls.map((c) => (c as unknown[])[0])).toEqual([RIDE, POKHARA]); // the ride, then the convocation in Pokhara
-    expect(api.moment).toHaveBeenCalledWith({ title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT · Pokhara", kind: "graduation" });
+    expect(api.moment).toHaveBeenCalledWith(expect.objectContaining({ title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT · Pokhara", kind: "graduation" }));
     expect(api.complete).not.toHaveBeenCalledWith("ride"); // the thought gets a moment on screen first
     chapter2.onInteract?.("gate-friend", api); // pressing E again mid-way does not restart the ride
     await vi.advanceTimersByTimeAsync(5000);
@@ -282,5 +282,16 @@ describe("off-map shots (draw calls)", () => {
     b.visible = false; // hidden before the shot: it comes back hidden
     chapter2.showWorld!(false); chapter2.showWorld!(true);
     expect([a.visible, b.visible]).toEqual([true, false]);
+  });
+});
+
+describe("the real vlogs", () => {
+  it("the ride and Pokhara play muted clips of the owner's vlogs; the graduation card offers the full videos", async () => {
+    const { CLIPS, VLOGS } = await import("../story/vlogs");
+    expect(RIDE.clip).toEqual(CLIPS.ride);
+    expect(POKHARA.clip).toEqual(CLIPS.pokhara);
+    const { GRADUATION } = await import("./ch2");
+    const ids = ([] as { id: string }[]).concat(GRADUATION.vlog ?? []).map((v) => v.id);
+    expect(ids).toEqual([VLOGS.simbaFalls.id, VLOGS.pokharaCycling.id, VLOGS.ncitWelcome.id]);
   });
 });

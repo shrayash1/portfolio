@@ -1,23 +1,35 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { store } from "../store";
+import type { Vlog } from "../story/vlogs";
+import { VlogPlayer, type VlogHooks } from "./VlogPlayer";
 
-/** Full-screen cinematic card; resolves on Continue (button or Enter). Accent per kind is CSS only. */
-export function Moment({ onContinue }: { onContinue: () => void }) {
+/** Full-screen cinematic card; resolves on Continue (button or Enter). Accent per kind is CSS only. With `vlog`, it offers
+ *  "▶ Watch the real vlog": the player (and anything from YouTube) only appears once one is clicked. */
+export function Moment({ onContinue, vlogHooks }: { onContinue: () => void; vlogHooks?: VlogHooks }) {
   const m = useSyncExternalStore(store.subscribe, store.get).moment;
+  const [open, setOpen] = useState<Vlog | null>(null);
+  useEffect(() => { setOpen(null); }, [m]);
   useEffect(() => {
-    if (!m) return;
+    if (!m || open) return; // under the player, Enter is the player's
     const key = (e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); onContinue(); } };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [m, onContinue]);
+  }, [m, onContinue, open]);
   if (!m) return null;
+  const vlogs = ([] as Vlog[]).concat(m.vlog ?? []);
   return (
     <main className={"screen moment" + (m.kind ? " " + m.kind : "")} role="dialog" aria-label={m.title}>
       {m.kind === "graduation" && <div className="caps" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ left: `${4 + i * 8}%`, animationDelay: `${(i % 5) * 0.7}s`, animationDuration: `${4 + (i % 4)}s` }} />)}</div>}
       {m.image && <img className="momentimg" src={m.image} alt="" />}
       <h2 className="big small">{m.title}</h2>
       {m.sub && <p className="sub">{m.sub}</p>}
-      <button type="button" className="btn primary" autoFocus onClick={onContinue}>Continue</button>
+      <button type="button" className="btn primary" autoFocus={!open} onClick={onContinue}>Continue</button>
+      {vlogs.length > 0 && (
+        <nav className="vlogs" aria-label="The real vlogs">
+          {vlogs.map((v) => <button key={v.id} type="button" className="btn vlogbtn" onClick={() => setOpen(v)}>▶ Watch the real vlog{vlogs.length > 1 ? ` · ${v.label}` : ""}</button>)}
+        </nav>
+      )}
+      {open && vlogHooks && <VlogPlayer vlog={open} hooks={vlogHooks} onClose={() => setOpen(null)} />}
     </main>
   );
 }

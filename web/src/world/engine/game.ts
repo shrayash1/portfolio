@@ -94,7 +94,9 @@ export class Game {
 
   dispose() {
     this.disposed = true;
+    const clip = this.seq?.spec.clip;
     this.endSeq(); this.endMoment(); this.endMiniGame(false); // resolve anything a chapter is awaiting; all skip the store once disposed
+    if (clip && store.get().clip === clip) store.set({ clip: null }); // our clip: it must not outlive the chapter
     if (this.pc) this.pc.root.visible = true;
     this.showWorld(true);
     delete (globalThis as { __world?: unknown }).__world;
@@ -198,7 +200,7 @@ export class Game {
       this.seq = { spec, t: 0, done: res };
       if ((spec.hidePlayer || spec.hideWorld) && this.pc) this.pc.root.visible = false;
       if (spec.hideWorld) this.showWorld(false);
-      store.set({ cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, subtitle: null, prompt: null });
+      store.set({ clip: spec.clip ?? null, cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, subtitle: null, prompt: null });
     });
   }
 
@@ -221,7 +223,7 @@ export class Game {
     q.done();
     // drop the letterbox only if no cutscene follows straight on: the chapter's `await` resumes first (it was queued by done())
     queueMicrotask(() => {
-      if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, subtitle: null });
+      if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, subtitle: null, clip: null });
       if (this.pc && !this.seq?.spec.hidePlayer && !this.seq?.spec.hideWorld) this.pc.root.visible = true; // back in shot, unless a chained hidden shot follows
       if (q.spec.hideWorld && !this.seq?.spec.hideWorld) this.showWorld(true); // the campus comes back, unless another off-map shot follows
     });
