@@ -18,6 +18,7 @@ import { chapter6 } from "./ch6";
 import { chapter7 } from "./ch7";
 import { TRAIL, CHECKPOINTS, SEAT_BOXES, TRAIL_FURNITURE } from "./ch-break-scene";
 import { FINDS, HOOP_X } from "./ch2-scene";
+import { MY_WINDOW, COUNTER_Z } from "./ch7-scene";
 import { reachable, settle, blocks } from "../engine/walk";
 import { BODY_R } from "../engine/camera";
 import type { ChapterScene } from "./types";
@@ -71,7 +72,7 @@ describe("the offices (Ch.3, Ch.4, Ch.6) and the consular hall (Ch.7)", () => {
     it(`Ch.${ch.id}: the walls and every desk row, table, counter, rack, shelf, bench and barrier are solid; every spot is reachable`, async () => {
       await ch.build(new THREE.Scene());
       allBoxesBlock(ch);
-      reachAll(ch);
+      reachAll(ch, ch.id === 7 ? [[MY_WINDOW, COUNTER_Z + 0.75, 1.5]] : []); // (window 2 opens at the call)
     });
   }
 });

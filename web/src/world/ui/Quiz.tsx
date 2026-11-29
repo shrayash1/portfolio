@@ -47,6 +47,14 @@ export function Quiz({ onWin, onQuit, paused = false, seen = SESSION }: { onWin:
   };
   const retry = () => { s.current = { a: startAttempt(seen), phase: "ask", pick: null, told: false }; redraw(); };
 
+  // tells the scene whether a question is up (Ch.7's officer talks while it is, and listens between)
+  const asked = useRef<boolean | null>(null);
+  useEffect(() => {
+    const asking = st.phase === "ask" || st.phase === "lock";
+    if (asking !== asked.current) { asked.current = asking; dispatchEvent(new CustomEvent("journey:quiz", { detail: { asking } })); }
+  });
+  useEffect(() => () => { dispatchEvent(new CustomEvent("journey:quiz", { detail: { asking: false } })); }, []);
+
   useEffect(() => { // the clock: runs while a question waits for its answer; held under the pause menu or a hidden tab
     let last = performance.now();
     const id = setInterval(() => {

@@ -12,7 +12,11 @@ export const Y = 0.025;
 export const EX = -60; // the hall sits west of the studio
 export const HALL: RoomSpec = { x: EX, z: 0, w: 16, d: 12, h: 3.8, t: 0.3, door: { side: "s", width: 2, height: 2.6 } }; // inner x EX-8..EX+8, z -6..6
 export const COUNTER_Z = -3.3; // the counter's front: the officers sit behind glass, north of it
-export const WINDOWS = [EX - 4.5, EX, EX + 4.5]; // windows 1-3 (window 2, the middle one, is yours)
+export const WINDOWS = [EX - 5.4, EX - 1.8, EX + 1.8, EX + 5.4]; // windows 1-4: 1 and 3 mid-interview, 2 is yours, 4 closed
+export const MY_WINDOW = WINDOWS[1];
+/** Where the applicants stand at a window, and where its officer sits behind the glass (facing them). */
+export const AT_WINDOW = (k: number) => ({ applicant: [WINDOWS[k], Y, COUNTER_Z + 0.7] as [number, number, number], officer: [WINDOWS[k], Y, COUNTER_Z - 1.55] as [number, number, number] });
+export const SEATS = Array.from({ length: 12 }, (_, i) => [EX - 8 + 1.1 + (i % 6) * 0.85, 2.7 + Math.floor(i / 6) * 1.3] as [number, number]); // the waiting chairs (two rows of six)
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const B = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new THREE.Box3(V(x0, y0, z0), V(x1, y1, z1));
 const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -23,7 +27,7 @@ const IX0 = HALL.x - HALL.w / 2, IX1 = HALL.x + HALL.w / 2, IZ0 = HALL.z - HALL.
 /** The hall's furniture for the body and camera: the counter with its glass (full height), the two rows of chairs, the
  *  queue lane's belts, the plants. The middle of the room stays free to walk to window 2. */
 export const HALL_FURNITURE = [
-  B(IX0, 0, IZ0, IX1, HALL.h, COUNTER_Z),
+  B(IX0, 0, IZ0, IX1, HALL.h, COUNTER_Z), // the counter, and its glass up to the soffit: nobody walks through
   B(IX0 + 0.4, 0, 2.3, EX - 2.2, 1.0, 4.3), // the chairs
   B(EX + 2, 0, -1.25, EX + 7.4, 1.0, -1.05), B(EX + 2, 0, 0.45, EX + 7.4, 1.0, 0.65), // the belts
   B(IX1 - 0.75, 0, IZ1 - 0.75, IX1, 1.2, IZ1), B(IX0, 0, IZ1 - 0.75, IX0 + 0.75, 1.2, IZ1), // plants by the door
@@ -32,24 +36,30 @@ export const HALL_FURNITURE = [
 function sign(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) { return canvasTexture(w, h, (g) => draw(g, w, h)); }
 const centred = (g: CanvasRenderingContext2D, t: string, x: number, y: number, maxW: number, size: number, weight = "700") => { fitFont(g, t, maxW, size, weight); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y); };
 
-/** The consular section's waiting hall: a generic government interior (no seals, no logos). */
+/** The consular section's waiting hall: a generic government interior (no seals, no logos). Returns the "now serving"
+ *  display's setter. */
 export function buildHall(scene: THREE.Scene) {
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   room(HALL, { wall: 0xe8e2d6, floor: 0xb9b3a8 });
   for (const z of [-2, 2.5]) { windowLight(IX0, 1.7, z, Math.PI / 2, 2.2, 1.4); windowLight(IX1, 1.7, z, -Math.PI / 2, 2.2, 1.4); }
-  // the counter: wood below, a stone top, glass up to the soffit, and the officers' side behind
+  // the counter: wood below, a stone top, clear glass up to the soffit (a faint tint, see "pane"), the officers' side behind
   c("k-in", rbox(HALL.w, 1.05, 0.6, 0.02), 0x6b4a2e, EX, 0.525, COUNTER_Z - 0.3);
   c("k-in", rbox(HALL.w, 0.05, 0.75, 0.01), 0xd9d4ca, EX, 1.075, COUNTER_Z - 0.3);
-  c("k-glass", BOX, 0x9fb8c4, EX, 1.9, COUNTER_Z - 0.32, 0, 0, 0, HALL.w, 1.6, 0.03);
+  c("pane", BOX, 0xdfeef4, EX, 1.9, COUNTER_Z - 0.32, 0, 0, 0, HALL.w, 1.6, 0.02);
   c("k-in", BOX, 0xd8d2c6, EX, 3.2, COUNTER_Z - 0.3, 0, 0, 0, HALL.w, 1.2, 0.3); // the soffit over the glass
-  for (let x = IX0 + 1.5; x < IX1 - 1; x += 1.5) c("k-in-metal", BOX, 0x8e949c, x, 1.9, COUNTER_Z - 0.3, 0, 0, 0, 0.05, 1.6, 0.06); // glass mullions
+  for (const x of [IX0 + 0.05, ...WINDOWS.slice(0, -1).map((w, k) => (w + WINDOWS[k + 1]) / 2), IX1 - 0.05]) c("k-in-metal", BOX, 0x8e949c, x, 1.9, COUNTER_Z - 0.3, 0, 0, 0, 0.06, 1.6, 0.06); // mullions, between the windows
   WINDOWS.forEach((x, k) => {
-    for (const dx of [-1.4, 1.4]) c("k-in", BOX, 0xcfc8ba, x + dx, 1.9, COUNTER_Z - 1.1, 0, 0, 0, 0.06, 1.6, 1.5); // booth partitions
+    for (const dx of [-1.3, 1.3]) c("k-in", BOX, 0xcfc8ba, x + dx, 1.9, COUNTER_Z - 1.1, 0, 0, 0, 0.06, 1.6, 1.5); // booth partitions
     c("k-in-metal", BOX, 0x8e949c, x, 1.25, COUNTER_Z - 0.1, 0, 0, 0, 0.5, 0.02, 0.3); // the document tray
-    if (k === 2) c("k-in", BOX, 0xd9d4ca, x, 1.9, COUNTER_Z - 0.35, 0, 0, 0, 2.6, 1.55, 0.02); // window 3: its blind is down
-    else { c("k-in", BOX, 0x2b2f35, x + 0.6, 1.3, COUNTER_Z - 1.05, 0, 0, 0, 0.5, 0.35, 0.05); c("k-in", rbox(1.2, 0.04, 0.6, 0.01), 0xd9d4ca, x, 0.75, COUNTER_Z - 1.2); } // a monitor and a desk inside
+    if (k === 3) c("k-in", BOX, 0xd9d4ca, x, 1.9, COUNTER_Z - 0.36, 0, 0, 0, 2.5, 1.55, 0.02); // window 4: its blind is down
+    else { // a desk, a monitor, a chair for the officer
+      c("k-in", BOX, 0x2b2f35, x + 0.55, 1.12, COUNTER_Z - 0.95, 0.3, 0, 0, 0.5, 0.32, 0.04);
+      c("k-in", rbox(1.4, 0.04, 0.6, 0.01), 0xd9d4ca, x, 0.75, COUNTER_Z - 0.95);
+      c("k-in", BOX, 0x2c4566, x, 0.5, COUNTER_Z - 1.75, 0, 0, 0, 0.5, 0.08, 0.5); c("k-in", BOX, 0x2c4566, x, 0.85, COUNTER_Z - 2.0, 0, 0, 0, 0.5, 0.6, 0.06);
+    }
   });
-  for (const k of [0, 1]) for (let i = 0; i < 6; i++) chair(IX0 + 1.1 + i * 0.85, 2.7 + k * 1.3); // two rows facing the windows
+  for (const [x, z] of SEATS) chair(x, z); // two rows facing the windows
+  for (const [x, z] of [SEATS[1], SEATS[8], SEATS[11]]) c("k-in", BOX, 0xf6f3ea, x + 0.05, 0.52, z, 0.3, 0, 0, 0.21, 0.01, 0.3); // forms left on empty chairs
   for (const z of [-1.15, 0.55]) for (let x = EX + 2.1; x <= EX + 7.35; x += 1.75) { // the queue lane: posts and belts
     c("k-in-metal", CYL(0.03, 0.95), 0xb9bec4, x, 0.475, z); c("k-in-metal", CYL(0.16, 0.03, 16), 0xb9bec4, x, 0.015, z);
   }
@@ -57,20 +67,42 @@ export function buildHall(scene: THREE.Scene) {
   plant(IX1 - 0.4, IZ1 - 0.4, 1.3); plant(IX0 + 0.4, IZ1 - 0.4, 1.3);
   const hallLight = [-4, 4].map((dx) => { const l = new THREE.PointLight(0xfff1dc, 7, 12, 1.6); l.position.set(EX + dx, HALL.h - 0.5, 0.5); return l; });
   scene.add(...hallLight);
-  // signs: the section (plain text), a "now serving" display per open window, a notice
+  // signs: the section (plain text), each window's number, the big "now serving" display, a notice
   const section = sign(1024, 128, (g, w, h) => { g.fillStyle = "#1d2a3a"; g.fillRect(0, 0, w, h); g.fillStyle = "#f2efe6"; centred(g, "Consular Section", w / 2, h / 2, w - 60, 64, "600"); });
-  poster(scene, EX, 3.2, COUNTER_Z + 0.02, 0, 4, 0.5, section, 0.1, true);
-  WINDOWS.slice(0, 2).forEach((x, k) => {
-    const lit = sign(256, 96, (g, w, h) => { g.fillStyle = "#0a0f14"; g.fillRect(0, 0, w, h); g.fillStyle = "#ff6a3a"; centred(g, `Window ${k + 1} · ${k ? 27 : 26}`, w / 2, h / 2, w - 20, 40, "700"); });
-    poster(scene, x, 2.85, COUNTER_Z + 0.02, 0, 0.9, 0.34, lit, 0.9, true);
+  poster(scene, EX - 4, 3.35, COUNTER_Z + 0.02, 0, 3.2, 0.4, section, 0.1, true);
+  WINDOWS.forEach((x, k) => {
+    const n = sign(128, 64, (g, w, h) => { g.fillStyle = "#1d2a3a"; g.fillRect(0, 0, w, h); g.fillStyle = "#f2efe6"; centred(g, String(k + 1), w / 2, h / 2, w - 10, 44, "700"); });
+    poster(scene, x, 2.8, COUNTER_Z + 0.02, 0, 0.36, 0.18, n, 0.2, true);
   });
+  let serving = "", servingWin = "";
+  const board = sign(512, 192, (g) => drawServing(g, "", ""));
+  function drawServing(g: CanvasRenderingContext2D, token: string, win: string) {
+    g.fillStyle = "#0a0f14"; g.fillRect(0, 0, 512, 192);
+    g.fillStyle = "#8a96a6"; centred(g, "NOW SERVING", 256, 34, 460, 28, "600");
+    g.fillStyle = "#ff6a3a"; centred(g, token ? `Token ${token}` : "—", 256, 98, 460, 64, "800");
+    if (win) { g.fillStyle = "#ffd07a"; centred(g, `Window ${win}`, 256, 160, 460, 34, "700"); }
+  }
+  poster(scene, EX + 3.6, 3.3, COUNTER_Z + 0.03, 0, 1.6, 0.6, board, 1, true);
   const notice = sign(256, 360, (g, w, h) => {
     g.fillStyle = "#f6f3ea"; g.fillRect(0, 0, w, h); g.fillStyle = "#1d2a3a"; g.fillRect(0, 0, w, 56);
     g.fillStyle = "#fff"; centred(g, "PLEASE NOTE", w / 2, 30, w - 20, 28);
     g.fillStyle = "#222"; ["Have your passport", "and documents ready.", "", "Wait until your", "number is called.", "", "Phones on silent."].forEach((t, i) => centred(g, t, w / 2, 96 + i * 34, w - 30, 22, "500"));
   });
   poster(scene, IX1 - 0.015, 1.7, -1.6, -Math.PI / 2, 0.9, 1.26, notice, 0, true);
-  mergeBuckets(scene, kitMats());
+  // the glass: clear, a faint cool tint and a soft reflection, not a mirror; it doesn't hide the officers
+  const pane = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.14, roughness: 0.05, metalness: 0, envMapIntensity: 0.6, depthWrite: false });
+  mergeBuckets(scene, { ...kitMats(), pane });
+  return {
+    /** The "now serving" display: a token, and the window it goes to. */
+    setServing(token: string | number, win: string | number = "") {
+      const t = String(token), w = String(win);
+      if (t === serving && w === servingWin) return;
+      serving = t; servingWin = w;
+      const g = (board.image as HTMLCanvasElement).getContext?.("2d");
+      if (g) drawServing(g, t, w);
+      board.needsUpdate = true;
+    },
+  };
 }
 
 // ---------- the airliner (one merged mesh; local +x is forward, wheels at y 0) ----------

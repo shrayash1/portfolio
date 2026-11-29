@@ -3,17 +3,41 @@ import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import type { TimeName } from "../engine/sky";
 import type { AmbienceSpec } from "../engine/ambience";
-import { buildHall, buildSets, HALL, HALL_FURNITURE, COUNTER_Z, WINDOWS, EX, Y, HOME, CURB, USA, along, takeoffAt, cruiseAt, oceanAt, landingAt, type PlaneAt } from "./ch7-scene";
+import { buildHall, buildSets, HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, SEATS, EX, Y, HOME, CURB, USA, along, takeoffAt, cruiseAt, oceanAt, landingAt, type PlaneAt } from "./ch7-scene";
 import { buildStudio, yetiCoat, YETI_END, Y as SY } from "./ch6-scene";
 import { YETI } from "./ch6";
 import { roomBoxes } from "../engine/kit";
 import { loadNpc, type Character } from "../engine/characters";
 import { VLOGS, CLIPS } from "../story/vlogs";
+import { audio } from "../engine/audio";
+import { play } from "../engine/sfx";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
 const CLIP = (name: string) => `journey/clips/${name}.glb`;
 const IX0 = HALL.x - HALL.w / 2, IX1 = HALL.x + HALL.w / 2, IZ0 = HALL.z - HALL.d / 2, IZ1 = HALL.z + HALL.d / 2;
-const SPAWN = new THREE.Vector3(EX + 1.2, Y, IZ1 - 1.4);
+const SPAWN = new THREE.Vector3(EX - 1.2, Y, 3.4); // standing by the chairs, token in hand
+
+// ---- waiting for your turn: the display serves 24, 25, 26, then calls your token, 27, to window 2 ----
+export const TOKEN = 27, SERVING = [24, 25, 26], STEP = 4.5; // seconds a number stays up
+export const WAIT_THOUGHTS = ["Breathe. You know your answers.", "Funny how three minutes at a window can decide the next three years."];
+const WINDOW_LABEL = "Go to window 2 for your interview";
+let hall: ReturnType<typeof buildHall> | null = null, officer: Character | null = null;
+let wait = { api: null as ChapterApi | null, t: 0, shown: -1, called: false };
+const chime = () => { if (audio.ctx) play(audio, "chime", { dry: audio.bus.sfx, wet: audio.reverb }, { gain: 0.6 }); };
+const it_ = (id: string) => chapter7.interactables.find((i) => i.id === id)!;
+/** Your token is called: window 2 opens (its prompt, its marker), the skip goes. */
+function call() {
+  if (wait.called) return;
+  wait.called = true;
+  Object.assign(it_("window"), { label: WINDOW_LABEL, radius: 1.5 });
+  Object.assign(it_("skip-wait"), { label: "", radius: 0 });
+  hall?.setServing(TOKEN, 2); chime();
+  wait.api?.toast(`Token ${TOKEN} · Window 2`);
+  wait.api?.complete("wait");
+}
+/** The quiz screen's phase: your officer talks while a question is up, and listens between. */
+export function quizPhase(asking: boolean) { officer?.play(asking ? "talk" : "idle"); }
+let unlisten = () => {};
 
 const HELLO: DialogueLine[] = [
   { who: "Officer", text: "Good morning. Passport and your admission papers, please." },
@@ -25,7 +49,7 @@ export const APPROVED: Moment = { title: "Visa approved 🎓", sub: "F-1 student
 export const TAKEOFF_CARD: Moment = { title: "Kathmandu → USA", sub: "2024 · a new chapter, in Maryland", vlog: VLOGS.nepalToUsa };
 
 // ---- the goodbyes and the flight: one skippable group; each set is drawn only during its own shot ----
-type SetKey = "studio" | "home" | "tia" | "sky" | "ocean" | "usa";
+type SetKey = "studio" | "home" | "tia" | "sky" | "ocean" | "usa" | "hall";
 let studioObjs: THREE.Object3D[] = [], hallObjs: THREE.Object3D[] = [], hallWas: boolean[] = [];
 let sets: ReturnType<typeof buildSets> | null = null, sceneRef: THREE.Scene | null = null, flowApi: ChapterApi | null = null, lit: TimeName | null = null;
 let cast: { c: Character; set: SetKey }[] = [];
@@ -35,12 +59,12 @@ function show(key: SetKey | null) {
 }
 // each shot's light and air: the studio and home in the chapter's morning, golden hour from the airport to the
 // Himalayas, night over the ocean, dawn at landing
-const SHOT: Record<SetKey, { time: TimeName; fog?: [number, number] }> = {
+const SHOT: Record<Exclude<SetKey, "hall">, { time: TimeName; fog?: [number, number] }> = {
   studio: { time: "morning" }, home: { time: "morning" },
   tia: { time: "golden", fog: [0xf0c8a8, 0.0007] }, sky: { time: "golden", fog: [0xd88a7a, 0.0002] },
   ocean: { time: "dusk", fog: [0x0b1020, 0.0004] }, usa: { time: "golden", fog: [0xf2d2bc, 0.0005] },
 };
-const shot = (key: SetKey, spec: Omit<SequenceSpec, "onFrame" | "group" | "hideWorld">, plane?: (s: number) => PlaneAt, move?: (t01: number) => void): SequenceSpec => ({
+const shot = (key: Exclude<SetKey, "hall">, spec: Omit<SequenceSpec, "onFrame" | "group" | "hideWorld">, plane?: (s: number) => PlaneAt, move?: (t01: number) => void): SequenceSpec => ({
   ...spec, group: "goodbye", hideWorld: true,
   onFrame(t01) {
     if (t01 >= 1) return; // the last frame holds until the next shot replaces it
@@ -97,7 +121,15 @@ export const chapter7: ChapterScene = {
   colliders: [...roomBoxes(HALL), ...HALL_FURNITURE],
   async build(scene) {
     const mine = ++visit;
-    busy = false; flowApi = null; lit = null; sceneRef = scene; cast = [];
+    busy = false; flowApi = null; lit = null; sceneRef = scene; cast = []; officer = null;
+    wait = { api: null, t: 0, shown: -1, called: false };
+    Object.assign(it_("window"), { label: "", radius: 0 }); // not until your token is called
+    Object.assign(it_("skip-wait"), { label: "", radius: 0 });
+    unlisten();
+    if (typeof addEventListener === "function") {
+      const h = (e: Event) => { if (mine === visit) quizPhase(!!(e as CustomEvent<{ asking: boolean }>).detail?.asking); };
+      addEventListener("journey:quiz", h); unlisten = () => removeEventListener("journey:quiz", h);
+    }
     const myCast = cast;
     // DarkMatter's studio (Ch.6's, at the origin), in full colour, its shapes long found: only for its goodbye shot
     const b0 = new Set(scene.children);
@@ -105,7 +137,7 @@ export const chapter7: ChapterScene = {
     studio.setSaturation(1); studio.setGlow(1.2); for (const k of [0, 1, 2]) studio.collect(k);
     studioObjs = scene.children.filter((o) => !b0.has(o));
     const b1 = new Set(scene.children);
-    buildHall(scene);
+    hall = buildHall(scene);
     hallObjs = scene.children.filter((o) => !b1.has(o) && !(o as THREE.Light).isLight);
     sets = buildSets(scene);
     const studioCast = new THREE.Group(); scene.add(studioCast); studioObjs.push(studioCast);
@@ -115,6 +147,12 @@ export const chapter7: ChapterScene = {
         .then((c) => { if (mine !== visit) return; c.root.position.set(...pos); c.root.rotation.y = ry; if (!clip) c.play(motion); parent.add(c.root); myCast.push({ c, set }); })
         .catch((e) => console.warn("a goodbye guest failed to load", e));
     await Promise.all([
+      // your officer at window 2, behind the glass, facing you (the chapter drives his talk / idle during the quiz)
+      loadNpc(NPC("male-32")).then((c) => {
+        if (mine !== visit) return;
+        c.root.position.set(...AT_WINDOW(1).officer); c.root.rotation.y = Math.PI; c.play("idle");
+        scene.add(c.root); hallObjs.push(c.root); officer = c; myCast.push({ c, set: "hall" });
+      }).catch((e) => console.warn("the officer failed to load", e)),
       // the studio: colleagues waving by the screen (rotationY π faces the room), the yeti among them
       ...([["male-06", -0.6, "cheer-two-arms"], ["female-08", 0.4, "clapping"], ["male-10", 1.5, "cheer-two-arms"], ["female-31", 2.6, "clapping"]] as const)
         .map(([n, x, clip], k) => place("studio", studioCast, NPC(n), [x, SY, -2.7 - (k % 2) * 0.4], Math.PI, clip)),
@@ -135,28 +173,52 @@ export const chapter7: ChapterScene = {
     if (!visible) { hallWas = hallObjs.map((o) => o.visible); for (const o of hallObjs) o.visible = false; }
     else hallObjs.forEach((o, i) => { o.visible = hallWas[i] ?? true; });
   },
-  update(_t, dt) { for (const { c, set } of cast) if (set === "studio" ? studioObjs[0]?.visible : sets?.[set as "home"].visible) c.update(dt); },
+  update(_t, dt) {
+    for (const { c, set } of cast) if (set === "hall" ? c.root.visible : set === "studio" ? studioObjs[0]?.visible : sets?.[set as "home"].visible) c.update(dt);
+    if (!wait.api || wait.called) return; // waiting for your turn: the display moves on every STEP seconds
+    wait.t += dt;
+    const k = Math.floor(wait.t / STEP);
+    if (k === wait.shown) return;
+    wait.shown = k;
+    if (k >= SERVING.length) { call(); return; }
+    hall?.setServing(SERVING[k], [3, 1, 3][k]);
+    if (k > 0) { chime(); wait.api.toast(`Now serving ${SERVING[k]}`); wait.api.thought(WAIT_THOUGHTS[k - 1]); Object.assign(it_("skip-wait"), { label: "Skip the wait", radius: 40 }); }
+  },
   spawn: SPAWN,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: COUNTER_Z, maxZ: IZ1 - 0.4 },
   objectives: [
-    { id: "interview", text: "Your visa interview: window 2", target: "window" },
+    { id: "wait", text: `Wait for your token: ${TOKEN}` },
+    { id: "interview", text: "Your turn: window 2", target: "window" },
     { id: "fly", text: "Say your goodbyes" },
   ],
   interactables: [
-    { id: "window", label: "Go to window 2 for your interview", position: [WINDOWS[1], Y, COUNTER_Z + 0.75], radius: 1.5 },
-    { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 2.5, auto: true, thought: "The consular section. Breathe. Honest, specific, calm." },
+    { id: "window", label: "", position: [MY_WINDOW, Y, COUNTER_Z + 0.75], radius: 0 }, // opens when your token is called
+    { id: "skip-wait", label: "", position: [EX, Y, 0.5], radius: 0 }, // "Skip the wait", once the first number has passed
+    { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 2.5, auto: true },
   ],
   onInteract(id, api) {
+    if (id === "t-spawn") { // you're in: token 27, the display at 24
+      if (!wait.api) { wait.api = api; api.toast(`Your token: ${TOKEN}`); api.thought(`Token ${TOKEN}. Now serving ${SERVING[0]}. Three to go.`); }
+      return true;
+    }
+    if (id === "skip-wait") { if (wait.api && !wait.called) call(); return true; }
     if (id !== "window") return;
+    if (!wait.called) return true; // not your turn yet
     if (busy) return true;
     busy = true;
     const mine = visit;
     void (async () => {
+      api.placePlayer(MY_WINDOW + 1.2, COUNTER_Z + 0.75, 0); // at the counter, a little to the right: the camera sees past you to the officer
+      officer?.play("talk");
       await api.dialogue(HELLO);
       if (mine !== visit) return;
-      if (!(await api.miniGame("quiz"))) { busy = false; api.thought(RETRY); return; } // left, or not yet: try again at the window
+      const passed = await api.miniGame("quiz");
+      officer?.play("idle");
+      if (!passed) { busy = false; api.thought(RETRY); return; } // left, or not yet: try again at the window
+      officer?.play("talk");
       if (mine !== visit) return;
       await api.dialogue(APPROVAL);
+      officer?.play("idle");
       await api.moment(APPROVED);
       if (mine !== visit) return;
       api.complete("interview");
@@ -170,12 +232,18 @@ export const chapter7: ChapterScene = {
     })();
     return true;
   },
-  npcs: [
-    { url: NPC("male-32"), position: [WINDOWS[1], Y, COUNTER_Z - 1.6], rotationY: Math.PI, motion: "idle" }, // your officer, behind the glass
-    { url: NPC("female-31"), position: [WINDOWS[0], Y, COUNTER_Z - 1.6], rotationY: Math.PI, motion: "talk" }, // window 1's
-    { url: NPC("male-05"), position: [WINDOWS[0], Y, COUNTER_Z + 0.7], rotationY: 0, motion: "talk" }, // being interviewed at window 1
-    { url: NPC("female-08"), position: [IX0 + 1.95, Y, 2.7], rotationY: 0, motion: "idle", clip: CLIP("sitting-idle") },
-    { url: NPC("male-15"), position: [IX0 + 3.65, Y, 4.0], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") },
-    { url: NPC("female-09"), position: [EX + 5.5, Y, -0.3], rotationY: Math.PI / 2, motion: "idle" }, // in the queue lane
+  npcs: [ // (your officer at window 2 is loaded by build(), so the chapter can drive him)
+    // windows 1 and 3, mid-interview: an officer behind the glass facing an applicant at the counter
+    { url: NPC("female-31"), position: AT_WINDOW(0).officer, rotationY: Math.PI, motion: "talk" },
+    { url: NPC("male-05"), position: AT_WINDOW(0).applicant, rotationY: 0, motion: "talk" },
+    { url: NPC("male-32"), position: AT_WINDOW(2).officer, rotationY: Math.PI, motion: "idle" },
+    { url: NPC("female-09"), position: AT_WINDOW(2).applicant, rotationY: 0, motion: "talk" },
+    // the waiting area: applicants of all ages on the chairs, filling in forms or on their phones, one in the queue lane
+    { url: NPC("female-08"), position: [SEATS[0][0], Y, SEATS[0][1]], rotationY: 0, motion: "idle", clip: CLIP("sitting-idle") },
+    { url: NPC("male-15"), position: [SEATS[9][0], Y, SEATS[9][1]], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") },
+    { url: NPC("male-06"), position: [SEATS[4][0], Y, SEATS[4][1]], rotationY: 0, motion: "idle", clip: CLIP("sitting-talking") },
+    { url: NPC("female-31"), position: [SEATS[7][0], Y, SEATS[7][1]], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") },
+    { url: NPC("male-10"), position: [SEATS[2][0], Y, SEATS[2][1]], rotationY: 0, motion: "idle", clip: CLIP("sitting-idle") },
+    { url: NPC("female-08"), position: [EX + 5.5, Y, -0.3], rotationY: Math.PI / 2, motion: "idle", clip: CLIP("idle-talkingphone") },
   ],
 };

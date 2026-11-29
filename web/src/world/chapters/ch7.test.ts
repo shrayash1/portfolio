@@ -2,10 +2,10 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import * as THREE from "three";
 
 // the scenery needs a browser (canvas signs); the chapter logic does not
-const sets = vi.hoisted(() => ({ plane: [] as unknown[] }));
+const sets = vi.hoisted(() => ({ plane: [] as unknown[], serving: [] as string[] }));
 vi.mock("./ch7-scene", async (orig) => ({
   ...(await orig<typeof import("./ch7-scene")>()),
-  buildHall: (scene: THREE.Scene) => { scene.add(new THREE.Group()); },
+  buildHall: (scene: THREE.Scene) => { scene.add(new THREE.Group()); return { setServing: (t: unknown, w: unknown = "") => sets.serving.push(`${t}:${w}`) }; },
   buildSets: (scene: THREE.Scene) => {
     const g = Object.fromEntries(["home", "tia", "sky", "ocean", "usa"].map((k) => { const x = new THREE.Group(); x.visible = false; scene.add(x); return [k, x]; }));
     return { ...g, plane: new THREE.Group(), placePlane: (at: unknown) => sets.plane.push(at) };
@@ -18,8 +18,10 @@ vi.mock("./ch6-scene", async (orig) => ({
 }));
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
 
-import { chapter7, GOODBYES, DM_GOODBYE, HOME_GOODBYE, AIRPORT, WHEELS_UP, HIMALAYAS, OCEAN_NIGHT, LANDING, APPROVED, TAKEOFF_CARD } from "./ch7";
-import { HALL, HALL_FURNITURE, COUNTER_Z, EX } from "./ch7-scene";
+import { chapter7, quizPhase, TOKEN, STEP, WAIT_THOUGHTS, GOODBYES, DM_GOODBYE, HOME_GOODBYE, AIRPORT, WHEELS_UP, HIMALAYAS, OCEAN_NIGHT, LANDING, APPROVED, TAKEOFF_CARD } from "./ch7";
+import { HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW } from "./ch7-scene";
+import { loadNpc } from "../engine/characters";
+import { blocks } from "../engine/walk";
 import { pushOut, BODY_R } from "../engine/camera";
 import { roomBoxes } from "../engine/kit";
 import { CHAPTERS } from "../story/chapters";
@@ -35,12 +37,15 @@ const fakeApi = (pass = true) => {
     sequence: vi.fn(async (s: unknown) => { log.push(`sequence:${(s as { title?: string }).title}`); }),
     thought: vi.fn((t: string) => { log.push(`thought:${t}`); }),
     dialogue: vi.fn(async (lines: { who: string; text: string }[]) => { log.push(`dialogue:${lines[0].who}`); }),
-    setTime: vi.fn(), restoreTime: vi.fn(),
+    setTime: vi.fn(), restoreTime: vi.fn(), placePlayer: vi.fn(),
+    toast: vi.fn((t: string) => { log.push(`toast:${t}`); }),
     miniGame: vi.fn(async (kind?: string) => { log.push(`miniGame:${kind}`); return pass; }),
   };
   return { api: api as unknown as ChapterApi & typeof api, log };
 };
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+/** Arrive (the spawn's auto spot), then take the "Skip the wait" prompt: your token is called. */
+const called = (api: ChapterApi, log?: string[]) => { chapter7.onInteract?.("t-spawn", api); chapter7.onInteract?.("skip-wait", api); if (log) log.length = 0; };
 let scene: THREE.Scene;
 
 describe("chapter 7: Take-off", () => {
@@ -50,16 +55,17 @@ describe("chapter 7: Take-off", () => {
   it("is available, in the suit era, with the interview then the goodbyes", () => {
     expect(chapter7.id).toBe(7);
     expect(CHAPTERS[6]).toMatchObject({ id: 7, en: "Take-off", era: "me", available: true });
-    expect(chapter7.objectives.map((o) => [o.id, o.target])).toEqual([["interview", "window"], ["fly", undefined]]);
-    expect(it_("window").label).toBe("Go to window 2 for your interview");
+    expect(chapter7.objectives.map((o) => [o.id, o.target])).toEqual([["wait", undefined], ["interview", "window"], ["fly", undefined]]);
+    expect(chapter7.objectives[1].text).toBe("Your turn: window 2");
   });
 
   it("at the window: the officer, then the quiz; a fail lets you try again, and completes nothing", async () => {
     const { api, log } = fakeApi(false);
+    called(api, log);
     expect(chapter7.onInteract?.("window", api)).toBe(true);
     await flush();
     expect(log).toEqual(["dialogue:Officer", "miniGame:quiz", expect.stringMatching(/^thought:/)]);
-    expect(api.complete).not.toHaveBeenCalled();
+    expect(api.complete).not.toHaveBeenCalledWith("interview");
     log.length = 0;
     chapter7.onInteract?.("window", api); await flush();
     expect(log).toContain("miniGame:quiz"); // a retry at the window
@@ -67,6 +73,7 @@ describe("chapter 7: Take-off", () => {
 
   it("approved: the card, then the goodbyes (studio, home, boarding, take-off), the Kathmandu → USA card, complete", async () => {
     const { api, log } = fakeApi(true);
+    called(api, log);
     chapter7.onInteract?.("window", api); await flush();
     chapter7.onInteract?.("window", api); // pressing E again mid-way does nothing
     await flush();
@@ -102,6 +109,7 @@ describe("chapter 7: Take-off", () => {
     api.sequence.mockImplementation(async (s: unknown) => {
       const v = s as typeof DM_GOODBYE; v.onFrame?.(0.5); seen.push(`${v.title}:${shown() - hiddenBefore}`); v.onFrame?.(1);
     });
+    called(api);
     chapter7.onInteract?.("window", api); await flush();
     expect(seen.every((x) => /:[1-3]$/.test(x))).toBe(true); // one set at a time (the studio: its group, its cast, its light)
     expect(shown()).toBe(hiddenBefore); // all hidden again after the trip
@@ -113,6 +121,7 @@ describe("chapter 7: Take-off", () => {
   it("a skipped run of goodbyes (only last frames) still lands on the card, and lights nothing", async () => {
     const { api, log } = fakeApi(true);
     api.sequence.mockImplementation(async (s: unknown) => { (s as typeof DM_GOODBYE).onFrame?.(1); });
+    called(api);
     chapter7.onInteract?.("window", api); await flush();
     expect(log.slice(-2)).toEqual(["moment:Kathmandu → USA", "complete:fly"]);
     expect(api.setTime).not.toHaveBeenCalled();
@@ -128,11 +137,17 @@ describe("chapter 7: Take-off", () => {
     expect(c.pitch).toBeGreaterThan(0.1);
   });
 
-  it("casting: the officer behind the counter, young applicants, generic adult family at home, colleagues and the yeti in the studio", () => {
-    const url = (n: string) => `journey/npcs/${n}.glb`;
-    const officer = chapter7.npcs.find((n) => n.url === url("male-32"))!;
-    expect(officer.position[2]).toBeLessThan(COUNTER_Z);
-    expect(chapter7.npcs.filter((n) => n.position[2] > COUNTER_Z).every((n) => ["male-05", "male-15", "female-08", "female-09", "male-06", "male-10"].map(url).includes(n.url))).toBe(true);
+  it("casting: officers (older models) behind the glass, applicants of all ages at windows 1 and 3, on the chairs, in the queue", () => {
+    const url = (n: string) => `journey/npcs/${n}.glb`, older = [url("male-32"), url("female-31")];
+    const behind = chapter7.npcs.filter((n) => n.position[2] < COUNTER_Z), front = chapter7.npcs.filter((n) => n.position[2] > COUNTER_Z);
+    expect(behind.every((n) => older.includes(n.url) && Math.abs(n.rotationY - Math.PI) < 1e-6)).toBe(true); // facing the applicants
+    for (const k of [0, 2]) {
+      const { officer, applicant } = AT_WINDOW(k);
+      expect(chapter7.npcs.some((n) => n.position.every((v, i) => Math.abs(v - officer[i]) < 1e-6))).toBe(true);
+      expect(chapter7.npcs.some((n) => n.position.every((v, i) => Math.abs(v - applicant[i]) < 1e-6))).toBe(true);
+    }
+    expect(front.filter((n) => /sitting/.test(n.clip ?? "")).length).toBeGreaterThanOrEqual(4); // waiting on the chairs
+    expect(chapter7.npcs.length + 1).toBeGreaterThanOrEqual(10); // + your officer, loaded by the chapter
     expect(chapter7.npcs.every((n) => !n.tint)).toBe(true);
   });
 
@@ -150,10 +165,82 @@ describe("chapter 7: Take-off", () => {
         seen[k] = free(b.minX + x * h, b.minZ + z * h) ? 1 : 2; if (seen[k] === 1) q.push(k);
       }
     }
+    called(fakeApi().api); // window 2 opens
     const w = it_("window"), r = w.radius! - 0.15;
     let ok = false;
     for (let k = 0; k < seen.length && !ok; k++) if (seen[k] === 1) { const x = b.minX + (k % nx) * h, z = b.minZ + Math.floor(k / nx) * h; ok = Math.hypot(x - w.position[0], z - w.position[2]) < r; }
     expect(ok).toBe(true);
-    expect(Math.abs(w.position[0] - EX)).toBeLessThan(0.01); // window 2
+    expect(Math.abs(w.position[0] - MY_WINDOW)).toBeLessThan(0.01); // window 2
+  });
+
+  it("waiting for your turn: token 27; the display serves 24, 25, 26 (a chime, a toast, a thought each), then calls 27 to window 2", () => {
+    const { api, log } = fakeApi();
+    sets.serving.length = 0;
+    expect(chapter7.onInteract?.("t-spawn", api)).toBe(true);
+    expect(log).toEqual([`toast:Your token: ${TOKEN}`, expect.stringMatching(/^thought:Token 27\. Now serving 24/)]);
+    log.length = 0;
+    chapter7.update!(0, 0.016);
+    expect(sets.serving).toEqual(["24:3"]);
+    for (let t = 0; t < STEP; t += 0.25) chapter7.update!(0, 0.25);
+    expect(sets.serving.at(-1)).toBe("25:1");
+    expect(log).toEqual(["toast:Now serving 25", `thought:${WAIT_THOUGHTS[0]}`]);
+    expect(it_("skip-wait")).toMatchObject({ label: "Skip the wait" }); // after the first number
+    expect(it_("window").radius).toBe(0);
+    for (let t = 0; t < STEP; t += 0.25) chapter7.update!(0, 0.25);
+    expect(sets.serving.at(-1)).toBe("26:3");
+    expect(log).toContain(`thought:${WAIT_THOUGHTS[1]}`);
+    expect(api.complete).not.toHaveBeenCalled();
+    for (let t = 0; t < STEP; t += 0.25) chapter7.update!(0, 0.25);
+    expect(sets.serving.at(-1)).toBe("27:2");
+    expect(log).toContain("toast:Token 27 · Window 2");
+    expect(api.complete).toHaveBeenCalledWith("wait");
+    expect(it_("window")).toMatchObject({ label: "Go to window 2 for your interview", radius: 1.5 });
+    expect(it_("skip-wait").radius).toBe(0);
+  });
+
+  it("window 2 is shut until your token is called; Skip the wait calls it at once", async () => {
+    const { api, log } = fakeApi();
+    chapter7.onInteract?.("t-spawn", api); log.length = 0;
+    expect(it_("window").radius).toBe(0); // no prompt, no reach
+    expect(chapter7.onInteract?.("window", api)).toBe(true);
+    await flush();
+    expect(api.miniGame).not.toHaveBeenCalled();
+    expect(chapter7.onInteract?.("skip-wait", api)).toBe(true);
+    expect(api.complete).toHaveBeenCalledWith("wait");
+    chapter7.onInteract?.("window", api); await flush();
+    expect(api.miniGame).toHaveBeenCalledWith("quiz");
+    expect(api.placePlayer).toHaveBeenCalled(); // at the counter, with the officer in view
+  });
+
+  it("the glass and the counter are one solid collider, full height: nobody walks through to the officers", () => {
+    const counter = HALL_FURNITURE[0];
+    expect(counter.max.z).toBeGreaterThanOrEqual(COUNTER_Z);
+    expect(counter.max.y).toBeGreaterThanOrEqual(2.6); // the glass's top
+    expect(counter.min.x).toBeLessThanOrEqual(HALL.x - HALL.w / 2); expect(counter.max.x).toBeGreaterThanOrEqual(HALL.x + HALL.w / 2);
+    expect(blocks(chapter7, MY_WINDOW - 1, COUNTER_Z - 1.2, MY_WINDOW + 1, COUNTER_Z - 0.1)).toBe(true);
+  });
+
+  it("your officer talks while a question is up and listens between (the quiz screen's phases)", async () => {
+    const officers: { play: ReturnType<typeof vi.fn> }[] = [];
+    vi.mocked(loadNpc).mockImplementation(async (url: string) => {
+      const c = { root: new THREE.Group(), play: vi.fn(), setMotion() {}, update() {} };
+      if (url.includes("male-32")) officers.push(c);
+      return c as never;
+    });
+    try {
+      await chapter7.build(new THREE.Scene());
+      const mine = officers.find((o) => (o as unknown as { root: THREE.Group }).root.position.distanceTo(new THREE.Vector3(...AT_WINDOW(1).officer)) < 1e-6)!;
+      expect(mine).toBeDefined();
+      mine.play.mockClear();
+      quizPhase(true); expect(mine.play).toHaveBeenLastCalledWith("talk");
+      quizPhase(false); expect(mine.play).toHaveBeenLastCalledWith("idle");
+      const { api } = fakeApi(true);
+      called(api);
+      mine.play.mockClear();
+      chapter7.onInteract?.("window", api); await flush();
+      expect(mine.play.mock.calls.map((c) => c[0])).toEqual(["talk", "idle", "talk", "idle"]); // hello, the quiz ends, approval, the card
+    } finally {
+      vi.mocked(loadNpc).mockImplementation(() => Promise.reject(new Error("404")));
+    }
   });
 });

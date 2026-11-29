@@ -80,3 +80,20 @@ it("all asked with no more than 2 wrong: approved; Continue reports the win and 
   await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent === "Continue")!.click(); });
   expect(quit).toHaveBeenCalled();
 });
+
+it("tells the scene when a question is up (the officer talks) and when it isn't (lock-in, reveal, closed)", async () => {
+  const seen: boolean[] = [];
+  const h = (e: Event) => seen.push((e as CustomEvent<{ asking: boolean }>).detail.asking);
+  addEventListener("journey:quiz", h);
+  try {
+    await mount(<Quiz onWin={() => {}} onQuit={() => {}} seen={new Set()} />);
+    expect(seen).toEqual([true]);
+    const q = current();
+    await key(String(q.answer + 1)); await key("Enter"); // locked in: listening
+    expect(seen).toEqual([true, false]);
+    await pass(HOLD_MS + REVEAL_MS + 50); // the next question
+    expect(seen).toEqual([true, false, true]);
+    act(() => root!.unmount()); root = null;
+    expect(seen.at(-1)).toBe(false);
+  } finally { removeEventListener("journey:quiz", h); }
+});
