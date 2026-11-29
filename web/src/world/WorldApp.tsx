@@ -9,6 +9,7 @@ import { chapter3 } from "./chapters/ch3";
 import { chapter4 } from "./chapters/ch4";
 import { chapterBreak } from "./chapters/ch-break";
 import { chapter6 } from "./chapters/ch6";
+import { chapter7 } from "./chapters/ch7";
 import type { ChapterScene } from "./chapters/types";
 import { CHAPTERS } from "./story/chapters";
 import { completed, loadProgress, nextChapter, pickChapter, saveProgress } from "./story/progress";
@@ -24,7 +25,7 @@ import { MiniGame } from "./ui/MiniGame";
 import { PauseMenu, timeFor, type Settings } from "./ui/PauseMenu";
 
 type Screen = "start" | "select" | "play";
-const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2, 3: chapter3, 4: chapter4, 5: chapterBreak, 6: chapter6 };
+const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2, 3: chapter3, 4: chapter4, 5: chapterBreak, 6: chapter6, 7: chapter7 };
 
 export function WorldApp() {
   const [screen, setScreen] = useState<Screen>("start");

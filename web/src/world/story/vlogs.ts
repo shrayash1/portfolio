@@ -7,7 +7,7 @@ export const VLOGS = {
   simbaFalls: { id: "LQ-QJ7D0bXA", title: "Way To Simba Falls ‖ Vlog 20 ‖ MOTOVLOG", label: "Simba Falls ride" },
   ncitWelcome: { id: "kP0V7U4ckZY", title: "Welcome Vlog ‖ NCIT", label: "NCIT welcome" },
   pokharaCycling: { id: "Gup68VCRwNI", title: "Cycling in Pokhara ‖ Vlog 18", label: "Cycling in Pokhara" },
-  nepalToUsa: { id: "5RQ5dm7t3mI", title: "Crossing Continents: Nepal to USA Trip Vlog", label: "Nepal to USA" }, // for Ch.7, when it is built
+  nepalToUsa: { id: "5RQ5dm7t3mI", title: "Crossing Continents: Nepal to USA Trip Vlog", label: "Nepal to USA" }, // Ch.7
   nycCelebrities: { id: "C8r1ldQQn-Y", title: "How Many 'Celebrities' Can You Meet in NYC?", label: "Celebrities in NYC" }, // for Ch.8
   // NEXT, NCIT's IT expo (Ch.2's expo hall)
   next1: { id: "bNaUX5a9Pbc", title: "What's NEXT for NCIT?? Part 1", label: "NEXT · Part 1" },
@@ -26,6 +26,7 @@ export const CLIPS = {
   ride: { id: VLOGS.simbaFalls.id, start: 30, end: 45 },
   pokhara: { id: VLOGS.pokharaCycling.id, start: 30, end: 45 },
   next: { id: VLOGS.next1.id, start: 20, end: 50 }, // on the expo's big screen, near it
+  usa: { id: VLOGS.nepalToUsa.id, start: 30, end: 45 }, // Ch.7: the flight
   tsomgo: { id: VLOGS.tsomgoLake.id, start: 30, end: 45 },
   gangtok: { id: VLOGS.gangtokNight.id, start: 30, end: 45 },
   batasia: { id: VLOGS.darjeelingViews.id, start: 30, end: 45 },

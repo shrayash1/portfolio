@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { create, frame, levelOf, W, H, GROUND, PX, SIZE, GOAL, type Jumper } from "./minigame/jumper";
 import * as hoops from "./minigame/hoops";
 import type { MiniKind } from "../store";
+import { Quiz } from "./Quiz";
 
 const JUMP_KEYS = [" ", "arrowup", "w"];
 
@@ -39,7 +40,7 @@ type Props = { onWin: () => void; onQuit: () => void; paused?: boolean };
 
 /** The mini game overlay of a kind: the lab's square that jumps, or the court's free throws. */
 export function MiniGame({ kind = "jumper", ...p }: Props & { kind?: MiniKind }) {
-  return kind === "hoops" ? <FreeThrows {...p} /> : <SquareJumps {...p} />;
+  return kind === "quiz" ? <Quiz {...p} /> : kind === "hoops" ? <FreeThrows {...p} /> : <SquareJumps {...p} />;
 }
 
 function SquareJumps({ onWin, onQuit, paused = false }: Props) {

@@ -36,7 +36,7 @@ it("nextChapter is the following chapter only when it is registered and availabl
   expect(nextChapter(1, { 1: {}, 2: {} }, CHAPTERS)).toBe(2);
   expect(nextChapter(1, { 1: {} }, CHAPTERS)).toBeNull(); // not registered yet
   expect(nextChapter(5, { 5: {}, 6: {} }, CHAPTERS)).toBe(6); // The break → DarkMatter
-  expect(nextChapter(6, { 6: {}, 7: {} }, CHAPTERS)).toBeNull(); // coming soon
+  expect(nextChapter(6, { 6: {}, 7: {} }, CHAPTERS)).toBe(7); // DarkMatter → Take-off
   expect(nextChapter(8, { 8: {} }, CHAPTERS)).toBeNull();
 });
 

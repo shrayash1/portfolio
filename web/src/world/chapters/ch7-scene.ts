@@ -1,0 +1,295 @@
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { room, chair, plant, poster, windowLight, canvasTexture, fitFont, kitMats, type RoomSpec } from "../engine/kit";
+import { heightfield, broadleaf, wave } from "../engine/nature";
+import { farCity } from "./ch1-street";
+import { kanchH } from "./ch2-trip";
+
+// Ch.7 "Take-off": the consular section's waiting hall (playable), and three off-map goodbye sets, each shown only during
+// its own shot: DarkMatter's studio (Ch.6's, built at the origin), home, and Tribhuvan International Airport.
+export const Y = 0.025;
+export const EX = -60; // the hall sits west of the studio
+export const HALL: RoomSpec = { x: EX, z: 0, w: 16, d: 12, h: 3.8, t: 0.3, door: { side: "s", width: 2, height: 2.6 } }; // inner x EX-8..EX+8, z -6..6
+export const COUNTER_Z = -3.3; // the counter's front: the officers sit behind glass, north of it
+export const WINDOWS = [EX - 4.5, EX, EX + 4.5]; // windows 1-3 (window 2, the middle one, is yours)
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const B = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new THREE.Box3(V(x0, y0, z0), V(x1, y1, z1));
+const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(1, 14, 10);
+const CYL = (r: number, h: number, n = 10) => new THREE.CylinderGeometry(r, r, h, n);
+const IX0 = HALL.x - HALL.w / 2, IX1 = HALL.x + HALL.w / 2, IZ0 = HALL.z - HALL.d / 2, IZ1 = HALL.z + HALL.d / 2;
+
+/** The hall's furniture for the body and camera: the counter with its glass (full height), the two rows of chairs, the
+ *  queue lane's belts, the plants. The middle of the room stays free to walk to window 2. */
+export const HALL_FURNITURE = [
+  B(IX0, 0, IZ0, IX1, HALL.h, COUNTER_Z),
+  B(IX0 + 0.4, 0, 2.3, EX - 2.2, 1.0, 4.3), // the chairs
+  B(EX + 2, 0, -1.25, EX + 7.4, 1.0, -1.05), B(EX + 2, 0, 0.45, EX + 7.4, 1.0, 0.65), // the belts
+  B(IX1 - 0.75, 0, IZ1 - 0.75, IX1, 1.2, IZ1), B(IX0, 0, IZ1 - 0.75, IX0 + 0.75, 1.2, IZ1), // plants by the door
+];
+
+function sign(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) { return canvasTexture(w, h, (g) => draw(g, w, h)); }
+const centred = (g: CanvasRenderingContext2D, t: string, x: number, y: number, maxW: number, size: number, weight = "700") => { fitFont(g, t, maxW, size, weight); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y); };
+
+/** The consular section's waiting hall: a generic government interior (no seals, no logos). */
+export function buildHall(scene: THREE.Scene) {
+  const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
+  room(HALL, { wall: 0xe8e2d6, floor: 0xb9b3a8 });
+  for (const z of [-2, 2.5]) { windowLight(IX0, 1.7, z, Math.PI / 2, 2.2, 1.4); windowLight(IX1, 1.7, z, -Math.PI / 2, 2.2, 1.4); }
+  // the counter: wood below, a stone top, glass up to the soffit, and the officers' side behind
+  c("k-in", rbox(HALL.w, 1.05, 0.6, 0.02), 0x6b4a2e, EX, 0.525, COUNTER_Z - 0.3);
+  c("k-in", rbox(HALL.w, 0.05, 0.75, 0.01), 0xd9d4ca, EX, 1.075, COUNTER_Z - 0.3);
+  c("k-glass", BOX, 0x9fb8c4, EX, 1.9, COUNTER_Z - 0.32, 0, 0, 0, HALL.w, 1.6, 0.03);
+  c("k-in", BOX, 0xd8d2c6, EX, 3.2, COUNTER_Z - 0.3, 0, 0, 0, HALL.w, 1.2, 0.3); // the soffit over the glass
+  for (let x = IX0 + 1.5; x < IX1 - 1; x += 1.5) c("k-in-metal", BOX, 0x8e949c, x, 1.9, COUNTER_Z - 0.3, 0, 0, 0, 0.05, 1.6, 0.06); // glass mullions
+  WINDOWS.forEach((x, k) => {
+    for (const dx of [-1.4, 1.4]) c("k-in", BOX, 0xcfc8ba, x + dx, 1.9, COUNTER_Z - 1.1, 0, 0, 0, 0.06, 1.6, 1.5); // booth partitions
+    c("k-in-metal", BOX, 0x8e949c, x, 1.25, COUNTER_Z - 0.1, 0, 0, 0, 0.5, 0.02, 0.3); // the document tray
+    if (k === 2) c("k-in", BOX, 0xd9d4ca, x, 1.9, COUNTER_Z - 0.35, 0, 0, 0, 2.6, 1.55, 0.02); // window 3: its blind is down
+    else { c("k-in", BOX, 0x2b2f35, x + 0.6, 1.3, COUNTER_Z - 1.05, 0, 0, 0, 0.5, 0.35, 0.05); c("k-in", rbox(1.2, 0.04, 0.6, 0.01), 0xd9d4ca, x, 0.75, COUNTER_Z - 1.2); } // a monitor and a desk inside
+  });
+  for (const k of [0, 1]) for (let i = 0; i < 6; i++) chair(IX0 + 1.1 + i * 0.85, 2.7 + k * 1.3); // two rows facing the windows
+  for (const z of [-1.15, 0.55]) for (let x = EX + 2.1; x <= EX + 7.35; x += 1.75) { // the queue lane: posts and belts
+    c("k-in-metal", CYL(0.03, 0.95), 0xb9bec4, x, 0.475, z); c("k-in-metal", CYL(0.16, 0.03, 16), 0xb9bec4, x, 0.015, z);
+  }
+  for (const z of [-1.15, 0.55]) c("k-in", BOX, 0x8c2f2a, EX + 4.72, 0.9, z, 0, 0, 0, 5.25, 0.05, 0.01);
+  plant(IX1 - 0.4, IZ1 - 0.4, 1.3); plant(IX0 + 0.4, IZ1 - 0.4, 1.3);
+  const hallLight = [-4, 4].map((dx) => { const l = new THREE.PointLight(0xfff1dc, 7, 12, 1.6); l.position.set(EX + dx, HALL.h - 0.5, 0.5); return l; });
+  scene.add(...hallLight);
+  // signs: the section (plain text), a "now serving" display per open window, a notice
+  const section = sign(1024, 128, (g, w, h) => { g.fillStyle = "#1d2a3a"; g.fillRect(0, 0, w, h); g.fillStyle = "#f2efe6"; centred(g, "Consular Section", w / 2, h / 2, w - 60, 64, "600"); });
+  poster(scene, EX, 3.2, COUNTER_Z + 0.02, 0, 4, 0.5, section, 0.1, true);
+  WINDOWS.slice(0, 2).forEach((x, k) => {
+    const lit = sign(256, 96, (g, w, h) => { g.fillStyle = "#0a0f14"; g.fillRect(0, 0, w, h); g.fillStyle = "#ff6a3a"; centred(g, `Window ${k + 1} · ${k ? 27 : 26}`, w / 2, h / 2, w - 20, 40, "700"); });
+    poster(scene, x, 2.85, COUNTER_Z + 0.02, 0, 0.9, 0.34, lit, 0.9, true);
+  });
+  const notice = sign(256, 360, (g, w, h) => {
+    g.fillStyle = "#f6f3ea"; g.fillRect(0, 0, w, h); g.fillStyle = "#1d2a3a"; g.fillRect(0, 0, w, 56);
+    g.fillStyle = "#fff"; centred(g, "PLEASE NOTE", w / 2, 30, w - 20, 28);
+    g.fillStyle = "#222"; ["Have your passport", "and documents ready.", "", "Wait until your", "number is called.", "", "Phones on silent."].forEach((t, i) => centred(g, t, w / 2, 96 + i * 34, w - 30, 22, "500"));
+  });
+  poster(scene, IX1 - 0.015, 1.7, -1.6, -Math.PI / 2, 0.9, 1.26, notice, 0, true);
+  mergeBuckets(scene, kitMats());
+}
+
+// ---------- the airliner (one merged mesh; local +x is forward, wheels at y 0) ----------
+export function airliner(): THREE.BufferGeometry {
+  const W = 0xf2f2f0, G = 0xc9ccd0, T = 0x1f4e8c, R = 0xc8342a, D = 0x1b1d24;
+  const parts = [
+    tint(new THREE.CylinderGeometry(1.95, 1.95, 28, 24).rotateZ(Math.PI / 2).translate(0, 3.2, 0), W),
+    tint(new THREE.SphereGeometry(1.95, 24, 14).scale(2.2, 1, 1).translate(14, 3.2, 0), W),
+    tint(new THREE.CylinderGeometry(0.45, 1.95, 7.5, 24).rotateZ(Math.PI / 2).translate(-17.7, 3.75, 0), W),
+    tint(new THREE.BoxGeometry(26, 0.4, 3.94).translate(0.5, 3.55, 0), D), // the window band
+    tint(new THREE.BoxGeometry(29, 0.22, 3.95).translate(-0.5, 2.85, 0), R), // the cheatline
+    tint(new THREE.BoxGeometry(22, 0.9, 3.7).translate(0, 1.55, 0), G), // the belly
+    tint(new THREE.BoxGeometry(1.2, 0.5, 3.0).translate(17.2, 3.75, 0), D), // the cockpit windows
+    ...[-1, 1].map((s) => tint(new THREE.BoxGeometry(5, 0.32, 16).rotateY(s * 0.42).translate(-2.2, 2.2, s * 9.6), G)), // the wings, swept
+    ...[-1, 1].map((s) => tint(new THREE.CylinderGeometry(0.85, 0.75, 3.4, 16).rotateZ(Math.PI / 2).translate(1.2, 1.45, s * 5.6), W)), // the engines
+    ...[-1, 1].map((s) => tint(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 16).rotateZ(Math.PI / 2).translate(2.95, 1.45, s * 5.6), D)),
+    tint(new THREE.BoxGeometry(5, 6.6, 0.32).rotateZ(0.45).translate(-19, 7.2, 0), T), // the fin
+    ...[-1, 1].map((s) => tint(new THREE.BoxGeometry(3.4, 0.24, 6).rotateY(s * 0.35).translate(-19.8, 4.1, s * 3.4), G)), // the tailplanes
+    ...[[12, 0], [-1.5, 1.6], [-1.5, -1.6]].map(([x, z]) => tint(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 12).rotateX(Math.PI / 2).translate(x, 0.45, z), D)), // the wheels
+    ...[[12, 0], [-1.5, 1.6], [-1.5, -1.6]].map(([x, z]) => tint(new THREE.BoxGeometry(0.18, 1.2, 0.18).translate(x, 1.1, z), G)),
+  ];
+  return mergeGeometries(parts)!;
+}
+
+// ---------- the flight: where the plane is in each shot (s: seconds into the shot) ----------
+export const HOME = { x: 150, z: 0 }, TIA = { x: 0, z: 1500 }, SKY = { x: 2000, z: 0 }, OCEAN = { x: 4000, z: 0 }, USA = { x: 6000, z: 0 };
+export const CURB = { x: TIA.x - 150, z: TIA.z - 90 }; // the departures curb, in front of the terminal (it faces -z)
+export const FLAGS = { x: TIA.x + 200, z: TIA.z + 40 }; // a hill of prayer flags past the runway's end
+const RUN0 = TIA.x - 420, ACC = 14, LIFT = 3.2, CLIMB = Math.tan(THREE.MathUtils.degToRad(12));
+/** Wheels up at Tribhuvan: the end of the take-off run, lift-off, the climb out over the valley (s 0..7). */
+export function takeoffAt(s: number) {
+  const t = s + 3, x = RUN0 + 0.5 * ACC * t * t, xl = RUN0 + 0.5 * ACC * (LIFT + 3) ** 2;
+  const y = t <= LIFT + 3 ? 0 : (x - xl) * CLIMB * smooth(LIFT + 3, LIFT + 4.2, t);
+  return { x, y, z: TIA.z, pitch: t <= LIFT + 2.6 ? 0 : 0.2 * smooth(LIFT + 2.6, LIFT + 3.8, t), roll: 0 };
+}
+/** Over the Himalayas at sunset: cruising east along the range, high above its snows (s 0..10). */
+export const cruiseAt = (s: number) => ({ x: SKY.x - 260 + 55 * s, y: 430, z: SKY.z, pitch: 0, roll: 0.05 * Math.sin(s * 0.6) });
+/** Night over the ocean (s 0..7). */
+export const oceanAt = (s: number) => ({ x: OCEAN.x - 150 + 50 * s, y: 260, z: OCEAN.z, pitch: 0, roll: 0 });
+/** Dawn: the approach, the flare and the touchdown on an American runway (s 0..8). */
+export function landingAt(s: number) {
+  const x = USA.x - 600 + 72 * s - 2.2 * s * s, touch = 6.4;
+  const y = s >= touch ? 0 : Math.max(0, 33 * (1 - s / touch) ** 1.25);
+  return { x, y, z: USA.z, pitch: s < touch - 1.5 ? 0.03 : s < touch ? 0.09 : 0.09 * (1 - smooth(touch, touch + 1, s)), roll: 0 };
+}
+export type PlaneAt = ReturnType<typeof takeoffAt>;
+/** n+1 points of a flight path, offset (the camera's rail riding along, or its look target). */
+export const along = (f: (s: number) => PlaneAt, dur: number, off: [number, number, number], n = 8): [number, number, number][] =>
+  Array.from({ length: n + 1 }, (_, k) => { const p = f((k / n) * dur); return [p.x + off[0], p.y + off[1], p.z + off[2]]; });
+
+/** A gradient sky dome over the sky shader (stops: [height 0..1, colour]); drawn under everything else. */
+function skyDome(cx: number, cz: number, r: number, stops: [number, number][]) {
+  const g = new THREE.SphereGeometry(r, 32, 16), pos = g.getAttribute("position"), col: number[] = [], c0 = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.max(0, pos.getY(i) / r);
+    let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+    const [t0, a] = stops[k], [t1, b] = stops[k + 1];
+    c0.set(a).lerp(new THREE.Color(b), smooth(t0, t1, t)); col.push(c0.r, c0.g, c0.b);
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  put("sky", g, cx, 0, cz);
+}
+
+/** The goodbye sets, each its own hidden group (the studio is Ch.6's, built by the chapter), and the plane. */
+export function buildSets(scene: THREE.Scene) {
+  let seed = 71;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
+  const mats: Record<string, THREE.Material> = {
+    ...kitMats(), far: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+    peaks: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, fog: false }),
+    sky: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }),
+    sea: new THREE.MeshStandardMaterial({ color: 0x0a1a33, roughness: 0.22, metalness: 0.25 }),
+    glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+  };
+  const groups = Object.fromEntries(["home", "tia", "sky", "ocean", "usa"].map((k) => { const g = new THREE.Group(); g.name = `set-${k}`; g.visible = false; scene.add(g); return [k, g]; })) as Record<"home" | "tia" | "sky" | "ocean" | "usa", THREE.Group>;
+  const merge = (g: THREE.Group) => { const m = mergeBuckets(g, mats); if (m.sky) { m.sky.castShadow = m.sky.receiveShadow = false; m.sky.renderOrder = 1; m.sky.frustumCulled = false; } };
+  const FLAG = [0x2f6fb5, 0xf4efe6, 0xc8342a, 0x2f8a4a, 0xf2c230];
+  const flags = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, n: number, size: number) => {
+    const ry = -Math.atan2(bz - az, bx - ax);
+    for (let i = 1; i < n; i++) { const u = i / n; c("vc", BOX, FLAG[i % 5], ax + (bx - ax) * u, ay + (by - ay) * u - size * 2.5 * 4 * u * (1 - u) - size * 0.55, az + (bz - az) * u, ry + (rnd() - 0.5) * 0.4, 0, (rnd() - 0.5) * 0.2, size * 0.8, size, 0.01); }
+  };
+
+  // ======== home: a Kathmandu house behind its gate, a taxi waiting ========
+  {
+    const { x: hx, z: hz } = HOME;
+    c("flat", BOX, 0x6f6b66, hx, 0.02, hz, 0, 0, 0, 60, 0.04, 40); // the lane and the yard
+    c("flat", BOX, 0x8f8a80, hx, 0.03, hz + 6, 0, 0, 0, 14, 0.04, 6);
+    for (const s of [-1, 1]) { // the compound wall, the gate pillars
+      c("vc", BOX, 0x9a4632, hx + s * 5.2, 0.8, hz + 3.6, 0, 0, 0, 6.4, 1.6, 0.25);
+      c("vc", BOX, 0xd8d3ca, hx + s * 5.2, 1.65, hz + 3.6, 0, 0, 0, 6.5, 0.1, 0.32);
+      c("vc", rbox(0.6, 2.2, 0.6, 0.04), 0x9a4632, hx + s * 1.7, 1.1, hz + 3.6); c("vc", rbox(0.75, 0.18, 0.75, 0.03), 0xd8d3ca, hx + s * 1.7, 2.28, hz + 3.6);
+    }
+    const fz = hz + 9.5; // the house: three storeys of brick with white bands, carved wooden windows, a marigold garland
+    c("vc", BOX, 0x9a4632, hx, 4.8, fz + 4, 0, 0, 0, 10, 9.6, 8);
+    for (let f = 0; f < 3; f++) {
+      c("vc", BOX, 0xece6da, hx, f * 3.2 + 3.15, fz - 0.03, 0, 0, 0, 10.2, 0.22, 0.12);
+      for (const x of f === 0 ? [-3.2, 3.2] : [-3.2, 0, 3.2]) {
+        c("vc", BOX, 0x4a2e1c, hx + x, f * 3.2 + 1.6, fz - 0.04, 0, 0, 0, 1.3, 1.5, 0.1);
+        c("vc", BOX, 0x22262e, hx + x, f * 3.2 + 1.6, fz - 0.08, 0, 0, 0, 1.0, 1.2, 0.02);
+        for (const dx of [-0.25, 0.25]) c("vc", BOX, 0x5e3a22, hx + x + dx, f * 3.2 + 1.6, fz - 0.1, 0, 0, 0, 0.05, 1.2, 0.03);
+        c("vc", BOX, 0x5e3a22, hx + x, f * 3.2 + 2.45, fz - 0.12, 0, 0, 0, 1.5, 0.18, 0.12);
+      }
+    }
+    c("vc", BOX, 0x5e3a22, hx, 1.15, fz - 0.05, 0, 0, 0, 1.3, 2.3, 0.12); // the door
+    for (let i = 0; i <= 16; i++) { const u = i / 16; c("vc", new THREE.IcosahedronGeometry(0.07, 0), i % 2 ? 0xf28c1a : 0xf2c230, hx - 0.75 + 1.5 * u, 2.25 - 0.35 * 4 * u * (1 - u), fz - 0.15); }
+    for (const s of [-1, 1]) { c("vc", CYL(0.25, 0.4, 12), 0x9a4e34, hx + s * 1.1, 0.2, fz - 0.6); c("vc", new THREE.IcosahedronGeometry(0.3, 1), 0x3f6b34, hx + s * 1.1, 0.55, fz - 0.6); }
+    c("vc", BOX, 0xece6da, hx, 9.75, fz + 4, 0, 0, 0, 10.2, 0.3, 8.2); c("vc", CYL(0.6, 1.3, 12), 0x1b1b22, hx + 3, 10.6, fz + 6);
+    flags(hx - 5, 10.4, fz + 1, hx + 5, 10.4, fz + 1, 24, 0.32); // prayer flags off the roof terrace
+    for (const s of [-1, 1]) c("vc", BOX, s > 0 ? 0xc9d3c8 : 0xd8c3a5, hx + s * 11, 4, fz + 4, 0, 0, 0, 10, 8 + s, 8); // the neighbours
+    const tx = hx - 6, tz = hz - 1.5; // the taxi
+    c("vc", rbox(4.2, 0.8, 1.75, 0.15), 0xf2f2f0, tx, 0.75, tz); c("vc", rbox(2.4, 0.65, 1.6, 0.15), 0xf2f2f0, tx - 0.2, 1.45, tz);
+    c("vc", BOX, 0x22303a, tx - 0.2, 1.48, tz, 0, 0, 0, 2.42, 0.45, 1.62);
+    for (const [dx, dz] of [[1.3, 0.85], [-1.3, 0.85], [1.3, -0.85], [-1.3, -0.85]]) c("vc", CYL(0.32, 0.22, 14), 0x1b1b22, tx + dx, 0.32, tz + dz, 0, Math.PI / 2);
+    c("vc", rbox(0.55, 0.75, 0.3, 0.05), 0x1f4e8c, hx - 2.6, 0.42, hz + 1.2); c("vc", BOX, 0x2b2f35, hx - 2.6, 0.95, hz + 1.2, 0, 0, 0, 0.3, 0.3, 0.04); // the suitcase
+    for (const [x, z, s] of [[-9, 6, 1], [9.5, 5, 0.9]]) broadleaf("vc", hx + x, 0, hz + z, s, rnd);
+  }
+  merge(groups.home);
+
+  // ======== Tribhuvan International: the departures curb, the runway, the valley, the snow range beyond ========
+  {
+    const { x: ax, z: az } = TIA;
+    const valley = (x: number, z: number) => smooth(480, 1000, Math.hypot(x - ax, z - az)) * 360 * (0.55 + 0.6 * wave(x * 0.5, z * 0.5, 5)) * (1 - 0.75 * smooth(az + 300, az + 700, z)) - 1;
+    put("far", heightfield(ax, az, 2200, 2200, 90, 90, valley, (y, s, x, z) => (y < 2 ? new THREE.Color(0x6f8a4a).lerp(new THREE.Color(0x8a9a5c), wave(x * 2, z * 2, 3)).getHex() : new THREE.Color(0x3f5a34).lerp(new THREE.Color(0x5e6a4a), s).getHex())), 0, 0, 0);
+    c("flat", BOX, 0x3a3b3f, ax, 0.04, az, 0, 0, 0, 1100, 0.06, 45); // the runway, its centre line and edges
+    for (let x = ax - 520; x < ax + 520; x += 30) c("flat", BOX, 0xf2f2f0, x, 0.075, az, 0, 0, 0, 15, 0.01, 0.7);
+    for (const s of [-1, 1]) c("flat", BOX, 0xf2f2f0, ax, 0.075, az + s * 21.5, 0, 0, 0, 1100, 0.01, 0.5);
+    c("flat", BOX, 0x4a4b50, CURB.x + 60, 0.035, CURB.z + 40, 0, 0, 0, 220, 0.05, 60); // the apron
+    // the terminal: long, brick red, white trim, tiered roofs over its middle; its entrance faces the curb (-z)
+    const tz = CURB.z + 9;
+    c("vc", BOX, 0xa0472f, CURB.x, 5, tz + 12, 0, 0, 0, 150, 10, 24);
+    c("vc", BOX, 0xece6da, CURB.x, 10.3, tz + 12, 0, 0, 0, 151, 0.6, 25);
+    c("k-glass", BOX, 0x2a3b4c, CURB.x, 2.2, tz - 0.05, 0, 0, 0, 30, 3.6, 0.1); // the departures doors
+    for (let k = 0; k < 3; k++) { c("vc", BOX, 0x7a3020, CURB.x, 11.2 + k * 2.2, tz + 12, 0, 0, 0, 44 - k * 12, 1.2, 18 - k * 4); c("vc", BOX, 0x4a2e1c, CURB.x, 10.7 + k * 2.2, tz + 12, 0, 0, 0, 46 - k * 12, 0.35, 20 - k * 4); }
+    c("vc", BOX, 0xece6da, CURB.x, 3.9, tz - 2, 0, 0, 0, 34, 0.25, 4); // the canopy over the curb
+    for (let x = -15; x <= 15; x += 6) c("vc", CYL(0.18, 3.8, 12), 0xece6da, CURB.x + x, 1.9, tz - 3.8);
+    c("flat", BOX, 0x8f8a80, CURB.x, 0.06, tz - 3, 0, 0, 0, 40, 0.12, 8); // the pavement
+    for (const s of [-1, 1]) { c("vc", rbox(0.5, 0.7, 0.3, 0.05), s > 0 ? 0x2b2f35 : 0x1f4e8c, CURB.x + 1.2 * s, 0.47, CURB.z - 0.6); }
+    c("vc", CYL(2.5, 26, 16), 0xece6da, CURB.x + 110, 13, tz + 30); c("k-glass", CYL(4, 3.2, 16), 0x2a3b4c, CURB.x + 110, 27.6, tz + 30); c("vc", CYL(4.4, 0.6, 16), 0xece6da, CURB.x + 110, 29.5, tz + 30);
+    // prayer flags strung over a little hill past the runway's end: the plane climbs out over them
+    c("far", new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x5f7f44, FLAGS.x, -1, FLAGS.z, 0, 0, 0, 40, 9, 30);
+    for (const [dx, dz] of [[-18, -10], [-6, 6], [10, -8]]) {
+      const p = new THREE.Vector3(FLAGS.x + dx, 0, FLAGS.z + dz);
+      c("vc", CYL(0.12, 9, 8), 0x6b4a2e, p.x, 7.5 - 0.004 * (dx * dx + dz * dz), p.z);
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; flags(p.x, 12, p.z, p.x + Math.cos(a) * 14, 3, p.z + Math.sin(a) * 14, 16, 0.7); }
+    }
+    // Kathmandu across the valley (Ch.1's layered city, low and hazy) and the snow range on the horizon
+    const FAR: Record<string, number> = { far1: 0x9c8074, far2: 0xab968e, far3: 0xb6abb4, gold: 0xc9a24a };
+    let sd = 7;
+    farCity((key, geo, x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => put("far", tint(geo, FAR[key]), ax + 60 + x * 2.2, y * 0.6, az + 300 + z * 1.3, ry, rx, rz, sx, sy * 0.6, sz), () => (sd = (sd * 16807) % 2147483647) / 2147483647);
+    put("peaks", heightfield(0, 0, 1800, 600, 120, 40, (x, z) => kanchH(x, z + 3620), snowRock), ax, 60, az + 960);
+  }
+  merge(groups.tia);
+
+  // ======== over the Himalayas at sunset: range after range below, a purple-to-orange sky ========
+  {
+    const { x: sx, z: sz } = SKY;
+    put("peaks", heightfield(0, 0, 1800, 600, 140, 46, (x, z) => kanchH(x, z + 3620), snowRock), sx + 150, 0, sz + 420);
+    put("peaks", heightfield(0, 0, 1800, 600, 100, 34, (x, z) => kanchH(x * 1.3, z + 3620) * 0.75, snowRock), sx - 300, -40, sz + 900);
+    put("peaks", heightfield(0, 0, 1800, 600, 100, 34, (x, z) => kanchH(-x, z + 3620) * 0.7, snowRock), sx + 500, -60, sz - 380);
+    for (let i = 0; i < 40; i++) { const x = sx + (rnd() - 0.5) * 2000, z = sz + (rnd() - 0.5) * 1400, s = 40 + rnd() * 60; c("far", new THREE.IcosahedronGeometry(1, 1), 0xe6a9a0, x, 20, z, rnd() * 3, 0, 0, s, 6 + rnd() * 6, s * 0.6); } // a cloud sea in the valleys
+    skyDome(sx, sz, 1000, [[0, 0xff9a4a], [0.08, 0xf06a5a], [0.22, 0xb04a8a], [0.5, 0x4a2a7a], [1, 0x1a1440]]);
+  }
+  merge(groups.sky);
+
+  // ======== night over the ocean: stars, a moon, a dark sea ========
+  {
+    const { x: ox, z: oz } = OCEAN;
+    put("sea", new THREE.PlaneGeometry(4000, 4000), ox, 0, oz, 0, -Math.PI / 2);
+    c("glow", new THREE.CircleGeometry(14, 32), 0xf4f0e0, ox + 300, 420, oz + 700, Math.PI); // the moon
+    skyDome(ox, oz, 900, [[0, 0x1c2a4a], [0.15, 0x0e1630], [1, 0x03050c]]);
+  }
+  merge(groups.ocean);
+  {
+    const pg = new THREE.BufferGeometry(), sp: number[] = [];
+    for (let i = 0; i < 1400; i++) { const a = rnd() * Math.PI * 2, e = Math.asin(0.05 + rnd() * 0.95), r = 850; sp.push(OCEAN.x + Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, OCEAN.z + Math.sin(a) * Math.cos(e) * r); }
+    pg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+    const stars = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.9 }));
+    stars.frustumCulled = false; stars.renderOrder = 2; groups.ocean.add(stars);
+  }
+
+  // ======== dawn, the US: a long runway with approach lights, fields and a grid of roads, a suburb ========
+  {
+    const { x: ux, z: uz } = USA;
+    put("far", heightfield(ux, uz, 2400, 2400, 60, 60, (x, z) => 2 * wave(x * 0.3, z * 0.3, 4) * smooth(60, 200, Math.abs(z - uz)) - 0.3, (_y, _s, x, z) => {
+      const cell = (Math.floor((x - ux) / 120) * 7 + Math.floor((z - uz) / 90) * 13) % 4;
+      return [0x6f8a4a, 0x8a9a5c, 0x9a8a5a, 0x5e7a44][(cell + 4) % 4];
+    }), 0, 0, 0);
+    c("flat", BOX, 0x3a3b3f, ux, 0.04, uz, 0, 0, 0, 1400, 0.06, 45);
+    for (let x = ux - 660; x < ux + 660; x += 30) c("flat", BOX, 0xf2f2f0, x, 0.075, uz, 0, 0, 0, 15, 0.01, 0.7);
+    for (const s of [-1, 1]) c("flat", BOX, 0xf2f2f0, ux, 0.075, uz + s * 21.5, 0, 0, 0, 1400, 0.01, 0.5);
+    for (let k = 0; k < 8; k++) c("flat", BOX, 0xf2f2f0, ux - 690, 0.075, uz - 15 + k * 4.3, 0, 0, 0, 30, 0.01, 1.8); // the threshold
+    for (let x = ux - 1000; x < ux - 700; x += 30) for (const dz of [-6, 0, 6]) c("glow", new THREE.SphereGeometry(0.4, 8, 6), 0xffe9b0, x, 1, uz + dz); // the approach lights
+    for (let k = -4; k <= 4; k++) { c("flat", BOX, 0x55575c, ux + k * 260, 0.05, uz + 520, 0, 0, 0, 12, 0.05, 900); c("flat", BOX, 0x55575c, ux, 0.05, uz + 200 + Math.abs(k) * 90, 0, 0, 0, 2200, 0.05, 10); }
+    for (let i = 0; i < 160; i++) { // a suburb past the airfield: houses, pale walls, dark roofs
+      const x = ux + (rnd() - 0.5) * 1800, z = uz + 260 + rnd() * 600, w = 10 + rnd() * 6, d = 8 + rnd() * 5;
+      c("vc", BOX, [0xe9e4da, 0xd8d0c0, 0xc9d3c8, 0xd9c2a8][i % 4], x, 3, z, 0, 0, 0, w, 6, d);
+      c("vc", BOX, [0x3a3d44, 0x5a4034, 0x4a5058][i % 3], x, 6.3, z, 0, 0, 0, w + 0.6, 0.6, d + 0.6);
+    }
+    for (let i = 0; i < 26; i++) broadleaf("vc", ux + (rnd() - 0.5) * 1400, 0, uz + 70 + rnd() * 140, 2.2 + rnd(), rnd);
+    c("vc", CYL(3, 24, 16), 0xece6da, ux + 200, 12, uz - 120); c("k-glass", CYL(4.4, 3.2, 16), 0x2a3b4c, ux + 200, 25.6, uz - 120);
+    skyDome(ux, uz, 1000, [[0, 0xffc29a], [0.12, 0xf6a8a0], [0.35, 0x9fb6dc], [1, 0x4d6fa6]]);
+  }
+  merge(groups.usa);
+
+  // the plane: one mesh, moved from shot to shot, with its wingtip lights
+  const plane = new THREE.Mesh(airliner(), mats.vc); plane.castShadow = true; plane.name = "the-plane"; plane.visible = false;
+  const tips = [0xff3030, 0x30ff60].map((col, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); m.position.set(-3.2, 2.3, (k ? 1 : -1) * 17); plane.add(m); return m; });
+  scene.add(plane);
+  return {
+    ...groups, plane,
+    /** The plane where it is in this shot (null: away). */
+    placePlane(at: PlaneAt | null, t = 0) {
+      plane.visible = !!at;
+      if (!at) return;
+      plane.position.set(at.x, at.y, at.z); plane.rotation.set(at.roll, 0, at.pitch);
+      const on = Math.sin(t * 9) > 0.6; tips.forEach((m) => { m.visible = on; }); // the lights blink
+    },
+  };
+}
+
+const snowRock = (y: number, s: number, x: number, z: number) => (y > 30 + 30 * wave(x * 2, z * 2, 8) - s * 60 ? (s > 0.6 ? 0xe8cfc8 : 0xfbe9e2) : 0x4a4652);
