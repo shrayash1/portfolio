@@ -330,3 +330,38 @@ Rename `chapter5` (DarkMatter) to id 6 and update SCENES. Ch.5's "Next stop…" 
 - The page must never throw if Web Audio is missing.
 
 **Tests:** the bus and unlock logic, ducking on pause/hidden, the per-chapter ambience spec is wired, and footstep cadence follows speed. Audio nodes are mocked in jsdom.
+
+### Task 10: "Watch the real vlog" (the owner's YouTube videos)
+
+**Goal:** a moment card can carry an optional "▶ Watch the real vlog" button. The button opens the owner's own YouTube video in an overlay player. Family videos are excluded.
+
+**Interface:** `Moment.vlog?: { id: string; title: string }`. The overlay is `ui/VlogPlayer.tsx`:
+- it embeds `https://www.youtube-nocookie.com/embed/<id>?autoplay=1&rel=0&modestbranding=1&playsinline=1` in an iframe;
+- it has a Close button, and Esc closes it;
+- the game stays paused while it's open;
+- game audio is ducked to silent while it plays, and restored on close;
+- it is focus-trapped;
+- it shows the thumbnail `https://i.ytimg.com/vi/<id>/hqdefault.jpg` until the iframe loads;
+- if YouTube fails to load, it offers a "Open on YouTube" link (`target=_blank rel=noopener`).
+
+The iframe gets `allow="autoplay; encrypted-media; picture-in-picture"`, `allowfullscreen` and `title`.
+
+**Videos (owner-approved; family videos excluded):**
+
+| Chapter | Where | Video | Id |
+|---|---|---|---|
+| Ch.2 | the Graduation card (after the ride) | "Way To Simba Falls ‖ Vlog 20 ‖ MOTOVLOG" | LQ-QJ7D0bXA |
+| Ch.2 | an optional second button, "NCIT Welcome vlog", on the same card, or the gate friend's dialogue | "Welcome Vlog ‖ NCIT" | kP0V7U4ckZY |
+| Ch.2 | the Pokhara convocation card | "Cycling in Pokhara ‖ Vlog 18" | Gup68VCRwNI |
+| Ch.7 (later) | | "Crossing Continents: Nepal to USA Trip Vlog" | 5RQ5dm7t3mI |
+| Ch.8 (later) | | "How Many 'Celebrities' Can You Meet in NYC?" | C8r1ldQQn-Y |
+
+Store the Ch.7 and Ch.8 ids in a `story/vlogs.ts` registry for when those chapters are built.
+
+The card supports several vlog buttons, so `vlog` may be an array. Only the controller-approved ids above may be used.
+
+**Tests:**
+- The card renders the button only when `vlog` is set.
+- The overlay builds a youtube-nocookie URL from the id.
+- Close and Esc restore the game; pause and audio-duck are called.
+- No iframe is rendered until the button is clicked (privacy and performance).
