@@ -27,6 +27,7 @@ export interface ChapterApi {
   thought(text: string): void;
   dialogue(lines: DialogueLine[]): Promise<void>;
   setTime(name: TimeName): void;
+  restoreTime(): void; // back to the player's own time of day (their pause-menu pick, else the chapter's)
   miniGame(kind?: MiniKind): Promise<boolean>; // a mini game overlay (default: the lab PC's "square that jumps"): true if a level was cleared, false on Quit / Esc without one
   toast(text: string): void; // a short HUD note (e.g. "Found 2/5"), gone after a few seconds
   placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind

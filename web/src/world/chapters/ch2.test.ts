@@ -36,6 +36,7 @@ const fakeApi = (wins = true) => {
     thought: vi.fn((t: string) => { log.push(`thought:${t}`); }),
     dialogue: vi.fn(async (lines: { text: string }[]) => { log.push(`dialogue:${lines[0].text}`); }),
     setTime: vi.fn(),
+    restoreTime: vi.fn(),
     miniGame: vi.fn(async (kind?: string) => { log.push(kind ? `miniGame:${kind}` : "miniGame"); return wins; }),
     toast: vi.fn((t: string) => { log.push(`toast:${t}`); }),
   };
@@ -528,7 +529,8 @@ describe("the Sikkim and Darjeeling trip (the end of Ch.2)", () => {
     chapter2.onInteract?.("gate-friend", api); await vi.advanceTimersByTimeAsync(5000);
     expect(order.slice(4)).toEqual(["tsomgo", "tsomgo", "gangtok", "gangtok", "batasia", "batasia", "tiger", "tiger"]); // the last frame holds (no flash between shots)
     expect(visible()).toEqual([]); // and all gone after the trip
-    expect(api.setTime.mock.calls.map((c) => (c as unknown[])[0])).toEqual(["dusk", "morning", "golden", "morning"]); // Batasia is by day
+    expect(api.setTime.mock.calls.map((c) => (c as unknown[])[0])).toEqual(["morning", "dusk", "morning", "golden"]); // each shot's own light (Batasia by day), whatever the player picked
+    expect(api.restoreTime).toHaveBeenCalledTimes(1); // then the player's own time again
   });
 
   it("a skipped trip (every shot only gets its last frame) still hides the sets and lands on the card", async () => {
@@ -539,5 +541,19 @@ describe("the Sikkim and Darjeeling trip (the end of Ch.2)", () => {
     expect(visible()).toEqual([]);
     expect(log.slice(-2)).toEqual(["moment:Sikkim & Darjeeling", "complete:ride"]);
     expect(api.setTime).not.toHaveBeenCalled(); // never lit for a shot that never played
+    expect(api.restoreTime).not.toHaveBeenCalled();
+  });
+
+  it("each shot has its own air: near-clear at Tsomgo and Tiger Hill, light distant mist at Batasia; Gangtok keeps the dusk fog", async () => {
+    const { TRIP_AIR } = await import("./ch2-trip");
+    const sc = new THREE.Scene(); sc.fog = new THREE.FogExp2(0xffffff, 0.0022);
+    await chapter2.build(sc);
+    const fog = sc.fog as THREE.FogExp2;
+    TRIP[0].onFrame!(0.5); expect(fog.density).toBe(TRIP_AIR.tsomgo!.dens); expect(fog.color.getHex()).toBe(TRIP_AIR.tsomgo!.fog);
+    expect(TRIP_AIR.tsomgo!.dens).toBeLessThan(0.0006);
+    expect(TRIP_AIR.tiger!.dens).toBeLessThan(0.0006);
+    expect(TRIP_AIR.gangtok).toBeNull();
+    fog.density = 0.0026; TRIP[1].onFrame!(0.5); expect(fog.density).toBe(0.0026);
+    TRIP[2].onFrame!(0.5); expect(fog.density).toBe(TRIP_AIR.batasia!.dens);
   });
 });

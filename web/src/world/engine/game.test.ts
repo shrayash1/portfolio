@@ -372,6 +372,18 @@ describe("Game", () => {
     expect(sky.calls.at(-1)?.[0]).toBe("dusk"); // a chapter-driven switch (Ch.3's rise to dusk) reaches the sky
   });
 
+  it("api.restoreTime goes back to the player's own pick (the pause menu), or the chapter's time if they made none", async () => {
+    let api!: import("../chapters/types").ChapterApi;
+    const g14 = new Game({ host: {} as HTMLElement });
+    await g14.start({ ...chapter, onInteract: (_id, a) => { api = a; return true; } });
+    g14.step(0.016); inp.interact = true; g14.step(0.016); inp.interact = false;
+    api.setTime("dusk"); api.restoreTime();
+    expect(sky.calls.at(-1)?.[0]).toBe("golden"); // the chapter's own
+    g14.setTime("morning"); // the player picks morning in the pause menu
+    api.setTime("dusk"); api.setTime("golden"); api.restoreTime();
+    expect(sky.calls.at(-1)?.[0]).toBe("morning");
+  });
+
   it("a disposed game's api does nothing", async () => {
     const onComplete = vi.fn();
     store.set({ complete: false, thought: null });

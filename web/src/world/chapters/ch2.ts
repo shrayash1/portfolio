@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { VLOGS, CLIPS, localThumb } from "../story/vlogs";
-import { buildTrip, TRIP_KEYS, TRIP_RAILS, TRIP_PEOPLE, type TripKey } from "./ch2-trip";
+import { buildTrip, TRIP_KEYS, TRIP_RAILS, TRIP_PEOPLE, TRIP_AIR, type TripKey } from "./ch2-trip";
 import type { TimeName } from "../engine/sky";
 import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
@@ -109,7 +109,7 @@ export const POKHARA: SequenceSpec = {
 // ---- Sikkim and Darjeeling, April-May 2023: the trip after the convocation (February 2023) ----
 // four short vignettes, one skippable group; each set is drawn only during its own shot, and keeps its last frame until the
 // next shot replaces it (no empty frame between shots); all go after the trip
-let trip: ReturnType<typeof buildTrip> | null = null, tripChars: Character[] = [], tripApi: ChapterApi | null = null, lit: TimeName = "morning";
+let trip: ReturnType<typeof buildTrip> | null = null, tripChars: Character[] = [], tripApi: ChapterApi | null = null, lit: TimeName | null = null, tripScene: THREE.Scene | null = null;
 function showTrip(key: TripKey | null) {
   if (trip) for (const k of TRIP_KEYS) trip.roots[k].visible = k === key;
   if (campus?.far) campus.far.visible = !key; // the trip brings its own land and peaks
@@ -123,7 +123,9 @@ const vignette = (key: TripKey, title: string, clip: SequenceSpec["clip"], text:
     if (t01 >= 1) return; // the last frame stays up until the next shot (or the end of the trip) takes it away
     showTrip(key); trip?.place(key, t01);
     const want = LIGHT[key] ?? "morning";
-    if (tripApi && want !== lit) { lit = want; tripApi.setTime(want); }
+    if (tripApi && want !== lit) { lit = want; tripApi.setTime(want); } // each shot's own light, whatever the player picked
+    const air = TRIP_AIR[key], fog = tripScene?.fog;
+    if (air && fog instanceof THREE.FogExp2) { fog.color.setHex(air.fog); fog.density = air.dens; } // and its own air (setTime brings the preset's back)
   },
 });
 export const TSOMGO = vignette("tsomgo", "Tsomgo Lake · Sikkim", CLIPS.tsomgo, "Cold enough to freeze a momo. Worth it.", 8);
@@ -160,7 +162,7 @@ export const chapter2: ChapterScene = {
     // build-local lists: a load from an earlier visit (the player left and came back) never reaches this one
     const me = ++visit, myRiders: THREE.Group[] = [], myRiderChars: Character[] = [], myCast: Character[] = [];
     labDone = false; riding = false; riders = myRiders; riderChars = myRiderChars; castChars = myCast;
-    const myTripChars: Character[] = []; tripChars = myTripChars; tripApi = null; lit = chapter2.time;
+    const myTripChars: Character[] = []; tripChars = myTripChars; tripApi = null; lit = null; tripScene = scene;
     found = new Set(loadFinds(2));
     campus = buildCampus(scene);
     campus.setFound?.([...found]);
@@ -273,10 +275,10 @@ export const chapter2: ChapterScene = {
       await api.moment(GRADUATION);
       api.thought(AFTER);
       await wait(3500); // let the thought be read
-      tripApi = api; // the trip: Esc skips a vignette, Skip trip (or holding Esc) all of them; the card always lands
+      tripApi = api; lit = null; // the trip: Esc skips a vignette, Skip trip (or holding Esc) all of them; the card always lands
       for (const v of TRIP) await api.sequence(v);
       showTrip(null); tripApi = null;
-      if (lit !== chapter2.time) { lit = chapter2.time; api.setTime(chapter2.time); }
+      if (lit) { lit = null; api.restoreTime(); } // the player's own time of day (and its fog) again
       await api.moment(TRIP_CARD);
       api.complete("ride");
     })();
