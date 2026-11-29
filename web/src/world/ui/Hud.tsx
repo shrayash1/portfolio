@@ -51,14 +51,14 @@ export function Hud({ chapter, subtitles, onTalk, onPause }: { chapter: ChapterI
         </div>
       )}
       <div className="panel help">
-        <span className="keys"><b>WASD</b> or arrows to walk · <b>Shift</b> run · <b>drag</b> to look · <b>E</b> talk · <b>Esc</b> pause</span>
+        <span className="keys"><b>WASD</b> or arrows to walk · <b>Shift</b> run · <b>drag</b> to look · <b>E</b> interact · <b>Esc</b> pause</span>
         <span className="touch"><b>Left thumb</b> to walk · <b>right thumb</b> drag to look</span>
       </div>
       <button type="button" className="tbtn pausebtn" aria-label="Pause" onClick={onPause}>II</button>
       <div className="ring" aria-hidden="true"><i ref={knob} /></div>
       {!s.dialogue && <span className="lookhint">Drag to look</span>}
       <div className="touchbtns">
-        {(s.prompt || s.dialogue) && <button type="button" className="tbtn talk" onClick={onTalk}>Talk</button>}
+        {(s.prompt || s.dialogue) && <button type="button" className="tbtn talk" onClick={onTalk}>{s.dialogue ? "Next" : "Interact"}</button>}
       </div>
     </div>
   );
