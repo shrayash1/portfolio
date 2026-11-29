@@ -82,14 +82,16 @@ a { color: var(--ink); }
 .drum { position: absolute; left: 0; width: 84%; top: 3%; height: 60%; perspective: 1700px; z-index: 3; outline: none; touch-action: pan-y; cursor: grab; }
 .drum:focus-visible { box-shadow: inset 0 0 0 3px #6aa2ff; border-radius: 12px; }
 .ring { position: absolute; inset: 0; transform-style: preserve-3d; }
+/* seat: a cartridge's place on the drum, moved every frame by Home.tsx (no transition); the cartridge inside lifts and tilts with its own */
+.seat { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; transform: var(--t); }
 .cart { --w: 168px; --h: 200px; --d: 18px; --lift: 0px; --gx: 0px; --rz: 0deg; --rx: 0deg; --ry: 0deg; --dim: 0; --fade: 1;
   position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--h); margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2);
   border: 0; padding: 0; background: none; cursor: pointer; transform-style: preserve-3d;
-  transform: var(--t) translate(var(--gx), var(--lift)) rotateZ(var(--rz)) rotateX(var(--rx)) rotateY(var(--ry));
+  transform: translate(var(--gx), var(--lift)) rotateZ(var(--rz)) rotateX(var(--rx)) rotateY(var(--ry));
   transition: transform .65s cubic-bezier(.2, .8, .2, 1); }
 .cart:focus-visible { outline: none; }
 /* the fade sits on the faces: opacity on the cartridge itself would flatten its 3D box */
-.cart .f { position: absolute; backface-visibility: hidden; opacity: var(--fade); transition: opacity .3s; }
+.cart .f { position: absolute; backface-visibility: hidden; opacity: var(--fade); }
 .cart .f::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #04060a; opacity: var(--dim); transition: opacity .45s; pointer-events: none; }
 .cart .front { inset: 0; transform: translateZ(calc(var(--d) / 2)); border-radius: 10px 10px 6px 6px;
   background: linear-gradient(155deg, #555b68 0%, #3a3f4a 38%, #2c3039 100%);
@@ -113,8 +115,6 @@ a { color: var(--ink); }
 .emboss { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; font: 700 7.5px/1 var(--sans); letter-spacing: .24em; color: rgba(0,0,0,.55); text-shadow: 0 1px 0 rgba(255,255,255,.12); }
 .pins { position: absolute; left: 22px; right: 22px; bottom: 6px; height: 12px; border-radius: 2px; background: repeating-linear-gradient(90deg, #d6ad55 0 4px, #15171c 4px 7px); box-shadow: inset 0 2px 3px rgba(0,0,0,.65); }
 .cart.front-card:hover { --lift: -14px; }
-/* While scrolling or dragging, cartridges follow the input closely; on release they settle with the normal easing. */
-.ring.live .cart { transition: transform .12s linear; }
 .drumhint { position: absolute; left: 42%; top: 61%; transform: translateX(-50%); z-index: 4; font-size: .72rem; color: #7f889b; white-space: nowrap; pointer-events: none; }
 /* grabbed: follows the pointer exactly; dropped short of the slot: springs back with a small overshoot */
 .cart.front-card { touch-action: none; cursor: grab; }
@@ -255,7 +255,7 @@ a { color: var(--ink); }
 }
 /* Motion off (device setting or the switch) */
 html.still .star, html.still .hh-float, html.still .gcard, html.still .scr .blink, html.still .tv, html.still .quests .now .st { animation: none !important; }
-html.still .cart, html.still .cart .f, html.still .gcard, html.still .loading .bar2 i { transition: none !important; }
+html.still .cart, html.still .gcard, html.still .loading .bar2 i { transition: none !important; }
 .mtoggle { position: absolute; right: 16px; top: 12px; z-index: 8; display: flex; gap: 7px; align-items: center; border: 1px solid #2c3343; background: rgba(7,9,16,.75); color: #e8ebf0; border-radius: 999px; padding: 5px 11px; font-size: .72rem; font-weight: 600; cursor: pointer; }
 .mtoggle i { width: 8px; height: 8px; border-radius: 50%; background: #4dff88; box-shadow: 0 0 8px #4dff88; }
 html.still .mtoggle i { background: #ff6b6b; box-shadow: none; }

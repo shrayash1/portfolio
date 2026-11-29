@@ -5,7 +5,7 @@ import { MotionToggle } from "../shared/MotionToggle";
 import { MOTION, TOUCH, wait } from "../shared/motion";
 import { legacy } from "../shared/links";
 import { PanelText } from "./panels";
-import { dragIntent, grabOffset, overSlot, type Grab, type Intent } from "./drag";
+import { cardLook, dragIntent, drumPlace, grabOffset, overSlot, RADIUS, STEP, type Grab, type Intent } from "./drag";
 import { ProfileScreen, QuestLog } from "./screens";
 
 export type CartId = "about" | "portfolio" | "art" | "career";
@@ -29,7 +29,6 @@ const GAMES: Record<GameId, { name: string; page: string }> = {
 };
 const NAMES: Record<PanelId, string> = { about: "About", portfolio: "Portfolio", art: "Art", career: "Career", island: "The Journey", wilds: "Pocket Wilds" };
 const DEV: Record<PanelId, string> = { about: "परिचय", portfolio: "काम", art: "कला", career: "अनुभव", island: "यात्रा", wilds: "खेल" };
-const STEP = 36; // degrees between cartridges on the drum
 
 export function Home() {
   const [panel, setPanel] = useState<PanelId>("about");
@@ -48,38 +47,48 @@ export function Home() {
   const flashRef = useRef<HTMLDivElement>(null);
   const ejectRef = useRef<HTMLButtonElement>(null);
   const cartRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const seatRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const cardRefs = useRef<Record<GameId, HTMLButtonElement | null>>({ island: null, wilds: null });
   // pos is the drum's angle in cartridge steps; it can sit between two cartridges while scrolling or dragging.
-  // mode: what the current press is doing (turning the drum, holding the front cartridge, or neither); d: each cartridge's last place on the drum.
+  // shown is the angle actually drawn: it eases toward pos every frame. mode: what the current press is doing.
   const st = useRef({
-    pos: 0, cur: 0, busy: false, dragged: false, hoverGame: false, screenOpen: false, x0: null as number | null, y0: 0, lastY: 0, pos0: 0, settleT: 0,
-    mode: "pending" as Intent, onFront: false, g: { base: 0, max: 0, w: 0 } as Grab, d: [] as number[],
+    pos: 0, shown: 0, raf: 0, t: 0, cur: 0, busy: false, dragged: false, hoverGame: false, screenOpen: false, x0: null as number | null, y0: 0, lastY: 0, pos0: 0, settleT: 0,
+    mode: "pending" as Intent, onFront: false, g: { base: 0, max: 0, w: 0 } as Grab,
   });
 
   // ---------- drum ----------
+  // layout() sets where the drum is going; paint() draws it where it is. The turn is animated here, not by a CSS
+  // transition, so each cartridge's angle and its fade always come from the same moment (a transition let a card
+  // fade in while it was still drawn far round, over its neighbour).
   function layout() {
     const carts = cartRefs.current, N = CARTS.length, s = st.current;
-    const R = (carts[0]?.offsetWidth ?? 168) * 1.75;
     s.cur = ((Math.round(s.pos) % N) + N) % N;
-    carts.forEach((el, i) => {
-      if (!el) return;
-      let d = (((i - s.pos) % N) + N) % N;
-      if (d > N / 2) d -= N;
-      const a = Math.abs(d);
-      // The drum is not a full circle, so a cartridge passing the back jumps from one end to the other (d +2 <-> -2).
-      // Animated, that jump swept it through the front, across the other cartridges. Make that one change instantly.
-      const jump = s.d[i] !== undefined && Math.abs(d - s.d[i]) > N / 2;
-      s.d[i] = d;
-      if (jump) el.style.transition = "none";
-      el.style.setProperty("--t", `translateZ(${-R}px) rotateY(${d * STEP}deg) translateZ(${R}px)`);
-      if (jump) { void el.offsetWidth; el.style.transition = ""; }
-      el.style.setProperty("--dim", Math.min(0.75, a * 0.5).toFixed(3));
-      // fade out toward the ends instead of popping out of sight
-      el.style.setProperty("--fade", Math.max(0, Math.min(1, (1.8 - a) / 0.4)).toFixed(3));
-      el.style.pointerEvents = a > 1.6 ? "none" : "";
-      el.classList.toggle("front-card", a < 0.5);
-    });
+    carts.forEach((el, i) => el?.classList.toggle("front-card", i === s.cur));
     if (!s.hoverGame) setPanel(CARTS[s.cur].id);
+    paint();
+    if (!s.raf) { s.t = performance.now(); s.raf = requestAnimationFrame(frame); }
+  }
+  function frame(now: number) {
+    const s = st.current, dt = Math.min(50, now - s.t);
+    s.t = now;
+    s.shown += (s.pos - s.shown) * (MOTION.on ? 1 - Math.exp(-dt / 90) : 1);
+    if (Math.abs(s.pos - s.shown) < 0.002) s.shown = s.pos;
+    paint();
+    s.raf = s.shown === s.pos ? 0 : requestAnimationFrame(frame);
+  }
+  function paint() {
+    const carts = cartRefs.current, N = CARTS.length, s = st.current, w = carts[0]?.offsetWidth ?? 168, R = w * RADIUS;
+    carts.forEach((el, i) => {
+      const seat = seatRefs.current[i];
+      if (!el || !seat) return;
+      const d = drumPlace(i, s.shown, N), look = cardLook(d, w);
+      seat.style.setProperty("--t", `translateZ(${-R}px) rotateY(${d * STEP}deg) translateZ(${R}px)`);
+      seat.style.zIndex = String(Math.round(1000 + look.z));
+      seat.style.visibility = look.visible ? "" : "hidden";
+      el.style.setProperty("--dim", Math.min(0.75, Math.abs(d) * 0.5).toFixed(3));
+      el.style.setProperty("--fade", look.opacity.toFixed(3));
+      el.style.pointerEvents = Math.abs(d) > 1.2 ? "none" : "";
+    });
   }
   function resetTilt() {
     cartRefs.current.forEach((c) => { c?.style.setProperty("--rx", "0deg"); c?.style.setProperty("--ry", "0deg"); });
@@ -90,14 +99,13 @@ export function Home() {
     let d = (((i - s.pos) % N) + N) % N;
     if (d > N / 2) d -= N;
     s.pos = Math.round(s.pos + d);
-    ringRef.current?.classList.remove("live");
     resetTilt();
     layout();
   }
   function settle(delay: number) {
     const s = st.current;
     clearTimeout(s.settleT);
-    s.settleT = window.setTimeout(() => { ringRef.current?.classList.remove("live"); s.pos = Math.round(s.pos); layout(); }, delay);
+    s.settleT = window.setTimeout(() => { s.pos = Math.round(s.pos); layout(); }, delay);
   }
 
   // ---------- inserting ----------
@@ -230,7 +238,7 @@ export function Home() {
     const s = st.current, stage = stageRef.current!, drum = drumRef.current!;
     layout();
     const stepPx = () => (cartRefs.current[0]?.offsetWidth ?? 168) * 1.1;
-    // drag or swipe: the drum follows live, then settles on the nearest cartridge
+    // drag or swipe: the drum follows the pointer, then settles on the nearest cartridge
     // A mostly sideways drag turns it; a mostly downward drag on the front cartridge picks that cartridge up.
     const down = (e: PointerEvent) => {
       if (s.busy || e.button > 0) return;
@@ -248,7 +256,6 @@ export function Home() {
         if (s.mode === "grab") startGrab();
       }
       if (s.mode === "turn") {
-        ringRef.current?.classList.add("live");
         s.pos = s.pos0 - dx / stepPx();
         layout();
       } else if (s.mode === "grab") moveGrab(dx, dy);
@@ -273,7 +280,6 @@ export function Home() {
       if (!delta) return;
       e.preventDefault();
       const px = e.deltaMode === 1 ? delta * 32 : delta;
-      ringRef.current?.classList.add("live");
       resetTilt();
       s.pos += Math.max(-0.5, Math.min(0.5, px / 300));
       layout();
@@ -320,6 +326,8 @@ export function Home() {
       removeEventListener("resize", layout);
       removeEventListener("pageshow", pageshow);
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(s.raf);
+      s.raf = 0;
     };
     // The handlers only touch refs and state setters, so running this once is correct.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -346,8 +354,9 @@ export function Home() {
         >
           <div className="ring" ref={ringRef}>
             {CARTS.map((c, i) => (
+              <span className="seat" key={c.id} ref={(el) => { seatRefs.current[i] = el; }}>
               <button
-                key={c.id} type="button" className="cart" tabIndex={-1}
+                type="button" className="cart" tabIndex={-1}
                 aria-label={c.page ? `${c.name}: insert to open` : c.name}
                 ref={(el) => { cartRefs.current[i] = el; }}
                 onPointerMove={(e) => tilt(e, i)}
@@ -365,6 +374,7 @@ export function Home() {
                 </span>
                 <span className="f back"><i /></span><span className="f side l" /><span className="f side r" /><span className="f cap t" /><span className="f cap b" />
               </button>
+              </span>
             ))}
           </div>
         </div>

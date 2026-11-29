@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dragIntent, grabOffset, overSlot } from "./drag";
+import { cardLook, cardSpan, dragIntent, drumPlace, grabOffset, overSlot } from "./drag";
 
 describe("dragIntent", () => {
   it("waits until the pointer has moved a few pixels", () => {
@@ -51,5 +51,39 @@ describe("overSlot", () => {
   });
   it("is false when the cartridge is beside the slot", () => {
     expect(overSlot(cart(400, 505), slot)).toBe(false);
+  });
+});
+
+describe("the drum", () => {
+  const N = 4;
+  const overlap = (a: [number, number], b: [number, number]) =>
+    Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) / Math.min(a[1] - a[0], b[1] - b[0]);
+
+  it("at any angle, at most three cartridges show and none overlaps another by more than 2%", () => {
+    for (const w of [128, 168, 200]) {
+      for (let pos = -4; pos <= 4; pos += 0.01) {
+        const shown = [0, 1, 2, 3].map((i) => drumPlace(i, pos, N)).filter((d) => cardLook(d, w).visible);
+        expect(shown.length).toBeLessThanOrEqual(3);
+        for (const a of shown) for (const b of shown) if (a !== b) expect(overlap(cardSpan(a, w), cardSpan(b, w))).toBeLessThan(0.02);
+      }
+    }
+  });
+  it("at rest the back cartridge is fully hidden and the front and its neighbours fully shown", () => {
+    for (const pos of [0, 1, 2, 3, -1]) {
+      const looks = [0, 1, 2, 3].map((i) => cardLook(drumPlace(i, pos, N), 168));
+      expect(looks.filter((l) => l.opacity === 1)).toHaveLength(3);
+      expect(looks.filter((l) => l.opacity === 0)).toHaveLength(1);
+    }
+  });
+  it("a nearer cartridge always stacks above a farther one", () => {
+    for (let d = 0; d < 2; d += 0.05) {
+      expect(cardLook(d, 168).z).toBeGreaterThan(cardLook(d + 0.05, 168).z);
+      expect(cardLook(-d, 168).z).toBeGreaterThan(cardLook(-d - 0.05, 168).z);
+    }
+  });
+  it("places each cartridge between -2 and 2 steps from the front", () => {
+    expect(drumPlace(3, 0, N)).toBe(-1);
+    expect(drumPlace(2, 0, N)).toBe(2);
+    expect(drumPlace(0, 1.5, N)).toBe(-1.5);
   });
 });
