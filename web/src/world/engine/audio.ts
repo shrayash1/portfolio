@@ -11,7 +11,8 @@ type Make = () => AudioContext | null;
 const defaultMake: Make = () => {
   const C = (globalThis as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
     ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  try { return C ? new C({ latencyHint: "interactive" }) : null; } catch { return null; }
+  if (!C) return null;
+  try { return new C({ latencyHint: "interactive" }); } catch { try { return new C(); } catch { return null; } } // old webkitAudioContext takes no options
 };
 
 export class AudioEngine {
@@ -23,6 +24,7 @@ export class AudioEngine {
   private noiseBufs = new Map<NoiseColor, AudioBuffer>();
   private ends: number[] = [];
   private failed = false;
+  private visTok = 0; // the latest hide/show: a quick show cancels a pending suspend
   enabled = true; volume = 0.7; paused = false; hidden = false; ducked = false;
 
   constructor(private make: Make = defaultMake) {}
@@ -36,11 +38,13 @@ export class AudioEngine {
         if (!ctx) { this.failed = true; return; }
         this.ctx = ctx;
         this.build(ctx);
-        // old iOS: a silent buffer played inside the gesture finishes the unlock
-        const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0);
         this.apply();
       }
-      if (this.ctx.state !== "running" && !this.hidden) void this.ctx.resume?.()?.catch(() => {}); // later gestures: only if the browser suspended it
+      if (this.ctx.state !== "running" && !this.hidden) { // later gestures: only while the browser holds it suspended
+        // old iOS: a silent buffer played inside a real activation (a touchend, not the first pointerdown) finishes the unlock
+        const ctx = this.ctx, s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0);
+        void ctx.resume?.()?.catch(() => {});
+      }
     } catch { this.failed = true; this.ctx = null; }
   }
 
@@ -69,10 +73,20 @@ export class AudioEngine {
   setEnabled(on: boolean) { this.enabled = on; this.apply(); }
   setVolume(v: number) { this.volume = Math.min(1, Math.max(0, v)); this.apply(); }
   setPaused(p: boolean) { this.paused = p; this.apply(); }
+  /** Hide: fade the master out, then suspend ~150 ms later (suspending at once freezes the fade: a pop). Show: resume from silence and fade in. */
   setHidden(h: boolean) {
-    this.hidden = h; this.apply();
-    if (!this.ctx) return;
-    try { if (h) void this.ctx.suspend?.()?.catch(() => {}); else void this.ctx.resume?.()?.catch(() => {}); } catch { /* ignore */ }
+    this.hidden = h;
+    const ctx = this.ctx, tok = ++this.visTok;
+    if (!ctx) return;
+    try {
+      if (h) { this.apply(); setTimeout(() => { if (tok === this.visTok && this.hidden) void ctx.suspend?.()?.catch(() => {}); }, 150); }
+      else {
+        this.master.gain.cancelScheduledValues(ctx.currentTime);
+        this.master.gain.setValueAtTime(0, ctx.currentTime);
+        void ctx.resume?.()?.catch(() => {});
+        this.apply();
+      }
+    } catch { /* ignore */ }
   }
   /** Music dips under dialogue and subtitles. */
   duck(on: boolean) {
@@ -86,6 +100,7 @@ export class AudioEngine {
     const t = this.now;
     this.master.gain.setTargetAtTime(this.live ? this.volume : 0, t, 0.06);
     this.game.gain.setTargetAtTime(this.paused ? 0 : 1, t, 0.05);
+    this.bus.music.gain.setTargetAtTime(MIX.music * (this.ducked ? DUCK : 1), t, 0.35); // a duck asked for before the unlock
   }
 
   /** A two-second looping noise buffer, generated once per colour. */
@@ -125,7 +140,7 @@ export class AudioEngine {
       const b = btn(e);
       if (b && !b.contains(e.relatedTarget as Node | null) && e.pointerType === "mouse") ui?.("hover");
     };
-    const click = (e: Event) => { if (btn(e)) ui?.("click"); };
+    const click = (e: Event) => { const b = btn(e); if (b && !b.matches(".tbtn.talk")) ui?.("click"); }; // Talk has its own blip
     const evs = ["pointerdown", "keydown", "touchend"] as const;
     evs.forEach((k) => target.addEventListener(k, gesture, { capture: true, passive: true }));
     doc.addEventListener("visibilitychange", vis);

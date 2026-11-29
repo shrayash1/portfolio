@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
-import { AudioEngine, MAX_VOICES, loadSoundPrefs, saveSoundPrefs } from "./audio";
-import { FakeAudioContext } from "./audio-fake";
+import { describe, expect, it, vi } from "vitest";
+import { AudioEngine, MAX_VOICES, loadSoundPrefs, saveSoundPrefs, setUiVoice } from "./audio";
+import { FakeAudioContext, FakeNode } from "./audio-fake";
 import { play } from "./sfx";
 import { Soundscape, stepInterval, type AmbienceSpec } from "./ambience";
 import { Music, pickChord } from "./music";
@@ -36,6 +36,7 @@ describe("the audio engine", () => {
   });
 
   it("mutes the game while paused (the menu's ui sounds still play) and everything while hidden", () => {
+    vi.useFakeTimers();
     const { a, ctx } = engine();
     a.unlock();
     a.setPaused(true);
@@ -46,6 +47,7 @@ describe("the audio engine", () => {
     expect(priv(a).game.gain.value).toBe(1);
     a.setHidden(true);
     expect(priv(a).master.gain.value).toBe(0);
+    vi.advanceTimersByTime(200);
     expect(ctx.state).toBe("suspended");
     expect(a.claim(0.1, true)).toBe(false);
     a.setHidden(false);
@@ -54,16 +56,51 @@ describe("the audio engine", () => {
     expect(priv(a).master.gain.value).toBe(0);
     a.setEnabled(true); a.setVolume(0.3);
     expect(priv(a).master.gain.value).toBeCloseTo(0.3);
+    vi.useRealTimers();
+  });
+
+  it("hiding fades out before it suspends (no pop); a quick show cancels the suspend and fades back in from silence", () => {
+    vi.useFakeTimers();
+    const { a, ctx } = engine();
+    a.unlock();
+    const g = (a as unknown as { master: { gain: { setValueAtTime: (v: number, t: number) => unknown } } }).master.gain;
+    a.setHidden(true);
+    expect(ctx.state).toBe("running"); // the fade runs first
+    vi.advanceTimersByTime(100);
+    const pinned = vi.spyOn(g, "setValueAtTime");
+    a.setHidden(false); // back before the suspend
+    expect(pinned).toHaveBeenCalledWith(0, expect.any(Number)); // resumes from silence, then ramps up
+    vi.advanceTimersByTime(300);
+    expect(ctx.state).toBe("running"); // the stale suspend was cancelled
+    expect(priv(a).master.gain.value).toBeCloseTo(0.7);
+    vi.useRealTimers();
+  });
+
+  it("the Talk button gets no ui click (its blip says it); other buttons do", () => {
+    const { a } = engine(); a.unlock();
+    const heard: string[] = [];
+    setUiVoice((name) => heard.push(name)); // this file's module copy only
+    const disarm = a.arm(window, document);
+    document.body.innerHTML = '<button class="tbtn talk">Talk</button><button class="btn">Resume</button>';
+    const [talk, other] = Array.from(document.querySelectorAll("button"));
+    talk.click();
+    expect(heard).toEqual([]);
+    other.click();
+    expect(heard).toEqual(["click"]);
+    disarm(); document.body.innerHTML = "";
   });
 
   it("follows page visibility once armed", () => {
     const { a, ctx } = engine();
     a.unlock();
     const disarm = a.arm(window, document);
+    vi.useFakeTimers();
     Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
     document.dispatchEvent(new Event("visibilitychange"));
     expect(a.hidden).toBe(true);
+    vi.advanceTimersByTime(200);
     expect(ctx.state).toBe("suspended");
+    vi.useRealTimers();
     Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
     document.dispatchEvent(new Event("visibilitychange"));
     expect(a.hidden).toBe(false);
@@ -78,6 +115,20 @@ describe("the audio engine", () => {
     expect(a.bus.music.gain.value).toBeLessThan(full * 0.5);
     a.duck(false);
     expect(a.bus.music.gain.value).toBeCloseTo(full);
+    const early = engine();
+    early.a.duck(true); early.a.unlock(); // dialogue was open when the first gesture came
+    expect(early.a.bus.music.gain.value).toBeLessThan(full * 0.5);
+  });
+
+  it("a bed's breathing never lifts it above its set level", () => {
+    const { a, ctx } = engine(); a.unlock();
+    const n0 = ctx.nodes.length;
+    new Soundscape(a, { beds: [{ freq: 300, gain: 1, wobble: 0.8 }] }).update(0.1, still);
+    const mine = ctx.nodes.slice(n0);
+    const depth = mine.find((n) => n.kind === "gain" && n.out.some((o) => !(o instanceof FakeNode)))!; // the LFO's depth, wired into a gain param
+    const wob = mine.find((n) => n.gain === depth.out[0])!;
+    expect(wob.gain.value + depth.gain.value).toBeLessThanOrEqual(1.0001); // the peak
+    expect(wob.gain.value - depth.gain.value).toBeCloseTo(0.2); // the trough: 1 - w
   });
 
   it("generates each noise buffer once", () => {

@@ -42,11 +42,11 @@ class Layer {
       const f = ctx.createBiquadFilter(), wob = ctx.createGain(), lvl = ctx.createGain();
       f.type = b.filter ?? "lowpass"; f.frequency.value = b.freq; f.Q.value = b.q ?? 0.7;
       lvl.gain.value = 0;
-      src.connect(f); f.connect(wob); wob.connect(lvl); lvl.connect(out.amb);
+      src.connect(f); f.connect(wob); wob.gain.value = 1 - (b.wobble ?? 0) / 2; wob.connect(lvl); lvl.connect(out.amb);
       nodes.push(src);
       if (b.wobble) { // a slow swell so a bed never sounds like a held note
         const lfo = ctx.createOscillator(), d = ctx.createGain();
-        lfo.frequency.value = R(0.05, 0.16); d.gain.value = Math.min(0.9, b.wobble);
+        lfo.frequency.value = R(0.05, 0.16); d.gain.value = Math.min(0.9, b.wobble) / 2; // swings 1-w .. 1: never above the set level
         lfo.connect(d); d.connect(wob.gain); lfo.start(0); nodes.push(lfo);
       }
       this.beds.push({ spec: b, lvl, nodes });
