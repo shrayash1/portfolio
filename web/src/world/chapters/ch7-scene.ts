@@ -16,6 +16,15 @@ export const WINDOWS = [EX - 5.4, EX - 1.8, EX + 1.8, EX + 5.4]; // windows 1-4:
 export const MY_WINDOW = WINDOWS[1];
 /** Where the applicants stand at a window, and where its officer sits behind the glass (facing them). */
 export const AT_WINDOW = (k: number) => ({ applicant: [WINDOWS[k], Y, COUNTER_Z + 0.7] as [number, number, number], officer: [WINDOWS[k], Y, COUNTER_Z - 1.55] as [number, number, number] });
+/** The interview at window 2: where you stand (its centre, 0.65 m back from the counter, square to it), the over-the-
+ *  shoulder camera (0.7 m right of your head, a little above and behind) and where it looks (below the officer's face,
+ *  so his face sits in the upper third, clear of the quiz panel in the lower half). */
+export const INTERVIEW = {
+  stand: [MY_WINDOW, COUNTER_Z + 0.65] as [number, number],
+  cam: [MY_WINDOW + 0.7, 1.88, COUNTER_Z + 1.55] as [number, number, number],
+  look: [MY_WINDOW - 0.08, 1.12, COUNTER_Z - 1.55] as [number, number, number],
+  face: [MY_WINDOW, 1.6, COUNTER_Z - 1.55] as [number, number, number], // the officer's face (he sits centred in window 2)
+};
 export const BOARD: [number, number, number] = [EX + 3.6, 3.3, COUNTER_Z + 0.03]; // the "now serving" display, over the windows
 export const SEATS = Array.from({ length: 12 }, (_, i) => [EX - 8 + 1.1 + (i % 6) * 0.85, 2.7 + Math.floor(i / 6) * 1.3] as [number, number]); // the waiting chairs (two rows of six)
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);

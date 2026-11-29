@@ -407,7 +407,8 @@ export class Game {
       this.wp?.hide();
       return;
     }
-    const { pos, look } = ride ? { pos: ride.cam.clone(), look: ride.look.clone() } : followCamera(p, this.yaw, this.pitch, this.dist);
+    const shot = ride ? null : this.chapter.shot?.(p) ?? null; // a chapter's held camera (Ch.7's over-the-shoulder interview): eased in and out
+    const { pos, look } = ride ? { pos: ride.cam.clone(), look: ride.look.clone() } : shot ? { pos: shot.pos.clone(), look: shot.look.clone() } : followCamera(p, this.yaw, this.pitch, this.dist);
     if (ride) this.yaw = ride.yaw; // getting out: the follow camera starts behind the car's heading
     // one ray from the head toward the wanted camera spot: if a wall box is in the way, sit just in front of it
     let rate = 8;

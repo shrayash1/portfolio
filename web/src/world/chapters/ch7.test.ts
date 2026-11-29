@@ -19,7 +19,7 @@ vi.mock("./ch6-scene", async (orig) => ({
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
 
 import { chapter7, quizPhase, TOKEN, STEP, WAIT_THOUGHTS, GOODBYES, DM_GOODBYE, HOME_GOODBYE, AIRPORT, WHEELS_UP, HIMALAYAS, OCEAN_NIGHT, LANDING, APPROVED, TAKEOFF_CARD } from "./ch7";
-import { HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, BOARD } from "./ch7-scene";
+import { HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, BOARD, INTERVIEW } from "./ch7-scene";
 import { followCamera } from "../engine/camera";
 import { loadNpc } from "../engine/characters";
 import { blocks } from "../engine/walk";
@@ -257,5 +257,41 @@ describe("chapter 7: Take-off", () => {
     expect(clear(head, pos)).toBe(true); // no pull-in needed
     expect(clear(pos, new THREE.Vector3(...BOARD))).toBe(true); // the board, in view
     for (const k of [0, 1, 2]) expect(clear(pos, new THREE.Vector3(...AT_WINDOW(k).applicant).setY(1.5))).toBe(true); // the windows too
+  });
+
+  it("the interview: you stand at the exact centre of window 2, square to the counter; an over-the-shoulder camera holds through the hello and the quiz, then lets go", async () => {
+    const { api } = fakeApi(true);
+    let during: unknown = "unset";
+    api.miniGame.mockImplementation(async () => { during = chapter7.shot!(new THREE.Vector3()); return true; });
+    called(api);
+    expect(chapter7.shot!(new THREE.Vector3())).toBeNull(); // before: the normal follow camera
+    chapter7.onInteract?.("window", api); await flush();
+    const [x, z, yaw] = api.placePlayer.mock.calls[0] as unknown as [number, number, number];
+    expect(Math.abs(x - MY_WINDOW)).toBeLessThanOrEqual(0.05);
+    expect(z - COUNTER_Z).toBeGreaterThanOrEqual(0.55); expect(z - COUNTER_Z).toBeLessThanOrEqual(0.7);
+    expect(yaw).toBe(0); // facing the officer, square to the counter
+    expect(during).not.toBeNull(); // held through the quiz
+    expect(chapter7.shot!(new THREE.Vector3())).toBeNull(); // and let go after
+    expect(Math.abs(AT_WINDOW(1).officer[0] - MY_WINDOW)).toBeLessThan(1e-6); // the officer sits centred in window 2, in line with you
+  });
+
+  it("the interview camera: right of and above your head, a clear view of the officer's face (through the glass), his face in the top 60% at 16:9 and 9:19.5", () => {
+    const cam = new THREE.Vector3(...INTERVIEW.cam), face = new THREE.Vector3(...INTERVIEW.face), [sx, sz] = INTERVIEW.stand;
+    const head = new THREE.Vector3(sx, 1.65, sz);
+    expect(cam.x - head.x).toBeGreaterThanOrEqual(0.6); expect(cam.x - head.x).toBeLessThanOrEqual(0.8);
+    expect(cam.y).toBeGreaterThan(head.y); expect(cam.z).toBeGreaterThan(head.z);
+    // no collider between the camera and the counter; the ray meets the counter in its glass (above the top, below the soffit)
+    const dir = face.clone().sub(cam).normalize(), ray = new THREE.Ray(cam, dir), hit = new THREE.Vector3();
+    for (const b of chapter7.colliders!) if (b !== HALL_FURNITURE[0]) { const h = ray.intersectBox(b, hit); expect(!h || h.distanceTo(cam) > cam.distanceTo(face)).toBe(true); }
+    const atGlass = cam.clone().addScaledVector(dir, (COUNTER_Z - cam.z) / dir.z);
+    expect(atGlass.y).toBeGreaterThan(1.12); expect(atGlass.y).toBeLessThan(2.6);
+    // nor you: the sight line passes your body (a 0.3 m capsule up to 1.8 m) with room to spare
+    for (let t = 0; t <= 1; t += 0.02) { const p = cam.clone().addScaledVector(face.clone().sub(cam), t); if (p.y < 1.8) expect(Math.hypot(p.x - sx, p.z - sz)).toBeGreaterThan(0.3); }
+    for (const aspect of [16 / 9, 9 / 19.5]) {
+      const c = new THREE.PerspectiveCamera(58, aspect, 0.1, 100); c.position.copy(cam); c.lookAt(new THREE.Vector3(...INTERVIEW.look)); c.updateMatrixWorld();
+      const ndc = face.clone().project(c);
+      expect(ndc.y, `aspect ${aspect.toFixed(2)}`).toBeGreaterThan(-0.2); // the top 60% of the screen
+      expect(ndc.y).toBeLessThan(1); expect(Math.abs(ndc.x), `aspect ${aspect.toFixed(2)}`).toBeLessThan(0.9);
+    }
   });
 });

@@ -3,7 +3,7 @@ import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import type { TimeName } from "../engine/sky";
 import type { AmbienceSpec } from "../engine/ambience";
-import { buildHall, buildSets, HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, SEATS, EX, Y, HOME, CURB, USA, along, takeoffAt, cruiseAt, oceanAt, landingAt, type PlaneAt } from "./ch7-scene";
+import { buildHall, buildSets, HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, SEATS, INTERVIEW, EX, Y, HOME, CURB, USA, along, takeoffAt, cruiseAt, oceanAt, landingAt, type PlaneAt } from "./ch7-scene";
 import { buildStudio, yetiCoat, YETI_END, Y as SY } from "./ch6-scene";
 import { YETI } from "./ch6";
 import { roomBoxes } from "../engine/kit";
@@ -38,6 +38,8 @@ function call() {
 /** The quiz screen's phase: your officer talks while a question is up, and listens between. */
 export function quizPhase(asking: boolean) { officer?.play(asking ? "talk" : "idle"); }
 let unlisten = () => {};
+let interviewing = false; // the hello and the quiz: you stand square at window 2, the camera over your shoulder
+const OVER_SHOULDER = { pos: new THREE.Vector3(...INTERVIEW.cam), look: new THREE.Vector3(...INTERVIEW.look) };
 
 const HELLO: DialogueLine[] = [
   { who: "Officer", text: "Good morning. Passport and your admission papers, please." },
@@ -121,7 +123,7 @@ export const chapter7: ChapterScene = {
   colliders: [...roomBoxes(HALL), ...HALL_FURNITURE],
   async build(scene) {
     const mine = ++visit;
-    busy = false; flowApi = null; lit = null; sceneRef = scene; cast = []; officer = null;
+    busy = false; flowApi = null; lit = null; sceneRef = scene; cast = []; officer = null; interviewing = false;
     wait = { api: null, t: 0, shown: -1, called: false };
     Object.assign(it_("window"), { label: "", radius: 0 }); // not until your token is called
     Object.assign(it_("skip-wait"), { label: "", radius: 0 });
@@ -184,6 +186,7 @@ export const chapter7: ChapterScene = {
     hall?.setServing(SERVING[k], [3, 1, 3][k]);
     if (k > 0) { chime(); wait.api.toast(`Now serving ${SERVING[k]}`); wait.api.thought(WAIT_THOUGHTS[k - 1]); Object.assign(it_("skip-wait"), { label: "Skip the wait", radius: 40 }); }
   },
+  shot: () => (interviewing ? OVER_SHOULDER : null),
   spawn: SPAWN,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: COUNTER_Z, maxZ: IZ1 - 0.4 },
   objectives: [
@@ -208,17 +211,18 @@ export const chapter7: ChapterScene = {
     busy = true;
     const mine = visit;
     void (async () => {
-      api.placePlayer(MY_WINDOW + 1.2, COUNTER_Z + 0.75, 0); // at the counter, a little to the right: the camera sees past you to the officer
+      api.placePlayer(...INTERVIEW.stand, 0); // the centre of window 2, square to the counter, facing the officer
+      interviewing = true;
       officer?.play("talk");
       await api.dialogue(HELLO);
       if (mine !== visit) return;
       const passed = await api.miniGame("quiz");
       officer?.play("idle");
-      if (!passed) { busy = false; api.thought(RETRY); return; } // left, or not yet: try again at the window
+      if (!passed) { busy = false; interviewing = false; api.thought(RETRY); return; } // left, or not yet: try again at the window
       officer?.play("talk");
       if (mine !== visit) return;
       await api.dialogue(APPROVAL);
-      officer?.play("idle");
+      officer?.play("idle"); interviewing = false;
       await api.moment(APPROVED);
       if (mine !== visit) return;
       api.complete("interview");

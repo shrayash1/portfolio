@@ -165,6 +165,19 @@ describe("Game", () => {
     expect(mesh.boundingSphere!.radius).toBeGreaterThan(Math.hypot(0.25, 0.9, 0.15)); // with room for the animation
   });
 
+  it("a chapter's held shot: the camera eases to it while the chapter returns one, then back to following", async () => {
+    let held = true;
+    const at = { pos: new THREE.Vector3(3, 2, 3), look: new THREE.Vector3(0, 1.5, -2) };
+    const g8 = new Game({ host: {} as HTMLElement });
+    await g8.start({ ...chapter, shot: () => (held ? at : null) });
+    const cam = (g8 as unknown as { camera: THREE.PerspectiveCamera }).camera;
+    for (let i = 0; i < 60; i++) g8.step(0.05);
+    expect(cam.position.distanceTo(at.pos)).toBeLessThan(0.05);
+    held = false;
+    for (let i = 0; i < 60; i++) g8.step(0.05);
+    expect(cam.position.distanceTo(at.pos)).toBeGreaterThan(1); // following again
+  });
+
   it("walls (colliders) stop the player", async () => {
     const wall = new THREE.Box3(new THREE.Vector3(-5, 0, -1.2), new THREE.Vector3(5, 3, -1));
     const g6c = new Game({ host: {} as HTMLElement });
