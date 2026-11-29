@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put as rawPut, rbox, mergeBuckets } from "../engine/build";
+import { put as rawPut, rbox, mergeBuckets, tint } from "../engine/build";
 import { fitFont } from "../engine/kit";
 
 // Kathmandu street at golden hour, ported from the approved look test (seed 7, same layout)
@@ -119,6 +119,14 @@ export function buildStreet(scene: THREE.Scene) {
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  // the house details (doors, shutters, carvings, dishes…) draw from their own stream, so the approved layout keeps its numbers
+  let dseed = 101;
+  const drnd = () => (dseed = (dseed * 16807) % 2147483647) / 2147483647;
+  const dpick = <T,>(a: T[]) => a[Math.floor(drnd() * a.length)];
+  const v = (geo: THREE.BufferGeometry, color: number, ...a: number[]) => put("vc", tint(geo, color), ...(a as [number, number, number])); // vertex-coloured: many colours, one draw call
+  const houses: THREE.Box3[] = [], doors: [number, number, number][] = [], trees: [number, number][] = [];
+  let painted = 0;
+  const polesXZ: [number, number][] = [];
 
   const M = (color: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...o });
   const mats = {
@@ -130,6 +138,7 @@ export function buildStreet(scene: THREE.Scene) {
     wire: M(0x1b1416, { roughness: 0.6 }), shutterB: M(0x3a6a9a), shutterG: M(0x3f7a52), shutterR: M(0xa83a2e), awning: M(0xc8402e), sign: M(0x2a4a6a),
     mountain: M(0x8d86ad, { roughness: 1 }), snow: M(0xf4f1ff, { roughness: 0.9 }), leaf: M(0x4f7d45), bark: M(0x5a3a22),
     bulb: M(0xfff1c8, { emissive: 0xffd28a, emissiveIntensity: 0 }),
+    vc: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }),
   };
   const BOX = new THREE.BoxGeometry(1, 1, 1);
 
@@ -146,10 +155,15 @@ export function buildStreet(scene: THREE.Scene) {
       const w = 5 + rnd() * 3.5, d = 9, floors = 2 + Math.floor(rnd() * 3), fh = 3.1, h = floors * fh + 0.6;
       const cx = side * (WALK + d / 2), cz = z - w / 2;
       live = cz > END;
-      if (live) colliders.push(new THREE.Box3(new THREE.Vector3(Math.min(cx - d / 2, cx + d / 2), 0, cz - w / 2), new THREE.Vector3(Math.max(cx - d / 2, cx + d / 2), h + 1, cz + w / 2)));
+      const box = new THREE.Box3(new THREE.Vector3(Math.min(cx - d / 2, cx + d / 2), 0, cz - w / 2), new THREE.Vector3(Math.max(cx - d / 2, cx + d / 2), h + 1, cz + w / 2));
+      if (live) { colliders.push(box); houses.push(box); }
       const body = pick(["brickA", "brickB", "brickC", "brickA", "plaster"]);
-      put(body, rbox(d, h, w - 0.08, 0.1), cx, h / 2, cz);
+      const brick = body !== "plaster", paint = brick ? 0 : dpick([0xe9dcc0, 0xbcd3dd, 0xe2a58a, 0xc6d8b8, 0xe8c87a, 0xd9c4a3]); // plaster houses get painted fronts
+      if (brick) put(body, rbox(d, h, w - 0.08, 0.1), cx, h / 2, cz);
+      else { v(rbox(d, h, w - 0.08, 0.1), paint, cx, h / 2, cz); if (live) painted++; }
       const face = side * WALK; // street-facing wall plane
+      const out = (k: number) => face - side * k; // k metres out from the facade, toward the street
+      const newari = brick && drnd() < 0.45, shutters = !brick || drnd() < 0.35, shutterCol = dpick([0x3f6b4a, 0x3a5a8a, 0x6a4228, 0x8a3a2a]);
       for (let f = 1; f <= floors; f++) {
         put("trim", rbox(0.18, 0.16, w - 0.1, 0.04), face - side * 0.06, f * fh, cz); // floor bands
         if (f === 1) continue;
@@ -160,22 +174,57 @@ export function buildStreet(scene: THREE.Scene) {
           put("glass", BOX, face - side * 0.12, (f - 1) * fh + 1.55, wz, 0, 0, 0, 0.1, 1.2, 0.75);
           put("wood", BOX, face - side * 0.2, (f - 1) * fh + 1.55, wz, 0, 0, 0, 0.06, 1.2, 0.06); // mullion
           put("wood", BOX, face - side * 0.16, (f - 1) * fh + 2.5, wz, 0, 0, 0, 0.3, 0.14, 1.25); // lintel
+          const wy = (f - 1) * fh + 1.55;
+          if (newari) { // a carved Newari window: a lattice over the glass and a carved crest over the lintel
+            for (const a of [-0.8, 0.8]) for (const dz of [-0.22, 0.22]) put("wood", BOX, out(0.14), wy, wz + dz, 0, a, 0, 0.03, 1.25, 0.035);
+            put("wood", BOX, out(0.2), wy + 1.12, wz, 0, 0, 0, 0.16, 0.22, 0.95);
+            for (const dz of [-0.36, 0, 0.36]) put("wood", BOX, out(0.24), wy + 1.28, wz + dz, 0, 0, 0, 0.1, 0.12, 0.16);
+          } else if (shutters) for (const s of [-1, 1]) { // painted shutters, folded open against the wall
+            v(BOX, shutterCol, out(0.05), wy, wz + s * 0.8, 0, 0, 0, 0.04, 1.25, 0.5);
+            for (const dy of [-0.35, 0, 0.35]) v(BOX, new THREE.Color(shutterCol).multiplyScalar(0.75).getHex(), out(0.075), wy + dy, wz + s * 0.8, 0, 0, 0, 0.015, 0.05, 0.44);
+          }
         }
         if (rnd() < 0.35) { // balcony
           put("wood", rbox(0.9, 0.12, Math.min(3, w - 1), 0.03), face - side * 0.45, (f - 1) * fh + 0.9, cz);
           for (let b = -1; b <= 1; b += 0.5) put("wood", BOX, face - side * 0.85, (f - 1) * fh + 1.25, cz + b * Math.min(1.4, w / 2 - 0.6), 0, 0, 0, 0.06, 0.7, 0.06);
           put("wood", BOX, face - side * 0.85, (f - 1) * fh + 1.6, cz, 0, 0, 0, 0.06, 0.06, Math.min(3, w - 1));
+          for (let p = 0; p < 1 + Math.floor(drnd() * 3); p++) { const pz = cz + (drnd() - 0.5) * Math.min(2.4, w - 1.6); v(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 8), 0x9a4e34, out(0.6), (f - 1) * fh + 1.07, pz); v(new THREE.IcosahedronGeometry(0.18, 0), dpick([0x4d7d3b, 0x5b8a40, 0xc0392b, 0xe8a020]), out(0.6), (f - 1) * fh + 1.3, pz); }
         }
       }
-      // ground floor shop: shutter, awning, sign
-      if (rnd() < 0.7) {
-        const sh = pick(["shutterB", "shutterG", "shutterR", "plaster2"]);
-        put(sh, BOX, face - side * 0.05, 1.25, cz, 0, 0, 0, 0.12, 2.3, w * 0.7);
-        if (rnd() < 0.6) {
-          put("awning", BOX, face - side * 0.7, 2.75, cz, 0, 0, side * -0.32, 1.5, 0.06, w * 0.75);
-          if (live) colliders.push(new THREE.Box3(new THREE.Vector3(Math.min(face, face - side * 1.4), 2.5, cz - w * 0.37), new THREE.Vector3(Math.max(face, face - side * 1.4), 3.1, cz + w * 0.37)));
+      // ground floor: a front door (at the -z end), and on most houses a shop beside it: a rolling shutter, down or up
+      const cafe = side > 0 && Math.abs(cz - CAFE_Z) < w / 2; // the cyber café's own glowing doorway is here
+      const hasShop = rnd() < 0.7;
+      const dz0 = hasShop || cafe ? cz - w / 2 + 0.85 : cz; // the door
+      if (!cafe) {
+        const steps = 1 + (drnd() < 0.5 ? 1 : 0), sill = 0.16 + 0.15 * steps, top = sill + 2.05, frame = brick ? 0x5a3420 : new THREE.Color(paint).multiplyScalar(0.62).getHex();
+        for (let i = 1; i <= steps; i++) v(BOX, 0x8f8a80, out(0.15 + 0.3 * (steps - i)), 0.16 + (0.15 * i) / 2, dz0, 0, 0, 0, 0.3, 0.15 * i, 1.3); // the steps up from the sidewalk
+        v(BOX, 0x3a2416, out(0.03), sill + 1.025, dz0, 0, 0, 0, 0.05, 2.05, 0.95); // the door
+        for (const dy of [0.5, 1.4]) v(BOX, 0x4a3020, out(0.06), sill + dy, dz0, 0, 0, 0, 0.02, 0.6, 0.7); // its raised panels
+        v(BOX, 0xc9a032, out(0.08), sill + 1.0, dz0 + 0.33, 0, 0, 0, 0.04, 0.12, 0.04); // the handle
+        for (const s of [-1, 1]) v(BOX, frame, out(0.06), sill + 1.06, dz0 + s * 0.53, 0, 0, 0, 0.12, 2.2, 0.12); // the frame
+        v(BOX, frame, out(0.08), top + 0.1, dz0, 0, 0, 0, 0.16, 0.2, 1.24); // the head
+        if (drnd() < 0.4) { // a small canopy over the door, on brackets
+          v(BOX, drnd() < 0.5 ? 0x3a6a9a : 0x6a4228, out(0.38), top + 0.42, dz0, 0, 0, side * -0.25, 0.75, 0.05, 1.45);
+          for (const s of [-1, 1]) v(BOX, 0x2a2a2e, out(0.3), top + 0.25, dz0 + s * 0.6, 0, 0, side * 0.6, 0.5, 0.04, 0.04);
         }
-        put("sign", BOX, face - side * 0.12, 2.95, cz, 0, 0, 0, 0.08, 0.5, w * 0.55);
+        if (live) doors.push([face, dz0, sill]);
+      } else if (live) doors.push([face, CAFE_Z, 0.16]); // the café's glowing doorway is this house's door
+      if (hasShop) {
+        const sh = pick(["shutterB", "shutterG", "shutterR", "plaster2"]);
+        const s0 = cafe ? cz - w * 0.35 : dz0 + 0.7, s1 = cz + w / 2 - 0.2, sw = Math.max(1.2, s1 - s0), sc = (s0 + s1) / 2;
+        if (drnd() < 0.45 && !cafe) { // the shutter is rolled up: the lit shop inside, its shelves of goods, the drum at the top
+          put("glass", BOX, out(0.02), 1.2, sc, 0, 0, 0, 0.06, 2.1, sw - 0.2);
+          for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor(sw / 0.35); k++) v(BOX, dpick([0xc0392b, 0x2a55a8, 0xe8c040, 0x2f9e44, 0xe8e0d0, 0xe86ab0]), out(0.07), 0.55 + r * 0.55, s0 + 0.25 + k * 0.33, 0, 0, 0, 0.06, 0.22, 0.24);
+          put(sh, new THREE.CylinderGeometry(0.14, 0.14, sw, 12), out(0.14), 2.42, sc, 0, Math.PI / 2);
+        } else {
+          put(sh, BOX, out(0.05), 1.25, sc, 0, 0, 0, 0.12, 2.3, sw);
+          for (let y = 0.3; y < 2.35; y += 0.2) put(sh, BOX, out(0.12), y, sc, 0, 0, 0, 0.02, 0.04, sw); // the shutter's ribs
+        }
+        if (rnd() < 0.6) {
+          put("awning", BOX, out(0.7), 2.75, sc, 0, 0, side * -0.32, 1.5, 0.06, sw + 0.4);
+          if (live) colliders.push(new THREE.Box3(new THREE.Vector3(Math.min(face, out(1.4)), 2.5, sc - sw / 2 - 0.2), new THREE.Vector3(Math.max(face, out(1.4)), 3.1, sc + sw / 2 + 0.2)));
+        }
+        put("sign", BOX, out(0.12), 2.95, sc, 0, 0, 0, 0.08, 0.5, Math.min(sw, w * 0.55));
       }
       // roof: pagoda tiers on some, flat roof with water tanks and railings on most (very Kathmandu)
       if (rnd() < 0.3) {
@@ -186,6 +235,13 @@ export function buildStreet(scene: THREE.Scene) {
         put("tank", new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14), cx + side * 1.5, h + 0.8, cz + (rnd() - 0.5) * (w - 2));
         if (rnd() < 0.5) put("tank", new THREE.CylinderGeometry(0.45, 0.45, 0.9, 14), cx - side * 1.2, h + 0.7, cz + (rnd() - 0.5) * (w - 2));
         put("wire", BOX, face - side * 0.1, h + 0.75, cz, 0, 0, 0, 0.05, 0.05, w - 0.2);
+        for (let pz = cz - w / 2 + 0.3; pz < cz + w / 2; pz += 0.9) put("steel", BOX, out(0.08), h + 0.45, pz, 0, 0, 0, 0.04, 0.6, 0.04); // railing posts
+        if (drnd() < 0.35) { // a satellite dish on its stand, looking south-ish
+          const dzs = cz + (drnd() - 0.5) * (w - 2);
+          put("steel", new THREE.CylinderGeometry(0.42, 0.14, 0.1, 16), cx - side * 2.5, h + 0.95, dzs, 0, 0.9, side * 0.4);
+          put("steel", BOX, cx - side * 2.5, h + 0.55, dzs, 0, 0, 0, 0.05, 0.6, 0.05);
+        }
+        if (drnd() < 0.3) v(rbox(2.2, 2.3, 2.4, 0.05), brick ? 0xb0583a : paint, cx + side * 2.2, h + 1.15, cz + (drnd() - 0.5) * Math.max(0, w - 3)); // the stair head
       }
       z -= w + (rnd() < 0.15 ? 2.5 : 0);
     }
@@ -231,7 +287,7 @@ export function buildStreet(scene: THREE.Scene) {
     const x = s * (ROAD + 0.6), zz = z + (s > 0 ? -11 : 0);
     put("concrete", new THREE.CylinderGeometry(0.11, 0.16, 9, 8), x, 4.5, zz);
     put("concrete", BOX, x, 8.4, zz, 0, 0, 0, 1.6, 0.12, 0.12);
-    poles.push(new THREE.Vector3(x, 8.4, zz));
+    poles.push(new THREE.Vector3(x, 8.4, zz)); polesXZ.push([x, zz]);
   }
   function catenary(a: THREE.Vector3, b: THREE.Vector3, sag: number, r = 0.018) {
     const mid = a.clone().lerp(b, 0.5); mid.y -= sag;
@@ -254,9 +310,11 @@ export function buildStreet(scene: THREE.Scene) {
   }
 
   // trees
-  for (const [x, z] of [[-7, 8], [7.5, -22], [-6.5, -52], [-9, -78], [16, -80], [-16, -90]]) {
-    put("bark", new THREE.CylinderGeometry(0.16, 0.24, 3.2, 8), x, 1.6, z);
-    for (let k = 0; k < 5; k++) put("leaf", new THREE.IcosahedronGeometry(1.3 + rnd() * 0.7, 1), x + (rnd() - 0.5) * 1.8, 3.6 + rnd() * 1.6, z + (rnd() - 0.5) * 1.8);
+  // (out of the house rows: before the first house, and behind the rows where they rise over the roofs)
+  for (const [x, z, s] of [[-7.5, 9.6, 1], [17.5, -22, 1.7], [-17.5, -52, 1.7], [-9, -78, 1], [16, -80, 1], [-16, -90, 1]]) {
+    put("bark", new THREE.CylinderGeometry(0.16, 0.24, 3.2, 8), x, 1.6 * s, z, 0, 0, 0, s, s, s);
+    for (let k = 0; k < 5; k++) put("leaf", new THREE.IcosahedronGeometry(1.3 + rnd() * 0.7, 1), x + (rnd() - 0.5) * 1.8 * s, (3.6 + rnd() * 1.6) * s, z + (rnd() - 0.5) * 1.8 * s, 0, 0, 0, s, s, s);
+    trees.push([x, z]);
   }
 
   // Galaxy Public School closes the end of the street (a T-junction): gate across the road, courtyard, two-storey building, flagpole
@@ -391,5 +449,5 @@ export function buildStreet(scene: THREE.Scene) {
     b.castShadow = true; b.position.set(x, 0.01, z); b.rotation.y = 0.15; scene.add(b);
   }
 
-  return { glass: mats.glass, bulb: mats.bulb, updateFlags, colliders };
+  return { glass: mats.glass, bulb: mats.bulb, updateFlags, colliders, houses, doors, trees, poles: polesXZ, painted };
 }
