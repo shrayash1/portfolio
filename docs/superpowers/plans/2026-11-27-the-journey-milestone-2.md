@@ -428,3 +428,34 @@ Then a card "Kathmandu → USA" with a "Watch the real vlog" button, then the ch
   Each gives a short line in the owner's voice. A board says "Open to roles", with a button linking to the portfolio contact (portfolio.html#contact).
 - **Vlog:** the NYC vlog (C8r1ldQQn-Y) button on a city billboard or bus-stop ad.
 - **Rules from earlier milestones:** markers, sound, budget, visit guards, mobile controls. Respect the draw-call budget with instanced traffic and buildings.
+
+### Task 18: Ch.8 sandbox (destruction, a bigger world, police)
+
+**Owner request (2026-11-29):** "make objects and buildings damageable like a sandbox, make the world bigger, and if you break more rules the police come and arrest you, like GTA". Keep it original: no GTA or Rockstar names, logos, fonts or phrases (no "WASTED" or "BUSTED"). No weapons, and no violence beyond car bumps.
+
+1. **Breakables.** Lamp posts, traffic and speed signs, hydrants (water spray), mailboxes, trash cans, benches, fences, café chairs and parking meters. A car hit above about 4 m/s breaks a prop or knocks it over, with cheap debris pieces and an impulse.
+   - Buildings stay standing but take damage: storefront glass shatters, signs drop, awnings tear.
+   - Cars take damage: dents shown as a tint or deformation, smoke, then a stall when heavily damaged.
+   - Broken things reset after about 60 s once off-screen.
+   - Budget: pooled, instanced debris with a cap; the draw-call budget still holds.
+2. **A bigger world, about 3× the area.**
+   - Areas: the downtown core, a residential grid with houses and lawns, a park with a lake and a jogging path, a highway or arterial loop, a gas station, and a police station.
+   - Stream or cull the districts so phones cope.
+   - Spread the job spots and cabinets across the districts.
+   - The minimap covers the whole world with a zoomed view.
+3. **Wanted level, 1–5★.**
+   - Heat comes from red lights, speeding, crashes into cars, smashing props, and hitting a police car (big).
+   - Show the stars in the HUD.
+   - At 2★, police cars with sirens and light bars spawn and pursue: AI that pathfinds along roads, rams and boxes you in. More stars bring more units, and roadblocks at 4★.
+   - **Escape:** stay out of police sight for 15–25 s (a search phase, shown as stars blinking on the minimap) and the stars decay.
+   - **Arrest:** if a unit stops you, or you're on foot within 2 m of an officer for 2 s, the card "You've been arrested" appears with a fine and a funny line in the owner's voice. Then respawn outside the police station with the stars cleared.
+   - Good driving still builds the "Good driver ★" streak.
+4. **Sound** via the sound designer's synth: a siren (wail/yelp), a shatter, a metal crunch and water spray.
+5. **Tests:**
+   - the break threshold and the reset
+   - the heat → star mapping and its decay
+   - the police spawn rules per star
+   - escape and arrest conditions
+   - the respawn
+   - the debris cap
+   - the world bounds and district culling
