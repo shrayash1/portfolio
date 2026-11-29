@@ -307,7 +307,7 @@ export class Game {
     }
     this.pc.setMotion(speed); this.pc.update(dt);
     const sq = this.seq;
-    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy ? 0 : speed, talking: !!this.dialogue || !!store.get().subtitle, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
+    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     this.chapter.update?.(this.t, dt, p);
 
     for (const { c, spec } of this.npcs) {

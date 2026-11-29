@@ -2,9 +2,10 @@
 // Levels are relative (the buses and master set the mix); `level` functions place a sound in the map.
 import type { AmbienceSpec, Here } from "../engine/ambience";
 import { ROAD, TEA_Z, CAFE_Z } from "./ch1-street";
-import { LAB } from "./ch2-scene";
+import { LAB, GATE_Z } from "./ch2-scene";
 import { MATES } from "./ch4-scene";
-import { ROOM_ZONE, RIVER_Z, BRIDGE, TEAHOUSE, CAMP, campY, snowAt } from "./ch-break-scene";
+import { ROOM_ZONE, RIVER_Z, BRIDGE, TEAHOUSE, CAMP, campY, snowAt, nearest, TRAIL, SNOW_START, SNOW_FULL } from "./ch-break-scene";
+import type { Surface } from "../engine/sfx";
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -41,8 +42,15 @@ export const AMB2: AmbienceSpec = {
     { sfx: "keys", every: [1.5, 4], level: inLab },
   ],
   music: { root: 164.81, mode: "durga" }, // E
-  surface: (x, z) => (inLab({ x, z, y: 0, seq: -1 }) || (Math.abs(x) < 1.5 && z > -17) ? "stone" : "grass"),
+  surface: (x, z) => ch2Ground(x, z),
 };
+/** NCIT's paving (as ch2-scene lays it): the main path, the lab path and floor, the gate path; the bike parking is asphalt; the rest is lawn. */
+export function ch2Ground(x: number, z: number): Surface {
+  const inBox = (cx: number, cz: number, w: number, d: number) => Math.abs(x - cx) <= w / 2 && Math.abs(z - cz) <= d / 2;
+  if (inBox(11.6, 9.1, 4.8, 2.8)) return "road";
+  if (inLab({ x, z, y: 0, seq: -1 }) || inBox(0, -0.5, 3.2, 33) || inBox(-2.6, LAB.z, 2.4, 2.4) || inBox(8.1, GATE_Z, 13.2, 2.6)) return "stone";
+  return "grass";
+}
 export const AMB_RIDE: AmbienceSpec = {
   beds: [
     { tone: { type: "sawtooth", freq: 52 }, freq: 260, q: 1.2, gain: 0.05, wobble: 0.25 }, // the bike's engine
@@ -87,7 +95,7 @@ export const AMB4: AmbienceSpec = {
     { sfx: "kettle", every: [28, 50], level: near(MATES.kettle[0], MATES.kettle[1], 2, 9) },
   ],
   music: { root: 146.83, mode: "durga" }, // D
-  surface: "carpet",
+  surface: "wood", // the warm timber-toned floor
 };
 
 // ---------- Ch.5 · The break: the study room, the trail, Api Base Camp ----------
@@ -108,13 +116,23 @@ export const AMB5: AmbienceSpec = {
     { sfx: "flag", every: [3, 7], gain: 1.3, level: (h) => (inRoom(h) ? 0 : Math.max(near(TEAHOUSE.x, TEAHOUSE.z, 6, 20)(h), 1 - smooth(4, 22, Math.abs(h.z - RIVER_Z)), atCamp(h))) }, // prayer flags
   ],
   music: { root: 130.81, mode: "durga", level: 0.85 }, // C
-  surface: (x, z, y) => {
-    if (x < ROOM_ZONE) return "wood";
-    if (z < BRIDGE.z0 && z > BRIDGE.z1 && Math.abs(x) < 1.5) return "wood"; // the bridge deck
-    if (Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < TEAHOUSE.r) return "stone";
-    return snowAt(y, x, z) > 0.5 ? "snow" : "scree";
-  },
+  surface: (x, z, y) => breakGround(x, z, y),
 };
+/** The break's ground, as ch-break-scene lays it: the room's floor, the bridge deck, the teahouse yard, the stone steps where the
+ *  trail climbs (snowed over high up), the worn earth-and-gravel trail between (trodden snow higher), snow or scree off it. */
+export function breakGround(x: number, z: number, y: number): Surface {
+  if (x < ROOM_ZONE) return "wood";
+  const t = nearest(x, z, 1.6);
+  if (t?.p.bridge || (z < BRIDGE.z0 && z > BRIDGE.z1 && Math.abs(x) < 1.5)) return "wood"; // the bridge deck
+  if (Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < TEAHOUSE.r) return "stone";
+  if (t) {
+    const a = TRAIL[Math.max(0, t.i - 2)], b = TRAIL[Math.min(TRAIL.length - 1, t.i + 2)];
+    const grade = Math.abs(b.y - a.y) / Math.max(0.1, Math.hypot(b.x - a.x, b.z - a.z));
+    if (grade > 0.1) return smooth(SNOW_START + 4, SNOW_FULL - 4, t.p.y) > 0.6 ? "snow" : "stone"; // a step
+    return snowAt(t.p.y, x, z) * 0.6 + smooth(SNOW_START + 6, SNOW_FULL, t.p.y) * 0.4 > 0.5 ? "snow" : "scree";
+  }
+  return snowAt(y, x, z) > 0.5 ? "snow" : "scree";
+}
 export const AMB_SUNRISE: AmbienceSpec = {
   beds: [{ noise: "pink", filter: "bandpass", freq: 1100, q: 0.6, gain: 0.05, wobble: 0.6 }], // the cold wind, and then near silence
   cues: [{ at: 0.02, sfx: "swell" }],

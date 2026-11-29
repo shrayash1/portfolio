@@ -3,6 +3,7 @@
 import type { AudioEngine, NoiseColor } from "./audio";
 import { footstep, play, type Out, type SfxName, type Surface } from "./sfx";
 import { Music, type MusicSpec } from "./music";
+import { Footfall } from "./footfall";
 
 /** Where the listener is: the player's spot, and the playing sequence's progress (0..1), or -1 when none plays. */
 export type Here = { x: number; y: number; z: number; seq: number };
@@ -82,7 +83,8 @@ class Layer {
   }
 }
 
-export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null };
+/** feet: the foot bones' heights (steps land when a foot plants); without them (the stand-in) a speed cadence stands in. */
+export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null; feet?: [number, number] | null };
 
 export class Soundscape {
   private out: Outs | null = null;
@@ -90,6 +92,7 @@ export class Soundscape {
   private seqLayer: Layer | null = null;
   private music: Music | null = null;
   private phase = 0.5; private side: 1 | -1 = 1;
+  private footfall = new Footfall();
   private disposed = false;
   steps = 0; // footsteps played (for tests and tuning)
 
@@ -128,14 +131,14 @@ export class Soundscape {
     this.base!.update(dt, h, this.seqLayer ? 0 : 1);
     this.seqLayer?.update(dt, h, 1);
     this.music?.update(dt);
-    // footsteps: the cadence follows speed; the first comes half a step after you set off
-    if (f.speed < STEP_MIN_SPEED) { this.phase = 0.5; return; }
-    this.phase += dt / stepInterval(f.speed);
-    if (this.phase >= 1) {
-      this.phase %= 1;
-      this.side = this.side === 1 ? -1 : 1;
+    // footsteps: none standing, turning on the spot, talking or in a sequence (the game passes speed 0 then)
+    if (f.speed < STEP_MIN_SPEED || f.seq) { this.phase = 0.5; this.footfall.reset(); return; }
+    let sides: (1 | -1)[] = [];
+    if (f.feet) sides = this.footfall.update(f.feet, dt).map((i) => (i ? 1 : -1)); // on the frame a foot plants
+    else if ((this.phase += dt / stepInterval(f.speed)) >= 1) { this.phase %= 1; this.side = this.side === 1 ? -1 : 1; sides = [this.side]; } // the first half a step after setting off
+    for (const side of sides) {
       this.steps++;
-      if (a.playing) footstep(a, this.surface(f.x, f.z, f.y), { dry: out.sfx }, this.side, Math.min(1.3, 0.75 + f.speed * 0.08));
+      if (a.playing) footstep(a, this.surface(f.x, f.z, f.y), { dry: out.sfx }, side, Math.min(1.2, 0.8 + f.speed * 0.06));
     }
   }
 

@@ -83,14 +83,15 @@ function pluck(a: AudioEngine, dest: AudioNode, f: number, at = 0, dec = 0.9, pe
 
 // ---------- footsteps ----------
 type StepRecipe = { hit: NoiseHit; grains?: number; thump?: number; gain: number };
+// calm, not clicky: every hit has a soft (>= 7 ms) attack, the bright surfaces are filtered down, all about 25% under the first pass
 const STEPS: Record<Surface, StepRecipe> = {
-  road: { gain: 0.2, hit: { color: "pink", freq: 900, q: 1.1, dec: 0.07 } },
-  stone: { gain: 0.16, hit: { freq: 2300, q: 1.4, dec: 0.045 }, thump: 140 },
-  grass: { gain: 0.1, hit: { color: "pink", type: "highpass", freq: 2200, q: 0.5, att: 0.02, dec: 0.12 } },
-  wood: { gain: 0.15, hit: { color: "pink", freq: 650, q: 1.2, dec: 0.05 }, thump: 115 },
-  carpet: { gain: 0.16, hit: { color: "brown", type: "lowpass", freq: 520, dec: 0.07, att: 0.01 } },
-  snow: { gain: 0.11, hit: { freq: 1900, q: 0.8, dec: 0.05 }, grains: 4 },
-  scree: { gain: 0.11, hit: { freq: 2800, q: 1.2, dec: 0.035 }, grains: 3, thump: 95 },
+  road: { gain: 0.15, hit: { color: "pink", freq: 800, q: 1.0, att: 0.008, dec: 0.07 } },
+  stone: { gain: 0.12, hit: { color: "pink", freq: 1700, q: 1.1, att: 0.007, dec: 0.045 }, thump: 130 },
+  grass: { gain: 0.08, hit: { color: "pink", type: "highpass", freq: 1900, q: 0.5, att: 0.02, dec: 0.12 } },
+  wood: { gain: 0.11, hit: { color: "pink", freq: 600, q: 1.1, att: 0.007, dec: 0.05 }, thump: 110 },
+  carpet: { gain: 0.12, hit: { color: "brown", type: "lowpass", freq: 480, att: 0.012, dec: 0.07 } },
+  snow: { gain: 0.085, hit: { freq: 1600, q: 0.8, att: 0.008, dec: 0.05 }, grains: 4 },
+  scree: { gain: 0.085, hit: { freq: 2200, q: 1.0, att: 0.007, dec: 0.035 }, grains: 3, thump: 95 },
 };
 /** One footstep on a surface; `side` alternates left/right so a walk isn't a metronome. */
 export function footstep(a: AudioEngine, surface: Surface, to: Out, side: 1 | -1, level = 1) {

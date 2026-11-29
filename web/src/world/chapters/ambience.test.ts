@@ -9,8 +9,8 @@ import { chapter4 } from "./ch4";
 import { chapterBreak, SUNRISE } from "./ch-break";
 import { chapter6, LAUNCH } from "./ch6";
 import { AMB5 } from "./ambience";
-import { CAMP, TEAHOUSE, RIVER_Z, ROOM, campY, groundY, TRAIL_START } from "./ch-break-scene";
-import { LAB } from "./ch2-scene";
+import { CAMP, TEAHOUSE, RIVER_Z, ROOM, campY, groundY, TRAIL_START, TRAIL } from "./ch-break-scene";
+import { LAB, GATE_Z } from "./ch2-scene";
 import type { Here } from "../engine/ambience";
 
 const surf = (c: { ambience?: { surface?: unknown } }, x: number, z: number, y = 0) => {
@@ -42,12 +42,22 @@ describe("every chapter has its sound", () => {
     expect(surf(chapter2, LAB.x, LAB.z)).toBe("stone");
     expect(surf(chapter2, 8, 10)).toBe("grass");
     expect(surf(chapter3, 0, 0)).toBe("wood");
-    expect(surf(chapter4, 0, 0)).toBe("carpet");
+    expect(surf(chapter4, 0, 0)).toBe("wood");
     expect(surf(chapter6, 0, 0)).toBe("carpet");
     expect(surf(chapterBreak, ROOM.x, ROOM.z)).toBe("wood");
     expect(surf(chapterBreak, 0, -112, groundY(0, -112))).toBe("wood"); // the bridge
     expect(surf(chapterBreak, TEAHOUSE.x, TEAHOUSE.z)).toBe("stone");
-    expect(surf(chapterBreak, TRAIL_START[0], -30, groundY(TRAIL_START[0], -30))).toBe("scree");
+    expect(surf(chapter1, -3.0, -20)).toBe("road");
+    expect(surf(chapter1, 3.6, -20)).toBe("stone"); // the pavement
+    expect(surf(chapter2, 0, 5)).toBe("stone"); // the main path
+    expect(surf(chapter2, 6, GATE_Z)).toBe("stone"); // the gate path
+    expect(surf(chapter2, 11.6, 9.1)).toBe("road"); // the bike parking
+    expect(surf(chapter2, -6, 10)).toBe("grass"); // the lawn
+    // the trail: stone steps where it climbs, gravel where it runs level, snow at the top
+    const steep = TRAIL.find((p, i) => !p.bridge && p.y < 12 && i > 2 && Math.abs(TRAIL[i + 2].y - TRAIL[i - 2].y) / Math.hypot(TRAIL[i + 2].x - TRAIL[i - 2].x, TRAIL[i + 2].z - TRAIL[i - 2].z) > 0.2)!;
+    expect(surf(chapterBreak, steep.x, steep.z, steep.y)).toBe("stone");
+    const level = TRAIL.find((p, i) => !p.bridge && p.y < 12 && i > 2 && p.z < -10 && Math.abs(TRAIL[i + 2].y - TRAIL[i - 2].y) / Math.hypot(TRAIL[i + 2].x - TRAIL[i - 2].x, TRAIL[i + 2].z - TRAIL[i - 2].z) < 0.03)!;
+    expect(surf(chapterBreak, level.x, level.z, level.y)).toBe("scree");
     expect(surf(chapterBreak, CAMP.x, CAMP.z, campY)).toBe("snow");
   });
 

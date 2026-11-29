@@ -12,6 +12,7 @@ export interface Character {
   setMotion(speed: number): void;
   play(name: Motion): void;
   update(dt: number): void;
+  feet?(): [number, number] | null; // the left/right foot bones' heights above the root, as the mixer last posed them (footsteps)
 }
 
 const NAMES: Motion[] = ["idle", "walk", "jog", "talk"];
@@ -68,8 +69,14 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
     if (next === current) return;
     next.reset().play(); current.crossFadeTo(next, 0.25, false); current = next;
   };
+  // the foot bones: foot_l/foot_r on the Mesh2Motion rig, LeftFoot/RightFoot (any prefix) on the avatars
+  const bone = (m: (n: string) => boolean) => { let b: THREE.Object3D | null = null; model.traverse((o) => { if (!b && m(o.name)) b = o; }); return b as THREE.Object3D | null; };
+  const footL = bone((n) => n === "foot_l" || /LeftFoot$/.test(n)), footR = bone((n) => n === "foot_r" || /RightFoot$/.test(n));
+  const wp = new THREE.Vector3();
+  const heightOf = (b: THREE.Object3D) => { b.updateWorldMatrix(true, false); return wp.setFromMatrixPosition(b.matrixWorld).y - root.matrixWorld.elements[13]; };
   return {
     root, play,
+    feet: () => (footL && footR ? [heightOf(footL), heightOf(footR)] : null),
     setMotion(speed) {
       play(speed < 0.25 ? "idle" : speed < 3 ? "walk" : "jog");
       if (current === actions.walk) current.timeScale = speed / 1.8;
