@@ -33,6 +33,11 @@ export const SUNRISE: SequenceSpec = {
 };
 
 let world: ReturnType<typeof buildBreak> | null = null;
+// the fog thickens as you climb: thin at the trailhead, hazier by the bridge and the snowline, the preset's own (approved)
+// density at camp. It scales whatever fog the current time of day set (a new FogExp2 from setTime is the new maximum).
+let fogScene: THREE.Scene | null = null, fogRef: THREE.FogExp2 | null = null, fogMax = 0, fogK = -1;
+const FOG_LOW = 0.32;
+const fogTarget = (y: number) => FOG_LOW + (1 - FOG_LOW) * THREE.MathUtils.smoothstep(y, 0, campY - 2);
 let reached = new Set<string>(), studied = false, rising = false, campDone = false, visit = 0;
 
 export const chapterBreak: ChapterScene = {
@@ -49,8 +54,17 @@ export const chapterBreak: ChapterScene = {
     visit++;
     reached = new Set(); studied = false; rising = false; campDone = false;
     world = buildBreak(scene);
+    fogScene = scene; fogRef = null; fogK = -1;
   },
-  update(t) { world?.update(t); },
+  update(t, dt, player) {
+    world?.update(t);
+    const fog = fogScene?.fog as THREE.FogExp2 | null | undefined;
+    if (!fog || !("density" in fog) || !player) return;
+    if (fog !== fogRef) { fogRef = fog; fogMax = fog.density; } // a new time of day: its density is the new maximum
+    const target = player.x < -300 ? 1 : fogTarget(player.y);
+    fogK = fogK < 0 ? target : fogK + (target - fogK) * (1 - Math.exp(-dt * 0.8)); // eased: no pops, even after a cut
+    fog.density = fogMax * fogK;
+  },
   spawn: SPAWN,
   bounds: { minX: ROOM.x - ROOM.w / 2 + 0.4, maxX: 820, minZ: -1050, maxZ: 70 },
   groundY,

@@ -35,6 +35,7 @@ let riders: THREE.Group[] = [];
 let riderChars: Character[] = [];
 
 export const RIDE: SequenceSpec = {
+  hideWorld: true, // off-map: the campus, its people and the player are hidden while it plays
   rec: true,
   ambience: AMB_RIDE,
   title: "Shrayash's Vlogs · Way to Simba Falls",
@@ -58,6 +59,7 @@ export const RIDE: SequenceSpec = {
 let pokhara: ReturnType<typeof buildPokhara> | null = null;
 let castChars: Character[] = [];
 export const POKHARA: SequenceSpec = {
+  hideWorld: true,
   title: "Graduation day · Pokhara",
   ambience: AMB_POKHARA,
   duration: 12,
@@ -118,6 +120,7 @@ export const chapter2: ChapterScene = {
         .catch((e) => console.warn("graduation guest failed to load", e)));
     await Promise.all([...rides, ...cast]);
   },
+  showWorld(visible) { for (const o of campus?.statics ?? []) o.visible = visible; },
   update(t, dt) {
     campus?.update(t);
     if (riders.some((g) => g?.visible)) for (const c of riderChars) c.update(dt); // only animate what is on screen

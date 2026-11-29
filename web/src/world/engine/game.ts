@@ -92,6 +92,7 @@ export class Game {
     this.disposed = true;
     this.endSeq(); this.endMoment(); this.endMiniGame(false); // resolve anything a chapter is awaiting; all skip the store once disposed
     if (this.pc) this.pc.root.visible = true;
+    this.showWorld(true);
     delete (globalThis as { __world?: unknown }).__world;
     this.pause();
     this.sound?.dispose(); this.sound = null; audio.duck(false);
@@ -191,7 +192,8 @@ export class Game {
     if (this.seqEndT !== this.t) this.cue("whoosh"); // not between chained shots
     return new Promise((res) => {
       this.seq = { spec, t: 0, done: res };
-      if (spec.hidePlayer && this.pc) this.pc.root.visible = false;
+      if ((spec.hidePlayer || spec.hideWorld) && this.pc) this.pc.root.visible = false;
+      if (spec.hideWorld) this.showWorld(false);
       store.set({ cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, subtitle: null, prompt: null });
     });
   }
@@ -216,8 +218,18 @@ export class Game {
     // drop the letterbox only if no cutscene follows straight on: the chapter's `await` resumes first (it was queued by done())
     queueMicrotask(() => {
       if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, subtitle: null });
-      if (this.pc && !this.seq?.spec.hidePlayer) this.pc.root.visible = true; // back in shot, unless a chained hidden shot follows
+      if (this.pc && !this.seq?.spec.hidePlayer && !this.seq?.spec.hideWorld) this.pc.root.visible = true; // back in shot, unless a chained hidden shot follows
+      if (q.spec.hideWorld && !this.seq?.spec.hideWorld) this.showWorld(true); // the campus comes back, unless another off-map shot follows
     });
+  }
+
+  /** The world around the player for an off-map shot: the NPCs and the chapter's statics (fewer draw calls while away). */
+  private worldHidden = false;
+  private showWorld(visible: boolean) {
+    if (this.worldHidden === !visible) return;
+    this.worldHidden = !visible;
+    for (const { c } of this.npcs) c.root.visible = visible;
+    this.chapter.showWorld?.(visible);
   }
 
   private open(lines: DialogueLine[], completes?: string): Promise<void> {
@@ -285,7 +297,7 @@ export class Game {
     this.pc.setMotion(speed); this.pc.update(dt);
     const sq = this.seq;
     this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy ? 0 : speed, talking: !!this.dialogue || !!store.get().subtitle, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
-    this.chapter.update?.(this.t, dt);
+    this.chapter.update?.(this.t, dt, p);
 
     for (const { c, spec } of this.npcs) {
       if (spec.patrol) {

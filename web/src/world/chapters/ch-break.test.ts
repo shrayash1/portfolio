@@ -203,3 +203,26 @@ describe("the break (chapter 5)", () => {
     expect(chapterBreak.sky!.golden!.elev).toBeLessThan(10);
   });
 });
+
+describe("fog by altitude", () => {
+  it("thin at the trailhead, thicker up the valley, the full (approved) density at camp; smooth; it follows setTime's preset", async () => {
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xffffff, 0.0008);
+    await chapterBreak.build(scene);
+    const at = (x: number, z: number, secs = 8) => { const p = new THREE.Vector3(x, groundY(x, z), z); for (let t = 0; t < secs; t += 1 / 30) chapterBreak.update!(t, 1 / 30, p); return (scene.fog as THREE.FogExp2).density; };
+    const low = at(...TRAIL_START);
+    expect(low).toBeLessThan(0.0008 * 0.5);
+    const mid = at(0, (BRIDGE.z0 + BRIDGE.z1) / 2);
+    expect(mid).toBeGreaterThan(low); expect(mid).toBeLessThan(0.0008);
+    const top = at(CAMP.x, CAMP.z);
+    expect(top).toBeCloseTo(0.0008, 5);
+    // smooth: one frame of a jump from the trailhead to camp moves it only a little
+    at(...TRAIL_START);
+    const before = (scene.fog as THREE.FogExp2).density, one = at(CAMP.x, CAMP.z, 1 / 30);
+    expect(one - before).toBeLessThan(0.0008 * 0.1);
+    // a new time of day (a new fog from setTime): its density is the new maximum
+    at(CAMP.x, CAMP.z);
+    scene.fog = new THREE.FogExp2(0xffffff, 0.0012);
+    expect(at(CAMP.x, CAMP.z)).toBeCloseTo(0.0012, 5);
+  });
+});

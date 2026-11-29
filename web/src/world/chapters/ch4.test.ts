@@ -8,7 +8,7 @@ vi.mock("./ch4-scene", async (orig) => ({
   buildRoom: () => ({ update() {}, setPosters: (n: number) => room.posters.push(n), helped: (k: number) => room.helped.push(k) }),
 }));
 
-import { chapter4, PAN, HOLD, WALL_MOMENT, revealed } from "./ch4";
+import { chapter4, PAN, HOLD, WALL_MOMENT, revealed, holdFor } from "./ch4";
 import { OFFICE, POSTERS, FRAME_X, WALL_Z, INTERN_X, INTERN_Z, OFFICE_FURNITURE, DOOR_Z } from "./ch4-scene";
 import { followCamera, pullInDistance, pushOut, BODY_R } from "../engine/camera";
 import { Objectives } from "../story/objectives";
@@ -281,5 +281,27 @@ describe("chapter 4", () => {
     expect(chapter4.sky?.morning?.dens).toBeLessThan(0.0019);
     expect(chapter4.sky?.morning?.hemi).toBeLessThan(0.75);
     expect(chapter4.sky?.golden?.hemi).toBeLessThan(0.6);
+  });
+});
+
+describe("the closing hold frames the finished wall (all 7 posters)", () => {
+  const inView = (aspect: number, spec: SequenceSpec, t01: number) => {
+    const pos = new THREE.CatmullRomCurve3(spec.points.map((p) => new THREE.Vector3(...p))).getPoint(t01);
+    const look = new THREE.CatmullRomCurve3(spec.look.map((p) => new THREE.Vector3(...p))).getPoint(t01);
+    const cam = new THREE.PerspectiveCamera(58, aspect, 0.1, 1200); cam.position.copy(pos); cam.lookAt(look); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    return FRAME_X.map((x) => [-0.55, 0.55].every((dx) => fr.containsPoint(new THREE.Vector3(x + dx, 1.72, WALL_Z))));
+  };
+  it("on a wide screen every poster is in frame for the whole hold, looking at the wall (+z)", () => {
+    const h = holdFor(16 / 9);
+    expect(h.hidePlayer).toBe(true);
+    expect(h.duration).toBeGreaterThanOrEqual(3);
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) expect(inView(16 / 9, h, t).every(Boolean), `t ${t}`).toBe(true);
+    expect(h.look[0][2]).toBeGreaterThan(h.points[0][2]); // facing the poster wall, not the windows
+  });
+  it("on a portrait phone the hold drifts along the wall so every poster comes into frame", () => {
+    const h = holdFor(9 / 19.5), seen = new Array(7).fill(false);
+    for (let t = 0; t <= 1.0001; t += 0.02) inView(9 / 19.5, h, t).forEach((v, k) => { if (v) seen[k] = true; });
+    expect(seen.every(Boolean)).toBe(true);
   });
 });

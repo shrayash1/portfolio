@@ -76,7 +76,7 @@ describe("Game", () => {
     await g4.start({ ...chapter, setLamps, update });
     expect(setLamps).toHaveBeenCalledWith(0.5);
     g4.step(0.25);
-    expect(update).toHaveBeenLastCalledWith(expect.any(Number), 0.25);
+    expect(update).toHaveBeenLastCalledWith(expect.any(Number), 0.25, expect.any(THREE.Vector3)); // and where the player stands
   });
 
   it("setTime re-lights the lamps and setQuality reaches the renderer", async () => {
@@ -180,6 +180,27 @@ describe("Game", () => {
     g13.step(0.016); g13.step(0.016);
     expect(seen).toEqual(["near", "t2"]); // once each
     expect(store.get().thought).toBe("plain"); // "near" was taken over, so only t2's thought shows
+  });
+
+  it("hideWorld: an off-map shot hides the player, the NPCs and the chapter's own statics, and brings them back (also through a chained shot)", async () => {
+    let api!: import("../chapters/types").ChapterApi;
+    const shown: boolean[] = [];
+    const g20 = new Game({ host: {} as HTMLElement });
+    await g20.start({ ...chapter, npcs: [{ url: "x.glb", position: [0, 0, -3], rotationY: 0, motion: "idle" }], showWorld: (v) => { shown.push(v); }, onInteract: (_id, a) => { api = a; return true; } });
+    g20.step(0.016); inp.interact = true; g20.step(0.016); inp.interact = false;
+    const npc = (g20 as unknown as { npcs: { c: { root: THREE.Object3D } }[] }).npcs[0].c.root;
+    const seq = (extra = {}) => ({ points: [[0, 2, 5], [0, 2, -5]] as [number, number, number][], look: [[0, 1, 0]] as [number, number, number][], duration: 4, ...extra });
+    let both = false;
+    void api.sequence(seq({ hideWorld: true })).then(() => api.sequence(seq({ hideWorld: true }))).then(() => { both = true; });
+    expect([g20.player.visible, npc.visible, shown.at(-1)]).toEqual([false, false, false]);
+    g20.step(5); for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect([g20.player.visible, npc.visible, shown.at(-1)]).toEqual([false, false, false]); // still away between the two
+    g20.step(5); for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(both).toBe(true);
+    expect([g20.player.visible, npc.visible, shown.at(-1)]).toEqual([true, true, true]);
+    void api.sequence(seq({ hideWorld: true }));
+    g20.skip(); for (let i = 0; i < 5; i++) await Promise.resolve(); // a skip restores too
+    expect([g20.player.visible, npc.visible, shown.at(-1)]).toEqual([true, true, true]);
   });
 
   it("api.placePlayer moves the player (onto the ground), turns them, and snaps the camera behind", async () => {

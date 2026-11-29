@@ -19,8 +19,8 @@ const SPAWN = new THREE.Vector3(IX1 - 1.4, Y, -1.7);
 const ALONG = [6.3, 4.5, 2.7, 0.9, -0.9, -2.7, -4.5, -6.3]; // left to right as you face the wall (+z): from +x to -x
 export const PAN: SequenceSpec = {
   duration: 9,
-  points: [...ALONG.map((x) => [x, 1.65, 1.3] as [number, number, number]), [-3.2, 1.8, -0.6], [-0.4, 1.9, -2.3], [0, 1.9, -2.5]],
-  look: [...ALONG.map((x) => [x - 0.3, 1.72, WALL_Z] as [number, number, number]), [-1.5, 1.75, WALL_Z], [-0.2, 1.75, WALL_Z], [0, 1.75, WALL_Z]],
+  points: [...ALONG.map((x) => [x, 1.65, 1.3] as [number, number, number]), [-3.2, 1.8, -0.6], [-0.4, 1.9, -2.3], [0, 1.9, -2.6]],
+  look: [...ALONG.map((x) => [x - 0.3, 1.72, WALL_Z] as [number, number, number]), [-1.5, 1.75, WALL_Z], [-0.5, 1.75, WALL_Z], [-0.4, 1.75, WALL_Z]],
   hidePlayer: true, // the avatar would stand between the camera and the posters
   onFrame(t01) { room?.setPosters(revealed(t01)); }, // a skip lands on t01 = 1: every frame filled
 };
@@ -33,7 +33,12 @@ const FILL_T = (() => {
 export const revealed = (t01: number) => (t01 >= 1 ? FILL_T.length : FILL_T.filter((t) => t <= t01).length);
 // the still on the full wall while the thought is read: the player never gets control before the card
 const last = <T,>(a: T[]) => a[a.length - 1];
-export const HOLD: SequenceSpec = { duration: 3.5, hidePlayer: true, points: [last(PAN.points), last(PAN.points)], look: [last(PAN.look), last(PAN.look)] };
+// wide screens: from the back of the room the whole wall fits; the gaze drifts gently across it. Narrow (portrait) phones
+// can't fit 14 m of wall, so the gaze travels along it, left to right, and every poster passes through the frame.
+const AT = last(PAN.points), WIDE: SequenceSpec = { duration: 3.5, hidePlayer: true, points: [AT, AT], look: [[-0.4, 1.75, WALL_Z], [0.4, 1.75, WALL_Z]] };
+const NARROW: SequenceSpec = { duration: 5, hidePlayer: true, points: [AT, AT], look: [[FRAME_X[0], 1.72, WALL_Z], [FRAME_X[6], 1.72, WALL_Z]] };
+export const holdFor = (aspect: number) => (aspect >= 1 || !Number.isFinite(aspect) ? WIDE : NARROW);
+export const HOLD = WIDE;
 
 let room: ReturnType<typeof buildRoom> | null = null;
 let helped = new Set<string>(), asking = new Set<string>(), panning = false, visit = 0; // visit: which build() is current
@@ -95,7 +100,7 @@ export const chapter4: ChapterScene = {
       if (me !== visit) return;
       room?.setPosters(7); // and they stay
       api.thought(THOUGHT);
-      await api.sequence(HOLD);
+      await api.sequence(holdFor(typeof innerWidth === "number" ? innerWidth / innerHeight : NaN));
       if (me !== visit) return;
       await api.moment(WALL_MOMENT);
       if (me !== visit) return;

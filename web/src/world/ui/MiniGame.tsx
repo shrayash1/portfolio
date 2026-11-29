@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { create, frame, W, H, GROUND, PX, SIZE, GOAL, type Jumper } from "./minigame/jumper";
+import { create, frame, levelOf, speedOf, W, H, GROUND, PX, SIZE, GOAL, type Jumper } from "./minigame/jumper";
 
 const JUMP_KEYS = [" ", "arrowup", "w"];
 
 function draw(c: CanvasRenderingContext2D, s: Jumper) {
-  const scroll = s.t * 150;
+  const scroll = s.t * speedOf(levelOf(s.score));
   const sky = c.createLinearGradient(0, 0, 0, GROUND);
   sky.addColorStop(0, "#0b1424"); sky.addColorStop(1, "#16284a");
   c.fillStyle = sky; c.fillRect(0, 0, W, GROUND);
@@ -20,12 +20,13 @@ function draw(c: CanvasRenderingContext2D, s: Jumper) {
   c.restore();
   c.fillStyle = "#fff6e6"; c.font = "8px 'Press Start 2P', monospace"; c.textBaseline = "top";
   c.fillText(s.won ? `SCORE ${s.score}` : `SCORE ${s.score}/${GOAL}`, 8, 8);
+  c.textAlign = "center"; c.fillStyle = "#ffb347"; c.fillText(`LV ${levelOf(s.score)}`, W / 2, 8); c.fillStyle = "#fff6e6";
   c.textAlign = "right"; c.fillText(`BEST ${s.best}`, W - 8, 8); c.textAlign = "left";
   if (s.flash > 0) { c.fillStyle = `rgba(232,64,126,${s.flash * 0.6})`; c.fillRect(0, 0, W, H); c.fillStyle = "#fff6e6"; c.textAlign = "center"; c.fillText("OOPS! AGAIN", W / 2, 70); c.textAlign = "left"; }
   if (s.level > 0) { // "level complete!" over the running game, fading out
     c.globalAlpha = Math.min(1, s.level / 0.4);
     c.fillStyle = "rgba(11,20,36,.55)"; c.fillRect(0, 52, W, 44);
-    c.fillStyle = "#ffb347"; c.font = "12px 'Press Start 2P', monospace"; c.textAlign = "center"; c.fillText("LEVEL COMPLETE!", W / 2, 66); c.textAlign = "left";
+    c.fillStyle = "#ffb347"; c.font = "12px 'Press Start 2P', monospace"; c.textAlign = "center"; c.fillText(`LEVEL ${s.cleared} COMPLETE!`, W / 2, 66); c.textAlign = "left";
     c.globalAlpha = 1;
   }
 }
@@ -58,7 +59,7 @@ export function MiniGame({ onWin, onQuit, paused = false }: { onWin: () => void;
       <div className="mg-monitor">
         <div className="mg-screen"><canvas ref={canvas} width={W} height={H} tabIndex={0} aria-label="Game screen: jump over the blocks" /></div>
         <div className="mg-bar">
-          <span className="mg-hint">Space / tap to jump · reach {GOAL} · Quit when done</span>
+          <span className="mg-hint">Space / tap to jump · every {GOAL} is a level · Quit when done</span>
           <button type="button" className="btn" onClick={onQuit}>Quit</button>
         </div>
       </div>

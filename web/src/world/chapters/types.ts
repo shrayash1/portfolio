@@ -16,7 +16,7 @@ export interface NpcSpec {
 export type Moment = { title: string; sub?: string; image?: string; kind?: "graduation" | "launch" | "billboard" | "wall" };
 
 // placeholder shape: Task 2 adds the player and the behaviour
-export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; ambience?: AmbienceSpec }; // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
+export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; hideWorld?: boolean; ambience?: AmbienceSpec }; // hideWorld: an off-map shot: the player, the NPCs and the chapter's statics (showWorld) are hidden while it plays // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
 
 export interface ChapterApi {
   complete(objectiveId: string): void;
@@ -42,7 +42,8 @@ export interface ChapterScene {
   npcs: NpcSpec[];
   colliders?: THREE.Box3[]; // static wall boxes the camera must not pass through
   setLamps?(level: number): void; // 0 = lamps off (day), 1 = fully lit (dusk)
-  update?(t: number, dt: number): void; // per-frame scenery, e.g. fluttering flags
+  update?(t: number, dt: number, player?: THREE.Vector3): void; // per-frame scenery, e.g. fluttering flags; player: where the player stands
+  showWorld?(visible: boolean): void; // hide / show the chapter's own statics around a hideWorld (off-map) shot
   onInteract?(id: string, api: ChapterApi): boolean | void; // return true = handled: skips the default dialogue/complete
   groundY?(x: number, z: number): number; // feet height at a spot; defaults to spawn.y (the follow camera also stays above it)
   ambience?: AmbienceSpec; // its sound: beds, spots, music, footstep surfaces (chapters/ambience.ts)

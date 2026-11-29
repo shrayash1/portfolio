@@ -310,7 +310,7 @@ export function buildBreak(scene: THREE.Scene) {
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`; g.fillRect(r() * 256, r() * 64, 20 + r() * 60, 1 + r() * 2); }
   });
   streak.wrapS = streak.wrapT = THREE.RepeatWrapping; streak.repeat.set(40, 1);
-  const riverGeo = new THREE.PlaneGeometry(700, 7, 140, 1).rotateX(-Math.PI / 2), rp = riverGeo.getAttribute("position");
+  const riverGeo = new THREE.PlaneGeometry(110, 7, 44, 1).rotateX(-Math.PI / 2), rp = riverGeo.getAttribute("position");
   for (let i = 0; i < rp.count; i++) rp.setY(i, riverBed(rp.getX(i)) + 0.55);
   riverGeo.translate(0, 0, RIVER_Z); riverGeo.computeVertexNormals();
   const river = new THREE.Mesh(riverGeo, new THREE.MeshStandardMaterial({ color: 0x9fd0cc, map: streak, roughness: 0.22, metalness: 0.05, emissive: 0x4a7a78, emissiveIntensity: 0.12 }));

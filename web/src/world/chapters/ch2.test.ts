@@ -2,7 +2,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import * as THREE from "three";
 
 // the scenery needs a browser (canvas signs); the chapter logic does not
-vi.mock("./ch2-scene", async (orig) => ({ ...(await orig<typeof import("./ch2-scene")>()), buildCampus: () => ({ update() {} }) }));
+const statics = vi.hoisted(() => [] as { visible: boolean }[]);
+vi.mock("./ch2-scene", async (orig) => ({ ...(await orig<typeof import("./ch2-scene")>()), buildCampus: () => ({ update() {}, statics }) }));
 vi.mock("./ch2-pokhara", async (orig) => ({
   ...(await orig<typeof import("./ch2-pokhara")>()),
   buildPokhara: () => { const root = new THREE.Group(); root.visible = false; return { root, add: (c: { root: THREE.Object3D }) => root.add(c.root), update() {} }; },
@@ -264,5 +265,19 @@ describe("chapter 2", () => {
     expect(b.minX).toBeLessThan(LAB.x - LAB.w / 2 + 1);
     expect(chapter2.spawn.z).toBeLessThan(b.maxZ);
     expect(it_("t-spawn").position[2]).toBeCloseTo(chapter2.spawn.z);
+  });
+});
+
+describe("off-map shots (draw calls)", () => {
+  it("the ride and Pokhara hide the campus (its statics, the NPCs, the player) while they play", async () => {
+    expect(RIDE.hideWorld).toBe(true);
+    expect(POKHARA.hideWorld).toBe(true);
+    const a = { visible: true }, b = { visible: true };
+    statics.splice(0, statics.length, a, b);
+    await chapter2.build(new THREE.Scene());
+    chapter2.showWorld!(false);
+    expect([a.visible, b.visible]).toEqual([false, false]);
+    chapter2.showWorld!(true);
+    expect([a.visible, b.visible]).toEqual([true, true]);
   });
 });

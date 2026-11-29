@@ -38,6 +38,7 @@ export const fallsHeight = (x: number, z: number) => {
 };
 
 export function buildCampus(scene: THREE.Scene) {
+  const before = new Set(scene.children);
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
@@ -254,7 +255,11 @@ export function buildCampus(scene: THREE.Scene) {
     sp.position.set(fx, 1, fz + 1.5); scene.add(sp); return { sp, off };
   });
 
+  // the campus's own statics (not the falls, the far valley or the ground the ride needs): hidden during off-map shots
+  const keep = new Set<THREE.Object3D>([water, ...mist.map((m) => m.sp), ...Object.entries(merged).filter(([k]) => k.includes("@") || k === "far" || k === "ground").map(([, m]) => m)]);
+  const statics = scene.children.filter((o) => !before.has(o) && !keep.has(o) && !(o as THREE.Light).isLight);
   return {
+    statics,
     far: merged.far, ground: merged.ground, // hidden while the Pokhara set is on screen (it brings its own valley and peaks)
     update(t: number) {
       streaks.offset.y = t * 0.9;
