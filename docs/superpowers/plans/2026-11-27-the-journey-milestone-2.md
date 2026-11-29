@@ -365,3 +365,18 @@ The card supports several vlog buttons, so `vlog` may be an array. Only the cont
 - The overlay builds a youtube-nocookie URL from the id.
 - Close and Esc restore the game; pause and audio-duck are called.
 - No iframe is rendered until the button is clicked (privacy and performance).
+
+**Task 10, part 2: in-game clips (owner: "put clips / play clips")**
+
+`SequenceSpec.clip?: { id: string; start: number; end: number }` shows a picture-in-picture overlay (`ui/ClipPip.tsx`) while the sequence plays:
+- **Source:** a muted autoplay youtube-nocookie embed: `?autoplay=1&mute=1&controls=0&start=<s>&end=<e>&playsinline=1&loop=1&playlist=<id>&rel=0`.
+- **Framing:** a corner card styled like the REC/vlog overlay, roughly 30% of the width on desktop and 40% on phones.
+- **Lifetime:** it is removed when the sequence ends or is skipped, and when the chapter is disposed. It never blocks skip or pause, and pause hides it.
+
+Defaults until the owner gives timestamps:
+- RIDE: Simba Falls LQ-QJ7D0bXA, 30–45 s.
+- POKHARA: Cycling in Pokhara Gup68VCRwNI, 30–45 s.
+
+Keep the values in `story/vlogs.ts` so they're easy to edit.
+
+**Tests:** the overlay renders only while the sequence is active; the URL includes mute, start and end; it is removed on skip and on dispose.
