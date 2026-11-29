@@ -1,6 +1,8 @@
 import * as THREE from "three";
-import { VLOGS, CLIPS } from "../story/vlogs";
-import type { ChapterScene, SequenceSpec, Moment } from "./types";
+import { VLOGS, CLIPS, localThumb } from "../story/vlogs";
+import { buildTrip, TRIP_KEYS, TRIP_RAILS, TRIP_PEOPLE, type TripKey } from "./ch2-trip";
+import type { TimeName } from "../engine/sky";
+import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildCampus, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y, WALL_S, CAMPUS_FURNITURE, SCREEN, MY_STALL, HOOP_X, NOTICE, FINDS } from "./ch2-scene";
 import { loadFinds, addFind } from "../story/finds";
@@ -104,6 +106,37 @@ export const POKHARA: SequenceSpec = {
   },
 };
 
+// ---- Sikkim and Darjeeling, April-May 2023: the trip after the convocation (February 2023) ----
+// four short vignettes, one skippable group; each set is drawn only during its own shot, and keeps its last frame until the
+// next shot replaces it (no empty frame between shots); all go after the trip
+let trip: ReturnType<typeof buildTrip> | null = null, tripChars: Character[] = [], tripApi: ChapterApi | null = null, lit: TimeName = "morning";
+function showTrip(key: TripKey | null) {
+  if (trip) for (const k of TRIP_KEYS) trip.roots[k].visible = k === key;
+  if (campus?.far) campus.far.visible = !key; // the trip brings its own land and peaks
+  if (campus?.ground) campus.ground.visible = !key;
+}
+const LIGHT: Partial<Record<TripKey, TimeName>> = { gangtok: "dusk", tiger: "golden" }; // night on MG Marg, dawn on Tiger Hill
+const vignette = (key: TripKey, title: string, clip: SequenceSpec["clip"], text: string, duration: number): SequenceSpec => ({
+  group: "trip", hideWorld: true, title, clip, duration, ...TRIP_RAILS[key],
+  lines: [{ at: 1.2, who: "You", text }],
+  onFrame(t01) {
+    if (t01 >= 1) return; // the last frame stays up until the next shot (or the end of the trip) takes it away
+    showTrip(key); trip?.place(key, t01);
+    const want = LIGHT[key] ?? "morning";
+    if (tripApi && want !== lit) { lit = want; tripApi.setTime(want); }
+  },
+});
+export const TSOMGO = vignette("tsomgo", "Tsomgo Lake · Sikkim", CLIPS.tsomgo, "Cold enough to freeze a momo. Worth it.", 8);
+export const GANGTOK = vignette("gangtok", "Gangtok at night", CLIPS.gangtok, "MG Marg at night: spotless streets, endless momos. I could live here.", 8);
+export const BATASIA = vignette("batasia", "Batasia Loop · Darjeeling", CLIPS.batasia, "A toy train older than my grandparents, still doing loops. Respect.", 8);
+export const TIGER_HILL = vignette("tiger", "Tiger Hill sunrise", CLIPS.tigerHill, "Up at four a.m. for this. Kanchenjunga, you were worth every yawn.", 9);
+export const TRIP = [TSOMGO, GANGTOK, BATASIA, TIGER_HILL];
+export const TRIP_CARD: Moment = {
+  title: "Sikkim & Darjeeling", sub: "April–May 2023 · after the convocation",
+  vlog: [VLOGS.tsomgoLake, VLOGS.gangtokNight, VLOGS.darjeelingZoo, VLOGS.darjeelingViews],
+  photos: [{ src: localThumb(VLOGS.tsomgoLake.id), caption: "Tsomgo Lake · Sikkim" }, { src: localThumb(VLOGS.darjeelingViews.id), caption: "Tiger Hill & Batasia Loop" }],
+};
+
 function placeRider(g: THREE.Group, t01: number, k: number) {
   const { lead, side } = AHEAD[k], u = Math.min(1, t01 * CAM_END + lead), p = ROAD.getPointAt(u), t = ROAD.getTangentAt(u);
   g.position.set(p.x + t.z * side, p.y, p.z - t.x * side);
@@ -127,11 +160,14 @@ export const chapter2: ChapterScene = {
     // build-local lists: a load from an earlier visit (the player left and came back) never reaches this one
     const me = ++visit, myRiders: THREE.Group[] = [], myRiderChars: Character[] = [], myCast: Character[] = [];
     labDone = false; riding = false; riders = myRiders; riderChars = myRiderChars; castChars = myCast;
+    const myTripChars: Character[] = []; tripChars = myTripChars; tripApi = null; lit = chapter2.time;
     found = new Set(loadFinds(2));
     campus = buildCampus(scene);
     campus.setFound?.([...found]);
     const pk = (pokhara = buildPokhara());
     scene.add(pk.root);
+    const tp = (trip = buildTrip());
+    for (const k of TRIP_KEYS) scene.add(tp.roots[k]);
     // the two friends on their bikes, waiting off-map at the start of the falls road; a rider that fails to load is left out
     const mat = bikeMaterial();
     const rides = ["male-10", "male-06"].map((name, k) =>
@@ -149,7 +185,11 @@ export const chapter2: ChapterScene = {
       loadNpc(NPC(p.name), undefined, p.clip && CLIP(p.clip))
         .then((c) => { if (me !== visit) return; pk.add(c, p, p.stage, !p.stage); myCast.push(c); })
         .catch((e) => console.warn("graduation guest failed to load", e)));
-    await Promise.all([...rides, ...cast]);
+    // the trip's people on MG Marg (loaded last)
+    const locals = TRIP_PEOPLE.map((p) => loadNpc(NPC(p.name), undefined, "clip" in p && p.clip ? CLIP(p.clip) : undefined)
+      .then((c) => { if (me !== visit) return; if (!("clip" in p && p.clip)) c.play(p.motion); tp.add(c, p); myTripChars.push(c); })
+      .catch((e) => console.warn("Gangtok local failed to load", e)));
+    await Promise.all([...rides, ...cast, ...locals]);
   },
   showWorld(visible) { // hide the campus for an off-map shot, then put each piece back as it was
     const st = campus?.statics ?? [];
@@ -160,6 +200,7 @@ export const chapter2: ChapterScene = {
     campus?.update(t);
     if (riders.some((g) => g?.visible)) for (const c of riderChars) c.update(dt); // only animate what is on screen
     if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(t); }
+    if (trip?.roots.gangtok.visible) for (const c of tripChars) c.update(dt);
   },
   spawn: new THREE.Vector3(0, Y, 12),
   bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: -15.2, maxZ: WALL_S - 0.8 },
@@ -231,7 +272,12 @@ export const chapter2: ChapterScene = {
       await api.sequence(POKHARA); // its own cutscene: Esc skips one at a time (the ride, then this); skipping this one lands on the card
       await api.moment(GRADUATION);
       api.thought(AFTER);
-      await wait(3500); // let the thought be read before the chapter-complete card
+      await wait(3500); // let the thought be read
+      tripApi = api; // the trip: Esc skips a vignette, Skip trip (or holding Esc) all of them; the card always lands
+      for (const v of TRIP) await api.sequence(v);
+      showTrip(null); tripApi = null;
+      if (lit !== chapter2.time) { lit = chapter2.time; api.setTime(chapter2.time); }
+      await api.moment(TRIP_CARD);
       api.complete("ride");
     })();
     return true;

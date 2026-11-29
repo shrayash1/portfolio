@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import * as THREE from "three";
 
-const inp = { move: { x: 0, y: 0 }, run: false, lookDX: 0, lookDY: 0, interact: false, pause: false };
+const inp = { move: { x: 0, y: 0 }, run: false, lookDX: 0, lookDY: 0, interact: false, pause: false, held: false };
 vi.mock("./input", () => ({
   createInput: () => ({ state: () => ({ ...inp }), consumeLook() {}, dispose() {} }),
 }));
@@ -622,6 +622,43 @@ describe("Game", () => {
       expect(store.get().clip).toBeNull(); // walked away: it goes
       near = true; gg.step(0.016); gg.dispose();
       expect(store.get().clip).toBeNull(); // it never outlives the chapter
+    });
+    it("a group of cutscenes (a trip): Esc skips one at a time; Skip trip ends this one and the rest of the group; the card after it lands", async () => {
+      const { gg, api } = await boot();
+      const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+      const ended: number[] = []; let card = false;
+      void (async () => {
+        for (const k of [1, 2, 3, 4]) await api.sequence(seq({ group: "trip", title: `v${k}`, onFrame: (t: number) => { if (t >= 1) ended.push(k); } }));
+        await api.moment({ title: "Card" }); card = true;
+      })();
+      await flush();
+      expect(store.get()).toMatchObject({ seqTitle: "v1", seqGroup: "trip", cinema: true });
+      gg.skip(); await flush();
+      expect(store.get().seqTitle).toBe("v2"); // one at a time
+      expect(store.get().cinema).toBe(true); // no gap: straight on
+      gg.skipGroup(); await flush();
+      expect(ended).toEqual([1, 2, 3, 4]); // every skipped shot still gets its last frame (its set goes away)
+      expect(store.get().moment).toEqual({ title: "Card" });
+      expect(store.get().seqGroup).toBeNull();
+      gg.continueMoment(); await flush();
+      expect(card).toBe(true);
+      void api.sequence(seq({ group: "trip", title: "again" })); // a new trip later plays again
+      expect(store.get().seqTitle).toBe("again");
+      gg.skip(); await flush();
+    });
+    it("holding Esc through a trip skips the rest of it (a tap skips only one)", async () => {
+      const { gg, api } = await boot();
+      const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+      void (async () => { for (const k of [1, 2, 3]) await api.sequence(seq({ group: "trip", title: `v${k}` })); await api.moment({ title: "Card" }); })();
+      await flush();
+      inp.pause = true; inp.held = true; gg.step(0.016); inp.pause = false; await flush();
+      expect(store.get().seqTitle).toBe("v2");
+      gg.step(0.3); await flush();
+      expect(store.get().seqTitle).toBe("v2"); // not yet: a short hold
+      gg.step(0.3); gg.step(0.3); await flush();
+      expect(store.get().moment).toEqual({ title: "Card" });
+      inp.held = false;
+      gg.continueMoment(); await flush();
     });
     it("dispose resolves a running sequence and moment without touching the store", async () => {
       const { gg, api } = await boot();

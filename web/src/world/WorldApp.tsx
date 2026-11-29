@@ -64,7 +64,7 @@ export function WorldApp() {
     });
     return () => {
       g.dispose(); game.current = null; pauseRef.current = () => {}; el.replaceChildren();
-      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null });
+      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null });
       setPaused(false);
     };
   }, [screen, chapterId]);
@@ -97,7 +97,7 @@ export function WorldApp() {
       {screen === "play" && !failed && !ui.loading && (
         <Hud chapter={CHAPTERS[chapterId - 1]} subtitles={settings.subtitles} onTalk={() => game.current?.interact()} onPause={() => pauseRef.current()} />
       )}
-      {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} />}
+      {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} onSkipGroup={() => game.current?.skipGroup()} />}
       {screen === "play" && !failed && !ui.loading && <ClipPip clip={ui.clip} hidden={paused} />}
       {screen === "play" && !failed && !ui.loading && <Moment onContinue={() => game.current?.continueMoment()} vlogHooks={vlogHooks} />}
       {screen === "play" && !failed && !ui.loading && ui.miniGame && <MiniGame kind={ui.miniKind} paused={paused} onWin={() => game.current?.miniGameWon()} onQuit={() => game.current?.endMiniGame()} />}

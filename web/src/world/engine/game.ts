@@ -53,6 +53,7 @@ export class Game {
   private ambClip: Clip | null = null; // the chapter's ambient clip now in the store (a screen nearby)
   private ray = new THREE.Ray(); private head = new THREE.Vector3(); private camDir = new THREE.Vector3(); private hitP = new THREE.Vector3();
   private sound: Soundscape | null = null; private seqEndT = -1; // seqEndT: when the last sequence ended (a chained one starts at the same t: no second whoosh)
+  private skippedGroup: string | null = null; private escHeld = 0; // a skipped trip: its later shots resolve at once; how long Esc has been held
   private wp: Waypoint | null = null; markersOn = true; // the "where to go" marker
   private t = 0; private last = 0; private raf = 0; private paused = false; private disposed = false;
   private onResize = () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.r.resize(); if (this.paused) this.render(); };
@@ -210,19 +211,22 @@ export class Game {
   private showMoment(m: Moment): Promise<void> {
     if (this.disposed) return Promise.resolve();
     this.endMoment();
+    this.skippedGroup = null;
     this.cue("stinger");
     return new Promise((res) => { this.momentDone = res; store.set({ moment: m, prompt: null }); });
   }
 
   private playSequence(spec: SequenceSpec): Promise<void> {
     if (this.disposed || !spec.points.length || spec.duration <= 0) return Promise.resolve();
+    if (spec.group && spec.group === this.skippedGroup) { spec.onFrame?.(1); return Promise.resolve(); } // the rest of a skipped trip
+    this.skippedGroup = null;
     this.endSeq();
     if (this.seqEndT !== this.t) this.cue("whoosh"); // not between chained shots
     return new Promise((res) => {
       this.seq = { spec, t: 0, done: res };
       if ((spec.hidePlayer || spec.hideWorld) && this.pc) this.pc.root.visible = false;
       if (spec.hideWorld) this.showWorld(false);
-      store.set({ clip: spec.clip ?? null, cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, subtitle: null, prompt: null });
+      store.set({ clip: spec.clip ?? null, cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, subtitle: null, prompt: null });
     });
   }
 
@@ -230,6 +234,8 @@ export class Game {
   continueMoment() { this.endMoment(); }
   /** Ends a running sequence early (Esc or a tap on the overlay). */
   skip() { if (this.seq) { this.seq.spec.onFrame?.(1); this.endSeq(); } }
+  /** "Skip trip": ends this shot and every later shot of its group (a plain skip if it has none). */
+  skipGroup() { const g = this.seq?.spec.group; if (g) this.skippedGroup = g; this.skip(); }
 
   private endMoment() {
     const d = this.momentDone; this.momentDone = null;
@@ -245,7 +251,7 @@ export class Game {
     q.done();
     // drop the letterbox only if no cutscene follows straight on: the chapter's `await` resumes first (it was queued by done())
     queueMicrotask(() => {
-      if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, subtitle: null, clip: null });
+      if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, seqGroup: null, subtitle: null, clip: null });
       if (this.pc && !this.seq?.spec.hidePlayer && !this.seq?.spec.hideWorld) this.pc.root.visible = true; // back in shot, unless a chained hidden shot follows
       if (q.spec.hideWorld && !this.seq?.spec.hideWorld) this.showWorld(true); // the campus comes back, unless another off-map shot follows
     });
@@ -301,7 +307,8 @@ export class Game {
     this.pitch = THREE.MathUtils.clamp(this.pitch + inp.lookDY * 0.003, -0.15, 0.7);
     this.input.consumeLook();
     const busy = !!this.seq || !!this.momentDone || !!this.miniDone; // a sequence, moment card or mini game owns the screen: no walking, no talking
-    if (inp.pause && this.seq) { this.skip(); return; } // this frame keeps the rail shot: a chained cutscene starts before the next one
+    if (inp.pause && this.seq) { this.escHeld = 0; this.skip(); return; } // this frame keeps the rail shot: a chained cutscene starts before the next one
+    if (this.seq?.spec.group && inp.held) { if ((this.escHeld += dt) >= 0.7) { this.escHeld = 0; this.skipGroup(); return; } } else this.escHeld = 0; // holding Esc: the whole trip
     if (inp.pause) { if (this.miniDone) this.endMiniGame(); else if (!this.momentDone) this.opts.onPause?.(); } // a moment card ignores Esc (the menu would open behind it)
     if (inp.interact && !busy) this.interact();
 

@@ -157,6 +157,8 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 @keyframes blink { 50% { opacity: .15; } }
 .sublines { position: absolute; left: 50%; bottom: calc(12vh + 14px); transform: translateX(-50%); width: min(720px, 90vw); margin: 0; text-align: center; font-size: 17px; line-height: 1.45; text-shadow: 0 1px 4px #000; }
 .sublines b { font: 600 20px/1 var(--display); text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.skiptrip { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 6vh; transform: translateY(50%); min-height: 40px; padding: 0 18px; font-size: 14px; } /* in the bottom bar: clear of the title (top left) and the vlog clip (top right) */
+.skiptrip ~ .skiphint { right: auto; left: max(16px, env(safe-area-inset-left, 0px)); }
 .skiphint { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 3vh; font-size: 11px; opacity: .6; transform: translateY(50%); }
 @media (prefers-reduced-motion: reduce) { .caps i, .rec i, .moment.launch { animation: none; } }
 

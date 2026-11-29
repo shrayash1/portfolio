@@ -1,4 +1,4 @@
-export interface InputState { move: { x: number; y: number }; run: boolean; lookDX: number; lookDY: number; interact: boolean; pause: boolean }
+export interface InputState { move: { x: number; y: number }; run: boolean; lookDX: number; lookDY: number; interact: boolean; pause: boolean; held: boolean } // held: Esc is down now (a hold skips a whole trip)
 
 export function stickVector(dx: number, dy: number, radius = 50) {
   const l = Math.hypot(dx, dy);
@@ -51,7 +51,7 @@ export function createInput(el: HTMLElement) {
     state(): InputState {
       const s = {
         move: { x: any(RIGHT) - any(LEFT) + joy.x, y: any(FWD) - any(BACK) - joy.y },
-        run: keys.has("shift"), lookDX, lookDY, interact, pause,
+        run: keys.has("shift"), lookDX, lookDY, interact, pause, held: keys.has("escape"),
       };
       interact = pause = false;
       return s;

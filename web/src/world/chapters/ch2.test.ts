@@ -8,9 +8,18 @@ vi.mock("./ch2-pokhara", async (orig) => ({
   ...(await orig<typeof import("./ch2-pokhara")>()),
   buildPokhara: () => { const root = new THREE.Group(); root.visible = false; return { root, add: (c: { root: THREE.Object3D }) => root.add(c.root), update() {} }; },
 }));
+const tripRoots = vi.hoisted(() => ({} as Record<string, THREE.Group>));
+vi.mock("./ch2-trip", async (orig) => ({
+  ...(await orig<typeof import("./ch2-trip")>()),
+  buildTrip: () => {
+    for (const k of ["tsomgo", "gangtok", "batasia", "tiger"]) tripRoots[k] = new THREE.Group(), tripRoots[k].visible = false;
+    return { roots: tripRoots, add: (c: { root: THREE.Object3D }) => tripRoots.gangtok.add(c.root), place() {} };
+  },
+}));
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
 
-import { chapter2, RIDE, POKHARA } from "./ch2";
+import { chapter2, RIDE, POKHARA, TRIP, TRIP_CARD } from "./ch2";
+import { TRIP_PEOPLE } from "./ch2-trip";
 import { loadNpc, type Character } from "../engine/characters";
 import { LAB, LAB_FURNITURE, DESK_X, ROW_A, ROW_B, HERO_X, SCREEN, FINDS, EXPO, CANTEEN, LIBRARY } from "./ch2-scene";
 import { followCamera, pullInDistance, pushOut, BODY_R } from "../engine/camera";
@@ -23,7 +32,7 @@ const fakeApi = (wins = true) => {
   const api = {
     complete: vi.fn((id: string) => { log.push(`complete:${id}`); }),
     moment: vi.fn(async (m: { title: string }) => { log.push(`moment:${m.title}`); }),
-    sequence: vi.fn(async () => { log.push("sequence"); }),
+    sequence: vi.fn(async (_s?: unknown) => { log.push("sequence"); }),
     thought: vi.fn((t: string) => { log.push(`thought:${t}`); }),
     dialogue: vi.fn(async (lines: { text: string }[]) => { log.push(`dialogue:${lines[0].text}`); }),
     setTime: vi.fn(),
@@ -93,7 +102,7 @@ describe("chapter 2", () => {
       { who: "Friend", text: "You're bringing the camera for the vlog, right?" },
       { who: "You", text: "Already charged. Let's go." },
     ]);
-    expect(api.sequence.mock.calls.map((c) => (c as unknown[])[0])).toEqual([RIDE, POKHARA]); // the ride, then the convocation in Pokhara
+    expect(api.sequence.mock.calls.map((c) => (c as unknown[])[0])).toEqual([RIDE, POKHARA]); // the ride, then the convocation in Pokhara (the trip waits for the thought)
     expect(api.moment).toHaveBeenCalledWith(expect.objectContaining({ title: "Graduation day", sub: "B.E. Software Engineering · First Class Honors · NCIT · Pokhara", kind: "graduation" }));
     expect(api.complete).not.toHaveBeenCalledWith("ride"); // the thought gets a moment on screen first
     chapter2.onInteract?.("gate-friend", api); // pressing E again mid-way does not restart the ride
@@ -104,8 +113,11 @@ describe("chapter 2", () => {
       "sequence",
       "moment:Graduation day",
       "thought:Five years ago it was a square that jumped. Now it's a degree.",
+      "sequence", "sequence", "sequence", "sequence", // then Sikkim and Darjeeling, April-May 2023
+      "moment:Sikkim & Darjeeling",
       "complete:ride",
     ]);
+    expect(api.sequence.mock.calls.slice(2).map((c) => (c as unknown[])[0])).toEqual(TRIP);
   });
 
   it("quitting the mini game leaves the lab unfinished: try again at the computer", async () => {
@@ -179,7 +191,7 @@ describe("chapter 2", () => {
     vi.mocked(loadNpc).mockClear();
     await chapter2.build(new THREE.Scene());
     const name = (u?: string) => u?.replace(/.*\//, "").replace(".glb", "");
-    const calls = vi.mocked(loadNpc).mock.calls.map(([url, , clip]) => ({ who: name(url)!, clip: name(clip) }));
+    const calls = vi.mocked(loadNpc).mock.calls.slice(0, -TRIP_PEOPLE.length).map(([url, , clip]) => ({ who: name(url)!, clip: name(clip) })); // (the Gangtok locals load last)
     const grads = calls.filter((c) => c.clip === "cheer-two-arms" || c.clip === "clapping");
     for (const n of ["male-05", "male-06", "male-10", "male-15", "female-08", "female-09"]) expect(grads.map((g) => g.who)).toContain(n);
     expect(calls.filter((c) => c.who === "male-32" || c.who === "female-31")).toHaveLength(2); // faculty and guests only
@@ -237,7 +249,7 @@ describe("chapter 2", () => {
       chapter2.update!(0, 0.1);
       expect(neu.some(drawn)).toBe(false);
       for (const c of [...old, ...neu]) expect(c.update).not.toHaveBeenCalled();
-      const [r1, r2] = neu, cast = neu.slice(2);
+      const [r1, r2] = neu, cast = neu.slice(2, -TRIP_PEOPLE.length), locals = neu.slice(-TRIP_PEOPLE.length);
       RIDE.onFrame!(0.5);
       expect([r1, r2].every(drawn)).toBe(true);
       expect(cast.some(drawn)).toBe(false);
@@ -249,6 +261,9 @@ describe("chapter 2", () => {
       expect(cast.every(drawn)).toBe(true);
       chapter2.update!(0, 0.1);
       for (const c of cast) expect(c.update).toHaveBeenCalled();
+      expect(locals.some(drawn)).toBe(false); // the trip's people: only in Gangtok's shot
+      TRIP[1].onFrame!(0.5);
+      expect(locals.every(drawn)).toBe(true);
       POKHARA.onFrame!(1); // the end, or a skip: hidden again, straight on to the card
       expect(cast.some(drawn)).toBe(false);
       for (const c of old) expect(c.update).not.toHaveBeenCalled();
@@ -465,5 +480,64 @@ describe("the NCIT expansion: things to find and do around the campus", () => {
     expect(canteen.length).toBeGreaterThanOrEqual(1);
     expect(canteen.every((n) => young.includes(n.url) && /sitting/.test(n.clip ?? ""))).toBe(true);
     expect(chapter2.npcs.every((n) => !n.tint)).toBe(true);
+  });
+});
+
+describe("the Sikkim and Darjeeling trip (the end of Ch.2)", () => {
+  beforeEach(async () => { vi.spyOn(console, "warn").mockImplementation(() => {}); vi.useFakeTimers(); await chapter2.build(new THREE.Scene()); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  const visible = () => Object.entries(tripRoots).filter(([, r]) => r.visible).map(([k]) => k);
+
+  it("four short vignettes, 30-40 s in all, each titled, off-map, in the owner's voice, one group (Skip trip)", () => {
+    expect(TRIP.map((v) => v.title)).toEqual(["Tsomgo Lake · Sikkim", "Gangtok at night", "Batasia Loop · Darjeeling", "Tiger Hill sunrise"]);
+    for (const v of TRIP) {
+      expect(v.duration).toBeGreaterThanOrEqual(7); expect(v.duration).toBeLessThanOrEqual(9);
+      expect(v.group).toBe("trip");
+      expect(v.hideWorld).toBe(true);
+      expect(v.lines).toHaveLength(1);
+      expect(v.lines![0].who).toBe("You");
+      expect(v.lines![0].at).toBeLessThan(v.duration - 3); // time to read it
+      expect(v.points.every((p) => p[2] > 600)).toBe(true); // far off-map, south of the campus
+    }
+    const total = TRIP.reduce((a, v) => a + v.duration, 0);
+    expect(total).toBeGreaterThanOrEqual(30); expect(total).toBeLessThanOrEqual(40);
+  });
+
+  it("each vignette plays its own real vlog, muted, in the corner", async () => {
+    const { VLOGS } = await import("../story/vlogs");
+    expect(TRIP.map((v) => v.clip?.id)).toEqual([VLOGS.tsomgoLake.id, VLOGS.gangtokNight.id, VLOGS.darjeelingViews.id, VLOGS.darjeelingViews.id]);
+    for (const v of TRIP) expect(v.clip!.end - v.clip!.start).toBeGreaterThan(5);
+  });
+
+  it("the card: Sikkim & Darjeeling, 4 real vlogs, two polaroids (Tsomgo and Tiger Hill)", async () => {
+    const { VLOGS, localThumb } = await import("../story/vlogs");
+    expect(TRIP_CARD.title).toBe("Sikkim & Darjeeling");
+    expect(([] as { id: string; label: string }[]).concat(TRIP_CARD.vlog ?? []).map((v) => [v.id, v.label])).toEqual([
+      [VLOGS.tsomgoLake.id, "Tsomgo Lake · Sikkim"], [VLOGS.gangtokNight.id, "Gangtok at night"], [VLOGS.darjeelingZoo.id, "Darjeeling Zoo"], [VLOGS.darjeelingViews.id, "Tiger Hill & Batasia Loop"],
+    ]);
+    expect(TRIP_CARD.photos!.map((p) => p.src)).toEqual([localThumb(VLOGS.tsomgoLake.id), localThumb(VLOGS.darjeelingViews.id)]);
+    expect(VLOGS.tsomgoLake.title).toBe("Tsomgo Lake | Changu Lake | Sikkim | Changu Ropeway");
+  });
+
+  it("each set shows only during its own shot; night for Gangtok, dawn light for Tiger Hill, then the morning again", async () => {
+    const { api } = fakeApi();
+    expect(visible()).toEqual([]);
+    const order: string[] = [];
+    api.sequence.mockImplementation(async (s: unknown) => { const v = s as (typeof TRIP)[number]; v.onFrame?.(0); v.onFrame?.(0.5); order.push(visible().join()); v.onFrame?.(1); order.push(visible().join()); });
+    chapter2.onInteract?.("lab-pc", api); await flush();
+    chapter2.onInteract?.("gate-friend", api); await vi.advanceTimersByTimeAsync(5000);
+    expect(order.slice(4)).toEqual(["tsomgo", "tsomgo", "gangtok", "gangtok", "batasia", "batasia", "tiger", "tiger"]); // the last frame holds (no flash between shots)
+    expect(visible()).toEqual([]); // and all gone after the trip
+    expect(api.setTime.mock.calls.map((c) => (c as unknown[])[0])).toEqual(["dusk", "morning", "golden", "morning"]); // Batasia is by day
+  });
+
+  it("a skipped trip (every shot only gets its last frame) still hides the sets and lands on the card", async () => {
+    const { api, log } = fakeApi();
+    api.sequence.mockImplementation(async (s: unknown) => { (s as (typeof TRIP)[number]).onFrame?.(1); });
+    chapter2.onInteract?.("lab-pc", api); await flush();
+    chapter2.onInteract?.("gate-friend", api); await vi.advanceTimersByTimeAsync(5000);
+    expect(visible()).toEqual([]);
+    expect(log.slice(-2)).toEqual(["moment:Sikkim & Darjeeling", "complete:ride"]);
+    expect(api.setTime).not.toHaveBeenCalled(); // never lit for a shot that never played
   });
 });
