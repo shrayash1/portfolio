@@ -518,6 +518,17 @@ describe("Game", () => {
       expect(done).toBe(true);
       expect(store.get().moment).toBeNull();
     });
+    it("Esc on a moment card does nothing: no pause menu opening behind the card (I1)", async () => {
+      const onPause = vi.fn();
+      const { gg, api } = await boot({}, { onPause });
+      void api.moment({ title: "Grad" });
+      inp.pause = true; gg.step(0.016); inp.pause = false;
+      expect(onPause).not.toHaveBeenCalled();
+      expect(store.get().moment).toEqual({ title: "Grad" });
+      gg.continueMoment(); await Promise.resolve();
+      inp.pause = true; gg.step(0.016); inp.pause = false; // no card: Esc pauses as usual
+      expect(onPause).toHaveBeenCalledTimes(1);
+    });
     it("a mini game owns the screen until won or quit; Esc quits it without the pause menu", async () => {
       const onPause = vi.fn();
       const { gg, api } = await boot({}, { onPause });

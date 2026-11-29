@@ -51,3 +51,9 @@ it("migrates a save from before The break: DarkMatter's 5 becomes 6 (once; new s
   m.set("journey-progress", JSON.stringify({ lastChapter: 2, done: [1, 2] })); // the live saves: nothing to move
   expect(loadProgress()).toEqual({ lastChapter: 2, done: [1, 2] });
 });
+
+it("M4: finishing a chapter saves the next one as where to carry on (or this one, if there is no next)", async () => {
+  const { completed } = await import("./progress");
+  expect(completed(3, 4)).toEqual({ lastChapter: 4, done: [3] });
+  expect(completed(6, null)).toEqual({ lastChapter: 6, done: [6] });
+});

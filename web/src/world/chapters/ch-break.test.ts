@@ -237,3 +237,10 @@ it("fog after a setTime: one update with dt 0 already applies the altitude scale
   chapterBreak.update!(10, 0, p); // …and the game runs this before it renders
   expect((scene.fog as THREE.FogExp2).density).toBeLessThan(0.0012 * 0.5);
 });
+
+it("I2: its own dusk (and morning): never the shared dusk fog's whiteout at Api; at most the approved base-camp density", () => {
+  for (const t of ["morning", "golden", "dusk"] as const) {
+    expect(chapterBreak.sky?.[t], t).toBeDefined();
+    expect(chapterBreak.sky![t]!.dens!, t).toBeLessThanOrEqual(0.0009);
+  }
+});

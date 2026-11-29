@@ -26,3 +26,7 @@ it("short landscape phones: screens centre safely (they scroll, the top is never
   expect(css).toMatch(/\.screen::before, \.screen::after \{[^}]*flex: 1 0 0/);
   expect(css).toMatch(/\.vlogbtn \{[^}]*min-height: 44px/);
 });
+
+it("M1: the touch joystick ring hides during cutscenes too", () => {
+  expect(css).toMatch(/\.hud\.cinema \.ring[^{]*\{[^}]*display: none/);
+});

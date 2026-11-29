@@ -130,6 +130,13 @@ describe("fix round", () => {
     cur = null; h.pause(); h.resume(); // no game: nothing to do
   });
 
+  it("M3: pausing hides the clip without unmounting it (so it doesn't restart from its start)", async () => {
+    await mount(<ClipPip clip={CLIPS.ride} hidden />);
+    const pip = document.querySelector(".clippip") as HTMLElement;
+    expect(pip.querySelector("iframe")).not.toBeNull();
+    expect(pip.style.visibility).toBe("hidden");
+  });
+
   it("ids are URL-encoded", () => {
     expect(embedUrl("a b/c")).toContain("/embed/a%20b%2Fc?");
     expect(thumbUrl("a/b")).toBe("https://i.ytimg.com/vi/a%2Fb/hqdefault.jpg");

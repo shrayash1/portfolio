@@ -8,6 +8,7 @@ const NPC = (name: string) => `journey/npcs/${name}.glb`;
 const DOG: [number, number, number] = [2.1, 0.01, -18]; // asleep at the edge of the road
 let street: ReturnType<typeof buildStreet> | null = null;
 let dog: { update(dt: number): void } | null = null;
+let visit = 0; // which build() is current
 
 export const chapter1: ChapterScene = {
   id: 1,
@@ -19,9 +20,10 @@ export const chapter1: ChapterScene = {
     chapter1.colliders!.length = 0;
     chapter1.colliders!.push(...street.colliders);
     dog = null;
+    const me = ++visit;
     // the dog is scenery: if it fails to load, the street still plays
     await loadCreature("journey/animals/dog.glb", "journey/animals/dog-sleep.glb", 0.55)
-      .then((d) => { d.root.position.set(...DOG); d.root.rotation.y = 2.2; scene.add(d.root); dog = d; })
+      .then((d) => { if (me !== visit) return; /* left and came back while it loaded */ d.root.position.set(...DOG); d.root.rotation.y = 2.2; scene.add(d.root); dog = d; })
       .catch((e) => console.warn("street dog failed to load", e));
   },
   setLamps(level) {

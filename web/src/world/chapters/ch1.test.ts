@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as THREE from "three";
+const pending = vi.hoisted(() => [] as ((d: { root: unknown; update(dt: number): void }) => void)[]);
+vi.mock("./ch1-street", async (orig) => ({ ...(await orig<typeof import("./ch1-street")>()), buildStreet: () => ({ colliders: [], glass: {}, bulb: {}, updateFlags() {} }) }));
+vi.mock("../engine/characters", () => ({ loadCreature: () => new Promise((r) => pending.push(r)) }));
 import { chapter1 } from "./ch1";
 
 describe("chapter 1", () => {
@@ -41,4 +45,16 @@ describe("chapter 1", () => {
     expect([b.minX, b.maxX, b.minZ, b.maxZ].map((v) => Math.round(v * 100) / 100)).toEqual([-4.2, 4.2, -62, 14]);
     expect(chapter1.spawn.toArray()).toEqual([0.8, 0.16, 8]);
   });
+});
+
+it("M2: a dog still loading from an earlier visit never joins the new one", async () => {
+  const s1 = new THREE.Scene(), s2 = new THREE.Scene();
+  const b1 = chapter1.build(s1), b2 = chapter1.build(s2);
+  const old = { root: new THREE.Group(), update: vi.fn() }, neu = { root: new THREE.Group(), update: vi.fn() };
+  pending[pending.length - 1](neu); pending[pending.length - 2](old); // the old load finishes last
+  await b1; await b2;
+  chapter1.update!(0, 0.1);
+  expect(old.update).not.toHaveBeenCalled();
+  expect(neu.update).toHaveBeenCalled();
+  expect(s1.children.includes(old.root as THREE.Object3D) || s2.children.includes(old.root as THREE.Object3D)).toBe(false);
 });

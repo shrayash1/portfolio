@@ -11,7 +11,7 @@ import { chapterBreak } from "./chapters/ch-break";
 import { chapter6 } from "./chapters/ch6";
 import type { ChapterScene } from "./chapters/types";
 import { CHAPTERS } from "./story/chapters";
-import { loadProgress, nextChapter, pickChapter, saveProgress } from "./story/progress";
+import { completed, loadProgress, nextChapter, pickChapter, saveProgress } from "./story/progress";
 import { store } from "./store";
 import { StartScreen } from "./ui/StartScreen";
 import { ChapterSelect } from "./ui/ChapterSelect";
@@ -51,7 +51,7 @@ export function WorldApp() {
     const g = new Game({
       host: el,
       onPause: pause,
-      onComplete: () => saveProgress({ lastChapter: chapterId, done: [chapterId] }),
+      onComplete: () => saveProgress(completed(chapterId, nextChapter(chapterId, SCENES, CHAPTERS))),
     });
     game.current = g;
     setFailed(false);
@@ -98,7 +98,7 @@ export function WorldApp() {
         <Hud chapter={CHAPTERS[chapterId - 1]} subtitles={settings.subtitles} onTalk={() => game.current?.interact()} onPause={() => pauseRef.current()} />
       )}
       {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} />}
-      {screen === "play" && !failed && !ui.loading && <ClipPip clip={paused ? null : ui.clip} />}
+      {screen === "play" && !failed && !ui.loading && <ClipPip clip={ui.clip} hidden={paused} />}
       {screen === "play" && !failed && !ui.loading && <Moment onContinue={() => game.current?.continueMoment()} vlogHooks={vlogHooks} />}
       {screen === "play" && !failed && !ui.loading && ui.miniGame && <MiniGame paused={paused} onWin={() => game.current?.miniGameWon()} onQuit={() => game.current?.endMiniGame()} />}
       {screen === "play" && ui.complete && !paused && (

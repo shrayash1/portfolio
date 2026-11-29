@@ -279,7 +279,7 @@ export class Game {
     this.input.consumeLook();
     const busy = !!this.seq || !!this.momentDone || !!this.miniDone; // a sequence, moment card or mini game owns the screen: no walking, no talking
     if (inp.pause && this.seq) { this.skip(); return; } // this frame keeps the rail shot: a chained cutscene starts before the next one
-    if (inp.pause) { if (this.miniDone) this.endMiniGame(); else this.opts.onPause?.(); }
+    if (inp.pause) { if (this.miniDone) this.endMiniGame(); else if (!this.momentDone) this.opts.onPause?.(); } // a moment card ignores Esc (the menu would open behind it)
     if (inp.interact && !busy) this.interact();
 
     // movement is relative to the camera, and frozen while someone is talking

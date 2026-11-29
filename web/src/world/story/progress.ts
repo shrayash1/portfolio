@@ -21,6 +21,9 @@ export function loadProgress(): Progress {
   return { lastChapter: 1, done: [] };
 }
 
+/** The progress to save when a chapter is finished: it's done, and "Play" carries on at the next one (or this one, at the end). */
+export const completed = (id: number, next: number | null): Progress => ({ lastChapter: next ?? id, done: [id] });
+
 /** Saved progress may name a chapter that no longer exists: fall back to chapter 1. */
 export const pickChapter = (id: number, scenes: Record<number, unknown>): number => (scenes[id] ? id : 1);
 
