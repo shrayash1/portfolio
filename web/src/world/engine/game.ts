@@ -82,7 +82,11 @@ export class Game {
     this.resume();
   }
 
-  setTime(name: TimeName): void { const lamps = this.sky.setTime(name, this.chapter.sky?.[name]); this.chapter.setLamps?.(lamps); this.render(); }
+  setTime(name: TimeName): void {
+    const lamps = this.sky.setTime(name, this.chapter.sky?.[name]); this.chapter.setLamps?.(lamps);
+    if (this.pc) this.chapter.update?.(this.t, 0, this.player.position); // let the chapter adjust the new sky first (e.g. altitude-scaled fog): no full-density frame
+    this.render();
+  }
   setQuality(q: Quality): void { this.r.setQuality(q); this.render(); }
 
   pause() { this.paused = true; cancelAnimationFrame(this.raf); audio.setPaused(true); }
@@ -224,11 +228,12 @@ export class Game {
   }
 
   /** The world around the player for an off-map shot: the NPCs and the chapter's statics (fewer draw calls while away). */
-  private worldHidden = false;
+  private worldHidden = false; private npcWas: boolean[] = [];
   private showWorld(visible: boolean) {
     if (this.worldHidden === !visible) return;
     this.worldHidden = !visible;
-    for (const { c } of this.npcs) c.root.visible = visible;
+    if (!visible) { this.npcWas = this.npcs.map(({ c }) => c.root.visible); for (const { c } of this.npcs) c.root.visible = false; }
+    else this.npcs.forEach(({ c }, i) => { c.root.visible = this.npcWas[i] ?? true; }); // back as they were
     this.chapter.showWorld?.(visible);
   }
 

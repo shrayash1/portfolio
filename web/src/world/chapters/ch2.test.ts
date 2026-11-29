@@ -279,5 +279,8 @@ describe("off-map shots (draw calls)", () => {
     expect([a.visible, b.visible]).toEqual([false, false]);
     chapter2.showWorld!(true);
     expect([a.visible, b.visible]).toEqual([true, true]);
+    b.visible = false; // hidden before the shot: it comes back hidden
+    chapter2.showWorld!(false); chapter2.showWorld!(true);
+    expect([a.visible, b.visible]).toEqual([true, false]);
   });
 });

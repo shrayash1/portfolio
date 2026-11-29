@@ -92,7 +92,7 @@ describe("the overlay's frame clock", () => {
 describe("levels", () => {
   // a timing bot: jumps so it is just above the next obstacle (a block, or a double) as it arrives
   const smart = (s: Jumper) => {
-    const v = speedOf(levelOf(s.score)), ahead = s.blocks.filter((b) => b.x + b.w > PX + 2).sort((a, b) => a.x - b.x);
+    const v = s.v, ahead = s.blocks.filter((b) => b.x + b.w > PX + 2).sort((a, b) => a.x - b.x);
     if (!ahead.length) return false;
     const first = ahead[0], group = ahead.filter((b) => b.x - first.x < 40), h = Math.max(...group.map((b) => b.h)) + 3;
     const t1 = (JUMP - Math.sqrt(JUMP * JUMP - 2 * GRAVITY * h)) / GRAVITY; // time to climb above h
@@ -134,5 +134,28 @@ describe("levels", () => {
       expect(s.score, `seed ${seed}`).toBeGreaterThanOrEqual(6 * GOAL);
       expect(s.won).toBe(true);
     }
+  });
+});
+
+describe("jumper polish", () => {
+  it("a hit ends the 'level complete' flash", () => {
+    const s = create(1);
+    s.level = 1.2; s.cleared = 1;
+    s.blocks.push({ x: PX + 2, w: 16, h: 24, passed: false });
+    step(s, 1 / 60, false);
+    expect(s.level).toBe(0);
+  });
+
+  it("a level-up eases the speed in: no jump in the scroll from one frame to the next", () => {
+    const s = create(1);
+    s.y = 1e6; s.score = GOAL - 1;
+    s.blocks.push({ x: PX - 17, w: 16, h: 24, passed: false });
+    step(s, 1 / 60, false); // the 5th block: level 2
+    expect(levelOf(s.score)).toBe(2);
+    const d0 = s.dist; step(s, 1 / 60, false); const d1 = s.dist; step(s, 1 / 60, false); const d2 = s.dist;
+    expect(Math.abs((d2 - d1) - (d1 - d0))).toBeLessThan(0.05); // smooth from frame to frame
+    expect(s.v).toBeLessThan(speedOf(2)); // still easing up
+    for (let t = 0; t < 4; t += 1 / 60) { s.y = 1e6; step(s, 1 / 60, false); }
+    expect(s.v).toBeCloseTo(speedOf(2), 1);
   });
 });

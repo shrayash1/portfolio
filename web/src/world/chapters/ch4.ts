@@ -33,11 +33,11 @@ const FILL_T = (() => {
 export const revealed = (t01: number) => (t01 >= 1 ? FILL_T.length : FILL_T.filter((t) => t <= t01).length);
 // the still on the full wall while the thought is read: the player never gets control before the card
 const last = <T,>(a: T[]) => a[a.length - 1];
-// wide screens: from the back of the room the whole wall fits; the gaze drifts gently across it. Narrow (portrait) phones
-// can't fit 14 m of wall, so the gaze travels along it, left to right, and every poster passes through the frame.
+// wide screens (~16:9 and wider): from the back of the room the whole wall fits; the gaze drifts gently across it. Anything
+// narrower (16:10, 4:3, square, portrait phones) can't fit 14 m of wall, so the gaze travels along it and every poster passes.
 const AT = last(PAN.points), WIDE: SequenceSpec = { duration: 3.5, hidePlayer: true, points: [AT, AT], look: [[-0.4, 1.75, WALL_Z], [0.4, 1.75, WALL_Z]] };
 const NARROW: SequenceSpec = { duration: 5, hidePlayer: true, points: [AT, AT], look: [[FRAME_X[0], 1.72, WALL_Z], [FRAME_X[6], 1.72, WALL_Z]] };
-export const holdFor = (aspect: number) => (aspect >= 1 || !Number.isFinite(aspect) ? WIDE : NARROW);
+export const holdFor = (aspect: number) => (aspect >= 1.7 || !Number.isFinite(aspect) ? WIDE : NARROW); // the held shot only fits ~16:9 and wider
 export const HOLD = WIDE;
 
 let room: ReturnType<typeof buildRoom> | null = null;

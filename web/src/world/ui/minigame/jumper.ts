@@ -10,9 +10,10 @@ const START_GAP = 170;
 export interface Block { x: number; w: number; h: number; passed: boolean }
 // won: GOAL was reached at some point (it stays set); best: the best score this session; level: the "level complete" flash
 // timer; cleared: the level just completed (for the flash: "Level 2 complete!")
-export interface Jumper { y: number; vy: number; blocks: Block[]; score: number; best: number; won: boolean; level: number; cleared: number; gap: number; seed: number; flash: number; t: number }
+// v: the scroll speed now (it eases toward the level's speed); dist: the distance scrolled (the ground and the backdrop follow it)
+export interface Jumper { y: number; vy: number; blocks: Block[]; score: number; best: number; won: boolean; level: number; cleared: number; gap: number; seed: number; flash: number; t: number; v: number; dist: number }
 
-export const create = (seed = 1): Jumper => ({ y: 0, vy: 0, blocks: [], score: 0, best: 0, won: false, level: 0, cleared: 0, gap: START_GAP, seed, flash: 0, t: 0 });
+export const create = (seed = 1): Jumper => ({ y: 0, vy: 0, blocks: [], score: 0, best: 0, won: false, level: 0, cleared: 0, gap: START_GAP, seed, flash: 0, t: 0, v: SPEED, dist: 0 });
 
 /** The level being played: every GOAL blocks cleared in this run is a level (a hit starts again at 1). */
 export const levelOf = (score: number) => 1 + Math.floor(score / GOAL);
@@ -41,7 +42,10 @@ export function step(s: Jumper, dt: number, jump: boolean): Jumper {
   }
   // the blocks scroll in from the right; each level is faster, its gaps tighter, with taller blocks from level 3 and
   // double blocks from level 4. A gap is never shorter than a jump, a landing and a beat: always fair.
-  const lv = levelOf(s.score), v = speedOf(lv);
+  const lv = levelOf(s.score);
+  s.v += (speedOf(lv) - s.v) * (1 - Math.exp(-dt * 2)); // a level-up eases the speed in (no jump in the scroll)
+  const v = s.v;
+  s.dist += v * dt;
   if ((s.gap -= v * dt) <= 0) {
     const tall = lv >= 3 && rnd(s) < 0.3, double = !tall && lv >= 4 && rnd(s) < 0.25;
     const w = 12 + Math.round(rnd(s) * 12), h = tall ? 36 + Math.round(rnd(s) * 10) : double ? 16 + Math.round(rnd(s) * 14) : 16 + Math.round(rnd(s) * 18);
@@ -55,7 +59,7 @@ export function step(s: Jumper, dt: number, jump: boolean): Jumper {
     b.x -= v * dt;
     // a hit (with 2 px of forgiveness): the run starts over
     if (PX + 2 < b.x + b.w && PX + SIZE - 2 > b.x && s.y + 2 < b.h) {
-      Object.assign(s, { y: 0, vy: 0, blocks: [], score: 0, gap: START_GAP, flash: 0.6 });
+      Object.assign(s, { y: 0, vy: 0, blocks: [], score: 0, gap: START_GAP, flash: 0.6, level: 0 }); // and the "level complete" flash ends
       return s;
     }
     if (!b.passed && b.x + b.w < PX) {

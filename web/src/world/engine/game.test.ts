@@ -201,6 +201,20 @@ describe("Game", () => {
     void api.sequence(seq({ hideWorld: true }));
     g20.skip(); for (let i = 0; i < 5; i++) await Promise.resolve(); // a skip restores too
     expect([g20.player.visible, npc.visible, shown.at(-1)]).toEqual([true, true, true]);
+    npc.visible = false; // hidden by the chapter for its own reasons: it stays hidden after an off-map shot
+    void api.sequence(seq({ hideWorld: true })); g20.skip(); for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(npc.visible).toBe(false);
+  });
+
+  it("setTime lets the chapter's per-frame update run (dt 0, the player's spot) before it renders, so scaled fog never flashes", async () => {
+    const calls: unknown[][] = [];
+    const g21 = new Game({ host: {} as HTMLElement });
+    await g21.start({ ...chapter, update: (...a: unknown[]) => { calls.push(a); } });
+    calls.length = 0;
+    g21.setTime("dusk");
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toBe(0);
+    expect(calls[0][2]).toBe(g21.player.position);
   });
 
   it("api.placePlayer moves the player (onto the ground), turns them, and snaps the camera behind", async () => {

@@ -299,9 +299,13 @@ describe("the closing hold frames the finished wall (all 7 posters)", () => {
     for (const t of [0, 0.25, 0.5, 0.75, 1]) expect(inView(16 / 9, h, t).every(Boolean), `t ${t}`).toBe(true);
     expect(h.look[0][2]).toBeGreaterThan(h.points[0][2]); // facing the poster wall, not the windows
   });
-  it("on a portrait phone the hold drifts along the wall so every poster comes into frame", () => {
-    const h = holdFor(9 / 19.5), seen = new Array(7).fill(false);
-    for (let t = 0; t <= 1.0001; t += 0.02) inView(9 / 19.5, h, t).forEach((v, k) => { if (v) seen[k] = true; });
-    expect(seen.every(Boolean)).toBe(true);
+  it("on a portrait phone, and on 16:10, 4:3 and square screens, the hold travels along the wall so every poster comes into frame", () => {
+    for (const aspect of [9 / 19.5, 1.6, 1.33, 1.0]) {
+      const h = holdFor(aspect), seen = new Array(7).fill(false);
+      for (let t = 0; t <= 1.0001; t += 0.02) inView(aspect, h, t).forEach((v, k) => { if (v) seen[k] = true; });
+      expect(seen.every(Boolean), `aspect ${aspect}`).toBe(true);
+    }
+    expect(holdFor(1.6)).not.toBe(holdFor(16 / 9)); // the held wide shot only where it fits
+    expect(holdFor(1.7)).toBe(holdFor(16 / 9));
   });
 });

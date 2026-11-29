@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { create, frame, levelOf, speedOf, W, H, GROUND, PX, SIZE, GOAL, type Jumper } from "./minigame/jumper";
+import { create, frame, levelOf, W, H, GROUND, PX, SIZE, GOAL, type Jumper } from "./minigame/jumper";
 
 const JUMP_KEYS = [" ", "arrowup", "w"];
 
 function draw(c: CanvasRenderingContext2D, s: Jumper) {
-  const scroll = s.t * speedOf(levelOf(s.score));
+  const scroll = s.dist;
   const sky = c.createLinearGradient(0, 0, 0, GROUND);
   sky.addColorStop(0, "#0b1424"); sky.addColorStop(1, "#16284a");
   c.fillStyle = sky; c.fillRect(0, 0, W, GROUND);

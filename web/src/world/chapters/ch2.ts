@@ -84,6 +84,7 @@ function placeRider(g: THREE.Group, t01: number, k: number) {
 }
 
 let campus: ReturnType<typeof buildCampus> | null = null;
+let staticsWas: boolean[] = [];
 let labDone = false, riding = false, visit = 0; // visit: which build() is current, so a stale rider load is dropped
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -120,7 +121,11 @@ export const chapter2: ChapterScene = {
         .catch((e) => console.warn("graduation guest failed to load", e)));
     await Promise.all([...rides, ...cast]);
   },
-  showWorld(visible) { for (const o of campus?.statics ?? []) o.visible = visible; },
+  showWorld(visible) { // hide the campus for an off-map shot, then put each piece back as it was
+    const st = campus?.statics ?? [];
+    if (!visible) { staticsWas = st.map((o) => o.visible); for (const o of st) o.visible = false; }
+    else st.forEach((o, i) => { o.visible = staticsWas[i] ?? true; });
+  },
   update(t, dt) {
     campus?.update(t);
     if (riders.some((g) => g?.visible)) for (const c of riderChars) c.update(dt); // only animate what is on screen

@@ -226,3 +226,14 @@ describe("fog by altitude", () => {
     expect(at(CAMP.x, CAMP.z)).toBeCloseTo(0.0012, 5);
   });
 });
+
+it("fog after a setTime: one update with dt 0 already applies the altitude scale to the new fog (no full-density frame)", async () => {
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xffffff, 0.0008);
+  await chapterBreak.build(scene);
+  const p = new THREE.Vector3(TRAIL_START[0], groundY(...TRAIL_START), TRAIL_START[1]);
+  for (let t = 0; t < 10; t += 1 / 30) chapterBreak.update!(t, 1 / 30, p);
+  scene.fog = new THREE.FogExp2(0xffffff, 0.0012); // setTime installs the new preset's full fog…
+  chapterBreak.update!(10, 0, p); // …and the game runs this before it renders
+  expect((scene.fog as THREE.FogExp2).density).toBeLessThan(0.0012 * 0.5);
+});
