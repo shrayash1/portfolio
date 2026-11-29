@@ -13,6 +13,9 @@ vi.mock("./sky", () => ({ createSky: () => ({ setTime: (...a: unknown[]) => (sky
 const fake = () => ({ root: new THREE.Group(), setMotion() {}, play() {}, update() {} });
 vi.mock("./characters", () => ({ loadPlayer: vi.fn(async () => fake()), loadNpc: vi.fn(async () => fake()) }));
 
+const maps = vi.hoisted(() => ({ shown: [] as boolean[] }));
+vi.mock("./minimap", () => ({ Minimap: class { update(_dt: number, _x: number, _z: number, _y: number, v: boolean) { maps.shown.push(v); } hide() { maps.shown.push(false); } dispose() {} } }));
+vi.mock("./markers", async (orig) => ({ ...(await orig<typeof import("./markers")>()), Waypoint: class { update() {} hide() {} dispose() {} } }));
 vi.stubGlobal("innerWidth", 800);
 vi.stubGlobal("innerHeight", 600);
 vi.stubGlobal("addEventListener", () => {});
@@ -63,6 +66,20 @@ describe("Game", () => {
     expect(store.get().optional).toBe("Side quests: 0/2");
     g2.step(0.016); inp.interact = true; g2.step(0.016); inp.interact = false; g2.step(0.016);
     expect(store.get().optional).toBe("Side quests: 1/2");
+  });
+
+  it("the minimap is hidden while a cutscene or a card holds the screen, shown on foot", async () => {
+    vi.stubGlobal("document", { hidden: false, createElement: () => ({}) });
+    const g2 = new Game({ host: { append() {} } as unknown as HTMLElement });
+    let api!: ChapterApi;
+    await g2.start({ ...chapter, interactables: [{ id: "x", label: "", position: [0, 0, 0], auto: true }], onInteract: (_id, a) => { api = a; return true; }, minimap: { extent: 10, roads: [], dots: () => [] } });
+    vi.stubGlobal("document", { hidden: false });
+    maps.shown.length = 0; g2.step(0.016); expect(maps.shown.at(-1)).toBe(true);
+    void api.sequence({ points: [[0, 1, 0], [0, 1, 1]], look: [[0, 0, -1], [0, 0, -1]], duration: 5 });
+    g2.step(0.016); expect(maps.shown.at(-1)).toBe(false);
+    g2.skip(); await Promise.resolve(); g2.step(0.016); expect(maps.shown.at(-1)).toBe(true);
+    void api.moment({ title: "Card" }); g2.step(0.016); expect(maps.shown.at(-1)).toBe(false);
+    g2.continueMoment(); g2.step(0.016); expect(maps.shown.at(-1)).toBe(true);
   });
 
   it("prompts near an interactable, talks, completes the objective", () => {

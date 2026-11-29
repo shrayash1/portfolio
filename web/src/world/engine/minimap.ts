@@ -11,11 +11,18 @@ export interface MinimapSpec {
 /** World (x, z) to canvas px on a size × size map showing ±extent. Pure. */
 export const toMap = (x: number, z: number, extent: number, size: number): [number, number] => [((x + extent) / (2 * extent)) * size, ((z + extent) / (2 * extent)) * size];
 
+/** The map's on-screen size: smaller on touch screens (it sits under the pause button, clear of the joystick and the buttons). */
+export const minimapSize = () => (typeof matchMedia === "function" && matchMedia("(hover: none)").matches ? 116 : 160);
+
 export class Minimap {
-  private el: HTMLCanvasElement; private base: HTMLCanvasElement; private since = 1;
-  constructor(host: HTMLElement, private spec: MinimapSpec, private size = 160) {
-    this.el = document.createElement("canvas"); this.el.className = "minimap"; this.el.width = this.el.height = size;
+  readonly el: HTMLDivElement; readonly canvas: HTMLCanvasElement; private base: HTMLCanvasElement; private since = 1; private size: number;
+  /** css: the map's size on screen (px; default 160, 116 on touch screens); the canvas has that × devicePixelRatio pixels. */
+  constructor(host: HTMLElement, private spec: MinimapSpec, css = minimapSize()) {
+    const dpr = Math.min(3, Math.max(1, (typeof devicePixelRatio === "number" && devicePixelRatio) || 1)), size = (this.size = Math.round(css * dpr));
+    this.el = document.createElement("div"); this.el.className = "minimap"; this.el.hidden = true; // until the first frame on foot
+    this.el.style.width = this.el.style.height = `${css}px`;
     this.el.setAttribute("aria-hidden", "true");
+    this.canvas = document.createElement("canvas"); this.canvas.width = this.canvas.height = size; this.el.append(this.canvas);
     this.base = document.createElement("canvas"); this.base.width = this.base.height = size;
     const g = this.base.getContext("2d");
     if (g) {
@@ -32,7 +39,7 @@ export class Minimap {
     this.el.hidden = !visible;
     if (!visible || (this.since += dt) < 0.1) return;
     this.since = 0;
-    const g = this.el.getContext("2d"), s = this.size;
+    const g = this.canvas.getContext("2d"), s = this.size;
     if (!g) return;
     g.clearRect(0, 0, s, s);
     g.save(); g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 1, 0, Math.PI * 2); g.clip();
@@ -45,5 +52,6 @@ export class Minimap {
     g.restore();
   }
 
+  hide() { this.el.hidden = true; }
   dispose() { this.el.remove(); }
 }

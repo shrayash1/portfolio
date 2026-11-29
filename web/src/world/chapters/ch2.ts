@@ -119,7 +119,7 @@ function showTrip(key: TripKey | null) {
 }
 const LIGHT: Partial<Record<TripKey, TimeName>> = { gangtok: "dusk", tiger: "golden" }; // night on MG Marg, dawn on Tiger Hill
 const vignette = (key: TripKey, title: string, clip: SequenceSpec["clip"], text: string, duration: number): SequenceSpec => ({
-  group: "trip", hideWorld: true, title, clip, duration, ...TRIP_RAILS[key],
+  group: "trip", groupLabel: "Skip trip", hideWorld: true, title, clip, duration, ...TRIP_RAILS[key],
   lines: [{ at: 1.2, who: "You", text }],
   onFrame(t01) {
     if (t01 >= 1) return; // the last frame stays up until the next shot (or the end of the trip) takes it away

@@ -50,7 +50,7 @@ const hex = (c: string) => parseInt(c.slice(1), 16);
 const CX = CLASS.x, CZ = CLASS.z;
 /** The lecture: from the back of the room, past your seat, up to the board. */
 export const LECTURE: SequenceSpec = {
-  duration: 10, hideWorld: true, hidePlayer: true, group: "intro",
+  duration: 10, hideWorld: true, hidePlayer: true, group: "intro", groupLabel: "Skip intro",
   points: [[CX + 4.8, 2.4, CZ + 4.4], [CX + 2.2, 1.9, CZ + 3.2], [MY_SEAT[0] + 0.9, 1.5, MY_SEAT[1] + 1.1], [CX - 1.2, 1.7, CZ - 0.6], [CX + 0.6, 1.75, CZ - 1.8]],
   look: [[CX, 1.4, CZ - 2], [MY_SEAT[0], 1.0, MY_SEAT[1] - 0.6], [MY_SEAT[0], 1.0, MY_SEAT[1] - 0.8], BOARD, BOARD],
   lines: [
@@ -63,7 +63,7 @@ export const LECTURE: SequenceSpec = {
 const WALK_FROM: [number, number] = [WUST_DOOR[0], WUST_DOOR[1] - 0.3], WALK_TO: [number, number] = [SPAWN[0], SPAWN[1] - 0.8];
 /** Class is out: you walk out of WUST, down the steps, into the street. */
 export const WALK_OUT: SequenceSpec = {
-  duration: 6.5, hidePlayer: true, group: "intro",
+  duration: 6.5, hidePlayer: true, group: "intro", groupLabel: "Skip intro",
   points: [[7, 2.2, -21], [5, 2.0, -22.5], [3, 1.9, -24.5]],
   look: [[0, 6, -33], [0, 2.5, -31], [WALK_TO[0], 1.4, WALK_TO[1]]],
   lines: [{ at: 0.45, who: "You", text: "Class done. Now: a job, a car, and this whole town to figure out." }],
@@ -98,7 +98,7 @@ function seatActor() { if (!actor) return; actor.root.visible = true; actor.root
 let walking = false;
 function walkActor(t01: number) {
   if (!actor) return;
-  if (t01 >= 1) { actor.root.visible = false; return; }
+  if (t01 >= 1) { actor.root.visible = false; actor.setMotion(0); return; } // out of shot, and off its sitting loop for good
   if (!walking) { walking = true; actor.setMotion(1.15); }
   const k = Math.min(1, t01 / 0.85);
   actor.root.visible = true;

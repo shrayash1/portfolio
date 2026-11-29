@@ -12,6 +12,7 @@ export interface Character {
   setMotion(speed: number): void;
   play(name: Motion): void;
   update(dt: number): void;
+  motion?(): Motion | "loop"; // the clip playing now ("loop": its own looping clip, e.g. sitting)
   feet?(): [number, number] | null; // the left/right foot bones' heights above the root, as the mixer last posed them (footsteps)
 }
 
@@ -76,6 +77,7 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   const heightOf = (b: THREE.Object3D) => { b.updateWorldMatrix(true, false); return wp.setFromMatrixPosition(b.matrixWorld).y - root.matrixWorld.elements[13]; };
   return {
     root, play,
+    motion: () => (NAMES.find((n) => actions[n] === current) ?? "loop"),
     feet: () => (footL && footR ? [heightOf(footL), heightOf(footR)] : null),
     setMotion(speed) {
       play(speed < 0.25 ? "idle" : speed < 3 ? "walk" : "jog");
@@ -120,9 +122,12 @@ export async function loadNpc(url: string, tint?: Record<string, number>, clip?:
 /** The player's own avatar as a cutscene actor (a second copy, not the player), looping a clip retargeted from the
  *  Mesh2Motion rig (e.g. sitting-writing); setMotion() moves it on to walking. */
 export async function loadAvatarActor(era: Era, clipUrl: string): Promise<Character> {
-  const [{ model, clips }, { scene }, loop] = await Promise.all([prepare(`journey/${era}.glb`), loadClips(), loadLoop(clipUrl)]);
+  const [{ model }, { scene, clips }, loop] = await Promise.all([prepare(`journey/${era}.glb`), loadClips(), loadLoop(clipUrl)]);
   const copy = cloneSkinned(model); copy.rotation.set(0, 0, 0); copy.position.set(0, 0, 0); // at rest, as prepare() retargeted it
-  return build(copy, clips, retarget(copy, scene, [loop])[0]);
+  // every clip retargeted to the copy itself: retargeted tracks address bones by uuid, so the player's own clips would not
+  // move the copy's bones (it would stay frozen in the last pose it had: seated)
+  const all = retarget(copy, scene, [...clips, loop]);
+  return build(copy, all.slice(0, NAMES.length), all[NAMES.length]);
 }
 
 // an animal (or any model) looping one clip made for its own rig, e.g. the Mesh2Motion dog asleep

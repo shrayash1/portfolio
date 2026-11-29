@@ -2,7 +2,15 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import * as THREE from "three";
 
 vi.mock("./ch8-scene", async (orig) => ({ ...(await orig<typeof import("./ch8-scene")>()), buildTown: () => ({ lecture: new THREE.Group(), town: new THREE.Group(), tintCabinets() {}, updateLights() {}, drawCars() {}, setLamps() {} }) }));
-vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(async () => { throw new Error("no models in tests"); }), loadAvatarActor: vi.fn(async () => { throw new Error("no"); }) }));
+// the cutscene actor (you, in class and walking out): a stand-in that tracks its clip the way characters.build does
+const actor = vi.hoisted(() => ({ clip: "loop" as string, made: 0 }));
+vi.mock("../engine/characters", async () => {
+  const THREE = await import("three");
+  return {
+    loadNpc: vi.fn(async () => { throw new Error("no models in tests"); }),
+    loadAvatarActor: vi.fn(async () => { actor.made++; actor.clip = "loop"; return { root: new THREE.Group(), play: (n: string) => { actor.clip = n; }, setMotion: (v: number) => { actor.clip = v < 0.25 ? "idle" : v < 3 ? "walk" : "jog"; }, update() {}, motion: () => actor.clip }; }),
+  };
+});
 
 import { chapter8, ch8State, JOBS, OPEN_TO_ROLES, QUESTS, N_AI, LECTURE, WALK_OUT, INTRO_CARD } from "./ch8";
 import { APPLY, PLAYER_CAR, SPAWN, COLLIDERS, BOUNDS, SLAB } from "./ch8-scene";
@@ -50,6 +58,21 @@ describe("Ch.8 · Now · Maryland", () => {
     expect(log).toEqual(["lecture", "walk-out", `place:${SPAWN[0].toFixed(2)},${SPAWN[1].toFixed(2)}`, `moment:${INTRO_CARD.title}`]);
     expect(LECTURE.hideWorld && LECTURE.hidePlayer && WALK_OUT.hidePlayer).toBe(true);
     expect(LECTURE.group).toBe("intro"); expect(WALK_OUT.group).toBe("intro"); // holding Esc skips the whole opening
+  });
+
+  it("you sit in class (the actor's sitting loop), then stand and walk out (walk), and the actor is gone once you have control", async () => {
+    expect(actor.made).toBeGreaterThan(0);
+    const { api } = fakeApi();
+    let during = "", afterClass = "";
+    api.sequence.mockImplementation(async (s: SequenceSpec) => {
+      if (s === LECTURE) { s.onFrame?.(0.5); expect(actor.clip).toBe("loop"); s.onFrame?.(1); afterClass = actor.clip; }
+      if (s === WALK_OUT) { s.onFrame?.(0.3); during = actor.clip; s.onFrame?.(1); }
+    });
+    chapter8.onInteract?.("intro", api); await flush();
+    expect(afterClass).toBe("loop"); // still in class until the walk-out starts...
+    expect(during).toBe("walk"); // ...then on their feet, walking
+    expect(actor.clip).not.toBe("loop"); // never seated again
+    expect(api.placePlayer).toHaveBeenCalled(); // the real player takes over, standing (the game shows them after a hidePlayer shot)
   });
 
   it("five applications, each a line in your voice; after the fifth, the Open to roles card with the contact link", async () => {

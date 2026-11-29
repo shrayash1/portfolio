@@ -240,7 +240,7 @@ export class Game {
       this.seq = { spec, t: 0, done: res };
       if ((spec.hidePlayer || spec.hideWorld) && this.pc) this.pc.root.visible = false;
       if (spec.hideWorld) this.showWorld(false);
-      store.set({ clip: spec.clip ?? null, cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, subtitle: null, prompt: null });
+      store.set({ clip: spec.clip ?? null, cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, seqSkip: spec.group ? spec.groupLabel ?? "Skip" : null, subtitle: null, prompt: null });
     });
   }
 
@@ -265,7 +265,7 @@ export class Game {
     q.done();
     // drop the letterbox only if no cutscene follows straight on: the chapter's `await` resumes first (it was queued by done())
     queueMicrotask(() => {
-      if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, seqGroup: null, subtitle: null, clip: null });
+      if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, seqGroup: null, seqSkip: null, subtitle: null, clip: null });
       if (this.pc && !this.seq?.spec.hidePlayer && !this.seq?.spec.hideWorld) this.pc.root.visible = true; // back in shot, unless a chained hidden shot follows
       if (q.spec.hideWorld && !this.seq?.spec.hideWorld) this.showWorld(true); // the campus comes back, unless another off-map shot follows
     });
@@ -404,7 +404,7 @@ export class Game {
       if (f.line?.text !== store.get().subtitle?.text) store.set({ subtitle: f.line });
       if (f.t01 >= 1) this.endSeq();
       this.sky.followShadow(f.look); // shadows where the rail camera looks (a sequence may be far from the player)
-      this.wp?.hide();
+      this.wp?.hide(); this.map?.hide();
       return;
     }
     const shot = ride ? null : this.chapter.shot?.(p) ?? null; // a chapter's held camera (Ch.7's over-the-shoulder interview): eased in and out
