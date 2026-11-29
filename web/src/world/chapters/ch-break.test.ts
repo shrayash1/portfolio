@@ -42,7 +42,7 @@ describe("the break (chapter 5)", () => {
 
   it("is chapter 5, The break, at Api Base Camp, in the morning; objectives: the IELTS, the climb, the way home", () => {
     expect(chapterBreak.id).toBe(5);
-    expect(CHAPTERS[4]).toMatchObject({ id: 5, en: "The break", dv: "आत्मविश्वास", place: "Api Base Camp, Darchula", years: "2023–2024", era: "me", available: true });
+    expect(CHAPTERS[4]).toMatchObject({ id: 5, en: "The break", dv: "आत्मविश्वास", place: "Api Base Camp, Darchula", years: "2023–2024", era: "college", available: true });
     expect(chapterBreak.time).toBe("morning");
     expect(chapterBreak.objectives.map((o) => o.id)).toEqual(["ielts", "camp", "home"]);
     expect(Math.hypot(chapterBreak.spawn.x - ROOM.x, chapterBreak.spawn.z - ROOM.z)).toBeLessThan(2); // you start in the study

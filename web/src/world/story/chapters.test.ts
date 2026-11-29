@@ -14,7 +14,7 @@ it("has 8 chapters in order (ids 1-8), 1-6 available and 7-8 coming soon", () =>
 it("chapters 2-8 have the right titles, eras and places; The break is 5, DarkMatter (the yeti) 6", () => {
   const rest = CHAPTERS.slice(1);
   expect(rest.map((c) => c.en)).toEqual(["Engineer in training", "First studio", "Team lead", "The break", "The yeti", "Take-off", "Now"]);
-  expect(rest.map((c) => c.era)).toEqual(["college", "college", "college", "me", "me", "me", "me"]);
+  expect(rest.map((c) => c.era)).toEqual(["college", "me", "me", "college", "me", "me", "me"]);
   expect(rest.map((c) => c.place)).toEqual(["NCIT, Lalitpur", "Neo Digital, Maitidevi", "ChimpVine, Gairidhara", "Api Base Camp, Darchula", "DarkMatter, Baneshwor", "Kathmandu → USA", "Maryland"]);
 });
 

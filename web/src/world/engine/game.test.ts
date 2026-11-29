@@ -235,7 +235,7 @@ describe("Game", () => {
 
   it("loads the avatar for the chapter's era", async () => {
     const g9 = new Game({ host: {} as HTMLElement });
-    await g9.start({ ...chapter, id: 5 });
+    await g9.start({ ...chapter, id: 6 });
     expect(vi.mocked(loadPlayer)).toHaveBeenLastCalledWith("me", expect.any(Function));
     await new Game({ host: {} as HTMLElement }).start({ ...chapter, id: 2 });
     expect(vi.mocked(loadPlayer)).toHaveBeenLastCalledWith("college", expect.any(Function));
