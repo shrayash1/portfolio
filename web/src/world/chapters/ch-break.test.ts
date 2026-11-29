@@ -97,7 +97,7 @@ describe("the break (chapter 5)", () => {
     await flush();
     expect(log).toEqual(["time:golden", "sunrise", "moment:Api Base Camp", "complete:camp"]);
     expect(api.moment).toHaveBeenCalledWith(CAMP_MOMENT);
-    expect(CAMP_MOMENT).toEqual({ title: "Api Base Camp", sub: "Six months · IELTS · one long walk · Darchula" });
+    expect(CAMP_MOMENT).toEqual({ title: "Api Base Camp", sub: "Six months · IELTS · one long walk · Darchula", photos: [{ src: "img/journey/api-trail.jpg", caption: "On the trail" }, { src: "img/journey/api-himal.jpg", caption: "Api Himal" }] });
     expect(SUNRISE.duration).toBeGreaterThanOrEqual(7); expect(SUNRISE.duration).toBeLessThanOrEqual(9);
     expect(SUNRISE.hidePlayer).toBe(true);
     expect(api.complete).not.toHaveBeenCalledWith("home"); // the chapter stays open: roam as long as you like

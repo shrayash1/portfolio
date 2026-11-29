@@ -144,3 +144,29 @@ describe("fix round", () => {
   });
 
 });
+
+describe("the owner's photos on the card (polaroids)", () => {
+  it("no photos unless the card has them", async () => {
+    store.set({ moment: { title: "Shipped" } });
+    await mount(<Moment onContinue={() => {}} vlogHooks={hooks()} />);
+    expect(document.querySelector(".polaroid")).toBeNull();
+    expect(document.querySelector(".moment-body.has-photos")).toBeNull();
+  });
+
+  it("each photo is a captioned polaroid, alt = caption, lazy; alongside the title and the three vlog buttons", async () => {
+    store.set({ moment: { title: "Graduation day", sub: "x", vlog: [VLOGS.simbaFalls, VLOGS.pokharaCycling, VLOGS.ncitWelcome], photos: [{ src: "img/journey/graduation.jpg", caption: "Convocation · Pokhara, 2023" }, { src: "img/journey/simba-falls.jpg", caption: "Simba Falls" }] } });
+    await mount(<Moment onContinue={() => {}} vlogHooks={hooks()} />);
+    const figs = [...document.querySelectorAll("figure.polaroid")];
+    expect(figs).toHaveLength(2);
+    const img = figs[0].querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("img/journey/graduation.jpg");
+    expect(img.alt).toBe("Convocation · Pokhara, 2023");
+    expect(img.getAttribute("loading")).toBe("lazy");
+    expect(figs[0].querySelector("figcaption")!.textContent).toBe("Convocation · Pokhara, 2023");
+    expect(figs[1].querySelector("img")!.alt).toBe("Simba Falls");
+    const body = document.querySelector(".moment-body.has-photos")!;
+    expect(body.querySelector(".polaroids")).not.toBeNull();
+    expect(body.querySelector(".moment-text h2")!.textContent).toBe("Graduation day");
+    expect(body.querySelectorAll(".moment-text .vlogbtn")).toHaveLength(3);
+  });
+});

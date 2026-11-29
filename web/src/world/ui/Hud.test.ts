@@ -30,3 +30,9 @@ it("short landscape phones: screens centre safely (they scroll, the top is never
 it("M1: the touch joystick ring hides during cutscenes too", () => {
   expect(css).toMatch(/\.hud\.cinema \.ring[^{]*\{[^}]*display: none/);
 });
+
+it("polaroids: sized by the viewport height so the card fits short landscape (740×360) and tall phones (375×812)", () => {
+  expect(css).toMatch(/\.polaroid img \{[^}]*height: min\([0-9]+vh/);
+  expect(css).toMatch(/@media \(min-width: 600px\) and \(min-aspect-ratio: 1\/1\) \{\s*\.moment-body\.has-photos \{[^}]*flex-direction: row/);
+  expect(css).toMatch(/@media \(max-height: 420px\) \{[^}]*\.polaroid img \{[^}]*height: [0-9]+vh/);
+});

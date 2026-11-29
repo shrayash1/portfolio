@@ -295,3 +295,8 @@ describe("the real vlogs", () => {
     expect(ids).toEqual([VLOGS.simbaFalls.id, VLOGS.pokharaCycling.id, VLOGS.ncitWelcome.id]);
   });
 });
+
+it("the graduation card carries the owner's photos: the convocation and Simba Falls", async () => {
+  const { GRADUATION } = await import("./ch2");
+  expect(GRADUATION.photos).toEqual([{ src: "img/journey/graduation.jpg", caption: "Convocation · Pokhara, 2023" }, { src: "img/journey/simba-falls.jpg", caption: "Simba Falls" }]);
+});

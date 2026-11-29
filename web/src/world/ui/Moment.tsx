@@ -18,9 +18,9 @@ export function Moment({ onContinue, vlogHooks }: { onContinue: () => void; vlog
   }, [m, onContinue, open]);
   if (!m) return null;
   const vlogs = vlogHooks ? ([] as Vlog[]).concat(m.vlog ?? []) : []; // no player, no buttons
-  return (
-    <main className={"screen moment" + (m.kind ? " " + m.kind : "")} role="dialog" aria-label={m.title}>
-      {m.kind === "graduation" && <div className="caps" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ left: `${4 + i * 8}%`, animationDelay: `${(i % 5) * 0.7}s`, animationDuration: `${4 + (i % 4)}s` }} />)}</div>}
+  const photos = (m.photos ?? []).slice(0, 2);
+  const text = (
+    <>
       {m.image && <img className="momentimg" src={m.image} alt="" />}
       <h2 className="big small">{m.title}</h2>
       {m.sub && <p className="sub">{m.sub}</p>}
@@ -30,6 +30,24 @@ export function Moment({ onContinue, vlogHooks }: { onContinue: () => void; vlog
           {vlogs.map((v) => <button key={v.id} type="button" className="btn vlogbtn" onClick={(e) => { opener.current = e.currentTarget; setOpen(v); }}>▶ Watch the real vlog{vlogs.length > 1 ? ` · ${v.label}` : ""}</button>)}
         </nav>
       )}
+    </>
+  );
+  return (
+    <main className={"screen moment" + (m.kind ? " " + m.kind : "")} role="dialog" aria-label={m.title}>
+      {m.kind === "graduation" && <div className="caps" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ left: `${4 + i * 8}%`, animationDelay: `${(i % 5) * 0.7}s`, animationDuration: `${4 + (i % 4)}s` }} />)}</div>}
+      {photos.length > 0 ? (
+        <div className="moment-body has-photos">
+          <div className="polaroids">
+            {photos.map((p) => (
+              <figure key={p.src} className="polaroid">
+                <img src={p.src} alt={p.caption} loading="lazy" decoding="async" />
+                <figcaption>{p.caption}</figcaption>
+              </figure>
+            ))}
+          </div>
+          <div className="moment-text">{text}</div>
+        </div>
+      ) : text}
       {open && vlogHooks && <VlogPlayer vlog={open} hooks={vlogHooks} onClose={() => { setOpen(null); requestAnimationFrame(() => opener.current?.focus()); opener.current?.focus(); }} />}
     </main>
   );

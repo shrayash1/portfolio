@@ -202,3 +202,26 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 @media (hover: none), (max-width: 640px) {
   .clippip { width: min(40vw, 60vh); } /* top-right, clear of the subtitles and the skip hint at the bottom */
 }
+
+/* the owner's own photos on a moment card: tilted polaroids, beside the title on wide screens, above it on phones */
+.moment-body { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 100%; }
+.moment-text { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; }
+.polaroids { display: flex; justify-content: center; align-items: flex-start; gap: 14px; }
+.polaroid { margin: 0; padding: 8px 8px 0; background: #fbf8f1; border-radius: 3px; box-shadow: 0 12px 26px rgba(0, 0, 0, .45), 0 2px 4px rgba(0, 0, 0, .3); transform: rotate(-3deg); }
+.polaroid:nth-child(2) { transform: rotate(2.5deg); margin-top: 12px; }
+.polaroid img { display: block; height: min(34vh, 300px); width: auto; aspect-ratio: 4 / 5; object-fit: cover; background: #d9d3c8; }
+.polaroid figcaption { padding: 6px 2px 8px; font: 500 18px/1.05 var(--display); letter-spacing: .03em; color: #2a2230; text-align: center; max-width: min(34vh, 300px); }
+@media (min-width: 600px) and (min-aspect-ratio: 1/1) {
+  .moment-body.has-photos { flex-direction: row; gap: 36px; text-align: left; }
+  .moment-body.has-photos .polaroid img { height: min(46vh, 340px); }
+}
+@media (max-width: 480px) {
+  .polaroid img { height: min(22vh, 34vw); } /* two side by side, tilted, inside a 375 px screen */
+  .polaroid figcaption { font-size: 15px; }
+}
+@media (max-height: 420px) {
+  .moment-body.has-photos .polaroid img { height: 44vh; }
+  .polaroid figcaption { padding: 3px 2px 5px; font-size: 13px; }
+  .moment-body.has-photos { gap: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .polaroid, .polaroid:nth-child(2) { transform: none; } }
