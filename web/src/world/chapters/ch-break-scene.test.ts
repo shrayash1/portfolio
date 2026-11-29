@@ -19,9 +19,9 @@ it("the valley, the trail, the room: a few merged meshes and instanced forest an
 });
 
 it("a dense rhododendron forest (instanced), red blossoms on it, and prayer flags", () => {
-  const counts = inst.map((m) => m.count).sort((a, b) => b - a);
-  expect(inst.length).toBe(4); // trunks, leaves, blossoms, flags
-  expect(counts[0]).toBeGreaterThan(1500); // leaves: three crowns a tree, plus scree shrubs
+  expect(inst.length).toBe(5); // trunks, near crowns, far crowns, blossoms, flags
+  const crowns = inst.filter((m) => m.geometry.getAttribute("position").count >= 60 && m.geometry.getAttribute("position").count <= 240).reduce((a, m) => a + m.count, 0);
+  expect(crowns).toBeGreaterThan(900); // three crowns a tree, plus shrubs
   const reds = inst.find((m) => { const c = new THREE.Color(); m.getColorAt(0, c); return c.r > 0.4 && c.g < 0.15; });
   expect(reds, "red blossoms").toBeDefined();
 });
@@ -40,4 +40,44 @@ it("the land: the trail climbs to a camp at ~45 m, the gorge drops under the bri
   const col = ground.geometry.getAttribute("color");
   let white = 0; for (let i = 0; i < col.count; i += 7) if (col.getX(i) > 0.75 && col.getY(i) > 0.75 && col.getZ(i) > 0.8) white++;
   expect(white).toBeGreaterThan(500);
+});
+
+import { landColor, snowAt, terrain, TEAHOUSE, CHECKPOINTS, SNOW_START } from "./ch-break-scene";
+
+it("S-snow: the land whitens as you climb: green/brown at the teahouse, patchy from mid-route, all white at camp", () => {
+  const white = (hex: number) => { const c = new THREE.Color(hex); return c.r > 0.78 && c.g > 0.78 && c.b > 0.8; };
+  expect(snowAt(terrain(TEAHOUSE.x, TEAHOUSE.z + 4), TEAHOUSE.x, TEAHOUSE.z + 4)).toBe(0);
+  expect(white(landColor(terrain(-20, 0), 0.1, -20, 0))).toBe(false);
+  for (let x = -9; x <= 9; x += 3) expect(white(landColor(campY + 0.1, 0.05, CAMP.x + x, CAMP.z + x * 0.5)), `camp ${x}`).toBe(true);
+  // mid-route (around cp3-cp4): some ground white, some not
+  const [, z3] = CHECKPOINTS[2];
+  let w = 0, n = 0;
+  for (let x = -20; x <= 20; x += 1) for (const z of [z3 - 40, z3 - 55, z3 - 70]) { n++; if (white(landColor(terrain(x, z), 0.1, x, z))) w++; }
+  expect(w).toBeGreaterThan(n * 0.1); expect(w).toBeLessThan(n * 0.9);
+});
+
+it("S-snow: the forest stops below the snowline; stones and the trail turn white up high; flags and tents keep colour", () => {
+  const trunks = inst.find((m) => m.geometry.getAttribute("position").count < 60 && m.count > 300 && m.count < 700)!;
+  const p = new THREE.Vector3(), mm = new THREE.Matrix4();
+  for (let i = 0; i < trunks.count; i++) { trunks.getMatrixAt(i, mm); p.setFromMatrixPosition(mm); expect(p.y, `tree ${i}`).toBeLessThan(SNOW_START + 1); }
+  const flat = meshes.find((m) => m.geometry.getAttribute("position").count < 40000 && m.geometry.getAttribute("position").count > 8000 && !(m as THREE.InstancedMesh).isInstancedMesh && m.castShadow === false && m.geometry.getAttribute("color"))!;
+  const pos = flat.geometry.getAttribute("position"), col = flat.geometry.getAttribute("color");
+  let hi = 0, hiWhite = 0;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > campY - 1.5) { hi++; if (col.getX(i) > 0.75 && col.getZ(i) > 0.78) hiWhite++; }
+  expect(hiWhite).toBeGreaterThan(hi * 0.7); // the trail and its steps at camp: snow
+  const flags = inst.find((m) => m.material && (m.material as THREE.MeshStandardMaterial).side === THREE.DoubleSide)!;
+  const c = new THREE.Color(); flags.getColorAt(2, c); expect(c.r).toBeGreaterThan(c.b * 2); // still red, blue, green…
+});
+
+it("perf: the terrain casts no shadow, distant crowns are low-detail and don't cast, and the frame's triangles stay well under 800k", () => {
+  const ground = meshes.find((m) => m.geometry.getAttribute("position").count > 100000)!;
+  expect(ground.castShadow).toBe(false);
+  const tris = (m: THREE.Mesh) => (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute("position").count) / 3 * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
+  const all = meshes.reduce((a, m) => a + tris(m), 0), casting = meshes.filter((m) => m.castShadow).reduce((a, m) => a + tris(m), 0);
+  expect(all * 2 + casting).toBeLessThan(520000); // main + AO + shadow passes, before the characters (~220k)
+  const crowns = inst.filter((m) => m.count > 300 && m.geometry.getAttribute("position").count >= 60 && m.geometry.getAttribute("position").count <= 240);
+  expect(crowns.length).toBe(2); // near (cast) and far (low-detail, no shadow)
+  const [near, far] = crowns.sort((a, b) => b.geometry.getAttribute("position").count - a.geometry.getAttribute("position").count);
+  expect(near.castShadow).toBe(true); expect(far.castShadow).toBe(false);
+  expect(far.geometry.getAttribute("position").count).toBeLessThan(near.geometry.getAttribute("position").count);
 });

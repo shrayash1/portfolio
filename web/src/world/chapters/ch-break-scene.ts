@@ -202,7 +202,20 @@ const axis = (lo: number, hi: number, fine: [number, number], step: number, grow
   return out;
 };
 const lerpHex = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.clamp(t, 0, 1)).getHex();
-function landColor(y: number, steep: number, x: number, z: number) {
+/** The snowline: patches from ~15 m up (mid-route, around the bridge), continuous cover from ~36 m (the last climb and camp). */
+export const SNOW_START = 15, SNOW_FULL = 36;
+/** How snowed-over the ground is at (x, y, z): 0 bare … 1 white; in between, patches. */
+export function snowAt(y: number, x: number, z: number) {
+  const s = smooth(SNOW_START, SNOW_FULL, y + 5 * (wave(x * 1.7, z * 1.7, 11) - 0.5));
+  return s <= 0 ? 0 : smooth(-0.06, 0.06, s * 1.15 - wave(x * 3.1, z * 2.7, 13));
+}
+const SNOW = (n: number) => lerpHex(0xedf2f8, 0xf9fbfe, n);
+export function landColor(y: number, steep: number, x: number, z: number) {
+  const bare = bareColor(y, steep, x, z), sn = snowAt(y, x, z);
+  if (sn <= 0 || (Math.abs(z - RIVER_Z) < 16 && y < 16)) return bare;
+  return lerpHex(bare, SNOW(wave(x * 2, z * 2, 4)), sn * (steep > 0.72 ? 0.35 : 1)); // the steepest faces stay mostly rock
+}
+function bareColor(y: number, steep: number, x: number, z: number) {
   const n = wave(x * 2, z * 2, 4), snowLine = 150 + 40 * wave(x * 0.5, z * 0.5, 6) - Math.max(0, -z - 400) * 0.35;
   if (z < -470 || y > snowLine) { // snow and ice; bare rock only on the steepest faces; blue-white glacier low on the massif
     if (steep > 0.72) return lerpHex(0x4f4c55, 0x6a6670, n);
@@ -247,7 +260,7 @@ export function buildBreak(scene: THREE.Scene) {
   plant(RX1 - 0.35, RZ1 - 0.35, 0.9);
 
   // ---------- the valley ----------
-  const xs = axis(-820, 820, [-50, 50], 2, 0.045), zs = axis(-1050, 70, [-250, 30], 2, 0.055);
+  const xs = axis(-820, 820, [-45, 45], 2, 0.07), zs = axis(-1050, 70, [-240, 30], 2, 0.08);
   put("ground3d", gridField(xs, zs, terrain, landColor), 0, 0, 0);
 
   // the trail: a worn earth ribbon, stone steps where it climbs, stones along its edges
@@ -260,7 +273,8 @@ export function buildBreak(scene: THREE.Scene) {
       const L = (p: TrailPt, s: number) => [p.x - p.dz * s * 1.1, p.y + 0.04, p.z + p.dx * s * 1.1];
       const q = [L(a, 1), L(a, -1), L(b, 1), L(b, -1)];
       pos.push(...q[0], ...q[2], ...q[1], ...q[1], ...q[2], ...q[3]);
-      for (let k = 0; k < 6; k++) { cc.setHex(lerpHex(0x6a5844, 0x8a7458, wave(a.x * 6 + k, a.z * 6, 2))); col.push(cc.r, cc.g, cc.b); }
+      const sn = snowAt(a.y, a.x, a.z) * 0.6 + smooth(SNOW_START + 6, SNOW_FULL, a.y) * 0.4; // trodden snow higher up
+      for (let k = 0; k < 6; k++) { cc.setHex(lerpHex(lerpHex(0x6a5844, 0x8a7458, wave(a.x * 6 + k, a.z * 6, 2)), lerpHex(0xe8eef5, 0xf4f7fb, wave(a.z, a.x, 3)), sn)); col.push(cc.r, cc.g, cc.b); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)); g.computeVertexNormals();
@@ -272,21 +286,21 @@ export function buildBreak(scene: THREE.Scene) {
       since += 0.3;
       if (grade > 0.1 && since >= 0.6) { // a stone step, set level, its front lip toward the downhill side
         since = 0;
-        c("flat", BOX, lerpHex(0x6e6a64, 0x8e8a82, rnd()), p.x, p.y + 0.02, p.z, Math.atan2(p.dx, p.dz) + (rnd() - 0.5) * 0.08, 0, 0, 2.0 + (rnd() - 0.5) * 0.3, 0.16, 0.5);
+        c("flat", BOX, lerpHex(lerpHex(0x6e6a64, 0x8e8a82, rnd()), 0xeef3f8, smooth(SNOW_START + 4, SNOW_FULL - 4, p.y)), p.x, p.y + 0.02, p.z, Math.atan2(p.dx, p.dz) + (rnd() - 0.5) * 0.08, 0, 0, 2.0 + (rnd() - 0.5) * 0.3, 0.16, 0.5);
       }
-      if (i % 4 === 0) for (const s of [-1, 1]) { // edge stones
+      if (i % 6 === 0) for (const s of [-1, 1]) { // edge stones (snow-capped up high)
         const o = 1.25 + rnd() * 0.35, r = 0.16 + rnd() * 0.22;
-        c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(0x5e5a54, 0x8a857c, rnd()), p.x - p.dz * s * o, p.y + r * 0.3, p.z + p.dx * s * o, rnd() * 3, rnd() * 3, 0, 1, 0.7, 1);
+        c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(lerpHex(0x5e5a54, 0x8a857c, rnd()), 0xeaf0f6, snowAt(p.y, p.x, p.z) * 0.85), p.x - p.dz * s * o, p.y + r * 0.3, p.z + p.dx * s * o, rnd() * 3, rnd() * 3, 0, 1, 0.7, 1);
       }
     }
   }
 
   // boulders: on the slopes and the scree, never on the trail
-  for (let k = 0; k < 360; k++) {
+  for (let k = 0; k < 260; k++) {
     const x = (rnd() - 0.5) * 140, z = 10 - rnd() * 260;
     if (nearest(x, z, 4) || Math.abs(z - RIVER_Z) < 10 || Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.r + 2 || Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < TEAHOUSE.r) continue;
     const r = 0.4 + rnd() ** 2 * 2.4, y = terrain(x, z);
-    c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(0x5a5652, 0x8c867e, rnd()), x, y + r * 0.25, z, rnd() * 3, rnd() * 3, 0, 1, 0.62 + rnd() * 0.3, 1);
+    c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(lerpHex(0x5a5652, 0x8c867e, rnd()), 0xe8eef4, snowAt(y + r, x, z) * 0.8), x, y + r * 0.25, z, rnd() * 3, rnd() * 3, 0, 1, 0.62 + rnd() * 0.3, 1);
   }
 
   // the gorge: the milky glacial river, and rocks in the water
@@ -347,27 +361,36 @@ export function buildBreak(scene: THREE.Scene) {
     const x = (rnd() - 0.5) * 170, z = 4 - rnd() * 108, dEdge = Math.abs(x) - 70;
     if (dEdge > 0 && rnd() < dEdge / 20) continue; // fewer high on the walls
     if (nearest(x, z, 2.8) || Math.abs(z - RIVER_Z) < 11 || Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < TEAHOUSE.r + 1) continue;
-    trees.push({ x, y: terrain(x, z), z, s: 0.8 + rnd() * 0.6 });
+    const y = terrain(x, z);
+    if (rnd() < smooth(SNOW_START - 8, SNOW_START, y)) continue; // thinning, and gone below the snowline
+    trees.push({ x, y, z, s: 0.8 + rnd() * 0.6 });
   }
   for (let k = 0; k < 2000 && shrubs.length < 170; k++) {
     const x = (rnd() - 0.5) * 120, z = -126 - rnd() * 90;
     if (nearest(x, z, 2.2) || Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.r + 1) continue;
-    shrubs.push({ x, y: terrain(x, z), z, s: 0.3 + rnd() * 0.45 });
+    const y = terrain(x, z);
+    if (snowAt(y, x, z) > 0.3) continue; // only on the bare patches
+    shrubs.push({ x, y, z, s: 0.3 + rnd() * 0.45 });
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), col = new THREE.Color();
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 1, 1, 7, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.9 }), trees.length);
-  const leaves = new THREE.InstancedMesh(softBlob(1), new THREE.MeshStandardMaterial({ roughness: 0.75 }), trees.length * 3 + shrubs.length);
-  const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0x400010, emissiveIntensity: 0.25 }), trees.length * 5);
+  // crowns near the trail are round and cast shadows; distant ones are low-detail and don't (the shadow pass draws every caster)
+  const nearT = trees.map((t) => !!nearest(t.x, t.z, 9));
+  const leafMat = new THREE.MeshStandardMaterial({ roughness: 0.75 });
+  const leaves = new THREE.InstancedMesh(softBlob(1), leafMat, nearT.filter(Boolean).length * 3);
+  const leavesFar = new THREE.InstancedMesh(softBlob(0), leafMat, nearT.filter((n) => !n).length * 3 + shrubs.length);
+  const flowers = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0x400010, emissiveIntensity: 0.25 }), trees.length * 5);
   const GREENS = [0x26402a, 0x2f4a2a, 0x3a5a30, 0x2c4630, 0x34522c].map((h) => new THREE.Color(h)), REDS = [0xc8182e, 0xd8283e, 0xe84a62, 0xb01828, 0xf06a8a].map((h) => new THREE.Color(h));
-  let li = 0, fi = 0;
+  let li = 0, lf = 0, fi = 0;
+  const crown = (near: boolean, m: THREE.Matrix4, c: THREE.Color) => { if (near) { leaves.setMatrixAt(li, m); leaves.setColorAt(li++, c); } else { leavesFar.setMatrixAt(lf, m); leavesFar.setColorAt(lf++, c); } };
   trees.forEach((t, i) => {
     const h = (2.0 + rnd() * 1.6) * t.s, lean = (rnd() - 0.5) * 0.35;
     m4.compose(p3.set(t.x, t.y - 0.1, t.z), q.setFromEuler(e.set(lean, rnd() * 6, (rnd() - 0.5) * 0.35)), s3.set(0.2 * t.s, h, 0.2 * t.s)); trunks.setMatrixAt(i, m4);
     trunks.setColorAt(i, col.setHex(lerpHex(0x4a3a2e, 0x6a5848, rnd())));
     for (let k = 0; k < 3; k++) {
       const a = rnd() * 6.28, o = k ? (0.6 + rnd() * 0.5) * t.s : 0, cy = t.y + h * (0.85 + rnd() * 0.25), cx = t.x + Math.cos(a) * o, cz = t.z + Math.sin(a) * o, r = (1.1 + rnd() * 0.6) * t.s;
-      m4.compose(p3.set(cx, cy, cz), q.setFromEuler(e.set(0, rnd() * 6, 0)), s3.set(r, r * 0.72, r)); leaves.setMatrixAt(li, m4); leaves.setColorAt(li++, GREENS[Math.floor(rnd() * GREENS.length)]);
-      if (k < 2) for (let f = 0; f < (k ? 2 : 3); f++) { // blossoms on the crown's surface
+      m4.compose(p3.set(cx, cy, cz), q.setFromEuler(e.set(0, rnd() * 6, 0)), s3.set(r, r * 0.72, r)); crown(nearT[i], m4, GREENS[Math.floor(rnd() * GREENS.length)]);
+      if (k < 2) for (let f = 0; f < (k ? 1 : nearT[i] ? 3 : 2); f++) { // blossoms on the crown's surface
         const u = rnd() * 6.28, v = 0.2 + rnd() * 0.9, fx = cx + Math.cos(u) * Math.cos(v) * r * 0.95, fz = cz + Math.sin(u) * Math.cos(v) * r * 0.95, fy = cy + Math.sin(v) * r * 0.68;
         const fs = (0.13 + rnd() * 0.08) * t.s;
         m4.compose(p3.set(fx, fy, fz), q.setFromEuler(e.set(rnd() * 3, rnd() * 3, 0)), s3.set(fs, fs, fs)); flowers.setMatrixAt(fi, m4); flowers.setColorAt(fi++, REDS[Math.floor(rnd() * REDS.length)]);
@@ -375,12 +398,12 @@ export function buildBreak(scene: THREE.Scene) {
     }
   });
   shrubs.forEach((t) => { // juniper and dwarf rhododendron on the scree
-    m4.compose(p3.set(t.x, t.y + 0.15 * t.s, t.z), q.setFromEuler(e.set(0, rnd() * 6, 0)), s3.set(t.s * 1.3, t.s * 0.6, t.s * 1.1)); leaves.setMatrixAt(li, m4); leaves.setColorAt(li++, col.setHex(lerpHex(0x3a4a2a, 0x5a6238, rnd())));
+    m4.compose(p3.set(t.x, t.y + 0.15 * t.s, t.z), q.setFromEuler(e.set(0, rnd() * 6, 0)), s3.set(t.s * 1.3, t.s * 0.6, t.s * 1.1)); crown(false, m4, col.setHex(lerpHex(0x3a4a2a, 0x5a6238, rnd())));
   });
-  leaves.count = li; flowers.count = fi;
+  leaves.count = li; leavesFar.count = lf; flowers.count = fi;
   for (const m of [trunks, leaves]) { m.castShadow = true; m.receiveShadow = true; }
-  flowers.receiveShadow = true;
-  scene.add(trunks, leaves, flowers);
+  leavesFar.receiveShadow = true; flowers.receiveShadow = true;
+  scene.add(trunks, leaves, leavesFar, flowers);
 
   // the checkpoints: a small cairn beside the trail with a pole of flags (the mid-bridge one is the bridge's own flags)
   CHECKPOINTS.forEach(([x, z], k) => {

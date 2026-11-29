@@ -143,6 +143,8 @@ export class Game {
       this.vel.set(0, 0, 0);
       if (yaw !== undefined) { this.yaw = yaw; this.player.rotation.y = yaw; }
       const { pos, look } = followCamera(p, this.yaw, this.pitch, this.dist);
+      const gy = this.chapter.groundY?.(pos.x, pos.z); // above a hillside behind, as in step()
+      if (gy !== undefined && pos.y < gy + 0.6) pos.y = gy + 0.6;
       this.camera.position.copy(pos); this.camLook.copy(look); this.camera.lookAt(look);
     },
     setMeter: (m) => { if (!this.disposed) store.set({ meter: m }); },

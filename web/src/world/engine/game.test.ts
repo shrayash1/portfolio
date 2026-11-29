@@ -193,6 +193,17 @@ describe("Game", () => {
     const cam = (g15 as unknown as { camera: THREE.PerspectiveCamera }).camera;
     expect(cam.position.distanceTo(g15.player.position)).toBeLessThan(6); // already there: no long glide across the map
     expect(cam.position.x).toBeGreaterThan(100); // behind the player, who now faces -x
+    api.placePlayer(-100, 0, 0); // ground rising behind (+x, +z): the snapped camera is above it too
+    expect(cam.position.y).toBeGreaterThan(-100 * 0.1 + 0.59);
+  });
+
+  it("placePlayer's snapped camera stays above a hillside behind the player", async () => {
+    let api!: import("../chapters/types").ChapterApi;
+    const g19 = new Game({ host: {} as HTMLElement });
+    await g19.start({ ...chapter, bounds: { minX: -500, maxX: 500, minZ: -500, maxZ: 500 }, groundY: (_x, z) => (z > 1 ? 40 : 0), onInteract: (_id, a) => { api = a; return true; } });
+    g19.step(0.016); inp.interact = true; g19.step(0.016); inp.interact = false;
+    api.placePlayer(0, 0, 0);
+    expect((g19 as unknown as { camera: THREE.PerspectiveCamera }).camera.position.y).toBeGreaterThanOrEqual(40.6);
   });
 
   it("a chapter's constrain() keeps the body on its route, after the walls and before the ground height", async () => {

@@ -4,6 +4,11 @@ import { store } from "../store";
 import { Meter } from "./Meter";
 import type { ChapterInfo } from "../story/types";
 
+/** The HUD root's class: "cinema" during a cutscene; "busy" while a dialogue, moment card or mini game is open (the touch
+ *  joystick ring and look hint hide then, so they never sit over the dialogue's text). */
+export const hudClass = (s: { cinema: boolean; dialogue: unknown; moment: unknown; miniGame: boolean }) =>
+  "hud" + (s.cinema ? " cinema" : s.dialogue || s.moment || s.miniGame ? " busy" : "");
+
 /** Everything drawn over the game: title card, objective, prompt, dialogue, controls and touch buttons. */
 export function Hud({ chapter, subtitles, onTalk, onPause }: { chapter: ChapterInfo; subtitles: boolean; onTalk: () => void; onPause: () => void }) {
   const s = useSyncExternalStore(store.subscribe, store.get);
@@ -24,7 +29,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause }: { chapter: ChapterI
     return () => { removeEventListener("pointerdown", down); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
   }, []);
   return (
-    <div className={"hud" + (s.cinema ? " cinema" : "")}>
+    <div className={hudClass(s)}>
       <div className={"card" + (card ? "" : " gone")} aria-hidden={!card}>
         <span className="label">Chapter {chapter.id}</span>
         <b>{chapter.en}</b>

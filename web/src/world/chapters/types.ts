@@ -24,9 +24,9 @@ export interface ChapterApi {
   thought(text: string): void;
   dialogue(lines: DialogueLine[]): Promise<void>;
   setTime(name: TimeName): void;
-  miniGame(): Promise<boolean>;
+  miniGame(): Promise<boolean>; // the lab PC's "square that jumps": true on a win, false on Quit / Esc
   placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind
-  setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it // the lab PC's "square that jumps": true on a win, false on Quit / Esc
+  setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it
 }
 
 export interface ChapterScene {

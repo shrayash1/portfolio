@@ -39,3 +39,15 @@ it("nextChapter is the following chapter only when it is registered and availabl
   expect(nextChapter(6, { 6: {}, 7: {} }, CHAPTERS)).toBeNull(); // coming soon
   expect(nextChapter(8, { 8: {} }, CHAPTERS)).toBeNull();
 });
+
+it("migrates a save from before The break: DarkMatter's 5 becomes 6 (once; new saves are stamped)", () => {
+  const m = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) });
+  m.set("journey-progress", JSON.stringify({ lastChapter: 5, done: [1, 2, 3, 4, 5] }));
+  expect(loadProgress()).toEqual({ lastChapter: 6, done: [1, 2, 3, 4, 6] });
+  saveProgress({ lastChapter: 5, done: [5] }); // now 5 is The break
+  expect(JSON.parse(m.get("journey-progress")!).v).toBe(2);
+  expect(loadProgress()).toEqual({ lastChapter: 5, done: [1, 2, 3, 4, 5, 6] });
+  m.set("journey-progress", JSON.stringify({ lastChapter: 2, done: [1, 2] })); // the live saves: nothing to move
+  expect(loadProgress()).toEqual({ lastChapter: 2, done: [1, 2] });
+});

@@ -42,3 +42,10 @@ it("merges into any parent (an off-map set's group) and hands back the meshes by
   expect(group.children).toHaveLength(1);
   expect(out["vc@set"]).toBe(group.children[0]);
 });
+
+it("the break's valley terrain (ground3d) casts no shadow: it would be drawn whole in the shadow pass", () => {
+  put("ground3d", new THREE.PlaneGeometry(1, 1), 0, 0, 0);
+  const scene = new THREE.Scene();
+  mergeBuckets(scene, { ground3d: new THREE.MeshStandardMaterial() });
+  expect((scene.children[0] as THREE.Mesh).castShadow).toBe(false);
+});

@@ -5,10 +5,16 @@ export interface Progress {
 
 const KEY = "journey-progress";
 
+const VERSION = 2; // 2: The break was inserted as chapter 5 (DarkMatter 5 → 6, and so on)
+const shift = (id: number) => (id >= 5 ? id + 1 : id);
+
 export function loadProgress(): Progress {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (p && typeof p.lastChapter === "number" && Array.isArray(p.done)) return p;
+    if (p && typeof p.lastChapter === "number" && Array.isArray(p.done)) {
+      if (p.v === VERSION) return { lastChapter: p.lastChapter, done: p.done };
+      return { lastChapter: shift(p.lastChapter), done: (p.done as number[]).map(shift) }; // an older save: move it once (saving stamps it)
+    }
   } catch {
     /* blocked or corrupt storage: start fresh */
   }
@@ -21,7 +27,7 @@ export const pickChapter = (id: number, scenes: Record<number, unknown>): number
 export function saveProgress(p: Progress): void {
   const done = [...new Set([...loadProgress().done, ...p.done])].sort((a, b) => a - b); // never forget a finished chapter
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...p, done }));
+    localStorage.setItem(KEY, JSON.stringify({ lastChapter: p.lastChapter, done, v: VERSION }));
   } catch {
     /* storage unavailable: progress just isn't kept */
   }
