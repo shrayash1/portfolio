@@ -8,7 +8,7 @@ import {
 } from "./ch8-scene";
 import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
 import { TREES } from "./ch8-scene";
-import { Sandbox, type Ev } from "./ch8-sandbox";
+import { Sandbox, newPed, type Ev } from "./ch8-sandbox";
 import { loadCarModels } from "./ch8-cars";
 import { dressOfficer } from "./ch8-officer";
 import { PROP_R } from "../engine/props";
@@ -104,7 +104,10 @@ export const AMB8: AmbienceSpec = {
 let town: Town | null = null, fleet = new Fleet(LOOPS, CAR_CAP), driving: Vehicle | null = null, entering = false, rules = new Rules();
 let visit = 0, now = 0, shake = 0, bumpCd = 0, respawnT = 0, camYaw = 0, meterKey = "", introStarted = false, arresting = false, arrests = 0;
 let treeBoxes: THREE.Box3[] = [], repaired = false;
-let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false;
+let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false, pedFigs: Character[] = [];
+/** The pedestrians' sidewalks (x0, z0, x1, z1): up and down a block each. */
+export const PED_PATHS: [number, number, number, number][] = [[-14, -27.6, 12, -27.6], [27.6, 26, 27.6, 54], [-14, 12.4, 14, 12.4], [26, -12.4, 54, -12.4], [-27.6, -54, -27.6, -26], [-54, 27.6, -26, 27.6]];
+const PED_CAST = ["male-05", "female-09", "male-15", "female-08", "male-06", "male-32"];
 let sims = new Map<number, Sim>(), hood = false, lastShift = 0, lastGround = 0, manual = false; // each car's sim state; the hood cam; the manual gearbox
 let applied = new Set<Job>(), found = new Set<number>();
 let actor: Character | null = null, people: Character[] = [], walkers: { c: Character; w: Walker | null; t: number }[] = [];
@@ -184,7 +187,7 @@ export const chapter8: ChapterScene = {
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     town = buildTown(scene);
-    sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS;
+    sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS; sandbox.peds = PED_PATHS.map((p, k) => newPed(p, (k * 0.37) % 1)); pedFigs = [];
     treeBoxes = TREES.map((t) => new THREE.Box3(new THREE.Vector3(t.x - t.r, 0, t.z - t.r), new THREE.Vector3(t.x + t.r, 3, t.z + t.r))); repaired = false; arresting = false; arrests = 0; officer = null; station = []; arrestShot = false;
     void loadCarModels().then((g) => { if (mine === visit) town?.setCarModels(g); }).catch(() => { /* the procedural cars stay */ });
     town.tintCabinets(QUESTS.map((g) => hex(g.c)), QUESTS.map(() => false));
@@ -201,6 +204,7 @@ export const chapter8: ChapterScene = {
       ok(loadAvatarActor("college", CLIP("sitting-writing"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); actor = c; }), // you, in class and walking out
       ...["male-05", "female-08"].map((n) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out
       ok(loadNpc(NPC("male-10"))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.visible = false; scene.add(c.root); officer = c; }), // the officer on foot (and at an arrest)
+      ...PED_CAST.map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.setMotion(1.25); scene.add(c.root); pedFigs[k] = c; })), // people on the sidewalks
       ...(["female-08", "male-06"] as const).map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.position.set(POLICE_DOOR[0] - 1.6, SLAB, POLICE_DOOR[1] + (k ? 2.2 : -2.2)); c.root.rotation.y = -Math.PI / 2 + (k ? 0.5 : -0.5); c.play(k ? "talk" : "idle"); scene.add(c.root); station.push(c); })), // two at the station's door
     ]);
   },
@@ -219,6 +223,14 @@ export const chapter8: ChapterScene = {
     if (sandbox) { town?.drawCones(sandbox.fans, t); town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);
     for (const c of station) c.update(dt);
+    // the pedestrians: walking, or tumbling over and getting up after a knock (no harm shown), then running off
+    sandbox?.peds.forEach((p, k) => {
+      const c = pedFigs[k]; if (!c) return;
+      c.root.position.set(p.x, groundY(p.x, p.z) + p.tilt * 0.12, p.z);
+      c.root.rotation.set(p.state === "down" || p.state === "up" ? -p.tilt * 1.45 : 0, p.state === "down" || p.state === "up" ? Math.atan2(-p.fx, -p.fz) : p.yaw, 0, "YXZ");
+      c.setMotion(p.state === "down" ? 0 : p.state === "up" ? 0.3 : p.state === "run" ? 4.2 : 1.25);
+      c.update(dt);
+    });
     if (officer && sandbox && !arrestShot) { const o = sandbox.officer; officer.root.visible = o.active; if (o.active) { officer.root.position.set(o.x, groundY(o.x, o.z), o.z); officer.root.rotation.y = Math.atan2(-(me.x - o.x), -(me.z - o.z)); officer.setMotion(Math.hypot(me.x - o.x, me.z - o.z) > 1 ? 3 : 0); officer.update(dt); } }
     // the "E · Drive" prompt sits on the nearest car you could take (or yours, to get out)
     const v = driving ?? (entering ? null : fleet.nearest(me.x, me.z));
@@ -259,6 +271,7 @@ export const chapter8: ChapterScene = {
     if (!inGas) repaired = false;
     bumpCd -= dt;
     if (sandbox) handle(sandbox.afterDrive(driving, v0, hit), api);
+    if (!driving) return null; // it blew up: you're on foot
     if (ctl.horn) api.sfx("honk");
     for (const e of rules.step(dt, { speed: c.speed, red: ranRed(prev, c, LIT, now) })) {
       if (e !== "star") sandbox?.wanted.add(e === "red" ? "red" : "speed");
@@ -389,6 +402,14 @@ export const chapter8: ChapterScene = {
 };
 
 /** The sandbox's events, as sounds, toasts, redraws, a camera shake, an arrest. */
+/** Your car went up: you're thrown clear beside the shell, unhurt. */
+function blownOut(api: ChapterApi) {
+  const v = driving!, c = v.body, spot = exitSpot(c, COLS, BOUNDS, fleet.cars.map((o) => o.body)) ?? [c.x + 3, c.z];
+  fleet.leave(v); driving = null; meterKey = ""; sims.delete(v.id);
+  api.placePlayer(spot[0], spot[1], c.yaw); api.setMeter(null); api.gauge(null);
+  api.toast("Boom! Out without a scratch.");
+  syncColliders();
+}
 function handle(evs: Ev[], api: ChapterApi) {
   const sounds = new Set<string>();
   for (const e of evs) {
@@ -398,6 +419,7 @@ function handle(evs: Ev[], api: ChapterApi) {
     if (e.shop !== undefined && sandbox) town?.damageShop(e.shop, sandbox.shopLevel[e.shop]);
     if (e.shake) shake = Math.max(shake, e.shake);
     if (e.arrested) arrest(api);
+    if (e.exploded && e.exploded === driving) blownOut(api);
   }
 }
 /** Arrested: the card with the fine and a line, then you're outside the police station, the stars gone. */

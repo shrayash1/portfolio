@@ -1,7 +1,7 @@
 // The wanted level, as pure state (tested): breaking the rules builds heat, heat is shown as 1-5 stars; out of police
 // sight long enough (a search), the stars clear; a unit that stops you, or an officer at your side, is an arrest.
 
-export const HEAT = { red: 25, speed: 20, crash: 15, prop: 8, police: 80 } as const;
+export const HEAT = { red: 25, speed: 20, crash: 15, prop: 8, police: 80, pedestrian: 35 } as const;
 export type HeatKind = keyof typeof HEAT;
 export const STAR_AT = [20, 60, 140, 250, 400]; // heat for 1..5 stars
 export const starsFor = (heat: number) => STAR_AT.filter((h) => heat >= h).length;

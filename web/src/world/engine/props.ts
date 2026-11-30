@@ -3,8 +3,8 @@
 // it is off-screen. Debris is a fixed pool: at the cap the oldest piece is reused.
 import { CAR, circles, forward, type CarState } from "./car";
 
-export type PropKind = "lamp" | "sign" | "hydrant" | "mailbox" | "trash" | "bench" | "fence" | "chair" | "meter" | "sapling";
-export const PROP_R: Record<PropKind, number> = { lamp: 0.2, sign: 0.15, hydrant: 0.3, mailbox: 0.35, trash: 0.35, bench: 0.8, fence: 0.9, chair: 0.3, meter: 0.15, sapling: 0.3 };
+export type PropKind = "lamp" | "sign" | "hydrant" | "mailbox" | "trash" | "bench" | "fence" | "chair" | "meter" | "sapling" | "stall" | "tent";
+export const PROP_R: Record<PropKind, number> = { lamp: 0.2, sign: 0.15, hydrant: 0.3, mailbox: 0.35, trash: 0.35, bench: 0.8, fence: 0.9, chair: 0.3, meter: 0.15, sapling: 0.3, stall: 1.3, tent: 1.3 };
 export const BREAK_SPEED = 4; // m/s
 export const RESET_AFTER = 60; // s
 export interface Prop { kind: PropKind; x: number; z: number; ry: number; down: boolean; t: number; fall: number; fx: number; fz: number }
@@ -43,15 +43,15 @@ export function stepProps(list: Prop[], dt: number, offscreen: (p: Prop) => bool
 }
 
 export const DEBRIS_CAP = 80;
-export interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; color: number; size: number; rise: boolean }
+export interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; color: number; size: number; rise: boolean; fire?: boolean } // fire: a flame puff (bright, it rises and dies)
 /** A fixed pool of debris bits (shards, chips, smoke puffs, water drops). */
 export class Debris {
   bits: Bit[] = []; private next = 0;
   constructor(readonly cap = DEBRIS_CAP) {}
   /** n bits at (x, y, z), flung along (ix, iz) and up, for `life` s. At the cap, the oldest are reused. */
-  spawn(n: number, x: number, y: number, z: number, ix: number, iz: number, color: number, rnd: () => number, o: { life?: number; size?: number; rise?: boolean; up?: number } = {}) {
+  spawn(n: number, x: number, y: number, z: number, ix: number, iz: number, color: number, rnd: () => number, o: { life?: number; size?: number; rise?: boolean; up?: number; fire?: boolean } = {}) {
     for (let k = 0; k < n; k++) {
-      const b: Bit = { x, y, z, vx: ix * (0.4 + rnd() * 0.8) + (rnd() - 0.5) * 3, vy: (o.up ?? 3) * (0.5 + rnd()), vz: iz * (0.4 + rnd() * 0.8) + (rnd() - 0.5) * 3, life: (o.life ?? 2.2) * (0.7 + rnd() * 0.6), color, size: (o.size ?? 0.14) * (0.6 + rnd() * 0.8), rise: !!o.rise };
+      const b: Bit = { x, y, z, vx: ix * (0.4 + rnd() * 0.8) + (rnd() - 0.5) * 3, vy: (o.up ?? 3) * (0.5 + rnd()), vz: iz * (0.4 + rnd() * 0.8) + (rnd() - 0.5) * 3, life: (o.life ?? 2.2) * (0.7 + rnd() * 0.6), color, size: (o.size ?? 0.14) * (0.6 + rnd() * 0.8), rise: !!o.rise, fire: o.fire };
       if (this.bits.length < this.cap) this.bits.push(b);
       else { this.bits[this.next] = b; this.next = (this.next + 1) % this.cap; }
     }

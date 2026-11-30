@@ -6,7 +6,7 @@ import type { Vehicle } from "../engine/fleet";
 import { localThumb, VLOGS } from "../story/vlogs";
 import { newProp, DEBRIS_CAP, type Prop, type PropKind, type Bit } from "../engine/props";
 import type { CarState } from "../engine/car";
-import { splitWheels, type CarModel } from "./ch8-cars";
+import { splitWheels, CHARRED, type CarModel } from "./ch8-cars";
 import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
 export { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, POLICE_DOOR };
 
@@ -145,6 +145,8 @@ export const PROPS: Prop[] = (() => {
   }
   for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.3, x = JOG.x + Math.cos(a) * (JOG.rx + 2), z = JOG.z + Math.sin(a) * (JOG.rz + 2); if (z < PARK_PLOT.z1 - 3.5 && z > PARK_PLOT.z0 + 3.5) add("bench", x, z, Math.atan2(x - JOG.x, z - JOG.z)); }
   for (const [x, z] of [[-20, 72], [-4, 95], [40, 95], [-50, 90]]) add("trash", x, z);
+  for (const x of [-6, -2, 2, 6]) add("stall", x, -7, 0); // a little food market in the downtown park
+  for (const [x, z, r] of [[37, 71.5, 0.4], [42.5, 73, -0.3], [47, 77, 0.9]]) add("tent", x, z, r); // campers by the lake
   return out;
 })();
 
@@ -192,6 +194,8 @@ function propGeometries(signUv: { u0: number; u1: number; v0: number; v1: number
     fence: mergeGeoms([...[-0.9, -0.45, 0, 0.45, 0.9].map((x) => T(box(0.08, 0.95, 0.04), 0xf4f1ea, x, 0.47, 0)), ...[0.3, 0.75].map((y) => T(box(1.9, 0.07, 0.03), 0xf4f1ea, 0, y, -0.03))]),
     chair: mergeGeoms([T(box(0.42, 0.04, 0.42), 0x2b2f35, 0, 0.45, 0), T(box(0.42, 0.4, 0.04), 0x2b2f35, 0, 0.67, -0.19), ...[[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].map(([x, z]) => T(box(0.03, 0.45, 0.03), 0x2b2f35, x, 0.22, z))]),
     meter: mergeGeoms([T(cyl(0.04, 0.05, 1.1, 6), 0x5a5f66, 0, 0.55, 0), T(box(0.2, 0.32, 0.16), 0x7a8088, 0, 1.25, 0)]),
+    stall: mergeGeoms([T(box(2.2, 0.9, 0.9), 0x8a5a34, 0, 0.45, 0), ...[[-1.05, -0.4], [1.05, -0.4], [-1.05, 0.4], [1.05, 0.4]].map(([x, z]) => T(box(0.08, 2.3, 0.08), 0x5a3a24, x, 1.15, z)), ...[0, 1, 2, 3, 4].map((k) => T(box(0.46, 0.06, 1.3), k % 2 ? 0xf4f1ea : 0xc0262d, -0.92 + k * 0.46, 2.32, 0.1, 0.18)), T(box(1.8, 0.3, 0.5), 0xe8b33a, 0, 1.05, -0.1)]),
+    tent: mergeGeoms([T(new THREE.ConeGeometry(1.4, 1.5, 4), 0xd8692a, 0, 0.75, 0, 0, Math.PI / 4), T(box(0.5, 0.9, 0.02), 0x3a2418, 0, 0.45, 0.98)]),
     sapling: mergeGeoms([T(cyl(0.07, 0.11, 2.6, 7), 0x4a3426, 0, 1.3, 0), T(new THREE.IcosahedronGeometry(0.85, 1), 0xd9822b, 0, 2.9, 0), T(new THREE.IcosahedronGeometry(0.6, 1), 0xc4501f, 0.45, 2.5, 0.2), T(new THREE.IcosahedronGeometry(0.6, 1), 0xe8b33a, -0.4, 2.6, -0.25)]),
   };
 }
@@ -354,7 +358,7 @@ export function buildTown(scene: THREE.Scene) {
   put("vc-metal", tint(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), 0x2b2f35), cfx + 0.6, SLAB + 0.37, cfz); put("vc", tint(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 16), 0x2b2f35), cfx + 0.6, SLAB + 0.76, cfz);
   put("vc", tint(BOX, 0xc0c4c8), cfx + 0.6, SLAB + 0.79, cfz, 0, 0, 0, 0.34, 0.02, 0.24); put("k-glow", tint(BOX, 0x9fc4ff), cfx + 0.6, SLAB + 0.9, cfz - 0.11, 0, -0.25, 0, 0.34, 0.22, 0.01);
   // sidewalk trees (the lamps are breakable props, instanced below)
-  for (let k = 0; k < 30; k++) { const x = -9.5 + rnd() * 19, z = -9.5 + rnd() * 19; if (Math.abs(x) < 3 && Math.abs(z) < 3) continue; autumnTree(x, z, 1 + rnd() * 0.4, rnd); } // the little park downtown
+  for (let k = 0; k < 30; k++) { const x = -9.5 + rnd() * 19, z = -9.5 + rnd() * 19; if ((Math.abs(x) < 3 && Math.abs(z) < 3) || Math.abs(z + 7) < 2.4) continue; autumnTree(x, z, 1 + rnd() * 0.4, rnd); } // the little park downtown (the market row kept clear: a car can get in at it)
   for (const [x, z] of [[-9, -40], [9, -40], [-9, -44], [9, -44]]) autumnTree(x * 1.05, z + 9.5, 1.2, rnd); // the campus lawn
   // traffic lights: a pole at the far right corner for each way in, the head facing the traffic coming (bulbs: instanced)
   const heads: { x: number; z: number; axis: "x" | "z"; dx: number; dz: number }[] = [];
@@ -454,6 +458,10 @@ export function buildTown(scene: THREE.Scene) {
   const smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshLambertMaterial({ color: 0x8a8c90, transparent: true, opacity: 0.38, depthWrite: false }), DEBRIS_CAP);
   for (let i = 0; i < DEBRIS_CAP; i++) smoke.setMatrixAt(i, m4.compose(v.set(0, -10, 0), q.identity(), zero));
   smoke.frustumCulled = false; smoke.visible = false; smoke.renderOrder = 2; town.add(smoke);
+  // fire: bright puffs (unlit, past white: the bloom makes them glow), only while something burns
+  const fire = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false }), DEBRIS_CAP);
+  for (let i = 0; i < DEBRIS_CAP; i++) { fire.setMatrixAt(i, m4.compose(v.set(0, -10, 0), q.identity(), zero)); fire.setColorAt(i, col.setHex(0xffffff)); }
+  fire.frustumCulled = false; fire.visible = false; fire.renderOrder = 4; town.add(fire);
   // police light bars: two boxes on each roof, flashing red and blue
   const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.14, 0.3), new THREE.MeshBasicMaterial({ toneMapped: false }), 20);
   for (let i = 0; i < 20; i++) bars.setColorAt(i, col.setHex(0xffffff));
@@ -499,8 +507,10 @@ export function buildTown(scene: THREE.Scene) {
         if (veh.id === playerId) continue; // drawn apart, with its springs and wheels
         const b = veh.body, i = n[mi]++;
         m.setMatrixAt(i, m4.compose(v.set(b.x, groundY(b.x, b.z) * 0.6, b.z), q.setFromAxisAngle(up, b.yaw), one));
-        col.setHex(veh.police ? 0xffffff : veh.paint); if (models[mi]?.textured && !models[mi]?.paintable) col.setHex(0xffffff); // an atlas car with no paint mask keeps its own colours
-        m.setColorAt(i, col.lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6));
+        col.setHex(veh.police ? 0xffffff : veh.paint); if (models[mi]?.textured && !models[mi]?.paintable) col.setHex(0xffffff);
+        col.lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
+        if (veh.charred !== undefined) col.setHex(CHARRED); // a burnt-out shell: the paint shader blackens the whole car for it
+        m.setColorAt(i, col);
       }
       let nb = 0;
       for (const veh of list) { if (nb >= CAR_CAP) break; const b = veh.body; blobs.setMatrixAt(nb++, m4.compose(v.set(b.x, groundY(b.x, b.z) + 0.02, b.z), q.setFromAxisAngle(up, b.yaw), one)); }
@@ -527,14 +537,17 @@ export function buildTown(scene: THREE.Scene) {
     drawDebris(bits: Bit[]) {
       for (let i = 0; i < DEBRIS_CAP; i++) {
         const b = bits[i], hide = m4.compose(v.set(0, -10, 0), q.identity(), zero);
-        if (!b || b.life <= 0) { debris.setMatrixAt(i, hide); smoke.setMatrixAt(i, hide); continue; }
+        if (!b || b.life <= 0) { debris.setMatrixAt(i, hide); smoke.setMatrixAt(i, hide); fire.setMatrixAt(i, hide); continue; }
+        if (b.fire) { fire.setMatrixAt(i, m4.compose(v.set(b.x, b.y, b.z), q.identity(), v2.setScalar(b.size * Math.min(1, b.life / 0.6)))); fire.setColorAt(i, col.setHex(b.color).multiplyScalar(1 + b.life * 1.5)); debris.setMatrixAt(i, hide); smoke.setMatrixAt(i, hide); continue; }
+        fire.setMatrixAt(i, hide);
         const fade = Math.min(1, b.life / 0.5); // the last half second: shrinking away
         if (b.rise) { smoke.setMatrixAt(i, m4.compose(v.set(b.x, b.y, b.z), q.identity(), v2.setScalar(b.size * fade))); debris.setMatrixAt(i, hide); continue; }
         smoke.setMatrixAt(i, hide);
         debris.setMatrixAt(i, m4.compose(v.set(b.x, b.y, b.z), q.setFromAxisAngle(up, b.x * 3 + b.z), v2.setScalar(b.size * fade)));
         debris.setColorAt(i, col.setHex(b.color));
       }
-      debris.visible = bits.some((b) => b.life > 0 && !b.rise); smoke.visible = bits.some((b) => b.life > 0 && b.rise); // no draw call while there's none
+      debris.visible = bits.some((b) => b.life > 0 && !b.rise); smoke.visible = bits.some((b) => b.life > 0 && b.rise && !b.fire); fire.visible = bits.some((b) => b.life > 0 && b.fire); // no draw call while there's none
+      fire.instanceMatrix.needsUpdate = true; if (fire.instanceColor) fire.instanceColor.needsUpdate = true;
       smoke.instanceMatrix.needsUpdate = true;
       debris.instanceMatrix.needsUpdate = true; if (debris.instanceColor) debris.instanceColor.needsUpdate = true;
     },

@@ -50,6 +50,9 @@ export function bandColours(g: THREE.BufferGeometry, police = false): THREE.Buff
   return g;
 }
 
+/** The instance colour that marks a burnt-out shell (linear ~0.003: below every paint). */
+export const CHARRED = 0x0a0908;
+
 /** Lets an atlas car take each instance's colour on its body paint only (the texels matching `ref`, sRGB 0-255): glass,
  *  lights, chrome and tyres keep the atlas's own colours. */
 export function paintable(m: CarModel | null, ref: [number, number, number]): CarModel | null {
@@ -62,6 +65,8 @@ export function paintable(m: CarModel | null, ref: [number, number, number]): Ca
   #ifdef USE_MAP
     float paintMask = 1.0 - smoothstep( 0.02, 0.06, distance( sampledDiffuseColor.rgb, paintRef ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, vColor, paintMask );
+    // CHARRED (near black, darker than any paint): a burnt-out shell, the whole car scorched
+    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.12 + vColor, 1.0 - step( 0.005, max( vColor.r, max( vColor.g, vColor.b ) ) ) );
   #else
     diffuseColor.rgb *= vColor;
   #endif

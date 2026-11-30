@@ -17,10 +17,27 @@ export const GRAPH = roadGraph(LINES);
 export const POLICE_PAINT = 0xffffff;
 export const SHOP_BREAK = 6; // m/s: a car hitting a shop front this hard damages it
 export const RESET_AFTER = 60, OFFSCREEN = 45; // s; m (ponytail: "off-screen" is "this far from the player"; a frustum test if it shows)
-const PROP_COLOR: Record<PropKind, number> = { lamp: 0x2a2d33, sign: 0x9aa0a8, hydrant: 0xc8302a, mailbox: 0x2f4a6e, trash: 0x2f5d3a, bench: 0x8a5a34, fence: 0xf4f1ea, chair: 0x2b2f35, meter: 0x6a7078, sapling: 0xcf6a1c };
+const PROP_COLOR: Record<PropKind, number> = { lamp: 0x2a2d33, sign: 0x9aa0a8, hydrant: 0xc8302a, mailbox: 0x2f4a6e, trash: 0x2f5d3a, bench: 0x8a5a34, fence: 0xf4f1ea, chair: 0x2b2f35, meter: 0x6a7078, sapling: 0xcf6a1c, stall: 0x8a5a34, tent: 0xd8692a };
 
 export type Unit = { v: Vehicle; d: Driver; role: number; wp: [number, number]; repath: number; idle: number };
-export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: boolean; shop?: number; prop?: Prop; shake?: number };
+export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: boolean; shop?: number; prop?: Prop; shake?: number; exploded?: Vehicle; ped?: Ped };
+
+/** A pedestrian on a sidewalk path: walking up and down it; knocked down by a car (a tumble, no harm shown), up again, then running off. */
+export type Ped = { path: [number, number, number, number]; s: number; dir: 1 | -1; x: number; z: number; yaw: number; state: "walk" | "down" | "up" | "run"; t: number; fx: number; fz: number; tilt: number };
+export const newPed = (path: Ped["path"], s: number): Ped => ({ path, s, dir: 1, x: path[0], z: path[1], yaw: 0, state: "walk", t: 0, fx: 0, fz: 0, tilt: 0 });
+/** Moves a pedestrian on. Pure (but for the ped). */
+export function stepPed(p: Ped, dt: number) {
+  const [x0, z0, x1, z1] = p.path, len = Math.hypot(x1 - x0, z1 - z0) || 1;
+  if (p.state === "down") { p.t += dt; p.tilt = Math.min(1, p.t / 0.35); const k = Math.max(0, 1 - p.t * 1.6); p.x += p.fx * 5.5 * k * dt; p.z += p.fz * 5.5 * k * dt; if (p.t > 2.4) { p.state = "up"; p.t = 0; } return; }
+  if (p.state === "up") { p.t += dt; p.tilt = Math.max(0, 1 - p.t / 0.6); if (p.t > 0.6) { p.state = "run"; p.t = 0; p.tilt = 0; } return; }
+  const speed = p.state === "run" ? 4.2 : 1.25;
+  if (p.state === "run" && (p.t += dt) > 3) p.state = "walk";
+  p.s += (p.dir * speed * dt) / len;
+  if (p.s > 1) { p.s = 1; p.dir = -1; } else if (p.s < 0) { p.s = 0; p.dir = 1; }
+  const tx = x0 + (x1 - x0) * p.s, tz = z0 + (z1 - z0) * p.s;
+  p.x += (tx - p.x) * Math.min(1, dt * 3); p.z += (tz - p.z) * Math.min(1, dt * 3); // back onto the path after a tumble
+  p.yaw = Math.atan2(-(x1 - x0) * p.dir, -(z1 - z0) * p.dir);
+}
 
 export class Sandbox {
   wanted = new Wanted(); arrest = new Arrest(); debris = new Debris();
@@ -32,6 +49,7 @@ export class Sandbox {
   fans: { pts: [number, number][]; seeing: boolean }[] = [];
   seen = false; hideout: Hideout | null = null;
   hideouts: Hideout[] = [];
+  peds: Ped[] = [];
   private smokeT = 0; private sprayT = 0; private sprayCue = 0; private blockCd = 0;
   constructor(public fleet: Fleet, public props: Prop[], public shopBoxes: THREE.Box3[], public walls: THREE.Box3[], public bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, private rnd: () => number) {
     this.shopLevel = shopBoxes.map(() => 0); this.shopT = shopBoxes.map(() => 0);
@@ -67,12 +85,27 @@ export class Sandbox {
       out.push({ sfx: "crunch", shake: Math.min(1, 0.35 + j / 10) });
       if (j > 2.5) this.heat(o.police ? "police" : "crash");
     }
-    if (car.damage >= 1 && !this.stalled.has(car.id)) { this.stalled.add(car.id); out.push({ toast: "The engine gave up. Time to borrow another car." }); }
+    // pedestrians: knocked down (they tumble, get up and run off); it's heat
+    for (const p of this.peds) {
+      if (p.state === "down" || p.state === "up" || Math.abs(c.speed) < 2.5) continue;
+      if (Math.hypot(p.x - c.x - fx * 1.2, p.z - c.z - fz * 1.2) > CAR.r + 0.45 && Math.hypot(p.x - c.x, p.z - c.z) > CAR.r + 0.35) continue;
+      // thrown clear, off to the side they were on (never under the car), and the car slows
+      const sg = Math.sign(c.speed), rx = -fz, rz = fx, side = Math.sign((p.x - c.x) * rx + (p.z - c.z) * rz) || 1, tx = fx * sg * 0.5 + rx * side, tz = fz * sg * 0.5 + rz * side, tl = Math.hypot(tx, tz);
+      p.state = "down"; p.t = 0; p.fx = tx / tl; p.fz = tz / tl; c.speed *= 0.6;
+      this.heat("pedestrian"); out.push({ sfx: "thunk", ped: p, shake: 0.3, toast: "Whoa! Watch the sidewalk." });
+    }
+    // wrecked: it goes up in flames; you're thrown clear
+    if (car.damage >= 1 && car.charred === undefined) {
+      car.charred = 0; car.body.speed = 0;
+      for (let k = 0; k < 18; k++) this.debris.spawn(1, car.body.x + (this.rnd() - 0.5) * 2, 0.8 + this.rnd(), car.body.z + (this.rnd() - 0.5) * 3, 0, 0, [0xffe08a, 0xffa03a, 0xff6a1a][k % 3], this.rnd, { rise: true, fire: true, life: 1.2 + this.rnd(), size: 0.7 });
+      this.debris.spawn(10, car.body.x, 1, car.body.z, 0, 0, 0x2a2622, this.rnd, { up: 6, life: 2.5, size: 0.18 });
+      out.push({ sfx: "boom", shake: 1, exploded: car });
+    }
     return out;
   }
 
   /** The throttle a damaged car can give: none once it has stalled. */
-  throttleFor(car: Vehicle, throttle: number) { return car.damage >= 1 ? 0 : throttle * (1 - Math.min(0.5, car.damage * 0.4)); }
+  throttleFor(car: Vehicle, throttle: number) { return car.damage >= 1 || car.charred !== undefined ? 0 : throttle * (1 - Math.min(0.5, car.damage * 0.4)); }
 
   /** One frame of the world's rules. player: where you are (your car, or you on foot); driving: your car, if any. */
   step(dt: number, t: number, player: { x: number; z: number }, driving: Vehicle | null): Ev[] {
@@ -97,6 +130,11 @@ export class Sandbox {
       }
     }
     this.debris.step(dt);
+    for (const p of this.peds) stepPed(p, dt);
+    // burnt-out shells go once out of sight, a minute on (the traffic tops itself up)
+    for (const v of [...this.fleet.cars]) if (v.charred !== undefined && (v.charred += dt) > RESET_AFTER && far(v.body.x, v.body.z) && !v.driven) this.fleet.cars.splice(this.fleet.cars.indexOf(v), 1);
+    // smoke from the shells
+    for (const v of this.fleet.cars) if (v.charred !== undefined && v.charred < 20 && this.rnd() < dt * 3 && !far(v.body.x, v.body.z)) this.debris.spawn(1, v.body.x, 1.3, v.body.z, 0, 0, 0x3a3836, this.rnd, { rise: true, life: 2.2, size: 0.45 });
     this.police(dt, t, player, driving, out);
     return out;
   }

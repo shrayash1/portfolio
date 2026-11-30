@@ -235,4 +235,30 @@ describe("Ch.8 · Now · Maryland", () => {
     const patrol = ch8State().fleet.cars.find((v) => v.police && v.ai)!;
     expect(patrol).toBeDefined(); expect(ch8State().fleet.nearest(patrol.body.x + 1, patrol.body.z)).not.toBe(patrol);
   });
+  it("pedestrians: a car knocks one down (a tumble, no harm shown), it's heat; they get up and run off, then walk on", async () => {
+    const { api, log } = fakeApi();
+    chapter8.update?.(0, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
+    const sb = ch8State().sandbox!, me = ch8State().driving!, p = sb.peds[0];
+    me.body.x = p.x + 2.6; me.body.z = p.z; me.body.yaw = Math.PI / 2; me.body.speed = 8; // the car bearing down on them (it faces -x)
+    chapter8.drive?.(0.016, STILL, api);
+    expect(p.state).toBe("down"); expect(sb.wanted.heat).toBeGreaterThan(0); expect(log.some((l) => l.includes("Watch the sidewalk"))).toBe(true);
+    for (let k = 0; k < 40; k++) chapter8.drive?.(0.1, STILL, api);
+    expect(["run", "walk"]).toContain(p.state); expect(p.tilt).toBe(0); // back on their feet
+  });
+
+  it("a food stall smashes like the other props; at full damage the car goes up and you're thrown clear, the shell goes later", async () => {
+    const { api, log } = fakeApi();
+    chapter8.update?.(0, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
+    const me = ch8State().driving!, stall = PROPS.find((q) => q.kind === "stall")!;
+    me.body.yaw = 0; me.body.x = stall.x; me.body.z = stall.z + 2.9; me.body.speed = 9;
+    chapter8.drive?.(0.016, STILL, api);
+    expect(stall.down).toBe(true);
+    me.damage = 1.2; me.body.speed = 0;
+    chapter8.drive?.(0.016, STILL, api);
+    expect(me.charred).toBe(0); expect(ch8State().driving).toBeNull();
+    expect(api.sfx).toHaveBeenCalledWith("boom"); expect(log.some((l) => l.includes("Boom!"))).toBe(true);
+    expect(api.placePlayer).toHaveBeenCalled(); expect(ch8State().fleet.nearest(me.body.x, me.body.z)).not.toBe(me); // a shell can't be driven
+    chapter8.update?.(1, 0, at(me.body.x + 100, me.body.z)); for (let k = 0; k < 65; k++) chapter8.drive?.(1, STILL, api);
+    expect(ch8State().fleet.cars).not.toContain(me); // gone once out of sight
+  });
 });

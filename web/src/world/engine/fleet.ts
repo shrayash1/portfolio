@@ -6,7 +6,7 @@ import { along, newAi, stepTraffic, type AiCar, type Loop } from "./traffic";
 // ("E · Drive"): an AI car leaves the traffic and its driver steps out; a car you leave stays parked where you left it;
 // the traffic is topped up off-screen so it stays about the same size.
 
-export interface Vehicle { id: number; body: CarState; paint: number; ai: AiCar | null; driven: boolean; stuck: number; model: number; damage: number; police?: boolean } // model: 0 car-1, 1 car-2, 2 the special truck; damage 0..1 (1: it stalls)
+export interface Vehicle { id: number; body: CarState; paint: number; ai: AiCar | null; driven: boolean; stuck: number; model: number; damage: number; police?: boolean; charred?: number } // charred: s since it burnt out (a shell: not drivable, it goes once out of sight) // model: 0 car-1, 1 car-2, 2 the special truck; damage 0..1 (1: it stalls)
 export type Walker = { x: number; z: number; bx: number; bz: number; dx: number; dz: number }; // a released driver: where they stand; first back along the car (b), then off to the sidewalk (d)
 
 // real paint: white, black, silver, grey, navy, dark red, blue, green, beige (common), and now and then yellow or orange
@@ -53,7 +53,7 @@ export class Fleet {
   /** The nearest car the player could take (not the one they're in), within r of (x, z). */
   nearest(x: number, z: number, r = 3.4): Vehicle | null {
     let best: Vehicle | null = null, bd = r;
-    for (const v of this.cars) { if (v.driven || v.police) continue; const d = Math.hypot(v.body.x - x, v.body.z - z); if (d < bd) { bd = d; best = v; } }
+    for (const v of this.cars) { if (v.driven || v.police || v.charred !== undefined) continue; const d = Math.hypot(v.body.x - x, v.body.z - z); if (d < bd) { bd = d; best = v; } }
     return best;
   }
 

@@ -11,7 +11,7 @@ vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => noo
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(async () => { throw new Error("no models in tests"); }), loadAvatarActor: vi.fn(async () => { throw new Error("no"); }) }));
 vi.mock("./ch8-cars", async (orig) => ({ ...(await orig<typeof import("./ch8-cars")>()), loadCarModels: async () => [null, null, null, null] }));
 
-import { chapter8 } from "./ch8";
+import { chapter8, PED_PATHS } from "./ch8";
 import { SPAWN, SLAB } from "./ch8-scene";
 import { TIMES } from "../engine/sky";
 import type { ChapterApi } from "./types";
@@ -47,7 +47,7 @@ it("one frame on the main street after the intro stays under ~150 draw calls, al
     if (m.castShadow && inView(m, fShadow)) shadow++;
   });
   const ao = chapter8.ao === false ? 0 : main; // GTAO draws the scene again
-  const sky = 1, people = (chapter8.npcs.length * 2 + 5) * 2; // ~2 meshes per NPC model, ~5 for your avatar; main + shadow
+  const sky = 1, people = ((chapter8.npcs.length + PED_PATHS.length + 2) * 2 + 5) * 2; // NPCs, the pedestrians, the two at the station // ~2 meshes per NPC model, ~5 for your avatar; main + shadow
   const post = 14; // bloom (~12 full-screen draws) and the output pass
   const total = main + shadow + ao + sky + people + post;
   console.info("ch8 frame draw calls", { main, shadow, ao, sky, people, post, total });
