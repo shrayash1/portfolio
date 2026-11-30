@@ -36,13 +36,14 @@ export interface ChapterApi {
   placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind
   setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it
   sfx(name: SfxName, gain?: number): void; // a one-shot sound (a car horn, a bump)
+  gauge(g: { speed: number; rpm: number; redline: number; gear: string } | null): void; // the speedometer, tachometer and gear (speed in m/s; the HUD shows mph or km/h)
   wanted(stars: number, searching: boolean): void; // the wanted stars in the HUD (0 hides them; searching: they blink)
 }
 
 /** A vehicle's controls this frame (all zero while a cutscene, card or dialogue holds the screen). */
-export type DriveInput = { throttle: number; steer: number; brake: boolean; horn: boolean };
+export type DriveInput = { throttle: number; steer: number; brake: boolean; horn: boolean; cam?: boolean; shiftUp?: boolean; shiftDown?: boolean; manual?: boolean; touch?: boolean }; // touch: a phone (more steering assist)
 /** While the player rides: where they sit (hidden), the way the car faces, the chase camera, the speed (the engine's pitch). */
-export type DriveView = { seat: THREE.Vector3; yaw: number; cam: THREE.Vector3; look: THREE.Vector3; speed: number };
+export type DriveView = { seat: THREE.Vector3; yaw: number; cam: THREE.Vector3; look: THREE.Vector3; speed: number; fov?: number; rpm?: number; load?: number; screech?: number; snap?: boolean }; // fov: wider at speed; rpm/load: the engine's sound; screech 0..1: tyres; snap: the camera sits exactly there (the hood cam)
 
 export interface ChapterScene {
   id: number;

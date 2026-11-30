@@ -84,7 +84,7 @@ class Layer {
 }
 
 /** feet: the foot bones' heights (steps land when a foot plants); without them (the stand-in) a speed cadence stands in. */
-export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null; feet?: [number, number] | null; engine?: number | null; siren?: number }; // siren: police near (0..1), its level // engine: a car's speed (m/s) while the player drives; its hum follows it
+export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null; feet?: [number, number] | null; engine?: number | null; rpm?: number; load?: number; screech?: number; siren?: number }; // siren: police near (0..1), its level // engine: a car's speed (m/s) while the player drives; its hum follows it
 
 export class Soundscape {
   private out: Outs | null = null;
@@ -94,6 +94,7 @@ export class Soundscape {
   private phase = 0.5; private side: 1 | -1 = 1;
   private footfall = new Footfall();
   private hum: { o: OscillatorNode[]; f: BiquadFilterNode; g: GainNode } | null = null;
+  private screech: { g: GainNode; src: AudioBufferSourceNode } | null = null;
   private siren: { o: OscillatorNode; lfo: OscillatorNode; depth: GainNode; g: GainNode } | null = null;
   private disposed = false;
   steps = 0; // footsteps played (for tests and tuning)
@@ -133,7 +134,8 @@ export class Soundscape {
     this.base!.update(dt, h, this.seqLayer ? 0 : 1);
     this.seqLayer?.update(dt, h, 1);
     this.music?.update(dt);
-    this.engineHum(f.engine ?? null);
+    this.engineHum(f.engine ?? null, f.rpm, f.load);
+    this.screechVoice(f.engine == null ? 0 : f.screech ?? 0);
     this.sirenVoice(f.siren ?? 0);
     // footsteps: none standing, turning on the spot, talking or in a sequence (the game passes speed 0 then)
     if (f.speed < STEP_MIN_SPEED || f.seq) { this.phase = 0.5; this.footfall.reset(); return; }
@@ -147,7 +149,7 @@ export class Soundscape {
   }
 
   /** A car engine: two detuned saws through a lowpass, made on first use; pitch and level follow the speed, silent on foot. */
-  private engineHum(speed: number | null) {
+  private engineHum(speed: number | null, rpm?: number, load = 0.5) {
     const a = this.a, ctx = a.ctx!;
     if (speed === null && !this.hum) return;
     try {
@@ -157,10 +159,25 @@ export class Soundscape {
         f.connect(g); g.connect(this.out!.sfx); this.hum = { o, f, g };
       }
       const v = Math.abs(speed ?? 0), gear = v % 7 / 7, t = a.now; // a hint of gear changes as it climbs
-      for (const n of this.hum.o) n.frequency.setTargetAtTime(38 + v * 2.6 + gear * 14, t, 0.12);
-      this.hum.f.frequency.setTargetAtTime(260 + v * 40, t, 0.15);
-      this.hum.g.gain.setTargetAtTime(speed === null ? 0 : 0.05 + Math.min(1, v / 20) * 0.06, t, 0.2);
+      const hz = rpm !== undefined ? rpm / 30 : 38 + v * 2.6 + gear * 14; // a four-cylinder fires at rpm / 30
+      for (const n of this.hum.o) n.frequency.setTargetAtTime(hz, t, rpm !== undefined ? 0.04 : 0.12);
+      this.hum.f.frequency.setTargetAtTime(rpm !== undefined ? 220 + hz * 4 + load * 600 : 260 + v * 40, t, 0.08);
+      this.hum.g.gain.setTargetAtTime(speed === null ? 0 : rpm !== undefined ? 0.04 + load * 0.06 : 0.05 + Math.min(1, v / 20) * 0.06, t, 0.12);
     } catch { /* no hum */ }
+  }
+
+  /** Tyres past their grip: a band of noise, its level the slip. */
+  private screechVoice(level: number) {
+    const a = this.a, ctx = a.ctx!;
+    if (level <= 0 && !this.screech) return;
+    try {
+      if (!this.screech) {
+        const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        src.buffer = a.noise("white"); src.loop = true; bp.type = "bandpass"; bp.frequency.value = 1900; bp.Q.value = 4; g.gain.value = 0;
+        src.connect(bp); bp.connect(g); g.connect(this.out!.sfx); src.start(0); this.screech = { g, src };
+      }
+      this.screech.g.gain.setTargetAtTime(Math.min(1, level) * 0.05, a.now, 0.06);
+    } catch { /* no screech */ }
   }
 
   /** A police siren: a sine swept by a slow LFO (the wail), faster and higher when close (the yelp); level follows distance. */
@@ -198,6 +215,7 @@ export class Soundscape {
       for (const n of outs) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(0, t + 0.15); }
     } catch { /* ignore */ }
     setTimeout(() => { for (const n of outs) n.disconnect(); }, 250); // one-shot; after the fade, the nodes are garbage
+    if (this.screech) { try { this.screech.src.stop(this.a.now + 0.2); } catch { /* stopped */ } this.screech = null; }
     if (this.siren) { const sv = this.siren; try { sv.o.stop(this.a.now + 0.2); sv.lfo.stop(this.a.now + 0.2); } catch { /* stopped */ } this.siren = null; }
     if (this.hum) { const h = this.hum; try { for (const n of h.o) n.stop(this.a.now + 0.2); } catch { /* stopped */ } this.hum = null; }
     this.out = null; this.base = this.seqLayer = null; this.music = null;

@@ -6,6 +6,7 @@ import type { Vehicle } from "../engine/fleet";
 import { localThumb, VLOGS } from "../story/vlogs";
 import { newProp, DEBRIS_CAP, type Prop, type PropKind, type Bit } from "../engine/props";
 import type { CarState } from "../engine/car";
+import { splitWheels } from "./ch8-cars";
 import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
 export { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, POLICE_DOOR };
 
@@ -396,6 +397,15 @@ export function buildTown(scene: THREE.Scene) {
     m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; town.add(m); return m;
   });
   const cars = carMeshes[0];
+  // the car you drive, apart: the body on its springs, four wheels that steer and spin (split off the model's geometry)
+  const pcar = new THREE.Group(), pbody = new THREE.Group(), pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 });
+  pcar.add(pbody); pcar.visible = false; town.add(pcar);
+  let pgeo: THREE.BufferGeometry | null = null, pwheels: { m: THREE.Mesh; front: boolean }[] = [], playerId = -1;
+  const buildPlayer = (geo: THREE.BufferGeometry) => {
+    pbody.clear(); for (const w of pwheels) w.m.removeFromParent(); pwheels = [];
+    const sp = splitWheels(geo), body = new THREE.Mesh(sp ? sp.body : geo, pmat); body.castShadow = true; pbody.add(body);
+    for (const w of sp?.wheels ?? []) { const m = new THREE.Mesh(w.geo, pmat); m.position.copy(w.hub); m.rotation.order = "YXZ"; m.castShadow = true; pcar.add(m); pwheels.push({ m, front: w.front }); }
+  };
   // breakable props: one instanced mesh per kind (the lamps' heads and the signs' faces apart)
   const PG = propGeometries(atlas.uv(speedRow)), propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const slot = new Map<Prop, number>(), byKind: Record<string, Prop[]> = {};
@@ -460,11 +470,23 @@ export function buildTown(scene: THREE.Scene) {
       for (const veh of list) {
         const mi = veh.police ? 3 : Math.min(2, veh.model ?? 0), m = carMeshes[mi];
         if (n[mi] >= m.instanceMatrix.count) continue;
+        if (veh.id === playerId) continue; // drawn apart, with its springs and wheels
         const b = veh.body, i = n[mi]++;
         m.setMatrixAt(i, m4.compose(v.set(b.x, groundY(b.x, b.z) * 0.6, b.z), q.setFromAxisAngle(up, b.yaw), one));
         m.setColorAt(i, col.setHex(veh.police ? 0xffffff : veh.paint).lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6));
       }
       carMeshes.forEach((m, k) => { m.count = n[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    },
+    /** The car you drive (null: none): where it is, its body pitched, rolled and bounced, its wheels steered and spun. */
+    drawPlayerCar(veh: Vehicle | null, s: { pitch: number; roll: number; heave: number; spin: number; steer: number } | null) {
+      if (!veh || !s) { pcar.visible = false; playerId = -1; return; }
+      const geo = carMeshes[veh.police ? 3 : Math.min(2, veh.model ?? 0)].geometry;
+      if (geo !== pgeo) { pgeo = geo; buildPlayer(geo); }
+      playerId = veh.id; pcar.visible = true;
+      pmat.color.setHex(veh.paint).lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
+      const b = veh.body; pcar.position.set(b.x, groundY(b.x, b.z) * 0.6, b.z); pcar.rotation.y = b.yaw;
+      pbody.position.y = s.heave; pbody.rotation.set(-s.pitch, 0, -s.roll); // nose down under braking, leaning out of a turn
+      for (const w of pwheels) w.m.rotation.set(-s.spin, w.front ? s.steer : 0, 0);
     },
     /** The owner's car models in place of the procedural one (car-1, car-2, the truck, police); a null keeps the fallback. */
     setCarModels(geos: (THREE.BufferGeometry | null)[]) { geos.forEach((g, k) => { if (g && carMeshes[k]) carMeshes[k].geometry = g; }); },

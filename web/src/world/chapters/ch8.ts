@@ -11,7 +11,8 @@ import { Sandbox, type Ev } from "./ch8-sandbox";
 import { loadCarModels } from "./ch8-cars";
 import { PROP_R } from "../engine/props";
 import { fineFor } from "../engine/wanted";
-import { stepCar, collideCar, boundCar, forward, MPH, type CarState } from "../engine/car";
+import { collideCar, boundCar, forward, type CarState } from "../engine/car";
+import { stepVehicle, newSim, paramsFor, gearLabel, GRIP, type Sim } from "../engine/vehicle";
 import { Fleet, exitSpot, driverDoor, type Vehicle, type Walker } from "../engine/fleet";
 import { ranRed, Rules, LIMIT_MPH } from "../engine/traffic";
 import { pushOut } from "../engine/camera";
@@ -84,6 +85,8 @@ export const WALK_OUT: SequenceSpec = {
 
 // ---------- the sound: a small downtown at golden hour ----------
 const inTown = (h: Here) => (h.seq >= 0 && Math.abs(h.z - CZ) < 20 ? 0 : 1);
+/** What the tyres (and feet) are on: grass in the parks, the sidewalks' stone, else road. */
+const AMB8_SURFACE = (x: number, z: number) => ((Math.abs(x) < 11 && Math.abs(z) < 11) || (x > PARK_PLOT.x0 + 3 && x < PARK_PLOT.x1 - 3 && z > PARK_PLOT.z0 + 3 && z < PARK_PLOT.z1 - 3) ? "grass" : groundY(x, z) > 0 ? "stone" : "road");
 export const AMB8: AmbienceSpec = {
   beds: [
     { noise: "brown", freq: 240, gain: 0.26, wobble: 0.35, level: inTown }, // traffic around the blocks
@@ -92,13 +95,14 @@ export const AMB8: AmbienceSpec = {
   ],
   spots: [{ sfx: "horn", every: [8, 18], level: inTown }, { sfx: "bird", every: [4, 10], level: inTown }, { sfx: "murmur", every: [5, 9], level: (h) => 1 - inTown(h) }],
   music: { root: 196, mode: "bhupali", level: 0.75 },
-  surface: (x, z) => ((Math.abs(x) < 11 && Math.abs(z) < 11) || (x > PARK_PLOT.x0 + 3 && x < PARK_PLOT.x1 - 3 && z > PARK_PLOT.z0 + 3 && z < PARK_PLOT.z1 - 3) ? "grass" : groundY(x, z) > 0 ? "stone" : "road"),
+  surface: (x, z) => AMB8_SURFACE(x, z),
 };
 
 // ---------- state (per visit) ----------
 let town: Town | null = null, fleet = new Fleet(LOOPS, CAR_CAP), driving: Vehicle | null = null, entering = false, rules = new Rules();
 let visit = 0, now = 0, shake = 0, bumpCd = 0, respawnT = 0, camYaw = 0, meterKey = "", introStarted = false, arresting = false, arrests = 0;
 let sandbox: Sandbox | null = null, officer: Character | null = null;
+let sims = new Map<number, Sim>(), hood = false, lastShift = 0, lastGround = 0, manual = false; // each car's sim state; the hood cam; the manual gearbox
 let applied = new Set<Job>(), found = new Set<number>();
 let actor: Character | null = null, people: Character[] = [], walkers: { c: Character; w: Walker | null; t: number }[] = [];
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -152,7 +156,7 @@ function exitCar(api: ChapterApi) {
   syncColliders();
   const spot = exitSpot(c, COLS, BOUNDS, fleet.cars.map((o) => o.body));
   if (!spot) { api.toast("No room to get out here"); return; }
-  fleet.leave(v); driving = null; meterKey = ""; api.sfx("crunch", 0.15); // the door
+  fleet.leave(v); driving = null; meterKey = ""; api.sfx("crunch", 0.15); api.gauge(null); sims.delete(v.id); // the door
   api.placePlayer(spot[0], spot[1], c.yaw); api.setMeter(null);
   syncColliders();
 }
@@ -167,6 +171,7 @@ export const chapter8: ChapterScene = {
   colliders: COLS,
   async build(scene) {
     const mine = ++visit;
+    sims = new Map(); hood = false; manual = false; lastGround = 0;
     fleet = startFleet(); driving = null; entering = false; rules = new Rules(); shake = bumpCd = respawnT = 0; meterKey = ""; introStarted = false; walking = false;
     applied = new Set(); found = new Set(); actor = null; people = []; walkers = []; seed = 1;
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
@@ -200,6 +205,7 @@ export const chapter8: ChapterScene = {
     fleet.step(LIT, t, dt, driving || !player ? [] : [player]);
     if ((respawnT -= dt) <= 0) { respawnT = 1; fleet.respawn(N_AI, me, rnd); }
     syncColliders();
+    town?.drawPlayerCar(driving, driving ? sims.get(driving.id) ?? null : null); // before drawCars: it leaves this one out
     town?.drawCars(fleet.cars); town?.updateLights(t); town?.cull(me.x, me.z);
     if (sandbox) { town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);
@@ -225,7 +231,15 @@ export const chapter8: ChapterScene = {
     if (sandbox) api.wanted(sandbox.wanted.stars, sandbox.wanted.searching);
     if (!driving) return null;
     const c = driving.body, prev = { x: c.x, z: c.z }, v0 = Math.abs(c.speed);
-    stepCar(c, { throttle: sandbox ? sandbox.throttleFor(driving, ctl.throttle) : ctl.throttle, steer: ctl.steer, handbrake: ctl.brake }, dt);
+    let sim = sims.get(driving.id);
+    if (!sim) { sim = newSim(c.speed < 0 ? -1 : 1); sims.set(driving.id, sim); lastShift = sim.shifted; }
+    if (ctl.manual) { manual = !manual; api.toast(manual ? "Manual gearbox: R up, Q down" : "Automatic gearbox"); }
+    if (ctl.cam) hood = !hood;
+    sim.manual = manual;
+    const gy = groundY(c.x, c.z), kerb = Math.abs(gy - lastGround) > 0.05 ? Math.min(0.5, v0 * 0.05) : 0; lastGround = gy; // up or down a kerb: a bounce
+    const p = paramsFor(driving.model, driving.police), surf = GRIP[AMB8_SURFACE(c.x, c.z)] ?? 1;
+    stepVehicle(c, sim, p, { throttle: sandbox ? sandbox.throttleFor(driving, ctl.throttle) : ctl.throttle, steer: ctl.steer, handbrake: ctl.brake, shiftUp: ctl.shiftUp, shiftDown: ctl.shiftDown, assist: ctl.touch ? 1 : 0.5 }, dt, surf, driving.damage, kerb);
+    if (sim.shifted !== lastShift) { lastShift = sim.shifted; api.sfx("shift"); }
     const hit = collideCar(c, COLLIDERS); outOfLake(c, 1.6); boundCar(c, CAR_BOUNDS);
     bumpCd -= dt;
     if (sandbox) handle(sandbox.afterDrive(driving, v0, hit), api);
@@ -234,15 +248,21 @@ export const chapter8: ChapterScene = {
       if (e !== "star") sandbox?.wanted.add(e === "red" ? "red" : "speed");
       api.toast(e === "red" ? `Ticket! Red light · Tickets: ${rules.tickets}` : e === "speed" ? `Ticket! Speeding · Tickets: ${rules.tickets}` : `Good driver ${"★".repeat(rules.stars)}`);
     }
-    const mph = Math.round(Math.abs(c.speed) * MPH), label = `mph · limit ${LIMIT_MPH} · Tickets ${rules.tickets}${rules.stars ? " · " + "★".repeat(rules.stars) : ""}`;
-    if (label + mph !== meterKey) { meterKey = label + mph; api.setMeter({ label, value: mph }); }
-    // the chase camera: behind the car, swinging round after it; a bump shakes it
-    let d = c.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-dt * 3.5));
+    // the meter: tickets and the clean-driving streak (the speed is on the gauges)
+    const clean = Math.round((rules.clean / 60) * 100), label = `Limit ${LIMIT_MPH} mph · Tickets ${rules.tickets}${rules.stars ? " · " + "★".repeat(rules.stars) : ""}`;
+    if (label + clean !== meterKey) { meterKey = label + clean; api.setMeter({ label, value: clean }); }
+    api.gauge({ speed: c.speed, rpm: sim.rpm, redline: p.redline, gear: gearLabel(sim, c.speed) });
+    // the cameras: a chase cam that trails further and widens with speed (C: the hood cam); a bump shakes it
+    const au = Math.abs(c.speed);
+    let d = c.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-dt * (4 - Math.min(2, au / 15))));
     shake *= Math.exp(-dt * 5);
-    const [fx, fz] = forward(camYaw), sh = shake * 0.35, y = groundY(c.x, c.z) * 0.6;
+    const y = groundY(c.x, c.z) * 0.6, sh = shake * 0.35, [cx, cz] = forward(c.yaw);
+    const view = { seat: new THREE.Vector3(c.x, y, c.z), yaw: c.yaw, speed: c.speed, rpm: sim.rpm, load: sim.load, screech: au > 4 && sim.slip > 0.14 ? Math.min(1, (sim.slip - 0.14) * 3) : 0, fov: 58 + Math.min(14, au * 0.45) };
+    if (hood) return { ...view, snap: true, cam: new THREE.Vector3(c.x + cx * 0.4, y + 1.3 + sim.heave, c.z + cz * 0.4), look: new THREE.Vector3(c.x + cx * 12, y + 1.1, c.z + cz * 12) };
+    const [fx, fz] = forward(camYaw), back = 7 + Math.min(3, au * 0.12);
     return {
-      seat: new THREE.Vector3(c.x, y, c.z), yaw: c.yaw, speed: c.speed,
-      cam: new THREE.Vector3(c.x - fx * 7.2 + (rnd() - 0.5) * sh, y + 3.1 + (rnd() - 0.5) * sh, c.z - fz * 7.2 + (rnd() - 0.5) * sh),
+      ...view,
+      cam: new THREE.Vector3(c.x - fx * back + (rnd() - 0.5) * sh, y + 3.0 + Math.min(0.8, au * 0.03) + (rnd() - 0.5) * sh, c.z - fz * back + (rnd() - 0.5) * sh),
       look: new THREE.Vector3(c.x + fx * 4, y + 1.2, c.z + fz * 4),
     };
   },

@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import * as THREE from "three";
 
 const shops = vi.hoisted(() => ({ calls: [] as [number, number][] }));
-vi.mock("./ch8-scene", async (orig) => ({ ...(await orig<typeof import("./ch8-scene")>()), buildTown: () => ({ lecture: new THREE.Group(), town: new THREE.Group(), tintCabinets() {}, updateLights() {}, drawCars() {}, setLamps() {}, cull() {}, drawDebris() {}, drawBars() {}, drawProp() {}, setCarModels() {}, damageShop: (k: number, l: number) => { shops.calls.push([k, l]); } }) }));
+vi.mock("./ch8-scene", async (orig) => ({ ...(await orig<typeof import("./ch8-scene")>()), buildTown: () => ({ lecture: new THREE.Group(), town: new THREE.Group(), tintCabinets() {}, updateLights() {}, drawCars() {}, setLamps() {}, cull() {}, drawDebris() {}, drawBars() {}, drawProp() {}, setCarModels() {}, drawPlayerCar() {}, damageShop: (k: number, l: number) => { shops.calls.push([k, l]); } }) }));
 vi.mock("./ch8-cars", () => ({ loadCarModels: async () => [null, null, null, null] }));
 // the cutscene actor (you, in class and walking out): a stand-in that tracks its clip the way characters.build does
 const actor = vi.hoisted(() => ({ clip: "loop" as string, made: 0 }));
@@ -35,7 +35,7 @@ const fakeApi = () => {
     setTime: vi.fn(), restoreTime: vi.fn(), miniGame: vi.fn(async () => false),
     toast: vi.fn((t: string) => { log.push(`toast:${t}`); }),
     placePlayer: vi.fn((x: number, z: number) => { log.push(`place:${x.toFixed(2)},${z.toFixed(2)}`); }),
-    setMeter: vi.fn(), sfx: vi.fn((n: string) => { log.push(`sfx:${n}`); }), wanted: vi.fn(),
+    setMeter: vi.fn(), sfx: vi.fn((n: string) => { log.push(`sfx:${n}`); }), wanted: vi.fn(), gauge: vi.fn(),
   };
   return { api: api as unknown as ChapterApi & typeof api, log };
 };

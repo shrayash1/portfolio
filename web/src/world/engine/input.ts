@@ -1,4 +1,4 @@
-export interface InputState { move: { x: number; y: number }; run: boolean; lookDX: number; lookDY: number; interact: boolean; pause: boolean; held: boolean; brake: boolean; horn: boolean } // brake: Space (or the touch Brake button) held; horn: H, one-shot // held: Esc is down now (a hold skips a whole trip)
+export interface InputState { move: { x: number; y: number }; run: boolean; lookDX: number; lookDY: number; interact: boolean; pause: boolean; held: boolean; brake: boolean; horn: boolean; cam: boolean; shiftUp: boolean; shiftDown: boolean; manual: boolean } // brake: Space (or the touch Brake button) held; one-shots: horn H, cam C, shift R/Q, manual gearbox M // held: Esc is down now (a hold skips a whole trip)
 
 export function stickVector(dx: number, dy: number, radius = 50) {
   const l = Math.hypot(dx, dy);
@@ -12,7 +12,7 @@ export function createInput(el: HTMLElement) {
   const keys = new Set<string>();
   const joy = { id: -1, ox: 0, oy: 0, x: 0, y: 0 };
   const look = { id: -1, x: 0, y: 0 };
-  let lookDX = 0, lookDY = 0, interact = false, pause = false, horn = false, touchBrake = false;
+  let lookDX = 0, lookDY = 0, interact = false, pause = false, horn = false, touchBrake = false, cam = false, shiftUp = false, shiftDown = false, manual = false;
   const any = (ks: string[]) => (ks.some((k) => keys.has(k)) ? 1 : 0);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -22,6 +22,7 @@ export function createInput(el: HTMLElement) {
     if (k === "e" && !e.repeat) interact = true;
     if (k === "escape" && !e.repeat) pause = true;
     if (k === "h" && !e.repeat) horn = true;
+    if (!e.repeat) { if (k === "c") cam = true; if (k === "r") shiftUp = true; if (k === "q") shiftDown = true; if (k === "m") manual = true; }
     keys.add(k);
   };
   const onKeyUp = (e: KeyboardEvent) => void keys.delete(e.key.toLowerCase());
@@ -52,14 +53,15 @@ export function createInput(el: HTMLElement) {
     state(): InputState {
       const s = {
         move: { x: any(RIGHT) - any(LEFT) + joy.x, y: any(FWD) - any(BACK) - joy.y },
-        run: keys.has("shift"), lookDX, lookDY, interact, pause, held: keys.has("escape"), brake: keys.has(" ") || touchBrake, horn,
+        run: keys.has("shift"), lookDX, lookDY, interact, pause, held: keys.has("escape"), brake: keys.has(" ") || touchBrake, horn, cam, shiftUp, shiftDown, manual,
       };
-      interact = pause = horn = false;
+      interact = pause = horn = cam = shiftUp = shiftDown = manual = false;
       return s;
     },
     consumeLook() { lookDX = lookDY = 0; },
     setBrake(on: boolean) { touchBrake = on; },
     honk() { horn = true; },
+    toggleCam() { cam = true; },
     dispose() {
       removeEventListener("keydown", onKeyDown); removeEventListener("keyup", onKeyUp); removeEventListener("blur", onBlur);
       el.removeEventListener("pointerdown", onDown as EventListener); el.removeEventListener("pointermove", onMove as EventListener);

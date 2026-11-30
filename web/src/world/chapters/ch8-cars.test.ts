@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import * as THREE from "three";
-import { normalise, bandColours, SEDAN_LENGTH } from "./ch8-cars";
+import { normalise, bandColours, splitWheels, SEDAN_LENGTH } from "./ch8-cars";
+import { carGeometry } from "./ch8-scene";
 
 it("a car model is turned to the game's axes (up +y, nose -z), scaled to a 4.4 m sedan and stood on the ground", () => {
   // like car-1 as converted: 3.96 m along x (nose +x), 1.97 wide on y, 1.30 tall on +z, its floor at z = -1.30
@@ -24,4 +25,13 @@ it("band colours: dark tyres, paint (white, tinted per car), dark glass; police 
   const pol = bandColours(new THREE.BoxGeometry(2, 1.4, 4, 1, 8, 1).translate(0, 0.7, 0), true), pc = pol.getAttribute("color");
   let black = 0, white = 0; for (let i = 0; i < pc.count; i++) { if (pc.getX(i) > 0.9) white++; if (pc.getX(i) < 0.1) black++; }
   expect(white).toBeGreaterThan(0); expect(black).toBeGreaterThan(0);
+});
+
+it("the wheels split off a car (four, each centred on its hub, the front pair ahead) so they can steer and spin", () => {
+  const g = carGeometry(), n = g.getAttribute("position").count, sp = splitWheels(g)!;
+  expect(sp.wheels).toHaveLength(4);
+  expect(sp.body.getAttribute("position").count + sp.wheels.reduce((a, w) => a + w.geo.getAttribute("position").count, 0)).toBe(n); // nothing lost
+  for (const w of sp.wheels) { expect(Math.abs(w.hub.x)).toBeGreaterThan(0.6); expect(w.hub.y).toBeLessThan(0.6); expect(w.front).toBe(w.hub.z < 0); }
+  expect(sp.wheels.filter((w) => w.front)).toHaveLength(2);
+  expect(splitWheels(new THREE.BoxGeometry(2, 1, 4).toNonIndexed())).toBeNull(); // no wheels to find
 });

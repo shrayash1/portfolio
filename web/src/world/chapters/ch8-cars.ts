@@ -73,3 +73,35 @@ export async function loadCarModels(): Promise<(THREE.BufferGeometry | null)[]> 
   }
   return [sedan(a), sedan(b), truck, sedan(a, true)];
 }
+
+/** Splits a car geometry (non-indexed, nose -z, on y = 0) into the body and its four wheels, each wheel centred on its hub
+ *  (so it can steer and spin): a triangle is a wheel's if it sits low, outboard and near an axle. Null if a wheel isn't found. */
+export function splitWheels(g: THREE.BufferGeometry): { body: THREE.BufferGeometry; wheels: { geo: THREE.BufferGeometry; hub: THREE.Vector3; front: boolean }[] } | null {
+  const src = g.index ? g.toNonIndexed() : g;
+  src.computeBoundingBox();
+  const b = src.boundingBox!, W = b.max.x - b.min.x, H = b.max.y - b.min.y, L = b.max.z - b.min.z;
+  const names = ["position", "normal", "color"].filter((n) => src.getAttribute(n));
+  const buckets: number[][] = [[], [], [], [], []]; // body, then wheels: front-left, front-right, rear-left, rear-right
+  const p = src.getAttribute("position");
+  for (let t = 0; t < p.count; t += 3) {
+    const cx = (p.getX(t) + p.getX(t + 1) + p.getX(t + 2)) / 3, cy = (p.getY(t) + p.getY(t + 1) + p.getY(t + 2)) / 3, cz = (p.getZ(t) + p.getZ(t + 1) + p.getZ(t + 2)) / 3;
+    const wheel = cy < b.min.y + 0.36 * H && Math.abs(cx) > 0.28 * W && Math.abs(cz) > 0.15 * L && Math.abs(cz) < 0.47 * L;
+    buckets[wheel ? 1 + (cz < 0 ? 0 : 2) + (cx < 0 ? 0 : 1) : 0].push(t);
+  }
+  if (buckets.slice(1).some((k) => k.length < 6)) return null;
+  const make = (tris: number[]) => {
+    const out = new THREE.BufferGeometry();
+    for (const n of names) {
+      const a = src.getAttribute(n), arr = new Float32Array(tris.length * 9);
+      tris.forEach((t, i) => { for (let v = 0; v < 3; v++) for (let c = 0; c < 3; c++) arr[i * 9 + v * 3 + c] = c === 0 ? a.getX(t + v) : c === 1 ? a.getY(t + v) : a.getZ(t + v); });
+      out.setAttribute(n, new THREE.BufferAttribute(arr, 3));
+    }
+    return out;
+  };
+  const wheels = buckets.slice(1).map((tris, k) => {
+    const geo = make(tris); geo.computeBoundingBox();
+    const hub = geo.boundingBox!.getCenter(new THREE.Vector3()); geo.translate(-hub.x, -hub.y, -hub.z);
+    return { geo, hub, front: k < 2 };
+  });
+  return { body: make(buckets[0]), wheels };
+}

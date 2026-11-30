@@ -31,6 +31,7 @@ function cullable(c: Character) {
 }
 
 const STILL: DriveInput = { throttle: 0, steer: 0, brake: false, horn: false };
+const TOUCH = () => typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
 
 export class Game {
   private scene = new THREE.Scene();
@@ -206,12 +207,14 @@ export class Game {
     },
     toast: (text) => { if (this.disposed) return; this.toastT = 3; store.set({ toast: text }); },
     sfx: (name, gain) => this.cue(name, gain),
+    gauge: (g) => { if (!this.disposed) store.set({ gauge: g }); },
     wanted: (stars, searching) => { if (this.disposed) return; const w = stars > 0 ? { stars, searching } : null, o = store.get().wanted; if (w?.stars !== o?.stars || w?.searching !== o?.searching) store.set({ wanted: w }); },
   };
 
   /** The touch Brake button (held) and Horn button. */
   brake(on: boolean) { this.input?.setBrake(on); }
   horn() { this.input?.honk(); }
+  camToggle() { this.input?.toggleCam(); }
 
   /** The overlay reached the mini game's goal; the game keeps running until Quit / Esc. */
   miniGameWon() { if (this.miniDone) this.miniWon = true; }
@@ -329,8 +332,10 @@ export class Game {
     if (inp.interact && !busy) this.interact();
     // a vehicle (Ch.8's car): the chapter steps it; while it returns a view the player rides it, hidden, and the camera chases it
     const still = busy || !!this.dialogue;
-    const ride = this.chapter.drive?.(dt, still ? STILL : { throttle: inp.move.y, steer: inp.move.x, brake: inp.brake, horn: inp.horn }, this.api) ?? null;
-    if (!!ride !== !!this.ride) store.set({ driving: !!ride });
+    const ride = this.chapter.drive?.(dt, still ? STILL : { throttle: inp.move.y, steer: inp.move.x, brake: inp.brake, horn: inp.horn, cam: inp.cam, shiftUp: inp.shiftUp, shiftDown: inp.shiftDown, manual: inp.manual, touch: TOUCH() }, this.api) ?? null;
+    if (!!ride !== !!this.ride) store.set({ driving: !!ride, ...(ride ? {} : { gauge: null }) });
+    const fov = ride?.fov ?? 58; // wider at speed in a car
+    if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 4); this.camera.updateProjectionMatrix(); }
     this.ride = ride;
     if (ride && this.pc) this.pc.root.visible = false;
     else if (!ride && this.wasRiding && this.pc) this.pc.root.visible = true;
@@ -358,7 +363,7 @@ export class Game {
     }
     this.pc.setMotion(speed); this.pc.update(dt);
     const sq = this.seq;
-    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride ? ride.speed : null, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
+    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     this.chapter.update?.(this.t, dt, p);
     // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless
     // a cutscene (its own clip), a card or a mini game has the screen
@@ -426,7 +431,7 @@ export class Game {
     }
     const gy = this.chapter.groundY?.(pos.x, pos.z); // never inside a hillside
     if (gy !== undefined && pos.y < gy + 0.6) pos.y = gy + 0.6;
-    this.camera.position.lerp(pos, 1 - Math.exp(-dt * rate));
+    if (ride?.snap) this.camera.position.copy(pos); else this.camera.position.lerp(pos, 1 - Math.exp(-dt * rate));
     this.camLook.lerp(look, 1 - Math.exp(-dt * 10));
     this.camera.lookAt(this.camLook);
     this.sky.followShadow(p);

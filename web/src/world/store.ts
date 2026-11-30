@@ -4,9 +4,9 @@ import type { Moment } from "./chapters/types";
 
 export type MiniKind = "jumper" | "hoops" | "quiz"; // the lab's square that jumps, the court's free throws, Ch.7's visa interview
 
-export type UiState = { objective: string | null; optional: string | null; prompt: string | null; dialogue: DialogueLine | null; note: string | null; loading: boolean; thought: string | null; last: boolean; complete: boolean; moment: Moment | null; subtitle: { who: string; text: string } | null; rec: { title: string } | null; cinema: boolean; seqTitle: string | null; seqGroup: string | null; seqSkip: string | null; miniGame: boolean; miniKind: MiniKind; meter: { label: string; value: number } | null; clip: Clip | null; toast: string | null; driving: boolean; wanted: { stars: number; searching: boolean } | null };
+export type UiState = { objective: string | null; optional: string | null; prompt: string | null; dialogue: DialogueLine | null; note: string | null; loading: boolean; thought: string | null; last: boolean; complete: boolean; moment: Moment | null; subtitle: { who: string; text: string } | null; rec: { title: string } | null; cinema: boolean; seqTitle: string | null; seqGroup: string | null; seqSkip: string | null; miniGame: boolean; miniKind: MiniKind; meter: { label: string; value: number } | null; clip: Clip | null; toast: string | null; driving: boolean; wanted: { stars: number; searching: boolean } | null; gauge: { speed: number; rpm: number; redline: number; gear: string } | null };
 
-let state: UiState = { objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, seqSkip: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false, wanted: null };
+let state: UiState = { objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, seqSkip: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false, wanted: null, gauge: null };
 const subs = new Set<(s: UiState) => void>();
 
 export const store = {
