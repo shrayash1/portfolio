@@ -67,7 +67,7 @@ export function WorldApp() {
     });
     return () => {
       g.dispose(); game.current = null; pauseRef.current = () => {}; el.replaceChildren();
-      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false, map: false, hasMap: false });
+      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false, wanted: null, gauge: null, map: false, hasMap: false });
       setPaused(false);
     };
   }, [screen, chapterId]);
