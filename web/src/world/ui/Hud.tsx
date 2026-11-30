@@ -44,6 +44,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn }: { 
       )}
       {s.thought && !s.dialogue && <div className="thought" role="status">{s.thought}</div>}
       {s.toast && !s.cinema && <div className="toast" role="status">{s.toast}</div>}
+      {s.wanted && !s.cinema && <div className={"wanted" + (s.wanted.searching ? " searching" : "")} role="status" aria-label={`Wanted: ${s.wanted.stars} of 5 stars${s.wanted.searching ? ", they're searching" : ""}`}>{"★".repeat(s.wanted.stars)}<i>{"★".repeat(5 - s.wanted.stars)}</i></div>}
       {s.dialogue && (
         <div className={"panel dialogue" + (s.dialogue.who === "You" ? " you" : "")} role="status">
           {s.dialogue.who !== "You" && <span className="who">{s.dialogue.who}</span>}

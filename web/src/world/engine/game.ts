@@ -206,6 +206,7 @@ export class Game {
     },
     toast: (text) => { if (this.disposed) return; this.toastT = 3; store.set({ toast: text }); },
     sfx: (name, gain) => this.cue(name, gain),
+    wanted: (stars, searching) => { if (this.disposed) return; const w = stars > 0 ? { stars, searching } : null, o = store.get().wanted; if (w?.stars !== o?.stars || w?.searching !== o?.searching) store.set({ wanted: w }); },
   };
 
   /** The touch Brake button (held) and Horn button. */
@@ -357,7 +358,7 @@ export class Game {
     }
     this.pc.setMotion(speed); this.pc.update(dt);
     const sq = this.seq;
-    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride ? ride.speed : null, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
+    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride ? ride.speed : null, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     this.chapter.update?.(this.t, dt, p);
     // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless
     // a cutscene (its own clip), a card or a mini game has the screen

@@ -84,7 +84,7 @@ class Layer {
 }
 
 /** feet: the foot bones' heights (steps land when a foot plants); without them (the stand-in) a speed cadence stands in. */
-export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null; feet?: [number, number] | null; engine?: number | null }; // engine: a car's speed (m/s) while the player drives; its hum follows it
+export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null; feet?: [number, number] | null; engine?: number | null; siren?: number }; // siren: police near (0..1), its level // engine: a car's speed (m/s) while the player drives; its hum follows it
 
 export class Soundscape {
   private out: Outs | null = null;
@@ -94,6 +94,7 @@ export class Soundscape {
   private phase = 0.5; private side: 1 | -1 = 1;
   private footfall = new Footfall();
   private hum: { o: OscillatorNode[]; f: BiquadFilterNode; g: GainNode } | null = null;
+  private siren: { o: OscillatorNode; lfo: OscillatorNode; depth: GainNode; g: GainNode } | null = null;
   private disposed = false;
   steps = 0; // footsteps played (for tests and tuning)
 
@@ -133,6 +134,7 @@ export class Soundscape {
     this.seqLayer?.update(dt, h, 1);
     this.music?.update(dt);
     this.engineHum(f.engine ?? null);
+    this.sirenVoice(f.siren ?? 0);
     // footsteps: none standing, turning on the spot, talking or in a sequence (the game passes speed 0 then)
     if (f.speed < STEP_MIN_SPEED || f.seq) { this.phase = 0.5; this.footfall.reset(); return; }
     let sides: (1 | -1)[] = [];
@@ -161,6 +163,24 @@ export class Soundscape {
     } catch { /* no hum */ }
   }
 
+  /** A police siren: a sine swept by a slow LFO (the wail), faster and higher when close (the yelp); level follows distance. */
+  private sirenVoice(level: number) {
+    const a = this.a, ctx = a.ctx!;
+    if (level <= 0 && !this.siren) return;
+    try {
+      if (!this.siren) {
+        const o = ctx.createOscillator(), lfo = ctx.createOscillator(), depth = ctx.createGain(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        o.type = "sine"; o.frequency.value = 900; lfo.frequency.value = 0.35; depth.gain.value = 380; bp.type = "bandpass"; bp.frequency.value = 1100; bp.Q.value = 0.8; g.gain.value = 0;
+        lfo.connect(depth); depth.connect(o.frequency); o.connect(bp); bp.connect(g); g.connect(this.out!.sfx); o.start(0); lfo.start(0);
+        this.siren = { o, lfo, depth, g };
+      }
+      const t = a.now, close = level > 0.6;
+      this.siren.lfo.frequency.setTargetAtTime(close ? 3.2 : 0.35, t, 0.3); // yelp up close, wail far off
+      this.siren.depth.gain.setTargetAtTime(close ? 260 : 380, t, 0.3);
+      this.siren.g.gain.setTargetAtTime(Math.min(1, level) * 0.05, t, 0.25);
+    } catch { /* no siren */ }
+  }
+
   /** A story one-shot (a chime, a blip, the yeti's hoo). */
   cue(name: SfxName, gain?: number) {
     if (this.disposed || !this.ready()) return;
@@ -178,6 +198,7 @@ export class Soundscape {
       for (const n of outs) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(0, t + 0.15); }
     } catch { /* ignore */ }
     setTimeout(() => { for (const n of outs) n.disconnect(); }, 250); // one-shot; after the fade, the nodes are garbage
+    if (this.siren) { const sv = this.siren; try { sv.o.stop(this.a.now + 0.2); sv.lfo.stop(this.a.now + 0.2); } catch { /* stopped */ } this.siren = null; }
     if (this.hum) { const h = this.hum; try { for (const n of h.o) n.stop(this.a.now + 0.2); } catch { /* stopped */ } this.hum = null; }
     this.out = null; this.base = this.seqLayer = null; this.music = null;
   }

@@ -4,11 +4,16 @@ import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec, Here } from "../engine/ambience";
 import {
   buildTown, groundY, type Town, BOUNDS, CAR_BOUNDS, COLLIDERS, LIT, LOOPS, AI_START, PARKED, PLAYER_CAR, SPAWN, SLAB, ROADS, RH, EDGE,
-  APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP,
+  APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR,
 } from "./ch8-scene";
-import { stepCar, collideCar, boundCar, bump, forward, MPH, type CarState } from "../engine/car";
+import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake } from "./ch8-districts";
+import { Sandbox, type Ev } from "./ch8-sandbox";
+import { loadCarModels } from "./ch8-cars";
+import { PROP_R } from "../engine/props";
+import { fineFor } from "../engine/wanted";
+import { stepCar, collideCar, boundCar, forward, MPH, type CarState } from "../engine/car";
 import { Fleet, exitSpot, driverDoor, type Vehicle, type Walker } from "../engine/fleet";
-import { ranRed, Rules, LIMIT_MPH, absorbBump } from "../engine/traffic";
+import { ranRed, Rules, LIMIT_MPH } from "../engine/traffic";
 import { pushOut } from "../engine/camera";
 import { loadNpc, loadAvatarActor, type Character } from "../engine/characters";
 import { VLOGS, localThumb } from "../story/vlogs";
@@ -35,6 +40,13 @@ export const OPEN_TO_ROLES: Moment = {
   links: [{ label: "Get in touch →", href: "portfolio.html#contact" }],
 };
 export const INTRO_CARD: Moment = { title: "Now · Maryland", sub: "WUST · Software Design & Management · send applications, take any car, find the arcade side quests" };
+const ARREST_LINES = [
+  "I told them I was only testing the traffic AI. They did not laugh.",
+  "In my defence, the physics were very convincing.",
+  "Note to self: the speed limit is not a suggestion. It is a sign.",
+  "Officer, I build games. This was research. ...Yes, I'll pay the fine.",
+];
+export const arrestCard = (stars: number, k: number): Moment => ({ title: "You've been arrested", sub: `Fine: $${fineFor(stars)} · "${ARREST_LINES[k % ARREST_LINES.length]}"` });
 export const NYC: Moment = { title: VLOGS.nycCelebrities.title, sub: "A weekend in New York, on the vlog", image: localThumb(VLOGS.nycCelebrities.id), vlog: VLOGS.nycCelebrities };
 
 // ---------- the side quests: one arcade cabinet per game (the portfolio's own list) ----------
@@ -80,12 +92,13 @@ export const AMB8: AmbienceSpec = {
   ],
   spots: [{ sfx: "horn", every: [8, 18], level: inTown }, { sfx: "bird", every: [4, 10], level: inTown }, { sfx: "murmur", every: [5, 9], level: (h) => 1 - inTown(h) }],
   music: { root: 196, mode: "bhupali", level: 0.75 },
-  surface: (x, z) => (Math.abs(x) < 11 && Math.abs(z) < 11 ? "grass" : groundY(x, z) > 0 ? "stone" : "road"),
+  surface: (x, z) => ((Math.abs(x) < 11 && Math.abs(z) < 11) || (x > PARK_PLOT.x0 + 3 && x < PARK_PLOT.x1 - 3 && z > PARK_PLOT.z0 + 3 && z < PARK_PLOT.z1 - 3) ? "grass" : groundY(x, z) > 0 ? "stone" : "road"),
 };
 
 // ---------- state (per visit) ----------
 let town: Town | null = null, fleet = new Fleet(LOOPS, CAR_CAP), driving: Vehicle | null = null, entering = false, rules = new Rules();
-let visit = 0, now = 0, shake = 0, bumpCd = 0, respawnT = 0, camYaw = 0, meterKey = "", introStarted = false;
+let visit = 0, now = 0, shake = 0, bumpCd = 0, respawnT = 0, camYaw = 0, meterKey = "", introStarted = false, arresting = false, arrests = 0;
+let sandbox: Sandbox | null = null, officer: Character | null = null;
 let applied = new Set<Job>(), found = new Set<number>();
 let actor: Character | null = null, people: Character[] = [], walkers: { c: Character; w: Walker | null; t: number }[] = [];
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -111,7 +124,8 @@ function walkActor(t01: number) {
 export function startFleet(): Fleet {
   const f = new Fleet(LOOPS, CAR_CAP);
   f.park(PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw, 0x2f7de1);
-  for (const [x, z, yaw] of PARKED) f.park(x, z, yaw);
+  PARKED.forEach(([x, z, yaw], k) => f.park(x, z, yaw, undefined, k === 2 ? 2 : k % 2)); // the third: the special truck, outside the tech office
+  f.rare = 0.06; // now and then it turns up in traffic too
   for (const [l, s] of AI_START) f.addAi(LOOPS[l], LOOPS[l].len * s);
   return f;
 }
@@ -138,7 +152,7 @@ function exitCar(api: ChapterApi) {
   syncColliders();
   const spot = exitSpot(c, COLS, BOUNDS, fleet.cars.map((o) => o.body));
   if (!spot) { api.toast("No room to get out here"); return; }
-  fleet.leave(v); driving = null; meterKey = "";
+  fleet.leave(v); driving = null; meterKey = ""; api.sfx("crunch", 0.15); // the door
   api.placePlayer(spot[0], spot[1], c.yaw); api.setMeter(null);
   syncColliders();
 }
@@ -156,7 +170,10 @@ export const chapter8: ChapterScene = {
     fleet = startFleet(); driving = null; entering = false; rules = new Rules(); shake = bumpCd = respawnT = 0; meterKey = ""; introStarted = false; walking = false;
     applied = new Set(); found = new Set(); actor = null; people = []; walkers = []; seed = 1;
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
+    for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     town = buildTown(scene);
+    sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); arresting = false; arrests = 0; officer = null;
+    void loadCarModels().then((g) => { if (mine === visit) town?.setCarModels(g); }).catch(() => { /* the procedural cars stay */ });
     town.tintCabinets(QUESTS.map((g) => hex(g.c)), QUESTS.map(() => false));
     town.updateLights(0); town.drawCars(fleet.cars); syncColliders();
     const myPeople: Character[] = [], myWalkers: typeof walkers = [];
@@ -170,6 +187,7 @@ export const chapter8: ChapterScene = {
       ...CAST.map(([n, clip], k) => ok(loadNpc(NPC(n), undefined, CLIP(clip))).then((c) => { if (!c || mine !== visit) return; const [x, z] = seats[[0, 2, 3, 5, 6, 7][k]]; c.root.position.set(x, 0, z); lecture.add(c.root); myPeople.push(c); })),
       ok(loadAvatarActor("college", CLIP("sitting-writing"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); actor = c; }), // you, in class and walking out
       ...["male-05", "female-08"].map((n) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out
+      ok(loadNpc(NPC("male-32"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); officer = c; }), // the officer on foot
     ]);
   },
   setLamps(level) { town?.setLamps(level); },
@@ -182,7 +200,10 @@ export const chapter8: ChapterScene = {
     fleet.step(LIT, t, dt, driving || !player ? [] : [player]);
     if ((respawnT -= dt) <= 0) { respawnT = 1; fleet.respawn(N_AI, me, rnd); }
     syncColliders();
-    town?.drawCars(fleet.cars); town?.updateLights(t);
+    town?.drawCars(fleet.cars); town?.updateLights(t); town?.cull(me.x, me.z);
+    if (sandbox) { town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
+    for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);
+    if (officer && sandbox) { const o = sandbox.officer; officer.root.visible = o.active; if (o.active) { officer.root.position.set(o.x, groundY(o.x, o.z), o.z); officer.root.rotation.y = Math.atan2(-(me.x - o.x), -(me.z - o.z)); officer.setMotion(Math.hypot(me.x - o.x, me.z - o.z) > 1 ? 3 : 0); officer.update(dt); } }
     // the "E · Drive" prompt sits on the nearest car you could take (or yours, to get out)
     const v = driving ?? (entering ? null : fleet.nearest(me.x, me.z));
     carIt.position = v ? [v.body.x, groundY(v.body.x, v.body.z), v.body.z] : [9999, 0, 9999];
@@ -199,21 +220,20 @@ export const chapter8: ChapterScene = {
     }
   },
   drive(dt, ctl, api): DriveView | null {
+    // the world's rules run every frame (on foot too): props and shops growing back, smoke and spray, the police
+    if (sandbox && !arresting) handle(sandbox.step(dt, now, driving ? driving.body : me, driving), api);
+    if (sandbox) api.wanted(sandbox.wanted.stars, sandbox.wanted.searching);
     if (!driving) return null;
-    const c = driving.body, prev = { x: c.x, z: c.z };
-    stepCar(c, { throttle: ctl.throttle, steer: ctl.steer, handbrake: ctl.brake }, dt);
-    collideCar(c, COLLIDERS); boundCar(c, CAR_BOUNDS);
+    const c = driving.body, prev = { x: c.x, z: c.z }, v0 = Math.abs(c.speed);
+    stepCar(c, { throttle: sandbox ? sandbox.throttleFor(driving, ctl.throttle) : ctl.throttle, steer: ctl.steer, handbrake: ctl.brake }, dt);
+    const hit = collideCar(c, COLLIDERS); outOfLake(c, 1.6); boundCar(c, CAR_BOUNDS);
     bumpCd -= dt;
-    for (const o of fleet.cars) {
-      if (o === driving) continue;
-      const before = { x: o.body.x, z: o.body.z }, j = bump(c, o.body);
-      if (!j) continue;
-      if (o.ai) absorbBump(o.ai, before);
-      if (bumpCd <= 0) { api.sfx("honk"); shake = Math.min(1, 0.35 + j / 10); bumpCd = 1; }
-    }
+    if (sandbox) handle(sandbox.afterDrive(driving, v0, hit), api);
     if (ctl.horn) api.sfx("honk");
-    for (const e of rules.step(dt, { speed: c.speed, red: ranRed(prev, c, LIT, now) }))
+    for (const e of rules.step(dt, { speed: c.speed, red: ranRed(prev, c, LIT, now) })) {
+      if (e !== "star") sandbox?.wanted.add(e === "red" ? "red" : "speed");
       api.toast(e === "red" ? `Ticket! Red light · Tickets: ${rules.tickets}` : e === "speed" ? `Ticket! Speeding · Tickets: ${rules.tickets}` : `Good driver ${"★".repeat(rules.stars)}`);
+    }
     const mph = Math.round(Math.abs(c.speed) * MPH), label = `mph · limit ${LIMIT_MPH} · Tickets ${rules.tickets}${rules.stars ? " · " + "★".repeat(rules.stars) : ""}`;
     if (label + mph !== meterKey) { meterKey = label + mph; api.setMeter({ label, value: mph }); }
     // the chase camera: behind the car, swinging round after it; a bump shakes it
@@ -225,6 +245,11 @@ export const chapter8: ChapterScene = {
       cam: new THREE.Vector3(c.x - fx * 7.2 + (rnd() - 0.5) * sh, y + 3.1 + (rnd() - 0.5) * sh, c.z - fz * 7.2 + (rnd() - 0.5) * sh),
       look: new THREE.Vector3(c.x + fx * 4, y + 1.2, c.z + fz * 4),
     };
+  },
+  siren: () => sandbox?.siren(me) ?? 0,
+  constrain(p) { // the lake, and the props still standing (a body can't walk through a hydrant)
+    outOfLake(p, 0.4);
+    for (const q of PROPS) { if (q.down) continue; const dx = p.x - q.x, dz = p.z - q.z, r = PROP_R[q.kind] + 0.4, d = Math.hypot(dx, dz); if (d < r && d > 1e-6) { p.x = q.x + (dx / d) * r; p.z = q.z + (dz / d) * r; } }
   },
   spawn: new THREE.Vector3(SPAWN[0], SLAB, SPAWN[1]),
   bounds: BOUNDS,
@@ -242,10 +267,13 @@ export const chapter8: ChapterScene = {
     ...CABINETS.slice(0, QUESTS.length).map(([x, z, ry], k): Interactable => ({ id: `cab-${k}`, label: `Play: ${QUESTS[k].n}`, position: [x - Math.sin(ry) * 1.0, SLAB, z - Math.cos(ry) * 1.0], radius: 1.8 })),
   ],
   minimap: {
-    extent: 72,
-    roads: ROADS.flatMap((R) => [{ x0: R - RH, z0: -EDGE, x1: R + RH, z1: EDGE, w: 0 }, { x0: -EDGE, z0: R - RH, x1: EDGE, z1: R + RH, w: 0 }]),
-    blocks: [{ ...block(1, 1), color: "#4f6b34" }, { ...block(1, 0), color: "#7a3a2c" }],
+    extent: WORLD, view: 60, // the whole world, a 120 m window round you
+    roads: [...ROADS.flatMap((R) => [{ x0: R - RH, z0: -EDGE, x1: R + RH, z1: EDGE, w: 0 }, { x0: -EDGE, z0: R - RH, x1: EDGE, z1: R + RH, w: 0 }]),
+      ...LINES.map((l) => (l.axis === "x" ? { x0: l.from - RH, z0: l.at - RH, x1: l.to + RH, z1: l.at + RH, w: 0 } : { x0: l.at - RH, z0: l.from - RH, x1: l.at + RH, z1: l.to + RH, w: 0 }))],
+    blocks: [{ ...block(1, 1), color: "#4f6b34" }, { ...block(1, 0), color: "#7a3a2c" }, { ...PARK_PLOT, color: "#4f6b34" }, { x0: LAKE.x - LAKE.rx, x1: LAKE.x + LAKE.rx, z0: LAKE.z - LAKE.rz, z1: LAKE.z + LAKE.rz, color: "#3f6f8a" }],
+    badge: () => (sandbox?.wanted.stars ? { text: "★".repeat(sandbox.wanted.stars), blink: sandbox.wanted.searching } : null),
     dots: () => [
+      ...(sandbox ? [...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)].map((b) => ({ x: b.x, z: b.z, color: Math.floor(now * 4) % 2 ? "#ff3b3b" : "#3b6bff" })) : []),
       ...JOBS.filter((j) => !applied.has(j)).map((j) => ({ x: APPLY[j][0], z: APPLY[j][1], color: "#ffb347" })),
       ...CABINETS.slice(0, QUESTS.length).filter((_, k) => !found.has(k)).map(([x, z]) => ({ x, z, color: "#c084fc" })),
     ],
@@ -306,13 +334,40 @@ export const chapter8: ChapterScene = {
     }
   },
   npcs: [
-    { url: NPC("female-31"), position: [2.6, SLAB, 1.9], rotationY: Math.PI, motion: "talk" }, // a recruiter at the fair
-    { url: NPC("male-32"), position: [-2.4, SLAB, 1.9], rotationY: Math.PI, motion: "idle" }, // and another
+    { url: NPC("female-31"), position: [TENT.x + 2.6, SLAB, TENT.z + 1.9], rotationY: Math.PI, motion: "talk" }, // a recruiter at the fair, in the park
+    { url: NPC("male-32"), position: [TENT.x - 2.4, SLAB, TENT.z + 1.9], rotationY: Math.PI, motion: "idle" }, // and another
     { url: NPC("female-31"), position: [APPLY.cafe[0] + 0.9, SLAB, APPLY.cafe[1] + 2.2], rotationY: -Math.PI / 2, motion: "idle" }, // the barista, out front
     { url: NPC("female-08"), position: [12.6, SLAB, 0], rotationY: 0, motion: "walk", patrol: { axis: "z", range: 7 } }, // students walking by the park
     { url: NPC("male-06"), position: [-12.6, SLAB, -2], rotationY: 0, motion: "walk", patrol: { axis: "z", range: 6 } },
   ],
 };
 
+/** The sandbox's events, as sounds, toasts, redraws, a camera shake, an arrest. */
+function handle(evs: Ev[], api: ChapterApi) {
+  const sounds = new Set<string>();
+  for (const e of evs) {
+    if (e.sfx && !sounds.has(e.sfx)) { sounds.add(e.sfx); if (e.sfx !== "crunch" || bumpCd <= 0) { api.sfx(e.sfx); if (e.sfx === "crunch") { bumpCd = 0.6; api.sfx("honk", 0.6); } } }
+    if (e.toast) api.toast(e.toast);
+    if (e.prop) town?.drawProp(e.prop);
+    if (e.shop !== undefined && sandbox) town?.damageShop(e.shop, sandbox.shopLevel[e.shop]);
+    if (e.shake) shake = Math.max(shake, e.shake);
+    if (e.arrested) arrest(api);
+  }
+}
+/** Arrested: the card with the fine and a line, then you're outside the police station, the stars gone. */
+function arrest(api: ChapterApi) {
+  if (arresting || !sandbox) return;
+  arresting = true;
+  const mine = visit, stars = sandbox.wanted.stars;
+  void api.moment(arrestCard(stars, arrests++)).then(() => {
+    if (mine !== visit || !sandbox) return;
+    if (driving) { fleet.leave(driving); driving = null; meterKey = ""; api.setMeter(null); }
+    sandbox.clearPolice();
+    api.placePlayer(POLICE_DOOR[0], POLICE_DOOR[1], -Math.PI / 2);
+    api.wanted(0, false);
+    arresting = false;
+  });
+}
+
 /** For tests: the live state. */
-export const ch8State = () => ({ fleet, driving, entering, applied, found, rules, cols: COLS, carIt });
+export const ch8State = () => ({ fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting });

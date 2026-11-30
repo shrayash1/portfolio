@@ -6,7 +6,7 @@ export type Surface = "road" | "stone" | "grass" | "wood" | "carpet" | "snow" | 
 export type SfxName =
   | "hover" | "click" // ui
   | "blip" | "tick" | "hoo" | "chime" | "flourish" | "whoosh" | "stinger" | "cascade" | "swell" | "cheer" // story
-  | "horn" | "honk" | "bell" | "bird" | "keys" | "kettle" | "murmur" | "lap" | "flag"; // ambience spots
+  | "horn" | "honk" | "shatter" | "crunch" | "spray" | "bell" | "bird" | "keys" | "kettle" | "murmur" | "lap" | "flag"; // ambience spots
 /** Where a voice goes: the dry bus input, and optionally the reverb send. */
 export type Out = { dry: AudioNode; wet?: AudioNode };
 export type Opts = { gain?: number; pan?: number };
@@ -153,6 +153,18 @@ const V: Record<SfxName, Voice> = {
       const lp = a.ctx!.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; lp.connect(g);
       for (const k of [1, 1.26]) tone(a, lp, { type: "sawtooth", freq: 400 * k * jit(0.03), att: 0.015, dec: 0.45, peak: 0.6 });
     },
+  },
+  shatter: { // glass going: a bright crack, then a scatter of little tinkles
+    dur: 1.0, gain: 0.1, wet: 0.15,
+    play: (a, g) => { noiseHit(a, g, { color: "white", type: "highpass", freq: 3200, att: 0.002, dec: 0.18 }); for (let k = 0; k < 7; k++) tone(a, g, { type: "triangle", freq: R(2600, 5200), at: 0.04 + k * R(0.04, 0.09), att: 0.002, dec: R(0.08, 0.2), peak: R(0.2, 0.45) }); },
+  },
+  crunch: { // metal on metal: a low thud and a grinding, falling scrape
+    dur: 0.7, gain: 0.12,
+    play: (a, g) => { noiseHit(a, g, { color: "brown", type: "lowpass", freq: 380, att: 0.003, dec: 0.25, peak: 1, rate: 1 }); noiseHit(a, g, { color: "pink", freq: 1300, q: 2.5, att: 0.01, dec: 0.45, peak: 0.55, sweep: [1800, 1100, 700] }); tone(a, g, { type: "square", freq: 90, to: 55, att: 0.003, dec: 0.18, peak: 0.25 }); },
+  },
+  spray: { // a burst hydrant: a steady hiss that swells and fades
+    dur: 1.4, gain: 0.05,
+    play: (a, g) => noiseHit(a, g, { color: "white", freq: 3400, q: 0.6, att: 0.25, dec: 1.1 }),
   },
   bell: { dur: 1.4, gain: 0.03, wet: 0.3, play: (a, g) => { const f = R(1900, 2300); bell(a, g, f, 0, 1.0); if (Math.random() < 0.6) bell(a, g, f, 0.18, 0.9, 0.7); } },
   bird: { // a few quick chirps

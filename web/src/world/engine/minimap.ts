@@ -6,6 +6,8 @@ export interface MinimapSpec {
   roads: { x0: number; z0: number; x1: number; z1: number; w: number }[]; // street strips (axis-aligned rectangles by corners, w unused when the rect has area)
   blocks?: { x0: number; z0: number; x1: number; z1: number; color: string }[]; // filled areas (parks, campus)
   dots(): { x: number; z: number; color: string }[]; // live: what is still to find
+  view?: number; // half size of the window shown round the player (m): a zoomed view of a bigger world; default the whole extent
+  badge?(): { text: string; blink: boolean } | null; // a line over the map (the wanted stars; blinking while they search)
 }
 
 /** World (x, z) to canvas px on a size × size map showing ±extent. Pure. */
@@ -15,7 +17,7 @@ export const toMap = (x: number, z: number, extent: number, size: number): [numb
 export const minimapSize = () => (typeof matchMedia === "function" && matchMedia("(hover: none)").matches ? 116 : 160);
 
 export class Minimap {
-  readonly el: HTMLDivElement; readonly canvas: HTMLCanvasElement; private base: HTMLCanvasElement; private since = 1; private size: number;
+  readonly el: HTMLDivElement; readonly canvas: HTMLCanvasElement; private base: HTMLCanvasElement; private since = 1; private size: number; private zoom = 1;
   /** css: the map's size on screen (px; default 160, 116 on touch screens); the canvas has that × devicePixelRatio pixels. */
   constructor(host: HTMLElement, private spec: MinimapSpec, css = minimapSize()) {
     const dpr = Math.min(3, Math.max(1, (typeof devicePixelRatio === "number" && devicePixelRatio) || 1)), size = (this.size = Math.round(css * dpr));
@@ -23,11 +25,12 @@ export class Minimap {
     this.el.style.width = this.el.style.height = `${css}px`;
     this.el.setAttribute("aria-hidden", "true");
     this.canvas = document.createElement("canvas"); this.canvas.width = this.canvas.height = size; this.el.append(this.canvas);
-    this.base = document.createElement("canvas"); this.base.width = this.base.height = size;
+    this.zoom = spec.extent / (spec.view ?? spec.extent);
+    this.base = document.createElement("canvas"); this.base.width = this.base.height = Math.round(size * this.zoom);
     const g = this.base.getContext("2d");
     if (g) {
-      const M = (x: number, z: number) => toMap(x, z, spec.extent, size);
-      g.fillStyle = "#2c3a2a"; g.fillRect(0, 0, size, size);
+      const bs = this.base.width, M = (x: number, z: number) => toMap(x, z, spec.extent, bs);
+      g.fillStyle = "#2c3a2a"; g.fillRect(0, 0, bs, bs);
       for (const b of spec.blocks ?? []) { const [a, c] = [M(b.x0, b.z0), M(b.x1, b.z1)]; g.fillStyle = b.color; g.fillRect(a[0], a[1], c[0] - a[0], c[1] - a[1]); }
       g.fillStyle = "#c9c2b4";
       for (const r of spec.roads) { const [a, c] = [M(r.x0, r.z0), M(r.x1, r.z1)]; g.fillRect(a[0], a[1], Math.max(2, c[0] - a[0]), Math.max(2, c[1] - a[1])); }
@@ -43,9 +46,13 @@ export class Minimap {
     if (!g) return;
     g.clearRect(0, 0, s, s);
     g.save(); g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 1, 0, Math.PI * 2); g.clip();
-    g.drawImage(this.base, 0, 0);
-    for (const d of this.spec.dots()) { const [px, py] = toMap(d.x, d.z, this.spec.extent, s); g.fillStyle = d.color; g.beginPath(); g.arc(px, py, s * 0.03, 0, Math.PI * 2); g.fill(); }
-    const [px, py] = toMap(x, z, this.spec.extent, s);
+    // the window round the player: the world map at zoom, shifted so the player sits in the middle (whole map: no shift)
+    const bs = s * this.zoom, [wx, wy] = toMap(x, z, this.spec.extent, bs), ox = this.zoom > 1 ? s / 2 - wx : 0, oy = this.zoom > 1 ? s / 2 - wy : 0;
+    g.drawImage(this.base, ox, oy);
+    for (const d of this.spec.dots()) { const [px, py] = toMap(d.x, d.z, this.spec.extent, bs); g.fillStyle = d.color; g.beginPath(); g.arc(px + ox, py + oy, s * 0.03, 0, Math.PI * 2); g.fill(); }
+    const b = this.spec.badge?.();
+    if (b && (!b.blink || Math.floor(performance.now() / 400) % 2)) { g.fillStyle = "#ffd23f"; g.font = `700 ${Math.round(s * 0.11)}px Arial`; g.textAlign = "center"; g.fillText(b.text, s / 2, s * 0.2); }
+    const [px, py] = [wx + ox, wy + oy];
     g.translate(px, py); g.rotate(-yaw); // yaw 0 faces -z: up on the map
     g.fillStyle = "#fff6e6"; g.strokeStyle = "#1a1410"; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(0, -s * 0.055); g.lineTo(s * 0.035, s * 0.04); g.lineTo(0, s * 0.02); g.lineTo(-s * 0.035, s * 0.04); g.closePath(); g.fill(); g.stroke();

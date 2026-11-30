@@ -1,7 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import * as THREE from "three";
 
-vi.mock("./ch8-scene", async (orig) => ({ ...(await orig<typeof import("./ch8-scene")>()), buildTown: () => ({ lecture: new THREE.Group(), town: new THREE.Group(), tintCabinets() {}, updateLights() {}, drawCars() {}, setLamps() {} }) }));
+const shops = vi.hoisted(() => ({ calls: [] as [number, number][] }));
+vi.mock("./ch8-scene", async (orig) => ({ ...(await orig<typeof import("./ch8-scene")>()), buildTown: () => ({ lecture: new THREE.Group(), town: new THREE.Group(), tintCabinets() {}, updateLights() {}, drawCars() {}, setLamps() {}, cull() {}, drawDebris() {}, drawBars() {}, drawProp() {}, setCarModels() {}, damageShop: (k: number, l: number) => { shops.calls.push([k, l]); } }) }));
+vi.mock("./ch8-cars", () => ({ loadCarModels: async () => [null, null, null, null] }));
 // the cutscene actor (you, in class and walking out): a stand-in that tracks its clip the way characters.build does
 const actor = vi.hoisted(() => ({ clip: "loop" as string, made: 0 }));
 vi.mock("../engine/characters", async () => {
@@ -13,6 +15,8 @@ vi.mock("../engine/characters", async () => {
 });
 
 import { chapter8, ch8State, JOBS, OPEN_TO_ROLES, QUESTS, N_AI, LECTURE, WALK_OUT, INTRO_CARD } from "./ch8";
+import { PROPS, POLICE_DOOR } from "./ch8-scene";
+import { forward } from "../engine/car";
 import { APPLY, PLAYER_CAR, SPAWN, COLLIDERS, BOUNDS, SLAB } from "./ch8-scene";
 import { CHAPTERS } from "../story/chapters";
 import { Objectives } from "../story/objectives";
@@ -31,7 +35,7 @@ const fakeApi = () => {
     setTime: vi.fn(), restoreTime: vi.fn(), miniGame: vi.fn(async () => false),
     toast: vi.fn((t: string) => { log.push(`toast:${t}`); }),
     placePlayer: vi.fn((x: number, z: number) => { log.push(`place:${x.toFixed(2)},${z.toFixed(2)}`); }),
-    setMeter: vi.fn(), sfx: vi.fn((n: string) => { log.push(`sfx:${n}`); }),
+    setMeter: vi.fn(), sfx: vi.fn((n: string) => { log.push(`sfx:${n}`); }), wanted: vi.fn(),
   };
   return { api: api as unknown as ChapterApi & typeof api, log };
 };
@@ -160,5 +164,48 @@ describe("Ch.8 · Now · Maryland", () => {
     const { api } = fakeApi();
     chapter8.onInteract?.("nyc", api);
     expect((api.moment.mock.calls[0][0] as Moment).vlog).toMatchObject({ id: "C8r1ldQQn-Y" });
+  });
+  it("driving through a lamp at speed knocks it over (debris, heat); it comes back a minute later, once you've gone", async () => {
+    const { api } = fakeApi();
+    chapter8.update?.(0, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
+    const me = ch8State().driving!, lamp = PROPS.find((p) => p.kind === "lamp")!;
+    me.body.yaw = 0; me.body.x = lamp.x; me.body.z = lamp.z + 2.2; me.body.speed = 9;
+    chapter8.drive?.(0.016, STILL, api);
+    expect(lamp.down).toBe(true);
+    const sb = ch8State().sandbox!;
+    expect(sb.debris.live).toBeGreaterThan(0); expect(sb.wanted.heat).toBeGreaterThan(0);
+    me.body.x = lamp.x + 90; me.body.z = lamp.z; me.body.speed = 0; // far away
+    for (let k = 0; k < 62 * 10; k++) chapter8.drive?.(0.1, STILL, api);
+    expect(lamp.down).toBe(false);
+  });
+
+  it("a hard hit on a shop front shatters its glass (then the awning, then the sign)", async () => {
+    const { api } = fakeApi(); shops.calls.length = 0;
+    chapter8.update?.(0, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
+    const me = ch8State().driving!, box = COLLIDERS[0]; // the first shop
+    me.body.yaw = Math.PI / 2; me.body.x = box.max.x + 2.3; me.body.z = (box.min.z + box.max.z) / 2; me.body.speed = 12; // nose -x, into its east face
+    chapter8.drive?.(0.016, STILL, api);
+    expect(shops.calls[0]).toEqual([0, 1]);
+    expect(api.sfx).toHaveBeenCalledWith("shatter");
+  });
+
+  it("enough heat brings the police: units spawn off-screen and close in; stopped beside one, you're arrested (a card with a fine), then you're outside the station, the stars gone", async () => {
+    const { api, log } = fakeApi();
+    chapter8.update?.(0, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
+    const sb = ch8State().sandbox!, me = ch8State().driving!;
+    sb.wanted.add("police"); // a big one: 2 stars
+    expect(sb.wanted.stars).toBe(2);
+    chapter8.update?.(1, 0.016, at(me.body.x, me.body.z)); chapter8.drive?.(0.016, STILL, api);
+    expect(sb.units).toHaveLength(1);
+    const u = sb.units[0].v.body; expect(Math.hypot(u.x - me.body.x, u.z - me.body.z)).toBeGreaterThanOrEqual(55); // off-screen
+    expect(api.wanted).toHaveBeenLastCalledWith(2, false);
+    u.x = me.body.x + 3; u.z = me.body.z; me.body.speed = 0; // it pulls up beside you
+    for (let k = 0; k < 40 && !api.moment.mock.calls.length; k++) { u.speed = 0; chapter8.drive?.(0.1, STILL, api); }
+    const card = api.moment.mock.calls[0][0] as Moment;
+    expect(card.title).toBe("You've been arrested"); expect(card.sub).toMatch(/Fine: \$\d+/);
+    expect(card.title + card.sub).not.toMatch(/busted|wasted/i);
+    await flush();
+    expect(log.at(-1)).toBe(`place:${POLICE_DOOR[0].toFixed(2)},${POLICE_DOOR[1].toFixed(2)}`);
+    expect(sb.wanted.stars).toBe(0); expect(sb.units).toHaveLength(0); expect(ch8State().driving).toBeNull();
   });
 });

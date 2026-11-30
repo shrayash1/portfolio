@@ -1,0 +1,158 @@
+import type * as THREE from "three";
+import { CAR, bump, boundCar, collideCar, forward, stepCar, type CarState } from "../engine/car";
+import { Fleet, driverDoor, type Vehicle } from "../engine/fleet";
+import { absorbBump } from "../engine/traffic";
+import { carHitsProp, stepProps, Debris, type Prop, type PropKind } from "../engine/props";
+import { Wanted, Arrest, unitsFor, roadblocksFor, SIGHT, type HeatKind } from "../engine/wanted";
+import { roadGraph, waypoint, driveTo, pursuitTarget, spawnNode, roadblockAt, type Driver } from "../engine/police";
+import { LINES } from "./ch8-districts";
+import type { SfxName } from "../engine/sfx";
+
+// Ch.8's sandbox rules, apart from the scene (tested): what a car breaks (props, shop fronts, other cars) and what that
+// costs in damage and heat; the police (spawned per star, pursuing along the roads, roadblocks at 4 stars, an officer on
+// foot), escape and arrest; what grows back. It returns events; the chapter turns them into sounds, toasts and cards.
+
+export const GRAPH = roadGraph(LINES);
+export const POLICE_PAINT = 0xffffff;
+export const SHOP_BREAK = 6; // m/s: a car hitting a shop front this hard damages it
+export const RESET_AFTER = 60, OFFSCREEN = 45; // s; m (ponytail: "off-screen" is "this far from the player"; a frustum test if it shows)
+const PROP_COLOR: Record<PropKind, number> = { lamp: 0x2a2d33, sign: 0x9aa0a8, hydrant: 0xc8302a, mailbox: 0x2f4a6e, trash: 0x2f5d3a, bench: 0x8a5a34, fence: 0xf4f1ea, chair: 0x2b2f35, meter: 0x6a7078 };
+
+export type Unit = { v: Vehicle; d: Driver; role: number; wp: [number, number]; repath: number; idle: number };
+export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: boolean; shop?: number; prop?: Prop; shake?: number };
+
+export class Sandbox {
+  wanted = new Wanted(); arrest = new Arrest(); debris = new Debris();
+  units: Unit[] = []; blocks: Vehicle[] = [];
+  shopLevel: number[]; shopT: number[];
+  officer = { x: 0, z: 0, active: false };
+  stalled = new Set<number>();
+  private smokeT = 0; private sprayT = 0; private sprayCue = 0; private blockCd = 0;
+  constructor(public fleet: Fleet, public props: Prop[], public shopBoxes: THREE.Box3[], public walls: THREE.Box3[], public bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, private rnd: () => number) {
+    this.shopLevel = shopBoxes.map(() => 0); this.shopT = shopBoxes.map(() => 0);
+  }
+
+  private heat(kind: HeatKind) { this.wanted.add(kind); }
+
+  /** After the player's car moved this frame (it had speed v0 before walls): props, shop fronts, other cars. */
+  afterDrive(car: Vehicle, v0: number, hitWall: boolean): Ev[] {
+    const out: Ev[] = [], c = car.body, [fx, fz] = forward(c.yaw);
+    for (const p of this.props) {
+      const r = carHitsProp(c, p);
+      if (r !== "break") continue;
+      car.damage += 0.02; this.heat("prop");
+      this.debris.spawn(p.kind === "hydrant" ? 4 : 7, p.x, 0.6, p.z, fx * Math.abs(c.speed) * 0.6, fz * Math.abs(c.speed) * 0.6, PROP_COLOR[p.kind], this.rnd);
+      out.push({ sfx: p.kind === "hydrant" ? "spray" : "crunch", prop: p });
+    }
+    if (hitWall && v0 >= 3) car.damage += v0 * 0.012;
+    if (hitWall && v0 >= SHOP_BREAK) {
+      const k = this.shopBoxes.findIndex((b) => { const cx = Math.max(b.min.x, Math.min(c.x, b.max.x)), cz = Math.max(b.min.z, Math.min(c.z, b.max.z)); return Math.hypot(c.x - cx, c.z - cz) < CAR.half + 0.6; });
+      if (k >= 0 && this.shopLevel[k] < 3) {
+        this.shopLevel[k]++; this.shopT[k] = 0; this.heat("prop");
+        this.debris.spawn(12, c.x + fx * 2.2, 1.4, c.z + fz * 2.2, fx * 2, fz * 2, 0xbfd8e8, this.rnd, { size: 0.1 });
+        out.push({ sfx: this.shopLevel[k] === 1 ? "shatter" : "crunch", shop: k, shake: 0.6 });
+      } else out.push({ sfx: "crunch", shake: 0.4 });
+    }
+    for (const o of this.fleet.cars) {
+      if (o === car) continue;
+      const before = { x: o.body.x, z: o.body.z }, j = bump(c, o.body);
+      if (!j) continue;
+      if (o.ai) absorbBump(o.ai, before);
+      car.damage += j * 0.03; o.damage += j * 0.03;
+      out.push({ sfx: "crunch", shake: Math.min(1, 0.35 + j / 10) });
+      if (j > 2.5) this.heat(o.police ? "police" : "crash");
+    }
+    if (car.damage >= 1 && !this.stalled.has(car.id)) { this.stalled.add(car.id); out.push({ toast: "The engine gave up. Time to borrow another car." }); }
+    return out;
+  }
+
+  /** The throttle a damaged car can give: none once it has stalled. */
+  throttleFor(car: Vehicle, throttle: number) { return car.damage >= 1 ? 0 : throttle * (1 - Math.min(0.5, car.damage * 0.4)); }
+
+  /** One frame of the world's rules. player: where you are (your car, or you on foot); driving: your car, if any. */
+  step(dt: number, t: number, player: { x: number; z: number }, driving: Vehicle | null): Ev[] {
+    const out: Ev[] = [], far = (x: number, z: number) => Math.hypot(x - player.x, z - player.z) > OFFSCREEN;
+    // grow back: props and shop fronts 60 s after breaking, once out of sight
+    for (const p of stepProps(this.props, dt, (q) => far(q.x, q.z))) out.push({ prop: p });
+    this.shopLevel.forEach((lv, k) => {
+      if (!lv) return;
+      const b = this.shopBoxes[k];
+      if ((this.shopT[k] += dt) >= RESET_AFTER && far((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2)) { this.shopLevel[k] = 0; this.shopT[k] = 0; out.push({ shop: k }); }
+    });
+    // smoke from wrecked cars, water from burst hydrants (nearby only)
+    if ((this.smokeT -= dt) <= 0) { this.smokeT = 0.3; for (const v of this.fleet.cars) if (v.damage > 0.55 && !far(v.body.x, v.body.z)) this.debris.spawn(1, v.body.x, 1.2, v.body.z, 0, 0, 0x55575a, this.rnd, { rise: true, life: 1.8, size: 0.32 }); }
+    if ((this.sprayT -= dt) <= 0) {
+      this.sprayT = 0.09; this.sprayCue -= 0.09;
+      for (const p of this.props) if (p.kind === "hydrant" && p.down && Math.hypot(p.x - player.x, p.z - player.z) < 40) {
+        this.debris.spawn(1, p.x, 0.4, p.z, 0, 0, 0x9fc8ee, this.rnd, { up: 7, life: 1.1, size: 0.12 });
+        if (this.sprayCue <= 0 && Math.hypot(p.x - player.x, p.z - player.z) < 14) { this.sprayCue = 1.3; out.push({ sfx: "spray" }); }
+      }
+    }
+    this.debris.step(dt);
+    this.police(dt, t, player, driving, out);
+    return out;
+  }
+
+  /** Spawns, steers and retires the police; the search, escape and arrest. */
+  private police(dt: number, _t: number, player: { x: number; z: number }, driving: Vehicle | null, out: Ev[]) {
+    const w = this.wanted, pb: CarState = driving?.body ?? { x: player.x, z: player.z, yaw: 0, speed: 0, steer: 0, kx: 0, kz: 0 };
+    const want = unitsFor(w.stars);
+    while (this.units.length < want) {
+      const n = spawnNode(GRAPH, player.x, player.z, this.rnd, this.fleet.cars.map((c) => c.body));
+      if (!n) break;
+      const v = this.fleet.park(n[0], n[1], Math.atan2(-(player.x - n[0]), -(player.z - n[1])), POLICE_PAINT, 0);
+      v.police = true; v.driven = true;
+      this.units.push({ v, d: { stuck: 0, back: 0 }, role: this.units.length, wp: [player.x, player.z], repath: 0, idle: 0 });
+    }
+    // retire: past the count (stars went down), or idle and far once the stars are gone
+    this.units = this.units.filter((u, k) => {
+      const d = Math.hypot(u.v.body.x - player.x, u.v.body.z - player.z), keep = k < want || (d < 30 && (u.idle += dt) < 8);
+      if (!keep) this.fleet.cars.splice(this.fleet.cars.indexOf(u.v), 1);
+      return keep;
+    });
+    if (w.stars === 0) this.units.forEach((u) => { u.v.body.speed *= 0.9; });
+    for (const u of this.units) {
+      if (w.stars === 0) continue;
+      const c = u.v.body, dist = Math.hypot(c.x - pb.x, c.z - pb.z);
+      if ((u.repath -= dt) <= 0) { u.repath = 0.4; const [tx, tz] = driving ? pursuitTarget(u.role, pb) : [pb.x, pb.z]; u.wp = waypoint(GRAPH, c.x, c.z, tx, tz); }
+      const stop = !driving && dist < 12; // you're on foot: pull up, and an officer gets out
+      const ctl = stop ? { throttle: 0, steer: 0, handbrake: true } : driveTo(c, u.wp[0], u.wp[1], dt, u.d);
+      if (u.v.damage >= 1) { ctl.throttle = 0; } // a wrecked unit is out of the chase
+      stepCar(c, ctl, dt); collideCar(c, this.walls); boundCar(c, this.bounds);
+      for (const o of this.fleet.cars) { if (o === u.v) continue; const before = { x: o.body.x, z: o.body.z }, j = bump(c, o.body); if (!j) continue; if (o.ai) absorbBump(o.ai, before); o.damage += j * 0.02; if (o === driving) out.push({ sfx: "crunch", shake: Math.min(1, 0.3 + j / 10) }); }
+      if (stop && !this.officer.active && Math.abs(c.speed) < 1.5) { const [ox, oz] = driverDoor(c, 1.4); Object.assign(this.officer, { x: ox, z: oz, active: true }); }
+    }
+    for (const b of this.blocks) b.body.speed = 0;
+    // roadblocks from 4 stars: two cars across the junction ahead of you
+    const rb = driving ? roadblocksFor(w.stars) : 0;
+    this.blocks = this.blocks.filter((b) => { const keep = rb > 0 && Math.hypot(b.body.x - player.x, b.body.z - player.z) < 140; if (!keep) this.fleet.cars.splice(this.fleet.cars.indexOf(b), 1); return keep; });
+    if ((this.blockCd -= dt) <= 0 && driving && this.blocks.length < rb * 2) {
+      this.blockCd = 4;
+      const at = roadblockAt(GRAPH, driving.body);
+      if (at) for (const [x, z] of at) { const v = this.fleet.park(x, z, driving.body.yaw + Math.PI / 2, POLICE_PAINT, 0); v.police = true; v.driven = true; this.blocks.push(v); }
+    }
+    // the officer on foot walks to you; back in the car once you drive off
+    if (this.officer.active) {
+      if (driving || w.stars === 0) this.officer.active = false;
+      else { const dx = player.x - this.officer.x, dz = player.z - this.officer.z, d = Math.hypot(dx, dz); if (d > 0.9) { this.officer.x += (dx / d) * 3.4 * dt; this.officer.z += (dz / d) * 3.4 * dt; } }
+    }
+    const near = (cs: Vehicle[]) => cs.reduce((m, v) => Math.min(m, Math.hypot(v.body.x - player.x, v.body.z - player.z)), Infinity);
+    const nearest = Math.min(near(this.units.map((u) => u.v)), near(this.blocks));
+    if (w.step(dt, nearest < SIGHT) === "escaped") out.push({ escaped: true, toast: "Lost them. The stars are gone." });
+    const officer = this.officer.active ? Math.hypot(this.officer.x - player.x, this.officer.z - player.z) : Infinity;
+    if (this.arrest.step(dt, { stars: w.stars, driving: !!driving, speed: driving?.body.speed ?? 0, unit: nearest, officer })) out.push({ arrested: true });
+  }
+
+  /** The siren's level: the nearest unit, while they chase. */
+  siren(player: { x: number; z: number }) {
+    if (this.wanted.stars < 2 || !this.units.length) return 0;
+    const d = Math.min(...this.units.map((u) => Math.hypot(u.v.body.x - player.x, u.v.body.z - player.z)));
+    return Math.max(0, 1 - d / 90);
+  }
+
+  /** After an arrest (or leaving): the stars and every unit, roadblock and officer gone. */
+  clearPolice() {
+    for (const v of [...this.units.map((u) => u.v), ...this.blocks]) { const i = this.fleet.cars.indexOf(v); if (i >= 0) this.fleet.cars.splice(i, 1); }
+    this.units = []; this.blocks = []; this.officer.active = false; this.wanted.clear(); this.arrest.t = 0;
+  }
+}

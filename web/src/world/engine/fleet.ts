@@ -6,7 +6,7 @@ import { along, newAi, stepTraffic, type AiCar, type Loop } from "./traffic";
 // ("E · Drive"): an AI car leaves the traffic and its driver steps out; a car you leave stays parked where you left it;
 // the traffic is topped up off-screen so it stays about the same size.
 
-export interface Vehicle { id: number; body: CarState; paint: number; ai: AiCar | null; driven: boolean; stuck: number }
+export interface Vehicle { id: number; body: CarState; paint: number; ai: AiCar | null; driven: boolean; stuck: number; model: number; damage: number; police?: boolean } // model: 0 car-1, 1 car-2, 2 the special truck; damage 0..1 (1: it stalls)
 export type Walker = { x: number; z: number; bx: number; bz: number; dx: number; dz: number }; // a released driver: where they stand; first back along the car (b), then off to the sidewalk (d)
 
 const PAINT = [0xc8302a, 0xe8e6e0, 0x2d3540, 0x3a6ea5, 0x9aa3ab, 0x2f5d3a, 0xd9a23a, 0x6a2a3a, 0x1f1f24, 0xb5b9be, 0x7a4a2a];
@@ -35,13 +35,15 @@ export class Fleet {
   private next = 0;
   constructor(public loops: Loop[], public cap = 30) {}
 
-  park(x: number, z: number, yaw: number, paint = PAINT[this.next % PAINT.length]): Vehicle {
-    const v: Vehicle = { id: this.next++, body: newCar(x, z, yaw), paint, ai: null, driven: false, stuck: 0 };
+  park(x: number, z: number, yaw: number, paint = PAINT[this.next % PAINT.length], model = this.next % 2): Vehicle {
+    const v: Vehicle = { id: this.next++, body: newCar(x, z, yaw), paint, ai: null, driven: false, stuck: 0, model, damage: 0 };
     this.cars.push(v); return v;
   }
-  addAi(loop: Loop, s: number): Vehicle {
-    const ai = newAi(loop, s);
-    const v: Vehicle = { id: this.next++, body: ai.body, paint: PAINT[this.next % PAINT.length], ai, driven: false, stuck: 0 };
+  /** rare: the chance this one is the special truck (at most one in traffic). */
+  rare = 0;
+  addAi(loop: Loop, s: number, rnd: () => number = Math.random): Vehicle {
+    const ai = newAi(loop, s), truck = this.rare > 0 && rnd() < this.rare && !this.cars.some((c) => c.ai && c.model === 2);
+    const v: Vehicle = { id: this.next++, body: ai.body, paint: PAINT[this.next % PAINT.length], ai, driven: false, stuck: 0, model: truck ? 2 : this.next % 2, damage: 0 };
     this.cars.push(v); return v;
   }
   get traffic() { return this.cars.filter((v) => v.ai); }
@@ -49,7 +51,7 @@ export class Fleet {
   /** The nearest car the player could take (not the one they're in), within r of (x, z). */
   nearest(x: number, z: number, r = 3.4): Vehicle | null {
     let best: Vehicle | null = null, bd = r;
-    for (const v of this.cars) { if (v.driven) continue; const d = Math.hypot(v.body.x - x, v.body.z - z); if (d < bd) { bd = d; best = v; } }
+    for (const v of this.cars) { if (v.driven || v.police) continue; const d = Math.hypot(v.body.x - x, v.body.z - z); if (d < bd) { bd = d; best = v; } }
     return best;
   }
 
@@ -90,7 +92,7 @@ export class Fleet {
     for (const v of this.traffic) if (v.stuck > 20 && Math.hypot(v.body.x - player.x, v.body.z - player.z) > far) {
       const sp = spot(v); if (sp) { v.ai!.loop = sp[0]; v.ai!.s = sp[1]; v.ai!.ox = v.ai!.oz = 0; v.stuck = 0; }
     }
-    while (this.traffic.length < target) { const sp = spot(); if (!sp) break; this.addAi(sp[0], sp[1]); }
+    while (this.traffic.length < target) { const sp = spot(); if (!sp) break; this.addAi(sp[0], sp[1], rnd); }
     while (this.cars.length > this.cap) {
       const idle = this.cars.filter((v) => !v.ai && !v.driven).sort((a, b) => Math.hypot(b.body.x - player.x, b.body.z - player.z) - Math.hypot(a.body.x - player.x, a.body.z - player.z))[0];
       if (!idle || Math.hypot(idle.body.x - player.x, idle.body.z - player.z) < far) break;

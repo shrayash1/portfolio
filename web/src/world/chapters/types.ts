@@ -36,6 +36,7 @@ export interface ChapterApi {
   placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind
   setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it
   sfx(name: SfxName, gain?: number): void; // a one-shot sound (a car horn, a bump)
+  wanted(stars: number, searching: boolean): void; // the wanted stars in the HUD (0 hides them; searching: they blink)
 }
 
 /** A vehicle's controls this frame (all zero while a cutscene, card or dialogue holds the screen). */
@@ -65,6 +66,7 @@ export interface ChapterScene {
   era?: Era; // the player's avatar here, if not CHAPTERS[id].era (e.g. the hoodie in Ch.8's Maryland)
   drive?(dt: number, ctl: DriveInput, api: ChapterApi): DriveView | null; // a vehicle: called every frame; while it returns a view, the player rides
   minimap?: MinimapSpec; // a small round map in the corner
+  siren?(): number; // police near (0..1): the siren's level
   shot?(player: THREE.Vector3): { pos: THREE.Vector3; look: THREE.Vector3 } | null; // a held camera (e.g. an over-the-shoulder interview): while it returns one, the camera eases there instead of following
   constrain?(p: THREE.Vector3): void; // keeps the body on the chapter's walkable area (e.g. a trail); runs after the walls, before groundY
 }
