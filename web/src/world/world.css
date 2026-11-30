@@ -229,7 +229,19 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
   .polaroid figcaption { padding: 3px 2px 5px; font-size: 13px; }
   .moment-body.has-photos { gap: 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .polaroid, .polaroid:nth-child(2) { transform: none; } }
+/* a landscape photo keeps its shape: a 4:3 frame (portrait ones stay 4:5) */
+.polaroid.wide img { aspect-ratio: 4 / 3; }
+.polaroid.wide figcaption { max-width: none; }
+/* three photos: a fan, overlapping a little, a bit smaller */
+.polaroids.three .polaroid + .polaroid { margin-left: -22px; }
+.polaroids.three .polaroid:nth-child(1) { transform: rotate(-4deg); }
+.polaroids.three .polaroid:nth-child(2) { transform: rotate(1.5deg); margin-top: 14px; z-index: 1; }
+.polaroids.three .polaroid:nth-child(3) { transform: rotate(-1deg); margin-top: 4px; z-index: 2; }
+.polaroids.three .polaroid img { height: min(28vh, 240px); }
+@media (min-width: 600px) and (min-aspect-ratio: 1/1) { .moment-body.has-photos .polaroids.three .polaroid img { height: min(36vh, 260px); } }
+@media (max-width: 480px) { .polaroids.three .polaroid img { height: min(18vh, 25vw); } .polaroids.three .polaroid + .polaroid { margin-left: -16px; } } /* three fit across a 375 px phone */
+@media (max-height: 420px) { .moment-body.has-photos .polaroids.three .polaroid img { height: 32vh; } }
+@media (prefers-reduced-motion: reduce) { .polaroid, .polaroid:nth-child(2), .polaroids.three .polaroid { transform: none; } }
 
 /* where to go: the marker's distance label, and the edge arrow when the target is off screen (positioned by the game) */
 .wp-label, .wp-arrow { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none; font: 600 16px/1 var(--display); letter-spacing: .06em; color: var(--ink); text-shadow: 0 1px 4px rgba(27, 15, 46, .95), 0 0 12px rgba(27, 15, 46, .8); will-change: transform; }

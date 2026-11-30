@@ -179,4 +179,23 @@ describe("the owner's photos on the card (polaroids)", () => {
     expect(body.querySelector(".moment-text h2")!.textContent).toBe("Graduation day");
     expect(body.querySelectorAll(".moment-text .vlogbtn")).toHaveLength(3);
   });
+
+  it("three photos: three polaroids in a fan, alt = caption; a landscape photo gets a 4:3 frame", async () => {
+    const photos = [{ src: "img/journey/api-trail.jpg", caption: "On the trail" }, { src: "img/journey/api-himal.jpg", caption: "Api Himal" }, { src: "img/journey/api-team.jpg", caption: "The team · Api Himal" }];
+    store.set({ moment: { title: "Api Base Camp", photos } });
+    await mount(<Moment onContinue={() => {}} vlogHooks={hooks()} />);
+    const figs = [...document.querySelectorAll("figure.polaroid")];
+    expect(figs).toHaveLength(3);
+    expect(figs.map((f) => f.querySelector("img")!.alt)).toEqual(photos.map((p) => p.caption));
+    expect(figs.map((f) => f.querySelector("figcaption")!.textContent)).toEqual(photos.map((p) => p.caption));
+    expect(document.querySelector(".polaroids.three")).not.toBeNull();
+    const team = figs[2].querySelector("img")!;
+    Object.defineProperty(team, "naturalWidth", { value: 1000 }); Object.defineProperty(team, "naturalHeight", { value: 750 });
+    await act(async () => { team.dispatchEvent(new Event("load")); });
+    expect(figs[2].classList.contains("wide")).toBe(true);
+    const trail = figs[0].querySelector("img")!;
+    Object.defineProperty(trail, "naturalWidth", { value: 800 }); Object.defineProperty(trail, "naturalHeight", { value: 1000 });
+    await act(async () => { trail.dispatchEvent(new Event("load")); });
+    expect(figs[0].classList.contains("wide")).toBe(false);
+  });
 });

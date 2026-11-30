@@ -36,3 +36,10 @@ it("polaroids: sized by the viewport height so the card fits short landscape (74
   expect(css).toMatch(/@media \(min-width: 600px\) and \(min-aspect-ratio: 1\/1\) \{\s*\.moment-body\.has-photos \{[^}]*flex-direction: row/);
   expect(css).toMatch(/@media \(max-height: 420px\) \{[^}]*\.polaroid img \{[^}]*height: [0-9]+vh/);
 });
+
+it("polaroids: a landscape photo gets a 4:3 frame; three fan out smaller, and stay compact on phones and short landscape", () => {
+  expect(css).toMatch(/\.polaroid\.wide img \{[^}]*aspect-ratio: 4 \/ 3/);
+  expect(css).toMatch(/\.polaroids\.three \.polaroid \+ \.polaroid \{[^}]*margin-left: -/);
+  expect(css).toMatch(/@media \(max-width: 480px\) \{ \.polaroids\.three \.polaroid img \{ height: min\([0-9]+vh/);
+  expect(css).toMatch(/@media \(max-height: 420px\) \{ \.moment-body\.has-photos \.polaroids\.three \.polaroid img \{ height: [0-9]+vh/);
+});

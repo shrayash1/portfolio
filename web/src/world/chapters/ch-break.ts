@@ -32,7 +32,7 @@ export const GETTING_READY: SequenceSpec = {
 const BREAK_CARD: Moment = { title: "Six months off. One big walk.", sub: "Api Base Camp · Darchula, far-west Nepal" };
 export const CAMP_MOMENT: Moment = {
   title: "Api Base Camp", sub: "Six months · IELTS · one long walk · Darchula",
-  photos: [{ src: "img/journey/api-trail.jpg", caption: "On the trail" }, { src: "img/journey/api-himal.jpg", caption: "Api Himal" }],
+  photos: [{ src: "img/journey/api-trail.jpg", caption: "On the trail" }, { src: "img/journey/api-himal.jpg", caption: "Api Himal" }, { src: "img/journey/api-team.jpg", caption: "The team · Api Himal" }],
 };
 const NOT_YET: DialogueLine[] = [{ who: "You", text: "Not yet. I want to earn this view." }];
 const NOT_HOME: DialogueLine[] = [{ who: "You", text: "Not before the sunrise. I came all this way." }];
