@@ -75,6 +75,7 @@ export class Game {
     this.r = r; this.chapter = chapter;
     store.set({ loading: true });
     this.sky = createSky(this.scene, r.renderer);
+    r.setAO?.(chapter.ao !== false);
     const lamps = this.sky.setTime(chapter.time, chapter.sky?.[chapter.time]);
     await chapter.build(this.scene);
     chapter.setLamps?.(lamps); // after build: the chapter only has its lamp materials once built

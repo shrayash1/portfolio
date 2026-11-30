@@ -67,7 +67,8 @@ export interface ChapterScene {
   era?: Era; // the player's avatar here, if not CHAPTERS[id].era (e.g. the hoodie in Ch.8's Maryland)
   drive?(dt: number, ctl: DriveInput, api: ChapterApi): DriveView | null; // a vehicle: called every frame; while it returns a view, the player rides
   minimap?: MinimapSpec; // a small round map in the corner
-  siren?(): number; // police near (0..1): the siren's level
+  siren?(): number;
+  ao?: boolean; // ambient occlusion (default on); off for a big open world (it doubles the draw calls) // police near (0..1): the siren's level
   shot?(player: THREE.Vector3): { pos: THREE.Vector3; look: THREE.Vector3 } | null; // a held camera (e.g. an over-the-shoulder interview): while it returns one, the camera eases there instead of following
   constrain?(p: THREE.Vector3): void; // keeps the body on the chapter's walkable area (e.g. a trail); runs after the walls, before groundY
 }

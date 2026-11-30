@@ -20,6 +20,7 @@ export type RendererResult =
       setQuality(q: Quality): void;
       render(scene: THREE.Scene, camera: THREE.Camera): void;
       resize(): void;
+      setAO(on: boolean): void;
     }
   | { ok: false; message: string };
 
@@ -51,6 +52,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   let quality: Quality = defaultQuality(matchMedia("(hover: none)").matches);
   let materialsDirty = false;
   let built: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
+  let aoOn = true, aoPass: { enabled: boolean } | null = null;
 
   // passes need the scene and camera, so they are built on first render (and rebuilt if either changes)
   function buildPasses(scene: THREE.Scene, camera: THREE.Camera) {
@@ -66,7 +68,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
         const cache = (this as unknown as { _visibilityCache: Map<THREE.Object3D, boolean> })._visibilityCache;
         scene.traverse((o) => { cache.set(o, o.visible); if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) o.visible = false; });
       };
-      composer.addPass(ao);
+      composer.addPass(ao); aoPass = ao; ao.enabled = aoOn;
     } catch {
       /* AO unsupported: skip it */
     }
@@ -102,6 +104,8 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     composer,
     setQuality,
     resize,
+    /** Ambient occlusion on or off (it draws the scene again: a big world can do without it). */
+    setAO(on: boolean) { aoOn = on; if (aoPass) aoPass.enabled = on; },
     render(scene, camera) {
       if (materialsDirty) {
         materialsDirty = false;

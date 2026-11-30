@@ -6,7 +6,7 @@ import type { Vehicle } from "../engine/fleet";
 import { localThumb, VLOGS } from "../story/vlogs";
 import { newProp, DEBRIS_CAP, type Prop, type PropKind, type Bit } from "../engine/props";
 import type { CarState } from "../engine/car";
-import { splitWheels } from "./ch8-cars";
+import { splitWheels, type CarModel } from "./ch8-cars";
 import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
 export { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, POLICE_DOOR };
 
@@ -381,7 +381,7 @@ export function buildTown(scene: THREE.Scene) {
   // each district in its own group (culled apart): "key@district"
   const groups: Partial<Record<District | "far", THREE.Group>> = {};
   for (const [k, m] of Object.entries(merged)) { const d = (k.split("@")[1] ?? "dt") as District | "far"; (groups[d] ??= Object.assign(new THREE.Group(), { name: d })).add(m); }
-  for (const g of Object.values(groups)) town.add(g!);
+  for (const [d, g] of Object.entries(groups)) { town.add(g!); if (d !== "dt") g!.traverse((o) => { o.castShadow = false; }); } // only downtown (round the start) casts shadows: fewer shadow-pass draws
 
   // the bus-stop ad: the vlog's thumbnail
   const ad = new THREE.TextureLoader().load(localThumb(VLOGS.nycCelebrities.id)); ad.colorSpace = THREE.SRGBColorSpace;
@@ -400,11 +400,19 @@ export function buildTown(scene: THREE.Scene) {
   // the car you drive, apart: the body on its springs, four wheels that steer and spin (split off the model's geometry)
   const pcar = new THREE.Group(), pbody = new THREE.Group(), pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 });
   pcar.add(pbody); pcar.visible = false; town.add(pcar);
-  let pgeo: THREE.BufferGeometry | null = null, pwheels: { m: THREE.Mesh; front: boolean }[] = [], playerId = -1;
-  const buildPlayer = (geo: THREE.BufferGeometry) => {
-    pbody.clear(); for (const w of pwheels) w.m.removeFromParent(); pwheels = [];
-    const sp = splitWheels(geo), body = new THREE.Mesh(sp ? sp.body : geo, pmat); body.castShadow = true; pbody.add(body);
-    for (const w of sp?.wheels ?? []) { const m = new THREE.Mesh(w.geo, pmat); m.position.copy(w.hub); m.rotation.order = "YXZ"; m.castShadow = true; pcar.add(m); pwheels.push({ m, front: w.front }); }
+  const models: (CarModel | null)[] = [null, null, null, null];
+  let pkey: unknown = null, pwheels: THREE.InstancedMesh | null = null, phubs: { hub: THREE.Vector3; front: boolean }[] = [], pbodyMat: THREE.MeshStandardMaterial = pmat, ptextured = false, playerId = -1;
+  /** The car you drive as two draw calls: the body (on its springs) and one instanced mesh for its four wheels. */
+  const buildPlayer = (mi: number) => {
+    pbody.clear(); pwheels?.removeFromParent(); pwheels = null; phubs = [];
+    const m = models[mi], sp = m ? null : splitWheels(carMeshes[mi].geometry);
+    const body = m ? m.body : sp ? sp.body : carMeshes[mi].geometry, wheels = m ? m.wheels : sp?.wheels ?? [];
+    pbodyMat = m ? (m.material as THREE.MeshStandardMaterial).clone() : pmat; ptextured = !!m?.textured;
+    const b = new THREE.Mesh(body, pbodyMat); b.castShadow = true; pbody.add(b);
+    if (wheels.length) {
+      pwheels = new THREE.InstancedMesh((wheels.find((w) => w.hub.x < 0) ?? wheels[0]).geo, m ? m.material : pmat, 4); // a left wheel; the right pair is it turned round pwheels.castShadow = true; pwheels.frustumCulled = false; pcar.add(pwheels);
+      phubs = wheels.map((w) => ({ hub: w.hub, front: w.front }));
+    }
   };
   // breakable props: one instanced mesh per kind (the lamps' heads and the signs' faces apart)
   const PG = propGeometries(atlas.uv(speedRow)), propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
@@ -415,7 +423,7 @@ export function buildTown(scene: THREE.Scene) {
     const base = k === "lampHead" ? "lamp" : k === "signFace" ? "sign" : k, n = byKind[base]?.length ?? 0;
     if (!n) continue;
     const m = new THREE.InstancedMesh(PG[k], k === "lampHead" ? mats.lamp : k === "signFace" ? mats.signs : propMat, n);
-    m.castShadow = k !== "lampHead" && k !== "signFace"; m.receiveShadow = true; propMeshes[k] = m; town.add(m);
+    m.castShadow = false; m.receiveShadow = true; propMeshes[k] = m; town.add(m); // small things: no shadow pass
   }
   const ax = new THREE.Vector3(), qf = new THREE.Quaternion(), qy = new THREE.Quaternion();
   const drawProp = (pr: Prop) => {
@@ -430,11 +438,11 @@ export function buildTown(scene: THREE.Scene) {
   // debris: a capped pool of little boxes, one instanced mesh
   const debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.6 }), DEBRIS_CAP);
   for (let i = 0; i < DEBRIS_CAP; i++) { debris.setColorAt(i, col.setHex(0xffffff)); debris.setMatrixAt(i, m4.compose(v.set(0, -10, 0), q.identity(), zero)); }
-  debris.frustumCulled = false; town.add(debris);
+  debris.frustumCulled = false; debris.visible = false; town.add(debris);
   // police light bars: two boxes on each roof, flashing red and blue
   const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.14, 0.3), new THREE.MeshBasicMaterial({ toneMapped: false }), 20);
   for (let i = 0; i < 20; i++) bars.setColorAt(i, col.setHex(0xffffff));
-  bars.count = 0; bars.frustumCulled = false; town.add(bars);
+  bars.count = 0; bars.visible = false; bars.frustumCulled = false; town.add(bars);
   // traffic-light bulbs: three per head, one instanced mesh, lit by colour each frame
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), heads.length * 3);
   heads.forEach((h, k) => [4.4, 4.0, 3.6].forEach((y, i) => bulbs.setMatrixAt(k * 3 + i, m4.compose(v.set(h.x, SLAB + y, h.z), q.identity(), one))));
@@ -450,7 +458,7 @@ export function buildTown(scene: THREE.Scene) {
   });
   cabs.castShadow = true; town.add(cabs, screens);
 
-  const v2 = new THREE.Vector3(), orig = new Map<Range, Float32Array>(), DENT = new THREE.Color(0x3a3632);
+  const v2 = new THREE.Vector3(), orig = new Map<Range, Float32Array>(), DENT = new THREE.Color(0x3a3632), WHITE = new THREE.Color(0xffffff), wq = new THREE.Quaternion(), we = new THREE.Euler();
   /** Moves one piece of a merged mesh: a matrix on its original vertices, "hide" (all to its centre), null (back as built). */
   function xform(r: Range, mtx: THREE.Matrix4 | "hide" | null) {
     const mesh = merged[r.key]; if (!mesh) return;
@@ -473,23 +481,27 @@ export function buildTown(scene: THREE.Scene) {
         if (veh.id === playerId) continue; // drawn apart, with its springs and wheels
         const b = veh.body, i = n[mi]++;
         m.setMatrixAt(i, m4.compose(v.set(b.x, groundY(b.x, b.z) * 0.6, b.z), q.setFromAxisAngle(up, b.yaw), one));
-        m.setColorAt(i, col.setHex(veh.police ? 0xffffff : veh.paint).lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6));
+        col.setHex(veh.police ? 0xffffff : veh.paint); if (models[mi]?.textured) col.lerp(WHITE, 0.45); // the atlas carries its own colours: the paint only tints it
+        m.setColorAt(i, col.lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6));
       }
-      carMeshes.forEach((m, k) => { m.count = n[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+      carMeshes.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); // an empty mesh is no draw call
     },
     /** The car you drive (null: none): where it is, its body pitched, rolled and bounced, its wheels steered and spun. */
     drawPlayerCar(veh: Vehicle | null, s: { pitch: number; roll: number; heave: number; spin: number; steer: number } | null) {
       if (!veh || !s) { pcar.visible = false; playerId = -1; return; }
-      const geo = carMeshes[veh.police ? 3 : Math.min(2, veh.model ?? 0)].geometry;
-      if (geo !== pgeo) { pgeo = geo; buildPlayer(geo); }
+      const mi = veh.police ? 3 : Math.min(2, veh.model ?? 0), key = models[mi] ?? carMeshes[mi].geometry;
+      if (key !== pkey) { pkey = key; buildPlayer(mi); }
       playerId = veh.id; pcar.visible = true;
-      pmat.color.setHex(veh.paint).lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
+      pbodyMat.color.setHex(veh.paint); if (ptextured) pbodyMat.color.lerp(WHITE, 0.45);
+      pbodyMat.color.lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
       const b = veh.body; pcar.position.set(b.x, groundY(b.x, b.z) * 0.6, b.z); pcar.rotation.y = b.yaw;
       pbody.position.y = s.heave; pbody.rotation.set(-s.pitch, 0, -s.roll); // nose down under braking, leaning out of a turn
-      for (const w of pwheels) w.m.rotation.set(-s.spin, w.front ? s.steer : 0, 0);
+      // the wheels: the right-hand pair turned round (so they mirror the left), spun by the road, the front pair steered
+      phubs.forEach((h, i) => { const right = h.hub.x > 0; wq.setFromEuler(we.set(right ? s.spin : -s.spin, (h.front ? s.steer : 0) + (right ? Math.PI : 0), 0, "YXZ")); pwheels?.setMatrixAt(i, m4.compose(h.hub, wq, one)); });
+      if (pwheels) pwheels.instanceMatrix.needsUpdate = true;
     },
     /** The owner's car models in place of the procedural one (car-1, car-2, the truck, police); a null keeps the fallback. */
-    setCarModels(geos: (THREE.BufferGeometry | null)[]) { geos.forEach((g, k) => { if (g && carMeshes[k]) carMeshes[k].geometry = g; }); },
+    setCarModels(list: (CarModel | null)[]) { list.forEach((md, k) => { if (!md || !carMeshes[k]) return; models[k] = md; carMeshes[k].geometry = md.instanced; carMeshes[k].material = md.material as THREE.MeshStandardMaterial; }); pkey = null; },
     /** The debris pool as it is now. */
     drawDebris(bits: Bit[]) {
       for (let i = 0; i < DEBRIS_CAP; i++) {
@@ -498,11 +510,12 @@ export function buildTown(scene: THREE.Scene) {
         debris.setMatrixAt(i, m4.compose(v.set(b.x, b.y, b.z), q.setFromAxisAngle(up, b.x * 3 + b.z), v2.setScalar(b.size)));
         debris.setColorAt(i, col.setHex(b.color));
       }
+      debris.visible = bits.some((b) => b.life > 0); // no draw call while there's none
       debris.instanceMatrix.needsUpdate = true; if (debris.instanceColor) debris.instanceColor.needsUpdate = true;
     },
     /** The light bars on these police cars, flashing at time t. */
     drawBars(units: CarState[], t: number) {
-      bars.count = Math.min(20, units.length * 2);
+      bars.count = Math.min(20, units.length * 2); bars.visible = bars.count > 0;
       units.slice(0, 10).forEach((b, k) => { for (const s of [0, 1]) {
         const [rx, rz] = [Math.cos(b.yaw), -Math.sin(b.yaw)], off = s ? 0.3 : -0.3;
         bars.setMatrixAt(k * 2 + s, m4.compose(v.set(b.x + rx * off, groundY(b.x, b.z) * 0.6 + 1.55, b.z + rz * off), q.setFromAxisAngle(up, b.yaw), one));

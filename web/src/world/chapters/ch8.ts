@@ -165,6 +165,7 @@ export const chapter8: ChapterScene = {
   id: 8,
   time: "golden",
   era: "college", // the hoodie in Maryland
+  ao: false, // a big sunlit town: no AO pass (it would draw every mesh twice)
   ambience: AMB8,
   // a warm, clear autumn light over a small downtown (the town is small: less haze than the shared presets)
   sky: { golden: { dens: 0.0014, exp: 0.7, hemi: 0.62 }, morning: { dens: 0.0012 }, dusk: { dens: 0.0018, exp: 1.15 } },
