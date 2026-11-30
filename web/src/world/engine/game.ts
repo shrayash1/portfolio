@@ -101,8 +101,8 @@ export class Game {
     const { pos, look } = followCamera(this.player.position, this.yaw, this.pitch, this.dist);
     this.camera.position.copy(pos); this.camLook.copy(look);
     this.sound = new Soundscape(audio, chapter.ambience);
-    if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") { this.wp = new Waypoint(this.scene, this.opts.host); if (chapter.minimap) this.map = new Minimap(this.opts.host, chapter.minimap); }
-    store.set({ loading: false, ...this.objectiveText() });
+    if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") { this.wp = new Waypoint(this.scene, this.opts.host); if (chapter.minimap) this.map = new Minimap(this.opts.host, chapter.minimap, undefined, () => this.openMap()); }
+    store.set({ loading: false, hasMap: !!chapter.minimap, ...this.objectiveText() });
     if (import.meta.env.DEV) (globalThis as unknown as { __world: unknown }).__world = { game: this, step: (dt: number) => { this.step(dt); this.render(); } };
     this.step(1); this.render();
     this.resume();
@@ -216,6 +216,15 @@ export class Game {
   brake(on: boolean) { this.input?.setBrake(on); }
   horn() { this.input?.honk(); }
   camToggle() { this.input?.toggleCam(); }
+
+  /** The full map (a chapter with a minimap): the game pauses under it. */
+  openMap() { if (this.disposed || !this.chapter.minimap || store.get().map || this.seq || this.momentDone) return; this.pause(); store.set({ map: true, prompt: null }); }
+  closeMap() { if (!store.get().map) return; store.set({ map: false }); if (!this.disposed) this.resume(); }
+  /** What the full map shows now: the chapter's map, you (or your car), the objective's spot. */
+  mapView() {
+    const p = this.player.position, t = pickTarget(this.objectives, this.chapter.objectives, (x) => this.resolveTarget(x), p, (id) => this.chapter.markerTarget?.(id));
+    return { spec: this.chapter.minimap!, x: p.x, z: p.z, yaw: this.player.rotation.y, target: t ? [t.x, t.z] as [number, number] : null };
+  }
 
   /** The overlay reached the mini game's goal; the game keeps running until Quit / Esc. */
   miniGameWon() { if (this.miniDone) this.miniWon = true; }
@@ -331,6 +340,7 @@ export class Game {
     if (this.seq?.spec.group && inp.held) { if ((this.escHeld += dt) >= 0.7) { this.escHeld = 0; this.skipGroup(); return; } } else this.escHeld = 0; // holding Esc: the whole trip
     if (inp.pause) { if (this.miniDone) this.endMiniGame(); else if (!this.momentDone) this.opts.onPause?.(); } // a moment card ignores Esc (the menu would open behind it)
     if (inp.interact && !busy) this.interact();
+    if (!busy && !this.dialogue && (inp.map || (inp.manual && !this.ride))) { this.openMap(); if (store.get().map) return; } // Tab, or M on foot (M is the gearbox in a car)
     // a vehicle (Ch.8's car): the chapter steps it; while it returns a view the player rides it, hidden, and the camera chases it
     const still = busy || !!this.dialogue;
     const ride = this.chapter.drive?.(dt, still ? STILL : { throttle: inp.move.y, steer: inp.move.x, brake: inp.brake, horn: inp.horn, cam: inp.cam, shiftUp: inp.shiftUp, shiftDown: inp.shiftDown, manual: inp.manual, touch: TOUCH() }, this.api) ?? null;

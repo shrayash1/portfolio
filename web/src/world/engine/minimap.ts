@@ -8,6 +8,8 @@ export interface MinimapSpec {
   dots(): { x: number; z: number; color: string }[]; // live: what is still to find
   view?: number; // half size of the window shown round the player (m): a zoomed view of a bigger world; default the whole extent
   badge?(): { text: string; blink: boolean } | null; // a line over the map (the wanted stars; blinking while they search)
+  landmarks?: { x: number; z: number; label: string }[]; // named places, on the full map
+  legend?: { label: string; color: string }[]; // what the dots mean, on the full map
 }
 
 /** World (x, z) to canvas px on a size × size map showing ±extent. Pure. */
@@ -28,9 +30,10 @@ export function drawWorld(g: CanvasRenderingContext2D, spec: MinimapSpec, size: 
 export class Minimap {
   readonly el: HTMLDivElement; readonly canvas: HTMLCanvasElement; private base: HTMLCanvasElement; private since = 1; private size = 0; private zoom = 1; private css = 0;
   /** css: the map's size on screen (px; default 160, 116 on touch screens, following the screen); the canvas has that × devicePixelRatio pixels. */
-  constructor(host: HTMLElement, private spec: MinimapSpec, private fixed?: number) {
+  constructor(host: HTMLElement, private spec: MinimapSpec, private fixed?: number, onTap?: () => void) {
     this.el = document.createElement("div"); this.el.className = "minimap"; this.el.hidden = true; // until the first frame on foot
-    this.el.setAttribute("aria-hidden", "true");
+    if (onTap) { this.el.setAttribute("role", "button"); this.el.setAttribute("aria-label", "Open the map"); this.el.tabIndex = -1; this.el.addEventListener("click", onTap); } // a tap opens the full map
+    else this.el.setAttribute("aria-hidden", "true");
     this.canvas = document.createElement("canvas"); this.el.append(this.canvas);
     this.base = document.createElement("canvas");
     this.zoom = spec.extent / (spec.view ?? spec.extent);

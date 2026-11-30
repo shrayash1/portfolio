@@ -292,6 +292,11 @@ export const chapter8: ChapterScene = {
     roads: [...ROADS.flatMap((R) => [{ x0: R - RH, z0: -EDGE, x1: R + RH, z1: EDGE, w: 0 }, { x0: -EDGE, z0: R - RH, x1: EDGE, z1: R + RH, w: 0 }]),
       ...LINES.map((l) => (l.axis === "x" ? { x0: l.from - RH, z0: l.at - RH, x1: l.to + RH, z1: l.at + RH, w: 0 } : { x0: l.at - RH, z0: l.from - RH, x1: l.at + RH, z1: l.to + RH, w: 0 }))],
     blocks: [{ ...block(1, 1), color: "#4f6b34" }, { ...block(1, 0), color: "#7a3a2c" }, { ...PARK_PLOT, color: "#4f6b34" }, { x0: LAKE.x - LAKE.rx, x1: LAKE.x + LAKE.rx, z0: LAKE.z - LAKE.rz, z1: LAKE.z + LAKE.rz, color: "#3f6f8a" }],
+    landmarks: [
+      { x: 0, z: -41.5, label: "WUST" }, { x: TENT.x, z: TENT.z - 6, label: "Career fair" }, { x: LAKE.x, z: LAKE.z, label: "Lake" },
+      { x: -84, z: -42, label: "Police" }, { x: -84, z: 0, label: "Gas" }, { x: 82, z: -82, label: "Homes" }, { x: -34, z: 40, label: "Library" },
+    ],
+    legend: [{ label: "Job to apply for", color: "#ffb347" }, { label: "Arcade side quest", color: "#c084fc" }, { label: "Police", color: "#ff3b3b" }],
     badge: () => (sandbox?.wanted.stars ? { text: "★".repeat(sandbox.wanted.stars), blink: sandbox.wanted.searching } : null),
     dots: () => [
       ...(sandbox ? [...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)].map((b) => ({ x: b.x, z: b.z, color: Math.floor(now * 4) % 2 ? "#ff3b3b" : "#3b6bff" })) : []),

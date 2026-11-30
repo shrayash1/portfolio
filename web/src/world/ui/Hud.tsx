@@ -10,7 +10,7 @@ export const hudClass = (s: { cinema: boolean; dialogue: unknown; moment: unknow
   "hud" + (s.cinema ? " cinema" : s.dialogue || s.moment || s.miniGame ? " busy" : "");
 
 /** Everything drawn over the game: title card, objective, prompt, dialogue, controls and touch buttons. */
-export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCam }: { chapter: ChapterInfo; subtitles: boolean; onTalk: () => void; onPause: () => void; onBrake?: (on: boolean) => void; onHorn?: () => void; onCam?: () => void }) {
+export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCam, onMap }: { chapter: ChapterInfo; subtitles: boolean; onTalk: () => void; onPause: () => void; onBrake?: (on: boolean) => void; onHorn?: () => void; onCam?: () => void; onMap?: () => void }) {
   const s = useSyncExternalStore(store.subscribe, store.get);
   const [card, setCard] = useState(true);
   const [kmh, setKmh] = useState(false); // Maryland: mph unless asked
@@ -56,16 +56,17 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCa
       )}
       <div className="panel help">
         {s.driving ? <>
-          <span className="keys"><b>W/S</b> gas and brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>H</b> horn · <b>C</b> camera · <b>M</b> manual (<b>R</b>/<b>Q</b> shift) · <b>E</b> get out</span>
+          <span className="keys"><b>W/S</b> gas and brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>H</b> horn · <b>C</b> camera · <b>M</b> manual (<b>R</b>/<b>Q</b> shift) · <b>Tab</b> map · <b>E</b> get out</span>
           <span className="touch"><b>Left thumb</b> to drive · <b>Brake</b> and <b>Horn</b> on the right</span>
         </> : <>
-          <span className="keys"><b>WASD</b> or arrows to walk · <b>Shift</b> run · <b>drag</b> to look · <b>E</b> interact · <b>Esc</b> pause</span>
+          <span className="keys"><b>WASD</b> or arrows to walk · <b>Shift</b> run · <b>drag</b> to look · <b>E</b> interact{s.hasMap && <> · <b>M</b> map</>} · <b>Esc</b> pause</span>
           <span className="touch"><b>Left thumb</b> to walk · <b>right thumb</b> drag to look</span>
         </>}
       </div>
       <button type="button" className="tbtn pausebtn" aria-label="Pause" onClick={onPause}>II</button>
       <div className="ring" aria-hidden="true"><i ref={knob} /></div>
       {!s.dialogue && <span className="lookhint">Drag to look</span>}
+      {s.hasMap && !s.cinema && !s.dialogue && <button type="button" className="tbtn mapbtn" onClick={onMap}>Map</button>}
       <div className="touchbtns">
         {s.driving && !s.dialogue && <>
           <button type="button" className="tbtn" onClick={onCam}>Cam</button>

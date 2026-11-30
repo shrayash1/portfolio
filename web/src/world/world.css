@@ -293,7 +293,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 @media (prefers-reduced-motion: reduce) { .quiz-option.locked { animation: none; } }
 
 /* Ch.8: the corner minimap, and a moment card's small tag ("Side quest found") */
-.gamehost .minimap { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 160px; height: 160px; border-radius: 50%; overflow: hidden; border: 2px solid var(--line); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); pointer-events: none; z-index: 2; }
+.gamehost .minimap { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 160px; height: 160px; border-radius: 50%; overflow: hidden; border: 2px solid var(--line); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); pointer-events: auto; cursor: pointer; z-index: 2; } /* a tap opens the full map */
 .gamehost .minimap[hidden] { display: none; }
 .gamehost .minimap canvas { position: static; inset: auto; width: 100%; height: 100%; display: block; } /* not the full-screen rule for the game's own canvas */
 @media (hover: none) { .gamehost .minimap { width: 116px; height: 116px; bottom: auto; top: calc(70px + env(safe-area-inset-top, 0px)); } } /* under the pause button, clear of the joystick and the buttons */
@@ -316,3 +316,16 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .gauge-tach.red i { background: linear-gradient(90deg, var(--accent), #ff4b4b); }
 .gauge-gear { font: 700 26px/1 var(--display); min-width: 1.2ch; text-align: center; color: var(--accent); }
 @media (hover: none) { .gauges { bottom: auto; top: calc(48px + env(safe-area-inset-top, 0px)); gap: 8px; padding: 5px 10px; } .gauge-speed b { font-size: 22px; } .gauge-tach { width: 64px; } .gauge-gear { font-size: 20px; } }
+
+/* Ch.8: the full map (the game paused under it); a Map button on phones */
+.worldmap { box-sizing: border-box; position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10, 8, 6, .72); padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); }
+.worldmap-card { box-sizing: border-box; width: min(100%, 78vh, 760px); display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.worldmap-card header { display: flex; align-items: center; justify-content: space-between; font: 700 20px/1 var(--display); }
+.worldmap-card canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 10px; }
+.worldmap-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.worldmap-legend i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+.worldmap-legend i.you { background: #fff6e6; clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); border-radius: 0; }
+.worldmap-legend i.ring { border: 2px solid #ffb347; }
+.worldmap-keys { margin: 0; font-size: 12px; opacity: .7; }
+.tbtn.mapbtn { display: none; position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(194px + env(safe-area-inset-top, 0px)); min-width: 56px; min-height: 44px; border-radius: 12px; font-size: 15px; pointer-events: auto; z-index: 2; }
+@media (hover: none) { .tbtn.mapbtn { display: block; } .worldmap-keys { display: none; } }

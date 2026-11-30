@@ -24,6 +24,7 @@ import { ClipPip } from "./ui/ClipPip";
 import { Cinema } from "./ui/Cinema";
 import { MiniGame } from "./ui/MiniGame";
 import { PauseMenu, timeFor, type Settings } from "./ui/PauseMenu";
+import { WorldMap } from "./ui/WorldMap";
 
 type Screen = "start" | "select" | "play";
 const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2, 3: chapter3, 4: chapter4, 5: chapterBreak, 6: chapter6, 7: chapter7, 8: chapter8 };
@@ -66,7 +67,7 @@ export function WorldApp() {
     });
     return () => {
       g.dispose(); game.current = null; pauseRef.current = () => {}; el.replaceChildren();
-      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false });
+      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false, map: false, hasMap: false });
       setPaused(false);
     };
   }, [screen, chapterId]);
@@ -97,8 +98,9 @@ export function WorldApp() {
         </main>
       )}
       {screen === "play" && !failed && !ui.loading && (
-        <Hud chapter={CHAPTERS[chapterId - 1]} subtitles={settings.subtitles} onTalk={() => game.current?.interact()} onPause={() => pauseRef.current()} onBrake={(on) => game.current?.brake(on)} onHorn={() => game.current?.horn()} onCam={() => game.current?.camToggle()} />
+        <Hud chapter={CHAPTERS[chapterId - 1]} subtitles={settings.subtitles} onTalk={() => game.current?.interact()} onPause={() => pauseRef.current()} onBrake={(on) => game.current?.brake(on)} onHorn={() => game.current?.horn()} onCam={() => game.current?.camToggle()} onMap={() => game.current?.openMap()} />
       )}
+      {screen === "play" && !failed && !ui.loading && ui.map && game.current && <WorldMap view={game.current.mapView()} onClose={() => game.current?.closeMap()} />}
       {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} onSkipGroup={() => game.current?.skipGroup()} />}
       {screen === "play" && !failed && !ui.loading && <ClipPip clip={ui.clip} hidden={paused} />}
       {screen === "play" && !failed && !ui.loading && <Moment onContinue={() => game.current?.continueMoment()} vlogHooks={vlogHooks} />}

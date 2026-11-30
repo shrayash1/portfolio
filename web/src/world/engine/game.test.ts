@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import * as THREE from "three";
 
-const inp = { move: { x: 0, y: 0 }, run: false, lookDX: 0, lookDY: 0, interact: false, pause: false, held: false, brake: false, horn: false };
+const inp = { move: { x: 0, y: 0 }, run: false, lookDX: 0, lookDY: 0, interact: false, pause: false, held: false, brake: false, horn: false, map: false, manual: false };
 vi.mock("./input", () => ({
   createInput: () => ({ state: () => ({ ...inp }), consumeLook() {}, dispose() {} }),
 }));
@@ -80,6 +80,22 @@ describe("Game", () => {
     g2.skip(); await Promise.resolve(); g2.step(0.016); expect(maps.shown.at(-1)).toBe(true);
     void api.moment({ title: "Card" }); g2.step(0.016); expect(maps.shown.at(-1)).toBe(false);
     g2.continueMoment(); g2.step(0.016); expect(maps.shown.at(-1)).toBe(true);
+  });
+
+  it("the full map: Tab (or M on foot) opens it and pauses the game; closing resumes; M in a car is the gearbox, not the map", async () => {
+    vi.stubGlobal("document", { hidden: false, createElement: () => ({}) });
+    let riding = false;
+    const g2 = new Game({ host: { append() {} } as unknown as HTMLElement });
+    await g2.start({ ...chapter, minimap: { extent: 10, roads: [], dots: () => [] }, drive: () => (riding ? { seat: new THREE.Vector3(), yaw: 0, cam: new THREE.Vector3(0, 2, 5), look: new THREE.Vector3(), speed: 0 } : null) });
+    vi.stubGlobal("document", { hidden: false });
+    expect(store.get().hasMap).toBe(true);
+    inp.map = true; g2.step(0.016); inp.map = false;
+    expect(store.get().map).toBe(true); expect((g2 as unknown as { paused: boolean }).paused).toBe(true);
+    expect(g2.mapView()).toMatchObject({ x: 0, z: 0, target: null });
+    g2.closeMap(); expect(store.get().map).toBe(false); expect((g2 as unknown as { paused: boolean }).paused).toBe(false);
+    inp.manual = true; g2.step(0.016); inp.manual = false; expect(store.get().map).toBe(true); g2.closeMap(); // M on foot
+    riding = true; g2.step(0.016); inp.manual = true; g2.step(0.016); inp.manual = false; expect(store.get().map).toBe(false); // M in the car: the gearbox
+    g2.dispose();
   });
 
   it("prompts near an interactable, talks, completes the objective", () => {

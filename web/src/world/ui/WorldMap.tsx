@@ -1,0 +1,51 @@
+import { useEffect, useRef } from "react";
+import { drawWorld, toMap, type MinimapSpec } from "../engine/minimap";
+
+/** What the full map shows: the chapter's map, where you are and face, where the objective is. */
+export type MapView = { spec: MinimapSpec; x: number; z: number; yaw: number; target: [number, number] | null };
+
+/** The keys that close the map (the same ones that open it): M (on foot), Tab, Esc. */
+export const closesMap = (key: string) => ["escape", "m", "tab"].includes(key.toLowerCase());
+
+/** The full-screen map of the whole world (the game is paused under it): roads and districts, landmarks, jobs, arcade
+ *  cabinets, police, the objective and you. Esc, M or Tab, the close button or a tap outside the map closes it. */
+export function WorldMap({ view, onClose }: { view: MapView; onClose: () => void }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (closesMap(e.key)) { e.preventDefault(); onClose(); } };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [onClose]);
+  useEffect(() => {
+    const c = cv.current, g = c?.getContext("2d");
+    if (!c || !g) return;
+    const dpr = Math.min(3, Math.max(1, devicePixelRatio || 1)), css = c.clientWidth || 600, s = Math.round(css * dpr), { spec } = view;
+    c.width = c.height = s;
+    drawWorld(g, spec, s);
+    const M = (x: number, z: number) => toMap(x, z, spec.extent, s), u = s / 100;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    for (const l of spec.landmarks ?? []) { const [px, py] = M(l.x, l.z); g.font = `700 ${Math.round(u * 2.6)}px Arial`; g.lineWidth = u * 0.6; g.strokeStyle = "rgba(20,16,12,.85)"; g.strokeText(l.label, px, py); g.fillStyle = "#fff6e6"; g.fillText(l.label, px, py); }
+    for (const d of spec.dots()) { const [px, py] = M(d.x, d.z); g.fillStyle = d.color; g.strokeStyle = "#1a1410"; g.lineWidth = u * 0.3; g.beginPath(); g.arc(px, py, u * 1.2, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    if (view.target) { const [px, py] = M(...view.target); g.strokeStyle = "#ffb347"; g.lineWidth = u * 0.7; g.beginPath(); g.arc(px, py, u * 2.6, 0, Math.PI * 2); g.stroke(); }
+    const [px, py] = M(view.x, view.z);
+    g.save(); g.translate(px, py); g.rotate(-view.yaw);
+    g.fillStyle = "#fff6e6"; g.strokeStyle = "#1a1410"; g.lineWidth = u * 0.4;
+    g.beginPath(); g.moveTo(0, -u * 3); g.lineTo(u * 2, u * 2.2); g.lineTo(0, u * 1.1); g.lineTo(-u * 2, u * 2.2); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+  }, [view]);
+  const legend = view.spec.legend ?? [];
+  return (
+    <div className="worldmap" role="dialog" aria-label="Map" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="worldmap-card">
+        <header><b>Map</b><button type="button" className="btn" onClick={onClose} autoFocus>Close</button></header>
+        <canvas ref={cv} aria-label="The map of the town: you are the white arrow" />
+        <ul className="worldmap-legend">
+          <li><i className="you" />You</li>
+          {view.target && <li><i className="ring" />Next objective</li>}
+          {legend.map((l) => <li key={l.label}><i style={{ background: l.color }} />{l.label}</li>)}
+        </ul>
+        <p className="worldmap-keys">M or Tab (Esc) to close · the game is paused</p>
+      </div>
+    </div>
+  );
+}
