@@ -459,3 +459,39 @@ Then a card "Kathmandu → USA" with a "Watch the real vlog" button, then the ch
    - the respawn
    - the debris cap
    - the world bounds and district culling
+
+### Task 19: Ch.8 car simulation (owner: "make car simulation")
+
+Upgrade the arcade car to a sim-lite vehicle model. It must stay fun and phone-friendly. Keep it in a pure, tested module (`engine/vehicle.ts`) with fixed-step integration.
+
+- **Vehicle dynamics:**
+  - a bicycle model with front and rear axles and a simple tyre-slip model (a Pacejka-lite or linear-then-saturating lateral force);
+  - longitudinal and lateral load transfer;
+  - yaw inertia;
+  - understeer and oversteer that emerge from the grip balance;
+  - a handbrake that locks the rear and lets the car drift.
+- **Engine and transmission:**
+  - a torque curve with an idle-to-redline RPM range;
+  - an automatic 5-speed with shift points and a shift delay;
+  - optional manual mode (Q/E to shift);
+  - reverse;
+  - engine braking.
+- **Brakes:** ABS on the foot brake (it modulates near lock); the handbrake has no ABS.
+- **Suspension (visual and physical):**
+  - spring and damper per wheel, giving body pitch under braking and acceleration, roll in corners and bounce over kerbs and bumps;
+  - the wheels visibly turn with steering and spin with speed.
+- **Surfaces:** grip multiplier per surface (road 1.0, grass 0.6, gravel 0.7, wet 0.55); reuse `surfaceAt`.
+- **HUD:** a speedometer (km/h, with a mph toggle since it's Maryland — default mph), a tachometer, and a gear indicator. Compact on phones.
+- **Cameras:** C toggles chase and hood cam; the chase cam lags with speed and widens its FOV at high speed.
+- **Sound:** engine pitch and volume from RPM and load, with a gear-shift blip and tyre screech above a slip threshold, all through the existing audio buses.
+- **Damage:** Task 18's car damage affects handling (alignment pull, reduced top speed).
+- **Per-model parameters:** mass, power and grip differ between car-1, car-2, the Cybertruck and police cars.
+- **Tests:**
+  - 0–60 mph in a plausible time;
+  - braking distance;
+  - the steady-state cornering limit;
+  - handbrake induces rear slip;
+  - the gearbox up- and downshifts;
+  - the surface grip effect;
+  - suspension settles;
+  - determinism at a fixed step.
