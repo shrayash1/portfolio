@@ -9,6 +9,7 @@ import {
 import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake } from "./ch8-districts";
 import { Sandbox, type Ev } from "./ch8-sandbox";
 import { loadCarModels } from "./ch8-cars";
+import { dressOfficer } from "./ch8-officer";
 import { PROP_R } from "../engine/props";
 import { fineFor } from "../engine/wanted";
 import { collideCar, boundCar, forward, type CarState } from "../engine/car";
@@ -101,7 +102,7 @@ export const AMB8: AmbienceSpec = {
 // ---------- state (per visit) ----------
 let town: Town | null = null, fleet = new Fleet(LOOPS, CAR_CAP), driving: Vehicle | null = null, entering = false, rules = new Rules();
 let visit = 0, now = 0, shake = 0, bumpCd = 0, respawnT = 0, camYaw = 0, meterKey = "", introStarted = false, arresting = false, arrests = 0;
-let sandbox: Sandbox | null = null, officer: Character | null = null;
+let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false;
 let sims = new Map<number, Sim>(), hood = false, lastShift = 0, lastGround = 0, manual = false; // each car's sim state; the hood cam; the manual gearbox
 let applied = new Set<Job>(), found = new Set<number>();
 let actor: Character | null = null, people: Character[] = [], walkers: { c: Character; w: Walker | null; t: number }[] = [];
@@ -178,7 +179,7 @@ export const chapter8: ChapterScene = {
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     town = buildTown(scene);
-    sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); arresting = false; arrests = 0; officer = null;
+    sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); arresting = false; arrests = 0; officer = null; station = []; arrestShot = false;
     void loadCarModels().then((g) => { if (mine === visit) town?.setCarModels(g); }).catch(() => { /* the procedural cars stay */ });
     town.tintCabinets(QUESTS.map((g) => hex(g.c)), QUESTS.map(() => false));
     town.updateLights(0); town.drawCars(fleet.cars); syncColliders();
@@ -193,7 +194,8 @@ export const chapter8: ChapterScene = {
       ...CAST.map(([n, clip], k) => ok(loadNpc(NPC(n), undefined, CLIP(clip))).then((c) => { if (!c || mine !== visit) return; const [x, z] = seats[[0, 2, 3, 5, 6, 7][k]]; c.root.position.set(x, 0, z); lecture.add(c.root); myPeople.push(c); })),
       ok(loadAvatarActor("college", CLIP("sitting-writing"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); actor = c; }), // you, in class and walking out
       ...["male-05", "female-08"].map((n) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out
-      ok(loadNpc(NPC("male-32"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); officer = c; }), // the officer on foot
+      ok(loadNpc(NPC("male-10"))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.visible = false; scene.add(c.root); officer = c; }), // the officer on foot (and at an arrest)
+      ...(["female-08", "male-06"] as const).map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.position.set(POLICE_DOOR[0] - 1.6, SLAB, POLICE_DOOR[1] + (k ? 2.2 : -2.2)); c.root.rotation.y = -Math.PI / 2 + (k ? 0.5 : -0.5); c.play(k ? "talk" : "idle"); scene.add(c.root); station.push(c); })), // two at the station's door
     ]);
   },
   setLamps(level) { town?.setLamps(level); },
@@ -210,7 +212,8 @@ export const chapter8: ChapterScene = {
     town?.drawCars(fleet.cars); town?.updateLights(t); town?.cull(me.x, me.z);
     if (sandbox) { town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);
-    if (officer && sandbox) { const o = sandbox.officer; officer.root.visible = o.active; if (o.active) { officer.root.position.set(o.x, groundY(o.x, o.z), o.z); officer.root.rotation.y = Math.atan2(-(me.x - o.x), -(me.z - o.z)); officer.setMotion(Math.hypot(me.x - o.x, me.z - o.z) > 1 ? 3 : 0); officer.update(dt); } }
+    for (const c of station) c.update(dt);
+    if (officer && sandbox && !arrestShot) { const o = sandbox.officer; officer.root.visible = o.active; if (o.active) { officer.root.position.set(o.x, groundY(o.x, o.z), o.z); officer.root.rotation.y = Math.atan2(-(me.x - o.x), -(me.z - o.z)); officer.setMotion(Math.hypot(me.x - o.x, me.z - o.z) > 1 ? 3 : 0); officer.update(dt); } }
     // the "E · Drive" prompt sits on the nearest car you could take (or yours, to get out)
     const v = driving ?? (entering ? null : fleet.nearest(me.x, me.z));
     carIt.position = v ? [v.body.x, groundY(v.body.x, v.body.z), v.body.z] : [9999, 0, 9999];
@@ -238,6 +241,7 @@ export const chapter8: ChapterScene = {
     if (ctl.cam) hood = !hood;
     sim.manual = manual;
     const gy = groundY(c.x, c.z), kerb = Math.abs(gy - lastGround) > 0.05 ? Math.min(0.5, v0 * 0.05) : 0; lastGround = gy; // up or down a kerb: a bounce
+    if (kerb > 0.05) { api.sfx("thunk", Math.min(1.5, 0.5 + v0 * 0.06)); shake = Math.max(shake, 0.25 + v0 * 0.02); } // ...a thunk through the springs, a jolt
     const p = paramsFor(driving.model, driving.police), surf = GRIP[AMB8_SURFACE(c.x, c.z)] ?? 1;
     stepVehicle(c, sim, p, { throttle: sandbox ? sandbox.throttleFor(driving, ctl.throttle) : ctl.throttle, steer: ctl.steer, handbrake: ctl.brake, shiftUp: ctl.shiftUp, shiftDown: ctl.shiftDown, assist: ctl.touch ? 1 : 0.5 }, dt, surf, driving.damage, kerb);
     if (sim.shifted !== lastShift) { lastShift = sim.shifted; api.sfx("shift"); }
@@ -255,8 +259,9 @@ export const chapter8: ChapterScene = {
     api.gauge({ speed: c.speed, rpm: sim.rpm, redline: p.redline, gear: gearLabel(sim, c.speed) });
     // the cameras: a chase cam that trails further and widens with speed (C: the hood cam); a bump shakes it
     const au = Math.abs(c.speed);
-    let d = c.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-dt * (7 - Math.min(2, au / 20)))); // tight
+    let d = c.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-dt * 9)); // firm: a little lag only in quick turns
     shake *= Math.exp(-dt * 5);
+    if (au > 18) shake = Math.max(shake, (au - 18) * 0.012); // a little road shake at speed
     const y = groundY(c.x, c.z) * 0.6, sh = shake * 0.35, [cx, cz] = forward(c.yaw);
     const view = { seat: new THREE.Vector3(c.x, y, c.z), yaw: c.yaw, speed: c.speed, rpm: sim.rpm, load: sim.load, screech: au > 4 && sim.slip > 0.14 ? Math.min(1, (sim.slip - 0.14) * 3) : 0, fov: 58 + Math.min(14, au * 0.45) };
     if (hood) return { ...view, snap: true, cam: new THREE.Vector3(c.x + cx * 0.4, y + 1.3 + sim.heave, c.z + cz * 0.4), look: new THREE.Vector3(c.x + cx * 12, y + 1.1, c.z + cz * 12) };
@@ -385,7 +390,15 @@ function arrest(api: ChapterApi) {
   if (arresting || !sandbox) return;
   arresting = true;
   const mine = visit, stars = sandbox.wanted.stars;
-  void api.moment(arrestCard(stars, arrests++)).then(() => {
+  void (async () => {
+    // the officer at your side first (a short shot), then the card
+    const at = driving ? driverDoor(driving.body, 2.2) : [me.x, me.z] as [number, number], ox = at[0] + 1.1, oz = at[1];
+    if (officer) { arrestShot = true; officer.root.visible = true; officer.root.position.set(ox, groundY(ox, oz), oz); officer.root.rotation.y = Math.atan2(-(at[0] - ox), -(at[1] - oz)); officer.play("talk"); }
+    await api.sequence({ duration: 2.2, points: [[at[0] - 3.5, 1.9, at[1] + 3.2], [at[0] - 2.8, 1.8, at[1] + 2.6]], look: [[ox - 0.5, 1.3, oz], [ox - 0.5, 1.4, oz]], lines: [{ at: 0.2, who: "Officer", text: driving ? "Step out of the car, please. License and registration." : "Hold it right there. You're coming with me." }] });
+    if (mine !== visit) return;
+    await api.moment(arrestCard(stars, arrests++));
+  })().then(() => {
+    arrestShot = false;
     if (mine !== visit || !sandbox) return;
     if (driving) { fleet.leave(driving); driving = null; meterKey = ""; api.setMeter(null); }
     sandbox.clearPolice();

@@ -155,7 +155,7 @@ export class Soundscape {
     try {
       if (!this.hum) {
         const g = ctx.createGain(), f = ctx.createBiquadFilter(); g.gain.value = 0; f.type = "lowpass"; f.frequency.value = 300; f.Q.value = 2;
-        const o = [0, 7].map((cents) => { const n = ctx.createOscillator(); n.type = "sawtooth"; n.frequency.value = 42; n.detune.value = cents; n.connect(f); n.start(0); return n; });
+        const o = [0, 7, -1200].map((cents) => { const n = ctx.createOscillator(); n.type = cents < 0 ? "triangle" : "sawtooth"; n.frequency.value = 42; n.detune.value = cents; n.connect(f); n.start(0); return n; }); // the third: an octave down, the weight of it
         f.connect(g); g.connect(this.out!.sfx); this.hum = { o, f, g };
       }
       const v = Math.abs(speed ?? 0), gear = v % 7 / 7, t = a.now; // a hint of gear changes as it climbs

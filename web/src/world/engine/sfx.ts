@@ -6,7 +6,7 @@ export type Surface = "road" | "stone" | "grass" | "wood" | "carpet" | "snow" | 
 export type SfxName =
   | "hover" | "click" // ui
   | "blip" | "tick" | "hoo" | "chime" | "flourish" | "whoosh" | "stinger" | "cascade" | "swell" | "cheer" // story
-  | "horn" | "honk" | "shift" | "shatter" | "crunch" | "spray" | "bell" | "bird" | "keys" | "kettle" | "murmur" | "lap" | "flag"; // ambience spots
+  | "horn" | "honk" | "shift" | "thunk" | "shatter" | "crunch" | "spray" | "bell" | "bird" | "keys" | "kettle" | "murmur" | "lap" | "flag"; // ambience spots
 /** Where a voice goes: the dry bus input, and optionally the reverb send. */
 export type Out = { dry: AudioNode; wet?: AudioNode };
 export type Opts = { gain?: number; pan?: number };
@@ -153,6 +153,10 @@ const V: Record<SfxName, Voice> = {
       const lp = a.ctx!.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; lp.connect(g);
       for (const k of [1, 1.26]) tone(a, lp, { type: "sawtooth", freq: 400 * k * jit(0.03), att: 0.015, dec: 0.45, peak: 0.6 });
     },
+  },
+  thunk: { // the suspension hitting a kerb: a short low knock
+    dur: 0.3, gain: 0.12,
+    play: (a, g) => { noiseHit(a, g, { color: "brown", type: "lowpass", freq: 220, att: 0.003, dec: 0.16, rate: 1 }); tone(a, g, { freq: 70, to: 45, att: 0.003, dec: 0.15, peak: 0.6 }); },
   },
   shift: { // a gear change: a quick dip and a soft clunk
     dur: 0.25, gain: 0.05,

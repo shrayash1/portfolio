@@ -28,13 +28,13 @@ export interface Params {
   maxSteer: number; // rad, at a standstill
   vmax: number; // m/s, a limiter
 }
-const base: Params = { mass: 1250, iz: 1700, a: 1.15, b: 1.45, h: 0.5, grip: 1.1, k: 12, torque: 230, idle: 850, redline: 6500, gears: [3.4, 2.1, 1.45, 1.1, 0.86], final: 3.9, wheelR: 0.31, drag: 0.42, roll: 12, brake: 13000, drive: "rwd", maxSteer: 0.6, vmax: 58 };
+const base: Params = { mass: 1400, iz: 2100, a: 1.2, b: 1.45, h: 0.5, grip: 1.1, k: 12, torque: 215, idle: 850, redline: 6500, gears: [3.4, 2.1, 1.45, 1.1, 0.86], final: 3.9, wheelR: 0.31, drag: 0.42, roll: 14, brake: 9600, drive: "rwd", maxSteer: 0.6, vmax: 58 };
 /** Per model: car-1 (a light hatch), car-2 (a sedan), the special truck (heavy, strong, all-wheel drive), police (quick, sticky). */
 export const PARAMS: Record<"car1" | "car2" | "truck" | "police", Params> = {
   car1: base,
-  car2: { ...base, mass: 1380, iz: 2200, torque: 260, a: 1.2, b: 1.5 },
+  car2: { ...base, mass: 1480, iz: 2300, torque: 222, a: 1.25, b: 1.5 },
   truck: { ...base, mass: 2900, iz: 5600, a: 1.6, b: 1.9, h: 0.75, grip: 0.95, torque: 900, gears: [3.0, 1.9, 1.35, 1.05, 0.8], final: 3.6, wheelR: 0.42, drag: 0.6, brake: 26000, drive: "awd", maxSteer: 0.55 },
-  police: { ...base, mass: 1600, iz: 2500, torque: 400, grip: 1.18, brake: 16000, a: 1.25, b: 1.55 },
+  police: { ...base, mass: 1600, iz: 2500, torque: 330, grip: 1.18, brake: 11500, a: 1.25, b: 1.55 },
 };
 export const paramsFor = (model: number, police = false) => (police ? PARAMS.police : model === 2 ? PARAMS.truck : model === 1 ? PARAMS.car2 : PARAMS.car1);
 /** Grip by surface (multiplies μ). */
@@ -77,7 +77,10 @@ function tick(c: CarState, s: Sim, p: Params, ctl: Controls, surf: number, damag
   if (s.gear > 0) { if (ctl.throttle >= 0) thr = ctl.throttle; else if (u > 0.6) brake = -ctl.throttle; else s.gear = -1; }
   else { if (ctl.throttle <= 0) thr = -ctl.throttle; else if (u < -0.6) brake = ctl.throttle; else s.gear = 1; }
   // ---- steering: the lock narrows with speed (keys and thumbs can't over-steer at 60 mph), damage pulls it to one side
-  const lock = p.maxSteer / (1 + (au / (19 - 4 * assist)) ** 2);
+  // the lock: narrower with speed, and never more than the tyres can take at this speed (keys and a thumb steer all or
+  // nothing: full lock past the grip limit is what made the car slide about as if on ice). The handbrake lifts the cap.
+  const gripLock = (0.85 * p.grip * surf * G * L) / Math.max(1, u * u);
+  const lock = Math.min(p.maxSteer / (1 + (au / (19 - 4 * assist)) ** 2), ctl.handbrake ? p.maxSteer : gripLock);
   let want = -clamp(ctl.steer, -1, 1) * lock + damage * 0.04; // left positive
   // the assist: when the rear steps out (yaw rate past what the wheels ask for), steer into the slide a little
   const kin = (u * Math.tan(s.steer)) / L;
@@ -94,7 +97,7 @@ function tick(c: CarState, s: Sim, p: Params, ctl: Controls, surf: number, damag
   const limit = s.gear < 0 ? 6 : p.vmax * (1 - 0.35 * clamp(damage, 0, 1)); // reverse is slow; damage lowers the top speed
   let fDrive = 0;
   if (s.shiftT <= 0 && s.rpm < p.redline * 1.01 && au < limit) fDrive = (torqueAt(p, s.rpm) * thr * ratio(p, s.gear) * 0.88) / p.wheelR;
-  const fEngineBrake = thr < 0.05 && s.gear !== 0 ? -Math.sign(u) * 900 * (s.rpm / p.redline) : 0;
+  const fEngineBrake = thr < 0.05 && s.gear !== 0 ? -Math.sign(u) * 1500 * (s.rpm / p.redline) : 0; // lift off: it slows (engine, tyres, air), it doesn't sail on
   s.load = clamp(thr * (s.shiftT > 0 ? 0.2 : 1), 0, 1);
   // ---- loads: weight shifts back under acceleration, forward under braking
   const mg = p.mass * G, dFz = (p.mass * s.ax * p.h) / L;
@@ -113,7 +116,7 @@ function tick(c: CarState, s: Sim, p: Params, ctl: Controls, surf: number, damag
   // ---- lateral forces: slip angles, saturating tyres; the rear's grip shrinks with what it already spends driving (or locked)
   const uu = Math.max(au, 2.5);
   const aF = Math.atan2(s.vl + p.a * s.r, uu) * Math.sign(u || 1) - s.steer, aR = Math.atan2(s.vl - p.b * s.r, uu) * Math.sign(u || 1);
-  const capF = mu * fzF, capR = mu * fzR * (locked ? 0.35 : 1);
+  const capF = mu * fzF, capR = mu * fzR * 1.08 * (locked ? 0.35 : 1); // a touch more grip at the back: a road car understeers gently, it doesn't swap ends
   let fyF = -capF * Math.tanh(p.k * aF), fyR = -capR * Math.tanh(p.k * aR);
   const circ = (fx: number, fy: number, cap: number) => { const m = Math.hypot(fx, fy); return m > cap ? cap / m : 1; };
   const kF = circ(fxF, fyF, capF), kR = circ(fxR, fyR, capR);
@@ -139,8 +142,8 @@ function tick(c: CarState, s: Sim, p: Params, ctl: Controls, surf: number, damag
   // ---- the sprung body: pitch from acceleration, roll from cornering, bounce; spring + damper each
   const spring = (x: number, v: number, target: number, w: number, z: number) => v + (w * w * (target - x) - 2 * z * w * v) * h;
   // firm, well damped (a road car, not a boat): small pitch and roll that settle without wobbling
-  s.pitchV = spring(s.pitch, s.pitchV, -s.ax * 0.0035, 15, 0.85); s.pitch += s.pitchV * h;
-  s.rollV = spring(s.roll, s.rollV, s.ay * 0.0045, 14, 0.8); s.roll += s.rollV * h;
+  s.pitchV = spring(s.pitch, s.pitchV, -clamp(s.ax, -12, 8) * 0.005, 15, 0.85); s.pitch += s.pitchV * h;
+  s.rollV = spring(s.roll, s.rollV, clamp(s.ay, -12, 12) * 0.0045, 14, 0.8); s.roll += s.rollV * h;
   s.heaveV = spring(s.heave, s.heaveV, 0, 17, 0.75); s.heave += s.heaveV * h;
   s.spin += (u / p.wheelR) * h;
 }

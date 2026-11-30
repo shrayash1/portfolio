@@ -31,6 +31,16 @@ function cullable(c: Character) {
 }
 
 const STILL: DriveInput = { throttle: 0, steer: 0, brake: false, horn: false };
+/** The free-look camera in a car: the chase cam turned round the car (it looks at the car once turned), or in the hood
+ *  cam a head turn (limited). Pure. */
+export function orbitView(ride: DriveView, pos: THREE.Vector3, look: THREE.Vector3, orbit: number, pitch: number) {
+  const Y = new THREE.Vector3(0, 1, 0);
+  if (ride.snap) { const d = look.clone().sub(pos).applyAxisAngle(Y, THREE.MathUtils.clamp(orbit, -1.4, 1.4)); d.y += pitch * d.length() * 0.6; return { pos, look: pos.clone().add(d) }; }
+  const c = ride.seat, off = pos.clone().sub(c), flat = Math.hypot(off.x, off.z), up = Math.atan2(off.y, flat) + pitch, r = Math.hypot(flat, off.y);
+  off.set(off.x / flat, 0, off.z / flat).applyAxisAngle(Y, orbit).multiplyScalar(r * Math.cos(up)); off.y = Math.max(0.6, r * Math.sin(up));
+  const k = Math.min(1, (Math.abs(orbit) + Math.abs(pitch)) / 0.4); // turned away from behind: look at the car, not past it
+  return { pos: c.clone().add(off), look: look.clone().lerp(c.clone().add(new THREE.Vector3(0, 1.1, 0)), k) };
+}
 const TOUCH = () => typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
 
 export class Game {
@@ -58,7 +68,7 @@ export class Game {
   private ray = new THREE.Ray(); private head = new THREE.Vector3(); private camDir = new THREE.Vector3(); private hitP = new THREE.Vector3();
   private sound: Soundscape | null = null; private seqEndT = -1; // seqEndT: when the last sequence ended (a chained one starts at the same t: no second whoosh)
   private skippedGroup: string | null = null; private escHeld = 0; // a skipped trip: its later shots resolve at once; how long Esc has been held
-  private wasRiding = false;
+  private wasRiding = false; private orbit = 0; private orbitPitch = 0; private lookIdle = 9;
   private wp: Waypoint | null = null; markersOn = true; // the "where to go" marker
   private map: Minimap | null = null; private ride: DriveView | null = null; // the corner map; the vehicle the player rides, if any
   private t = 0; private last = 0; private raf = 0; private paused = false; private disposed = false;
@@ -334,6 +344,12 @@ export class Game {
     const inp = this.input.state();
     this.yaw -= inp.lookDX * 0.005;
     this.pitch = THREE.MathUtils.clamp(this.pitch + inp.lookDY * 0.003, -0.15, 0.7);
+    // free-look in a car: the same drag orbits the chase cam round it (all the way round, a little up and down); let go
+    // and after 1.5 s it eases back behind
+    this.lookIdle = inp.lookDX || inp.lookDY ? 0 : this.lookIdle + dt;
+    this.orbit -= inp.lookDX * 0.005; this.orbit = Math.atan2(Math.sin(this.orbit), Math.cos(this.orbit));
+    this.orbitPitch = THREE.MathUtils.clamp(this.orbitPitch + inp.lookDY * 0.003, -0.2, 0.6);
+    if (this.lookIdle > 1.5) { const k = Math.exp(-dt * 3); this.orbit *= k; this.orbitPitch *= k; }
     this.input.consumeLook();
     const busy = !!this.seq || !!this.momentDone || !!this.miniDone; // a sequence, moment card or mini game owns the screen: no walking, no talking
     if (inp.pause && this.seq) { this.escHeld = 0; this.skip(); return; } // this frame keeps the rail shot: a chained cutscene starts before the next one
@@ -425,8 +441,9 @@ export class Game {
       return;
     }
     const shot = ride ? null : this.chapter.shot?.(p) ?? null; // a chapter's held camera (Ch.7's over-the-shoulder interview): eased in and out
-    const { pos, look } = ride ? { pos: ride.cam.clone(), look: ride.look.clone() } : shot ? { pos: shot.pos.clone(), look: shot.look.clone() } : followCamera(p, this.yaw, this.pitch, this.dist);
+    let { pos, look } = ride ? { pos: ride.cam.clone(), look: ride.look.clone() } : shot ? { pos: shot.pos.clone(), look: shot.look.clone() } : followCamera(p, this.yaw, this.pitch, this.dist);
     if (ride) this.yaw = ride.yaw; // getting out: the follow camera starts behind the car's heading
+    if (ride && (Math.abs(this.orbit) > 1e-3 || Math.abs(this.orbitPitch) > 1e-3)) ({ pos, look } = orbitView(ride, pos, look, this.orbit, this.orbitPitch));
     // one ray from the head toward the wanted camera spot: if a wall box is in the way, sit just in front of it
     let rate = 8;
     const cols = this.chapter.colliders;
@@ -442,9 +459,10 @@ export class Game {
     }
     const gy = this.chapter.groundY?.(pos.x, pos.z); // never inside a hillside
     if (gy !== undefined && pos.y < gy + 0.6) pos.y = gy + 0.6;
-    if (ride && rate < 14) rate = 14; // a car's chase cam stays tight behind it (a lagging camera reads as floaty)
-    if (ride?.snap) this.camera.position.copy(pos); else this.camera.position.lerp(pos, 1 - Math.exp(-dt * rate));
-    this.camLook.lerp(look, 1 - Math.exp(-dt * 10));
+    // in a car the camera is bolted on: the chapter's chase cam already trails the heading; smoothing the position and the
+    // look point again here let the car slide about the frame at speed (it read as floating, as if there were no weight)
+    if (ride && rate < 24) { this.camera.position.copy(pos); this.camLook.copy(look); }
+    else { this.camera.position.lerp(pos, 1 - Math.exp(-dt * rate)); this.camLook.lerp(look, 1 - Math.exp(-dt * 10)); }
     this.camera.lookAt(this.camLook);
     this.sky.followShadow(p);
     if (this.wp) {

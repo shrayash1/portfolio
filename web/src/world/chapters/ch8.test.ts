@@ -200,7 +200,7 @@ describe("Ch.8 · Now · Maryland", () => {
     const u = sb.units[0].v.body; expect(Math.hypot(u.x - me.body.x, u.z - me.body.z)).toBeGreaterThanOrEqual(55); // off-screen
     expect(api.wanted).toHaveBeenLastCalledWith(2, false);
     u.x = me.body.x + 3; u.z = me.body.z; me.body.speed = 0; // it pulls up beside you
-    for (let k = 0; k < 40 && !api.moment.mock.calls.length; k++) { u.speed = 0; chapter8.drive?.(0.1, STILL, api); }
+    for (let k = 0; k < 40 && !api.moment.mock.calls.length; k++) { u.speed = 0; chapter8.drive?.(0.1, STILL, api); await flush(); }
     const card = api.moment.mock.calls[0][0] as Moment;
     expect(card.title).toBe("You've been arrested"); expect(card.sub).toMatch(/Fine: \$\d+/);
     expect(card.title + card.sub).not.toMatch(/busted|wasted/i);

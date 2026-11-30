@@ -24,7 +24,7 @@ vi.stubGlobal("requestAnimationFrame", () => 1);
 vi.stubGlobal("cancelAnimationFrame", () => {});
 vi.stubGlobal("document", { hidden: false });
 
-import { Game } from "./game";
+import { Game, orbitView } from "./game";
 import { loadNpc, loadPlayer } from "./characters";
 import { store } from "../store";
 import type { ChapterApi, ChapterScene } from "../chapters/types";
@@ -96,6 +96,27 @@ describe("Game", () => {
     inp.manual = true; g2.step(0.016); inp.manual = false; expect(store.get().map).toBe(true); g2.closeMap(); // M on foot
     riding = true; g2.step(0.016); inp.manual = true; g2.step(0.016); inp.manual = false; expect(store.get().map).toBe(false); // M in the car: the gearbox
     g2.dispose();
+  });
+
+  it("free-look in a car: a drag orbits the chase cam round the car (it doesn't fight the drag), then it eases back behind", async () => {
+    const view = { seat: new THREE.Vector3(0, 0, 0), yaw: 0, cam: new THREE.Vector3(0, 2.4, 6.5), look: new THREE.Vector3(0, 1.2, -4), speed: 0 };
+    const g2 = new Game({ host: {} as HTMLElement });
+    await g2.start({ ...chapter, bounds: { minX: -50, maxX: 50, minZ: -50, maxZ: 50 }, drive: () => view });
+    const cam = (g2 as unknown as { camera: THREE.Camera }).camera;
+    g2.step(0.016); expect(cam.position.z).toBeGreaterThan(5); // behind (+z)
+    inp.lookDX = -314; g2.step(0.016); inp.lookDX = 0; // a drag: ~90° round
+    expect(Math.abs(cam.position.x)).toBeGreaterThan(4); expect(Math.abs(cam.position.z)).toBeLessThan(2.5); // beside the car
+    g2.step(0.5); expect(Math.abs(cam.position.x)).toBeGreaterThan(4); // held while the drag is fresh
+    for (let k = 0; k < 120; k++) g2.step(0.033);
+    expect(cam.position.z).toBeGreaterThan(5); expect(Math.abs(cam.position.x)).toBeLessThan(0.6); // back behind
+  });
+
+  it("orbitView: a half turn puts the camera ahead of the car looking back at it; the hood cam only turns its head", () => {
+    const ride = { seat: new THREE.Vector3(), yaw: 0, cam: new THREE.Vector3(0, 2.4, 6.5), look: new THREE.Vector3(0, 1.2, -4), speed: 0 };
+    const o = orbitView(ride, ride.cam.clone(), ride.look.clone(), Math.PI, 0);
+    expect(o.pos.z).toBeLessThan(-5); expect(o.look.z).toBeCloseTo(0, 1);
+    const h = orbitView({ ...ride, snap: true }, new THREE.Vector3(0, 1.3, -0.4), new THREE.Vector3(0, 1.1, -12), 3, 0);
+    expect(h.pos.z).toBeCloseTo(-0.4); expect(h.look.z).toBeGreaterThan(-12); // the head turned, limited (not all the way round)
   });
 
   it("prompts near an interactable, talks, completes the objective", () => {
