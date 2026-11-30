@@ -1,7 +1,8 @@
-import { useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
 import { Garland, NARROW } from "../shared/Garland";
 import { EMAIL, SOCIAL, copyText } from "../shared/links";
 import { clamp } from "../shared/scroll";
+import { MOTION } from "../shared/motion";
 import { STACK } from "./data";
 
 /** Chapter title: prayer flags, a line, the English word in the Nepali style, then the Nepali word small. */
@@ -235,14 +236,23 @@ export function Achievements() {
   );
 }
 
+const BUILD = ["a game.", "an app.", "a website.", "software.", "it together."];
+
 export function Contact() {
   const mail = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
+  const still = !MOTION.on;
+  const [word, setWord] = useState(still ? BUILD.length - 1 : 0); // reduced motion: one line that covers it all
+  useEffect(() => {
+    if (still) return;
+    const t = setInterval(() => setWord((w) => (w + 1) % BUILD.length), 2200);
+    return () => clearInterval(t);
+  }, [still]);
   return (
     <section id="contact" data-ch="09" data-name="Contact">
       <div className="wrap">
         <Chapter en="Contact" dv="सम्पर्क" ch="CH.09" />
-        <h2 className="contact-h">Let's make <em>a game.</em></h2>
+        <h2 className="contact-h" aria-label="Let's build something together: a game, an app, a website or software.">Let's build <em aria-hidden="true">{BUILD[word]}</em></h2>
         <div className="cgrid">
           <div>
             <h4>EMAIL</h4>
