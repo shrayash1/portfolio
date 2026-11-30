@@ -70,3 +70,21 @@ it("12 junctions have lights (not the four corners), all on the shared cycle", (
   expect(JUNCTIONS).toHaveLength(16); expect(LIT).toHaveLength(12);
   expect(light("x", 1)).toBe("green");
 });
+
+it("the car you drive has its four wheels on the road (under its body), and smoke is round puffs, not the debris' boxes", () => {
+  const scene = new THREE.Scene(), t = buildTown(scene), f = startFleet(), me = f.cars[0];
+  t.drawPlayerCar(me, { pitch: 0, roll: 0, heave: 0, spin: 1, steer: 0.3 });
+  scene.updateMatrixWorld(true);
+  let wheels: THREE.InstancedMesh | null = null;
+  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (m.isInstancedMesh && m.count === 4 && m.parent?.visible && m.parent !== t.town) wheels = m; });
+  expect(wheels, "the wheels are drawn").not.toBeNull();
+  const w = wheels as unknown as THREE.InstancedMesh, hub = new THREE.Vector3(), mx = new THREE.Matrix4();
+  w.geometry.computeBoundingBox(); const r = (w.geometry.boundingBox!.max.y - w.geometry.boundingBox!.min.y) / 2;
+  for (let i = 0; i < 4; i++) { w.getMatrixAt(i, mx); hub.setFromMatrixPosition(mx); expect(Math.abs(hub.y - r)).toBeLessThan(0.08); } // the tyres touch the road
+  const smoke = [{ x: 0, y: 1, z: 0, vx: 0, vy: 1, vz: 0, life: 1, color: 0x555555, size: 0.3, rise: true }];
+  t.drawDebris(smoke);
+  let puff: THREE.InstancedMesh | null = null;
+  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (m.isInstancedMesh && m.visible && (m.material as THREE.Material).transparent && m.geometry.type === "IcosahedronGeometry") puff = m; });
+  expect(puff, "a soft round smoke puff").not.toBeNull();
+  expect(t.debris.visible).toBe(false); // no boxes for smoke
+});

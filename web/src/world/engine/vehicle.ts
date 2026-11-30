@@ -28,13 +28,13 @@ export interface Params {
   maxSteer: number; // rad, at a standstill
   vmax: number; // m/s, a limiter
 }
-const base: Params = { mass: 1250, iz: 1900, a: 1.15, b: 1.45, h: 0.52, grip: 1.0, k: 9, torque: 230, idle: 850, redline: 6500, gears: [3.4, 2.1, 1.45, 1.1, 0.86], final: 3.9, wheelR: 0.31, drag: 0.42, roll: 12, brake: 13000, drive: "rwd", maxSteer: 0.6, vmax: 58 };
+const base: Params = { mass: 1250, iz: 1700, a: 1.15, b: 1.45, h: 0.5, grip: 1.1, k: 12, torque: 230, idle: 850, redline: 6500, gears: [3.4, 2.1, 1.45, 1.1, 0.86], final: 3.9, wheelR: 0.31, drag: 0.42, roll: 12, brake: 13000, drive: "rwd", maxSteer: 0.6, vmax: 58 };
 /** Per model: car-1 (a light hatch), car-2 (a sedan), the special truck (heavy, strong, all-wheel drive), police (quick, sticky). */
 export const PARAMS: Record<"car1" | "car2" | "truck" | "police", Params> = {
   car1: base,
   car2: { ...base, mass: 1380, iz: 2200, torque: 260, a: 1.2, b: 1.5 },
   truck: { ...base, mass: 2900, iz: 5600, a: 1.6, b: 1.9, h: 0.75, grip: 0.95, torque: 900, gears: [3.0, 1.9, 1.35, 1.05, 0.8], final: 3.6, wheelR: 0.42, drag: 0.6, brake: 26000, drive: "awd", maxSteer: 0.55 },
-  police: { ...base, mass: 1600, iz: 2500, torque: 400, grip: 1.08, brake: 16000, a: 1.25, b: 1.55 },
+  police: { ...base, mass: 1600, iz: 2500, torque: 400, grip: 1.18, brake: 16000, a: 1.25, b: 1.55 },
 };
 export const paramsFor = (model: number, police = false) => (police ? PARAMS.police : model === 2 ? PARAMS.truck : model === 1 ? PARAMS.car2 : PARAMS.car1);
 /** Grip by surface (multiplies μ). */
@@ -77,12 +77,12 @@ function tick(c: CarState, s: Sim, p: Params, ctl: Controls, surf: number, damag
   if (s.gear > 0) { if (ctl.throttle >= 0) thr = ctl.throttle; else if (u > 0.6) brake = -ctl.throttle; else s.gear = -1; }
   else { if (ctl.throttle <= 0) thr = -ctl.throttle; else if (u < -0.6) brake = ctl.throttle; else s.gear = 1; }
   // ---- steering: the lock narrows with speed (keys and thumbs can't over-steer at 60 mph), damage pulls it to one side
-  const lock = p.maxSteer / (1 + (au / (14 - 4 * assist)) ** 2);
+  const lock = p.maxSteer / (1 + (au / (19 - 4 * assist)) ** 2);
   let want = -clamp(ctl.steer, -1, 1) * lock + damage * 0.04; // left positive
   // the assist: when the rear steps out (yaw rate past what the wheels ask for), steer into the slide a little
   const kin = (u * Math.tan(s.steer)) / L;
   if (au > 4 && !ctl.handbrake) want += clamp((kin - s.r) * 0.08 * assist, -0.15, 0.15);
-  s.steer += clamp(want - s.steer, -3 * h, 3 * h); // the wheel turns at ~3 rad/s
+  s.steer += clamp(want - s.steer, -6 * h, 6 * h); // the wheel turns at ~6 rad/s: crisp
   // ---- engine and gearbox
   const wheelRpm = (au / p.wheelR) * Math.abs(ratio(p, s.gear)) * (60 / (2 * Math.PI));
   s.rpm = clamp(Math.max(p.idle + thr * 1400 * (au < 4 ? 1 : 0), wheelRpm), p.idle, p.redline * 1.02);
@@ -138,9 +138,10 @@ function tick(c: CarState, s: Sim, p: Params, ctl: Controls, surf: number, damag
   c.steer = -s.steer / p.maxSteer;
   // ---- the sprung body: pitch from acceleration, roll from cornering, bounce; spring + damper each
   const spring = (x: number, v: number, target: number, w: number, z: number) => v + (w * w * (target - x) - 2 * z * w * v) * h;
-  s.pitchV = spring(s.pitch, s.pitchV, -s.ax * 0.006, 9, 0.55); s.pitch += s.pitchV * h;
-  s.rollV = spring(s.roll, s.rollV, s.ay * 0.008, 8, 0.5); s.roll += s.rollV * h;
-  s.heaveV = spring(s.heave, s.heaveV, 0, 11, 0.45); s.heave += s.heaveV * h;
+  // firm, well damped (a road car, not a boat): small pitch and roll that settle without wobbling
+  s.pitchV = spring(s.pitch, s.pitchV, -s.ax * 0.0035, 15, 0.85); s.pitch += s.pitchV * h;
+  s.rollV = spring(s.roll, s.rollV, s.ay * 0.0045, 14, 0.8); s.roll += s.rollV * h;
+  s.heaveV = spring(s.heave, s.heaveV, 0, 17, 0.75); s.heave += s.heaveV * h;
   s.spin += (u / p.wheelR) * h;
 }
 

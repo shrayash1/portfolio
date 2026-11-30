@@ -255,15 +255,15 @@ export const chapter8: ChapterScene = {
     api.gauge({ speed: c.speed, rpm: sim.rpm, redline: p.redline, gear: gearLabel(sim, c.speed) });
     // the cameras: a chase cam that trails further and widens with speed (C: the hood cam); a bump shakes it
     const au = Math.abs(c.speed);
-    let d = c.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-dt * (4 - Math.min(2, au / 15))));
+    let d = c.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-dt * (7 - Math.min(2, au / 20)))); // tight
     shake *= Math.exp(-dt * 5);
     const y = groundY(c.x, c.z) * 0.6, sh = shake * 0.35, [cx, cz] = forward(c.yaw);
     const view = { seat: new THREE.Vector3(c.x, y, c.z), yaw: c.yaw, speed: c.speed, rpm: sim.rpm, load: sim.load, screech: au > 4 && sim.slip > 0.14 ? Math.min(1, (sim.slip - 0.14) * 3) : 0, fov: 58 + Math.min(14, au * 0.45) };
     if (hood) return { ...view, snap: true, cam: new THREE.Vector3(c.x + cx * 0.4, y + 1.3 + sim.heave, c.z + cz * 0.4), look: new THREE.Vector3(c.x + cx * 12, y + 1.1, c.z + cz * 12) };
-    const [fx, fz] = forward(camYaw), back = 7 + Math.min(3, au * 0.12);
+    const [fx, fz] = forward(camYaw), back = 6.4 + Math.min(2.5, au * 0.1); // close and low enough to see the wheels on the road
     return {
       ...view,
-      cam: new THREE.Vector3(c.x - fx * back + (rnd() - 0.5) * sh, y + 3.0 + Math.min(0.8, au * 0.03) + (rnd() - 0.5) * sh, c.z - fz * back + (rnd() - 0.5) * sh),
+      cam: new THREE.Vector3(c.x - fx * back + (rnd() - 0.5) * sh, y + 2.35 + Math.min(0.5, au * 0.02) + (rnd() - 0.5) * sh, c.z - fz * back + (rnd() - 0.5) * sh),
       look: new THREE.Vector3(c.x + fx * 4, y + 1.2, c.z + fz * 4),
     };
   },

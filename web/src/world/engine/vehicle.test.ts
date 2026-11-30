@@ -92,3 +92,15 @@ it("damage pulls the steering and lowers the top speed; each model has its own m
   expect(new Set([PARAMS.car1.mass, PARAMS.car2.mass, PARAMS.truck.mass, PARAMS.police.mass]).size).toBe(4);
   expect(PARAMS.police.grip).toBeGreaterThan(PARAMS.car1.grip);
 });
+
+it("planted, not floaty: firm springs (small pitch that settles fast, no wobble), crisp steering", () => {
+  const c = newCar(0, 0, 0), s = newSim(); c.speed = 20; s.gear = 3;
+  let maxPitch = 0, swings = 0, prev = 0;
+  run(c, s, PARAMS.car1, BRAKE, 2.5, 1, () => { maxPitch = Math.max(maxPitch, Math.abs(s.pitch)); const d = Math.sign(s.pitchV); if (d && prev && d !== prev) swings++; prev = d || prev; return c.speed <= 0.05; });
+  expect(maxPitch).toBeLessThan(0.06); // a few degrees, not a boat
+  run(c, s, PARAMS.car1, COAST, 0.5);
+  expect(Math.abs(s.pitch)).toBeLessThan(0.005); expect(swings).toBeLessThanOrEqual(3); // settled within half a second
+  const t = newCar(0, 0, 0), ts = newSim(); t.speed = 5; ts.gear = 1;
+  run(t, ts, PARAMS.car1, { throttle: 0.2, steer: 1, handbrake: false, assist: 0 }, 0.15);
+  expect(Math.abs(ts.steer)).toBeGreaterThan(0.75 * PARAMS.car1.maxSteer / (1 + (5 / 19) ** 2)); // the wheels are (almost) there in 0.15 s
+});

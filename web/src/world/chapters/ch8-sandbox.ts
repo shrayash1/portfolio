@@ -80,7 +80,10 @@ export class Sandbox {
       if ((this.shopT[k] += dt) >= RESET_AFTER && far((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2)) { this.shopLevel[k] = 0; this.shopT[k] = 0; out.push({ shop: k }); }
     });
     // smoke from wrecked cars, water from burst hydrants (nearby only)
-    if ((this.smokeT -= dt) <= 0) { this.smokeT = 0.3; for (const v of this.fleet.cars) if (v.damage > 0.55 && !far(v.body.x, v.body.z)) this.debris.spawn(1, v.body.x, 1.2, v.body.z, 0, 0, 0x55575a, this.rnd, { rise: true, life: 1.8, size: 0.32 }); }
+    if ((this.smokeT -= dt) <= 0) { // a puff now and then from under the bonnet (the front of the car), not a column
+      this.smokeT = 0.45;
+      for (const v of this.fleet.cars) if (v.damage > 0.55 && !far(v.body.x, v.body.z)) { const [fx, fz] = forward(v.body.yaw); this.debris.spawn(1, v.body.x + fx * 1.4, 1.0, v.body.z + fz * 1.4, 0, 0, 0x55575a, this.rnd, { rise: true, life: 1.4, size: 0.22 }); }
+    }
     if ((this.sprayT -= dt) <= 0) {
       this.sprayT = 0.09; this.sprayCue -= 0.09;
       for (const p of this.props) if (p.kind === "hydrant" && p.down && Math.hypot(p.x - player.x, p.z - player.z) < 40) {

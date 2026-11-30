@@ -432,6 +432,7 @@ export class Game {
     }
     const gy = this.chapter.groundY?.(pos.x, pos.z); // never inside a hillside
     if (gy !== undefined && pos.y < gy + 0.6) pos.y = gy + 0.6;
+    if (ride && rate < 14) rate = 14; // a car's chase cam stays tight behind it (a lagging camera reads as floaty)
     if (ride?.snap) this.camera.position.copy(pos); else this.camera.position.lerp(pos, 1 - Math.exp(-dt * rate));
     this.camLook.lerp(look, 1 - Math.exp(-dt * 10));
     this.camera.lookAt(this.camLook);

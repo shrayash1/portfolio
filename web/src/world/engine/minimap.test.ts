@@ -24,3 +24,13 @@ it("hidden until shown, and hidden again on hide() or update(visible = false) (c
   m.update(1, 0, 0, 0, true); m.hide(); expect(m.el.hidden).toBe(true);
   expect(toMap(0, 0, 72, 120)).toEqual([60, 60]); expect(toMap(72, -72, 72, 120)).toEqual([120, 0]);
 });
+
+it("follows the screen: past the phone breakpoint (a resize, a turned phone) it refits to the phone size", () => {
+  let touch = false;
+  vi.stubGlobal("matchMedia", () => ({ matches: touch }));
+  const m = new Minimap(document.createElement("div"), spec);
+  expect(m.el.style.width).toBe("160px");
+  touch = true; m.update(1, 0, 0, 0, true);
+  expect(m.el.style.width).toBe("116px"); expect(m.canvas.width).toBe(116 * (devicePixelRatio || 1));
+  vi.unstubAllGlobals();
+});

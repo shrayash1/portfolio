@@ -16,31 +16,43 @@ export const toMap = (x: number, z: number, extent: number, size: number): [numb
 /** The map's on-screen size: smaller on touch screens (it sits under the pause button, clear of the joystick and the buttons). */
 export const minimapSize = () => (typeof matchMedia === "function" && matchMedia("(hover: none)").matches ? 116 : 160);
 
+/** Draws the whole world's map (ground, areas, roads) onto a size × size canvas context. */
+export function drawWorld(g: CanvasRenderingContext2D, spec: MinimapSpec, size: number) {
+  const M = (x: number, z: number) => toMap(x, z, spec.extent, size);
+  g.fillStyle = "#2c3a2a"; g.fillRect(0, 0, size, size);
+  for (const b of spec.blocks ?? []) { const [a, c] = [M(b.x0, b.z0), M(b.x1, b.z1)]; g.fillStyle = b.color; g.fillRect(a[0], a[1], c[0] - a[0], c[1] - a[1]); }
+  g.fillStyle = "#c9c2b4";
+  for (const r of spec.roads) { const [a, c] = [M(r.x0, r.z0), M(r.x1, r.z1)]; g.fillRect(a[0], a[1], Math.max(2, c[0] - a[0]), Math.max(2, c[1] - a[1])); }
+}
+
 export class Minimap {
-  readonly el: HTMLDivElement; readonly canvas: HTMLCanvasElement; private base: HTMLCanvasElement; private since = 1; private size: number; private zoom = 1;
-  /** css: the map's size on screen (px; default 160, 116 on touch screens); the canvas has that × devicePixelRatio pixels. */
-  constructor(host: HTMLElement, private spec: MinimapSpec, css = minimapSize()) {
-    const dpr = Math.min(3, Math.max(1, (typeof devicePixelRatio === "number" && devicePixelRatio) || 1)), size = (this.size = Math.round(css * dpr));
+  readonly el: HTMLDivElement; readonly canvas: HTMLCanvasElement; private base: HTMLCanvasElement; private since = 1; private size = 0; private zoom = 1; private css = 0;
+  /** css: the map's size on screen (px; default 160, 116 on touch screens, following the screen); the canvas has that × devicePixelRatio pixels. */
+  constructor(host: HTMLElement, private spec: MinimapSpec, private fixed?: number) {
     this.el = document.createElement("div"); this.el.className = "minimap"; this.el.hidden = true; // until the first frame on foot
-    this.el.style.width = this.el.style.height = `${css}px`;
     this.el.setAttribute("aria-hidden", "true");
-    this.canvas = document.createElement("canvas"); this.canvas.width = this.canvas.height = size; this.el.append(this.canvas);
+    this.canvas = document.createElement("canvas"); this.el.append(this.canvas);
+    this.base = document.createElement("canvas");
     this.zoom = spec.extent / (spec.view ?? spec.extent);
-    this.base = document.createElement("canvas"); this.base.width = this.base.height = Math.round(size * this.zoom);
-    const g = this.base.getContext("2d");
-    if (g) {
-      const bs = this.base.width, M = (x: number, z: number) => toMap(x, z, spec.extent, bs);
-      g.fillStyle = "#2c3a2a"; g.fillRect(0, 0, bs, bs);
-      for (const b of spec.blocks ?? []) { const [a, c] = [M(b.x0, b.z0), M(b.x1, b.z1)]; g.fillStyle = b.color; g.fillRect(a[0], a[1], c[0] - a[0], c[1] - a[1]); }
-      g.fillStyle = "#c9c2b4";
-      for (const r of spec.roads) { const [a, c] = [M(r.x0, r.z0), M(r.x1, r.z1)]; g.fillRect(a[0], a[1], Math.max(2, c[0] - a[0]), Math.max(2, c[1] - a[1])); }
-    }
+    this.fit(fixed ?? minimapSize());
     host.append(this.el);
+  }
+
+  /** Sizes the map (css px) and redraws its base. */
+  private fit(css: number) {
+    const dpr = Math.min(3, Math.max(1, (typeof devicePixelRatio === "number" && devicePixelRatio) || 1)), size = (this.size = Math.round(css * dpr));
+    this.css = css;
+    this.el.style.width = this.el.style.height = `${css}px`;
+    this.canvas.width = this.canvas.height = size;
+    this.base.width = this.base.height = Math.round(size * this.zoom);
+    const g = this.base.getContext("2d");
+    if (g) drawWorld(g, this.spec, this.base.width);
   }
 
   update(dt: number, x: number, z: number, yaw: number, visible: boolean) {
     this.el.hidden = !visible;
     if (!visible || (this.since += dt) < 0.1) return;
+    if (!this.fixed && minimapSize() !== this.css) this.fit(minimapSize()); // a phone turned, or a window resized past the breakpoint
     this.since = 0;
     const g = this.canvas.getContext("2d"), s = this.size;
     if (!g) return;

@@ -40,7 +40,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCa
         <div className="panel objective"><span className="label">Objective</span>{s.objective}{s.optional && <span className="opt">{s.optional}</span>}{s.meter && <Meter label={s.meter.label} value={s.meter.value} />}</div>
       )}
       {s.note && <div className="panel note" role="status">{s.note}</div>}
-      {s.prompt && !s.dialogue && !s.cinema && (
+      {s.prompt && !s.dialogue && !s.cinema && !s.driving && ( // driving: the help line says "E get out" (the pill would sit on the car)
         <div className="prompt" role="status"><kbd>E</kbd>{s.prompt}</div>
       )}
       {s.thought && !s.dialogue && <div className="thought" role="status">{s.thought}</div>}
@@ -72,7 +72,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCa
           <button type="button" className="tbtn" onClick={onHorn}>Horn</button>
           <button type="button" className="tbtn" onPointerDown={() => onBrake?.(true)} onPointerUp={() => onBrake?.(false)} onPointerCancel={() => onBrake?.(false)} onPointerLeave={() => onBrake?.(false)}>Brake</button>
         </>}
-        {(s.prompt || s.dialogue) && <button type="button" className="tbtn talk" onClick={onTalk}>{s.dialogue ? "Next" : "Interact"}</button>}
+        {(s.prompt || s.dialogue) && <button type="button" className="tbtn talk" onClick={onTalk}>{s.dialogue ? "Next" : s.driving ? "Get out" : "Interact"}</button>}
       </div>
     </div>
   );
