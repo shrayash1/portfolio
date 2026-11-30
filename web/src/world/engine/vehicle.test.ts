@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { stepVehicle, newSim, PARAMS, GRIP, G, MPS_TO_MPH, gearLabel, paramsFor, type Controls, type Params } from "./vehicle";
+import { stepVehicle, newSim, PARAMS, MPS_TO_MPH, gearLabel, paramsFor, type Controls, type Params } from "./vehicle";
 import { newCar } from "./car";
 
 const DT = 1 / 60;
@@ -9,123 +9,78 @@ const run = (c: ReturnType<typeof newCar>, s: ReturnType<typeof newSim>, p: Para
   return t;
 };
 const GAS: Controls = { throttle: 1, steer: 0, handbrake: false }, BRAKE: Controls = { throttle: -1, steer: 0, handbrake: false }, COAST: Controls = { throttle: 0, steer: 0, handbrake: false };
+const deg = (s: ReturnType<typeof newSim>, u: number) => Math.abs(Math.atan2(s.vl, Math.max(Math.abs(u), 0.5))) * 57.3;
 
-it("0-60 mph in a plausible time (a light hatch ~6-12 s; the heavy truck is no slouch either)", () => {
-  for (const p of [PARAMS.car1, PARAMS.car2, PARAMS.truck]) {
-    const c = newCar(0, 0, 0), s = newSim();
-    const t = run(c, s, p, GAS, 30, 1, () => c.speed * MPS_TO_MPH >= 60);
-    expect(t).toBeGreaterThan(5); expect(t).toBeLessThan(13);
-    expect(c.z).toBeLessThan(-30); expect(Math.abs(c.x)).toBeLessThan(0.5); // straight ahead (-z)
-  }
-});
-
-it("braking from 60 mph: it stops in ~30-60 m without locking (on road); on grass ABS works and it takes much longer", () => {
-  const stopDist = (grip: number) => {
-    const c = newCar(0, 0, 0), s = newSim(); c.speed = 60 / MPS_TO_MPH; s.gear = 4;
-    const z0 = c.z; let absSeen = false;
-    run(c, s, PARAMS.car1, BRAKE, 20, grip, () => { absSeen ||= s.abs; return c.speed <= 0.05; });
-    return { d: z0 - c.z, absSeen, v: c.speed };
-  };
-  const road = stopDist(GRIP.road), grass = stopDist(GRIP.grass);
-  expect(road.d).toBeGreaterThan(30); expect(road.d).toBeLessThan(60); expect(grass.absSeen).toBe(true); // ABS works where the pedal asks more than the tyres have
-  expect(Math.abs(road.v)).toBeLessThan(0.1); // stopped, not reversing
-  expect(grass.d).toBeGreaterThan(road.d * 1.05); // the road stop is the pedal's 0.7 g; grass is the tyres' limit
-});
-
-it("steady cornering tops out near the tyres' limit (μ·g), and less grip corners slower", () => {
-  const corner = (grip: number) => {
-    const c = newCar(0, 0, 0), s = newSim(); c.speed = 18; s.gear = 3;
-    run(c, s, PARAMS.car1, (): Controls => ({ throttle: Math.max(0, Math.min(1, (18 - c.speed) * 0.6)), steer: 1, handbrake: false, assist: 0 }), 5, grip);
-    return Math.abs(s.ay);
-  };
-  const ay = corner(1);
-  expect(ay).toBeGreaterThan(0.6 * G); expect(ay).toBeLessThan(1.12 * G * PARAMS.car1.grip);
-  expect(corner(GRIP.grass)).toBeLessThan(ay * 0.8);
-});
-
-it("the handbrake locks the rear: it slides (big rear slip) and the car rotates past what the wheels ask", () => {
-  const c = newCar(0, 0, 0), s = newSim(); c.speed = 16; s.gear = 3;
-  run(c, s, PARAMS.car1, { throttle: 0, steer: 0.6, handbrake: true, assist: 0 }, 0.8);
-  const aR = Math.atan2(s.vl - PARAMS.car1.b * s.r, Math.abs(c.speed));
-  expect(Math.abs(aR)).toBeGreaterThan(0.12); expect(s.slip).toBeGreaterThanOrEqual(1);
-  const plain = newCar(0, 0, 0), ps = newSim(); plain.speed = 16; ps.gear = 3;
-  run(plain, ps, PARAMS.car1, { throttle: 0, steer: 0.6, handbrake: false, assist: 0 }, 0.8);
-  expect(Math.abs(c.yaw)).toBeGreaterThan(Math.abs(plain.yaw)); // it swings round further
-});
-
-it("the gearbox shifts up as it gathers speed and back down braking; R when backing up; manual shifts on command", () => {
-  const c = newCar(0, 0, 0), s = newSim(), seen = new Set<number>();
-  run(c, s, PARAMS.car1, GAS, 25, 1, () => { seen.add(s.gear); return false; });
-  expect(Math.max(...seen)).toBeGreaterThanOrEqual(4); expect([...seen].sort()).toEqual([...seen].sort()); expect(seen.has(2)).toBe(true);
-  run(c, s, PARAMS.car1, BRAKE, 20, 1, () => c.speed < 3);
-  expect(s.gear).toBeLessThanOrEqual(2);
-  run(c, s, PARAMS.car1, BRAKE, 4);
-  expect(s.gear).toBe(-1); expect(c.speed).toBeLessThan(0); expect(c.speed).toBeGreaterThan(-6.5); expect(gearLabel(s, c.speed)).toBe("R");
-  const m = newCar(0, 0, 0), ms = newSim(); ms.manual = true;
-  run(m, ms, PARAMS.car1, GAS, 6); expect(ms.gear).toBe(1); // stays in 1st (it hits the limiter)
-  stepVehicle(m, ms, PARAMS.car1, { ...GAS, shiftUp: true }, DT); expect(ms.gear).toBe(2);
-});
-
-it("the body pitches under braking, rolls in a turn, and settles back on its springs", () => {
-  const c = newCar(0, 0, 0), s = newSim(); c.speed = 20; s.gear = 3;
-  let maxPitch = 0;
-  run(c, s, PARAMS.car1, BRAKE, 0.6, 1, () => { maxPitch = Math.max(maxPitch, s.pitch); return false; });
-  expect(maxPitch).toBeGreaterThan(0.02); // the nose dives
-  run(c, s, PARAMS.car1, COAST, 3);
-  expect(Math.abs(s.pitch)).toBeLessThan(0.003); expect(Math.abs(s.pitchV)).toBeLessThan(0.01);
-  stepVehicle(c, s, PARAMS.car1, COAST, DT, 1, 0, 0.6); // a kerb
-  run(c, s, PARAMS.car1, COAST, 2.5); expect(Math.abs(s.heave)).toBeLessThan(0.003);
-});
-
-it("deterministic at a fixed step: the same inputs give the same car, however the frames are chunked", () => {
-  const go = (dt: number) => { const c = newCar(0, 0, 0), s = newSim(), n = Math.round(4 / dt); for (let k = 0; k < n; k++) { const ms = Math.round(k * dt * 1000); stepVehicle(c, s, PARAMS.car2, { throttle: 1, steer: ms >= 2000 ? 0.5 : 0, handbrake: ms >= 3000 }, dt); } return { c, s }; };
-  const a = go(1 / 60), b = go(1 / 60), q = go(1 / 30);
-  expect(a).toEqual(b);
-  expect(q.c.x).toBeCloseTo(a.c.x, 6); expect(q.c.z).toBeCloseTo(a.c.z, 6); expect(q.c.yaw).toBeCloseTo(a.c.yaw, 6);
-});
-
-it("damage pulls the steering and lowers the top speed; each model has its own mass, power and grip", () => {
-  const top = (damage: number) => { const c = newCar(0, 0, 0), s = newSim(); for (let t = 0; t < 60; t += DT) stepVehicle(c, s, PARAMS.car1, GAS, DT, 1, damage); return { v: c.speed, x: c.x }; };
-  const ok = top(0), hurt = top(1);
-  expect(hurt.v).toBeLessThan(ok.v * 0.8); expect(Math.abs(hurt.x)).toBeGreaterThan(Math.abs(ok.x) + 1);
-  expect(paramsFor(2)).toBe(PARAMS.truck); expect(paramsFor(0, true)).toBe(PARAMS.police);
-  expect(new Set([PARAMS.car1.mass, PARAMS.car2.mass, PARAMS.truck.mass, PARAMS.police.mass]).size).toBe(4);
-  expect(PARAMS.police.grip).toBeGreaterThan(PARAMS.car1.grip);
-});
-
-it("planted, not floaty: firm springs (small pitch that settles fast, no wobble), crisp steering", () => {
-  const c = newCar(0, 0, 0), s = newSim(); c.speed = 20; s.gear = 3;
-  let maxPitch = 0, swings = 0, prev = 0;
-  run(c, s, PARAMS.car1, BRAKE, 2.5, 1, () => { maxPitch = Math.max(maxPitch, Math.abs(s.pitch)); const d = Math.sign(s.pitchV); if (d && prev && d !== prev && Math.abs(s.pitch) > 0.003) swings++; prev = d || prev; return c.speed <= 0.05; });
-  expect(maxPitch).toBeLessThan(0.06); // a few degrees, not a boat
-  let rebound = 0; run(c, s, PARAMS.car1, COAST, 0.5, 1, () => { rebound = Math.min(rebound, s.pitch); return false; });
-  void swings; // (the downshifts nudge the dive by a hair: not a wobble)
-  expect(Math.abs(s.pitch)).toBeLessThan(0.005); // settled within half a second
-  expect(-rebound).toBeLessThan(maxPitch * 0.25); // no bounce back past level
-  const t = newCar(0, 0, 0), ts = newSim(); t.speed = 5; ts.gear = 1;
-  run(t, ts, PARAMS.car1, { throttle: 0.2, steer: 1, handbrake: false, assist: 0 }, 0.15);
-  expect(Math.abs(ts.steer)).toBeGreaterThan(0.75 * PARAMS.car1.maxSteer / (1 + (5 / 19) ** 2)); // the wheels are (almost) there in 0.15 s
-});
-
-it("drives like a ~1400 kg sedan: 0-60 in 8-9 s, a 2 s stop from 30 mph with nose-dive, a coast that slows, tyres that hold in a 25 mph turn", () => {
-  const p = PARAMS.car2, report: Record<string, number> = {};
+it("arcade numbers: 0-55 mph in ~5 s, a ~55 mph top speed, strong brakes, a gentle coast", () => {
+  const p = PARAMS.car1, report: Record<string, number> = {};
   let c = newCar(0, 0, 0), s = newSim();
-  report.t060 = run(c, s, p, GAS, 30, 1, () => c.speed * MPS_TO_MPH >= 60);
-  c = newCar(0, 0, 0); s = newSim(); c.speed = 30 / MPS_TO_MPH; s.gear = 3; let dive = 0;
-  report.stop30 = run(c, s, p, BRAKE, 10, 1, () => { dive = Math.max(dive, s.pitch); return c.speed <= 0.05; });
-  report.diveDeg = dive * 57.3;
-  c = newCar(0, 0, 0); s = newSim(); c.speed = 45 / MPS_TO_MPH; s.gear = 4;
-  run(c, s, p, COAST, 5); report.coast5sFrom45 = c.speed * MPS_TO_MPH;
-  c = newCar(0, 0, 0); s = newSim(); c.speed = 25 / MPS_TO_MPH; s.gear = 2; let slip = 0;
-  run(c, s, p, (t): Controls => { if (t > 2) slip = Math.max(slip, Math.abs(Math.atan2(s.vl, c.speed)) * 57.3); return { throttle: Math.max(0, Math.min(1, (25 / MPS_TO_MPH - c.speed) * 0.5)), steer: 1, handbrake: false }; }, 4);
-  report.slipDeg25mphFullLock = slip; report.ayG = Math.abs(s.ay) / G;
-  console.info("car feel", JSON.stringify(Object.fromEntries(Object.entries(report).map(([k, v]) => [k, +v.toFixed(2)]))));
-  expect(report.t060).toBeGreaterThan(7.5); expect(report.t060).toBeLessThan(9.5);
-  expect(report.stop30).toBeGreaterThan(1.6); expect(report.stop30).toBeLessThan(2.4); expect(report.diveDeg).toBeGreaterThan(1.2);
-  expect(report.coast5sFrom45).toBeLessThan(42); expect(report.coast5sFrom45).toBeGreaterThan(30); // it slows, it doesn't sail on or stop dead
-  expect(report.slipDeg25mphFullLock).toBeLessThan(3); // full lock on keys/thumb at 25 mph: the tyres hold, no ice
-  expect(report.ayG).toBeGreaterThan(0.5); // ...and it still turns hard
-  const h = newCar(0, 0, 0), hs = newSim(); h.speed = 25 / MPS_TO_MPH; hs.gear = 2;
-  run(h, hs, p, { throttle: 0, steer: 1, handbrake: true }, 1);
-  expect(Math.abs(Math.atan2(hs.vl, Math.abs(h.speed))) * 57.3).toBeGreaterThan(8); // the handbrake still slides it
+  report.t055 = run(c, s, p, GAS, 20, 1, () => c.speed * MPS_TO_MPH >= 55);
+  c = newCar(0, 0, 0); s = newSim(); run(c, s, p, GAS, 25); report.topMph = c.speed * MPS_TO_MPH;
+  c = newCar(0, 0, 0); s = newSim(); c.speed = 30 / MPS_TO_MPH; report.stop30 = run(c, s, p, BRAKE, 5, 1, () => c.speed <= 0.05);
+  c = newCar(0, 0, 0); s = newSim(); c.speed = 45 / MPS_TO_MPH; run(c, s, p, COAST, 5); report.coast5sFrom45 = c.speed * MPS_TO_MPH;
+  console.info("arcade car", JSON.stringify(Object.fromEntries(Object.entries(report).map(([k, v]) => [k, +v.toFixed(2)]))));
+  expect(report.t055).toBeGreaterThan(4); expect(report.t055).toBeLessThan(6);
+  expect(report.topMph).toBeGreaterThan(53); expect(report.topMph).toBeLessThan(57);
+  expect(report.stop30).toBeLessThan(1.4);
+  expect(report.coast5sFrom45).toBeGreaterThan(30); expect(report.coast5sFrom45).toBeLessThan(43);
+});
+
+it("it goes where it points: under 2° of sideways slip in a full-lock 25 mph turn, and it still turns hard", () => {
+  const c = newCar(0, 0, 0), s = newSim(); c.speed = 25 / MPS_TO_MPH;
+  let slip = 0;
+  run(c, s, PARAMS.car1, (t): Controls => { if (t > 0.5) slip = Math.max(slip, deg(s, c.speed)); return { throttle: Math.max(0, Math.min(1, (25 / MPS_TO_MPH - c.speed) * 0.5)), steer: 1, handbrake: false }; }, 4);
+  expect(slip).toBeLessThan(2);
+  expect(Math.abs(s.ay)).toBeGreaterThan(4); // a proper turn
+  expect(c.yaw).toBeLessThan(-1); // D turns right (yaw falls)
+});
+
+it("reversing: S from a stop backs it straight up at ~12 mph with no sideways drift; steering is mirrored like a real car", () => {
+  const c = newCar(0, 0, 0), s = newSim();
+  run(c, s, PARAMS.car1, BRAKE, 3);
+  expect(c.speed * MPS_TO_MPH).toBeLessThan(-10); expect(c.speed * MPS_TO_MPH).toBeGreaterThan(-12.5);
+  expect(c.z).toBeGreaterThan(5); expect(Math.abs(c.x)).toBeLessThan(0.1); // straight back (+z), no drift
+  expect(gearLabel(s, c.speed)).toBe("R");
+  const f = newCar(0, 0, 0), fs = newSim(); f.speed = 4; run(f, fs, PARAMS.car1, { throttle: 0.3, steer: 1, handbrake: false }, 1);
+  const r = newCar(0, 0, 0), rs = newSim(); r.speed = -4; rs.gear = -1;
+  let lat = 0; run(r, rs, PARAMS.car1, (): Controls => { lat = Math.max(lat, Math.abs(rs.vl)); return { throttle: -0.3, steer: 1, handbrake: false }; }, 1);
+  expect(Math.sign(r.yaw)).toBe(-Math.sign(f.yaw)); // backing with the wheel right swings the nose the other way
+  expect(lat).toBeLessThan(0.05); // and no sideways slide while doing it
+});
+
+it("the turn rate scales with speed: tight at a crawl, smooth when fast; no spin-out at full lock and full speed", () => {
+  const radius = (v: number) => { const c = newCar(0, 0, 0), s = newSim(); c.speed = v; run(c, s, PARAMS.car1, { throttle: 0.2, steer: 1, handbrake: false }, 1); return Math.abs(c.speed / s.r); };
+  expect(radius(4)).toBeLessThan(8); expect(radius(22)).toBeGreaterThan(radius(4) * 3);
+  const c = newCar(0, 0, 0), s = newSim(); c.speed = 24;
+  let slip = 0; run(c, s, PARAMS.car1, (): Controls => { slip = Math.max(slip, deg(s, c.speed)); return { throttle: 1, steer: 1, handbrake: false }; }, 3);
+  expect(slip).toBeLessThan(3); expect(c.speed).toBeGreaterThan(18);
+});
+
+it("the handbrake lets the back step out (a drift) and the slide recovers by itself when you let go", () => {
+  const c = newCar(0, 0, 0), s = newSim(); c.speed = 18;
+  let slip = 0; run(c, s, PARAMS.car1, (): Controls => { slip = Math.max(slip, deg(s, c.speed)); return { throttle: 0.5, steer: 1, handbrake: true }; }, 0.8);
+  expect(slip).toBeGreaterThan(8); expect(s.slip).toBeGreaterThan(0.2);
+  run(c, s, PARAMS.car1, { throttle: 0.5, steer: 0, handbrake: false }, 1);
+  expect(deg(s, c.speed)).toBeLessThan(2);
+});
+
+it("cosmetic springs: a small dip under braking that settles; gears and revs climb; deterministic however the frames are cut", () => {
+  const c = newCar(0, 0, 0), s = newSim(); c.speed = 20; s.gear = 3;
+  let dip = 0; run(c, s, PARAMS.car1, BRAKE, 2, 1, () => { dip = Math.max(dip, s.pitch); return c.speed <= 0.05; });
+  expect(dip).toBeGreaterThan(0.01); expect(dip).toBeLessThan(0.06);
+  run(c, s, PARAMS.car1, COAST, 0.6); expect(Math.abs(s.pitch)).toBeLessThan(0.005);
+  const g = newCar(0, 0, 0), gs = newSim(), seen = new Set<number>(); run(g, gs, PARAMS.car1, GAS, 8, 1, () => { seen.add(gs.gear); return false; });
+  expect(Math.max(...seen)).toBeGreaterThanOrEqual(3);
+  const go = (dt: number) => { const a = newCar(0, 0, 0), sa = newSim(), n = Math.round(4 / dt); for (let k = 0; k < n; k++) { const ms = Math.round(k * dt * 1000); stepVehicle(a, sa, PARAMS.car2, { throttle: 1, steer: ms >= 2000 ? 0.5 : 0, handbrake: ms >= 3000 }, dt); } return { a, sa }; };
+  const x = go(1 / 60), y = go(1 / 60), z = go(1 / 30);
+  expect(x).toEqual(y); expect(z.a.x).toBeCloseTo(x.a.x, 5); expect(z.a.z).toBeCloseTo(x.a.z, 5);
+});
+
+it("damage lowers the top speed and pulls the steering; the models differ; grass grips less", () => {
+  const top = (damage: number) => { const c = newCar(0, 0, 0), s = newSim(); for (let t = 0; t < 30; t += DT) stepVehicle(c, s, PARAMS.car1, GAS, DT, 1, damage); return c; };
+  const ok = top(0), hurt = top(1);
+  expect(hurt.speed).toBeLessThan(ok.speed * 0.8); expect(Math.abs(hurt.x)).toBeGreaterThan(Math.abs(ok.x) + 1);
+  expect(paramsFor(2)).toBe(PARAMS.truck); expect(paramsFor(0, true)).toBe(PARAMS.police);
+  expect(PARAMS.police.vmax).toBeGreaterThan(PARAMS.car1.vmax); expect(PARAMS.truck.maxSteer).toBeLessThan(PARAMS.car1.maxSteer);
+  const t = (grip: number) => { const c = newCar(0, 0, 0), s = newSim(); return run(c, s, PARAMS.car1, GAS, 20, grip, () => c.speed >= 20); };
+  expect(t(0.7)).toBeGreaterThan(t(1));
 });
