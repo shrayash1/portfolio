@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { drawWorld, toMap, type MinimapSpec } from "../engine/minimap";
+import { drawWorld, drawCones, toMap, type MinimapSpec } from "../engine/minimap";
 
 /** What the full map shows: the chapter's map, where you are and face, where the objective is. */
 export type MapView = { spec: MinimapSpec; x: number; z: number; yaw: number; target: [number, number] | null };
@@ -25,6 +25,7 @@ export function WorldMap({ view, onClose }: { view: MapView; onClose: () => void
     const M = (x: number, z: number) => toMap(x, z, spec.extent, s), u = s / 100;
     g.textAlign = "center"; g.textBaseline = "middle";
     for (const l of spec.landmarks ?? []) { const [px, py] = M(l.x, l.z); g.font = `700 ${Math.round(u * 2.6)}px Arial`; g.lineWidth = u * 0.6; g.strokeStyle = "rgba(20,16,12,.85)"; g.strokeText(l.label, px, py); g.fillStyle = "#fff6e6"; g.fillText(l.label, px, py); }
+    if (spec.cones) drawCones(g, spec.cones(), M);
     for (const d of spec.dots()) { const [px, py] = M(d.x, d.z); g.fillStyle = d.color; g.strokeStyle = "#1a1410"; g.lineWidth = u * 0.3; g.beginPath(); g.arc(px, py, u * 1.2, 0, Math.PI * 2); g.fill(); g.stroke(); }
     if (view.target) { const [px, py] = M(...view.target); g.strokeStyle = "#ffb347"; g.lineWidth = u * 0.7; g.beginPath(); g.arc(px, py, u * 2.6, 0, Math.PI * 2); g.stroke(); }
     const [px, py] = M(view.x, view.z);

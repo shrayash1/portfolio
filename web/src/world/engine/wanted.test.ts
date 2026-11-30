@@ -14,7 +14,7 @@ it("heat → stars: a red light is 1 star, a few more offences 2, hitting a poli
 });
 
 it("out of sight the stars blink (a search) and clear after 15-25 s; being seen restarts it; small heat fades with no stars", () => {
-  expect(escapeTime(1)).toBe(15); expect(escapeTime(5)).toBe(25);
+  expect(escapeTime(1)).toBe(8); expect(escapeTime(2)).toBe(12); expect(escapeTime(5)).toBe(24);
   const w = new Wanted(); w.add("red"); w.add("speed"); w.add("crash"); // 2 stars
   for (let t = 0; t < 10; t += 0.1) w.step(0.1, false);
   expect(w.searching).toBe(true); expect(w.stars).toBe(2);
@@ -25,7 +25,7 @@ it("out of sight the stars blink (a search) and clear after 15-25 s; being seen 
 });
 
 it("police per star: none at 1, one more unit per star from 2, roadblocks from 4", () => {
-  expect([0, 1, 2, 3, 4, 5].map(unitsFor)).toEqual([0, 0, 1, 2, 3, 4]);
+  expect([0, 1, 2, 3, 4, 5].map(unitsFor)).toEqual([0, 0, 1, 1, 2, 3]);
   expect([0, 1, 2, 3, 4, 5].map(roadblocksFor)).toEqual([0, 0, 0, 0, 1, 2]);
 });
 

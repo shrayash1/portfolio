@@ -36,7 +36,7 @@ export interface ChapterApi {
   placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind
   setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it
   sfx(name: SfxName, gain?: number): void; // a one-shot sound (a car horn, a bump)
-  gauge(g: { speed: number; rpm: number; redline: number; gear: string } | null): void; // the speedometer, tachometer and gear (speed in m/s; the HUD shows mph or km/h)
+  gauge(g: { speed: number; rpm: number; redline: number; gear: string; health?: number } | null): void; // the speedometer, tachometer and gear (speed in m/s; the HUD shows mph or km/h)
   wanted(stars: number, searching: boolean): void; // the wanted stars in the HUD (0 hides them; searching: they blink)
 }
 

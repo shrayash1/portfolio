@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import * as THREE from "three";
 
 const shops = vi.hoisted(() => ({ calls: [] as [number, number][] }));
-vi.mock("./ch8-scene", async (orig) => ({ ...(await orig<typeof import("./ch8-scene")>()), buildTown: () => ({ lecture: new THREE.Group(), town: new THREE.Group(), tintCabinets() {}, updateLights() {}, drawCars() {}, setLamps() {}, cull() {}, drawDebris() {}, drawBars() {}, drawProp() {}, setCarModels() {}, drawPlayerCar() {}, damageShop: (k: number, l: number) => { shops.calls.push([k, l]); } }) }));
+vi.mock("./ch8-scene", async (orig) => ({ ...(await orig<typeof import("./ch8-scene")>()), buildTown: () => ({ lecture: new THREE.Group(), town: new THREE.Group(), tintCabinets() {}, updateLights() {}, drawCars() {}, setLamps() {}, cull() {}, drawDebris() {}, drawBars() {}, drawProp() {}, setCarModels() {}, drawPlayerCar() {}, drawCones() {}, damageShop: (k: number, l: number) => { shops.calls.push([k, l]); } }) }));
 vi.mock("./ch8-cars", () => ({ loadCarModels: async () => [null, null, null, null] }));
 // the cutscene actor (you, in class and walking out): a stand-in that tracks its clip the way characters.build does
 const actor = vi.hoisted(() => ({ clip: "loop" as string, made: 0 }));
@@ -16,6 +16,7 @@ vi.mock("../engine/characters", async () => {
 
 import { chapter8, ch8State, JOBS, OPEN_TO_ROLES, QUESTS, N_AI, LECTURE, WALK_OUT, INTRO_CARD } from "./ch8";
 import { PROPS, POLICE_DOOR } from "./ch8-scene";
+import { HIDEOUTS, GAS } from "./ch8-districts";
 import { forward } from "../engine/car";
 import { APPLY, PLAYER_CAR, SPAWN, COLLIDERS, BOUNDS, SLAB } from "./ch8-scene";
 import { CHAPTERS } from "../story/chapters";
@@ -125,7 +126,7 @@ describe("Ch.8 · Now · Maryland", () => {
 
   it("any traffic car: it stops, leaves the traffic, you take it; the traffic is topped up again off-screen", async () => {
     const { api } = fakeApi();
-    const ai = ch8State().fleet.traffic[0];
+    const ai = ch8State().fleet.traffic.find((v) => !v.police)!; // (not the patrol car: police cars cannot be taken)
     expect(ch8State().fleet.traffic).toHaveLength(N_AI);
     chapter8.update?.(1, 0, at(ai.body.x + 1.5, ai.body.z));
     chapter8.onInteract?.("car", api); await flush();
@@ -207,5 +208,31 @@ describe("Ch.8 · Now · Maryland", () => {
     await flush();
     expect(log.at(-1)).toBe(`place:${POLICE_DOOR[0].toFixed(2)},${POLICE_DOOR[1].toFixed(2)}`);
     expect(sb.wanted.stars).toBe(0); expect(sb.units).toHaveLength(0); expect(ch8State().driving).toBeNull();
+  });
+  it("lying low: in a hideout, out of every cone, the stars clear in ~3 s (with a toast); a car swap out of sight drops one", async () => {
+    const { api, log } = fakeApi();
+    const sb = ch8State().sandbox!, h = HIDEOUTS[0];
+    for (let k = 0; k < 4; k++) sb.wanted.add("police"); const stars = sb.wanted.stars; expect(stars).toBeGreaterThanOrEqual(3);
+    chapter8.update?.(1, 0.016, at(h.x, h.z));
+    sb.units.length = 0; // nobody near (no cones on you)
+    let t = 0; for (; t < 6 && sb.wanted.stars; t += 0.1) { chapter8.drive?.(0.1, STILL, api); sb.units.length = 0; } // (units that spawn are sent away: no cone has you)
+    expect(log).toContain("toast:Lying low…");
+    expect(sb.wanted.stars).toBe(0); expect(t).toBeLessThan(4.5);
+    sb.wanted.add("police"); sb.wanted.add("police"); const before = sb.wanted.stars; sb.seen = false;
+    chapter8.update?.(2, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
+    expect(sb.wanted.stars).toBe(before - 1); expect(log.some((l) => l.includes("One star less"))).toBe(true);
+  });
+
+  it("the car's condition on the gauges; the gas station repairs it; police cars (the patrol) can't be taken", async () => {
+    const { api, log } = fakeApi();
+    chapter8.update?.(0, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
+    const me = ch8State().driving!; me.damage = 0.75;
+    chapter8.drive?.(0.016, STILL, api);
+    expect((api.gauge.mock.calls.at(-1)![0] as { health: number }).health).toBeCloseTo(0.25);
+    me.body.x = (GAS.canopy.x0 + GAS.canopy.x1) / 2; me.body.z = (GAS.canopy.z0 + GAS.canopy.z1) / 2; me.body.speed = 1;
+    chapter8.drive?.(0.016, STILL, api);
+    expect(me.damage).toBe(0); expect(log.some((l) => l.includes("gas station"))).toBe(true);
+    const patrol = ch8State().fleet.cars.find((v) => v.police && v.ai)!;
+    expect(patrol).toBeDefined(); expect(ch8State().fleet.nearest(patrol.body.x + 1, patrol.body.z)).not.toBe(patrol);
   });
 });

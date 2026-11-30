@@ -5,29 +5,32 @@ export const HEAT = { red: 25, speed: 20, crash: 15, prop: 8, police: 80 } as co
 export type HeatKind = keyof typeof HEAT;
 export const STAR_AT = [20, 60, 140, 250, 400]; // heat for 1..5 stars
 export const starsFor = (heat: number) => STAR_AT.filter((h) => heat >= h).length;
-/** Seconds out of sight before the stars clear: 15 s at 1 star, up to 25 s at 5. */
-export const escapeTime = (stars: number) => 15 + (Math.max(1, stars) - 1) * 2.5;
+/** Seconds out of every police cone before the stars clear: 8 s at 1 star, 4 s more per star. */
+export const escapeTime = (stars: number) => 8 + (Math.max(1, stars) - 1) * 4;
+export const HIDE_TIME = 3; // s unseen in a hideout: the stars clear, whatever the level
 
 export class Wanted {
-  heat = 0; stars = 0; unseen = 0;
+  heat = 0; stars = 0; unseen = 0; hidden = 0;
   add(kind: HeatKind) { this.heat += HEAT[kind]; this.stars = Math.max(this.stars, starsFor(this.heat)); this.unseen = 0; }
   /** True while police are looking for you (the stars blink). */
   get searching() { return this.stars > 0 && this.unseen > 1; }
-  /** seen: a unit has you in sight. Returns "escaped" on the frame the stars clear. */
-  step(dt: number, seen: boolean): "escaped" | null {
+  /** seen: a cop has you in their cone, in clear view; hiding: you're in a hideout. Returns "escaped" on the frame the stars clear. */
+  step(dt: number, seen: boolean, hiding = false): "escaped" | null {
     if (this.stars === 0) { this.heat = Math.max(0, this.heat - 4 * dt); return null; }
-    if (seen) { this.unseen = 0; return null; }
-    if ((this.unseen += dt) < escapeTime(this.stars)) return null;
+    if (seen) { this.unseen = 0; this.hidden = 0; return null; }
+    this.unseen += dt; this.hidden = hiding ? this.hidden + dt : 0;
+    if (this.unseen < escapeTime(this.stars) && this.hidden < HIDE_TIME) return null;
     this.clear();
     return "escaped";
   }
-  clear() { this.heat = 0; this.stars = 0; this.unseen = 0; }
+  /** One star less (you swapped cars out of sight): the heat drops to that level. */
+  dropStar() { if (this.stars === 0) return; this.stars--; this.heat = this.stars ? STAR_AT[this.stars - 1] : 0; this.unseen = 0; this.hidden = 0; }
+  clear() { this.heat = 0; this.stars = 0; this.unseen = 0; this.hidden = 0; }
 }
 
-/** Police per wanted level: none at 0-1 star, then one more unit per star; roadblocks from 4 stars. */
-export const unitsFor = (stars: number) => [0, 0, 1, 2, 3, 4][Math.min(5, Math.max(0, stars))];
+/** Police per wanted level: none at 1 star (a warning that fades), then a unit at 2-3, two at 4, three at 5; roadblocks from 4 stars. */
+export const unitsFor = (stars: number) => [0, 0, 1, 1, 2, 3][Math.min(5, Math.max(0, stars))];
 export const roadblocksFor = (stars: number) => (stars >= 4 ? stars - 3 : 0);
-export const SIGHT = 50; // m: a unit this close sees you (ponytail: no occlusion test; add a ray against the buildings if it feels unfair)
 
 export const ARREST_FOR = 2; // s
 /** An arrest: wanted, and for 2 s either stopped in a car with a unit beside you, or on foot with an officer within 2 m. */

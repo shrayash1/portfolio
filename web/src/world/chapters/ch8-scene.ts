@@ -69,6 +69,7 @@ export const LOOPS: Loop[] = [
   makeLoop(rect(-60, -60, -20, -20), LANE), makeLoop(rect(20, -60, 60, -20), LANE), makeLoop(rect(-60, 20, -20, 60), LANE),
   makeLoop(rect(20, 20, 60, 60), LANE), makeLoop(rect(-20, -20, 20, 20), LANE), makeLoop(rect(-60, -20, 60, 20), LANE),
   makeLoop(rect(-ART, -ART, ART, ART), LANE), makeLoop(rect(-60, -ART, 60, -20), LANE), makeLoop(rect(20, -60, ART, 60), LANE), // the arterial, and loops out through the districts
+  makeLoop(rect(-ART, -60, -60, -20), LANE), // round the police station: the patrol's beat
 ];
 export const AI_START: [number, number][] = [[0, 0.08], [0, 0.42], [0, 0.75], [1, 0.3], [2, 0.6], [3, 0.1], [4, 0.85], [5, 0.5], [6, 0.2], [7, 0.1], [7, 0.45], [7, 0.8], [8, 0.3], [9, 0.6]]; // [loop, fraction along]: 14 cars
 /** The parked cars along the kerbs (x, z, yaw): away from the junctions and the player's own spot. */
@@ -130,6 +131,7 @@ export const KERB = kerbSpots().filter((p) => clearOf(p.x, p.z));
 export const PROPS: Prop[] = (() => {
   const out: Prop[] = [], add = (k: PropKind, x: number, z: number, ry = 0) => out.push(newProp(k, x, z, ry));
   KERB.filter((p) => p.k === 2).forEach((p) => add("lamp", p.x, p.z));
+  KERB.filter((p) => p.k === 0).forEach((p) => add("sapling", p.x, p.z, p.x * 7 + p.z)); // the young kerb trees: they go over if hit
   KERB.filter((p) => p.k === 1).forEach((p, i) => add(i % 2 ? "meter" : "trash", p.x, p.z));
   KERB.filter((p) => p.k === 3).forEach((p, i) => { if (i % 2 === 0) add("meter", p.x, p.z); });
   for (const [x, z, ry] of LIMIT_SIGNS) add("sign", x, z, ry);
@@ -190,6 +192,7 @@ function propGeometries(signUv: { u0: number; u1: number; v0: number; v1: number
     fence: mergeGeoms([...[-0.9, -0.45, 0, 0.45, 0.9].map((x) => T(box(0.08, 0.95, 0.04), 0xf4f1ea, x, 0.47, 0)), ...[0.3, 0.75].map((y) => T(box(1.9, 0.07, 0.03), 0xf4f1ea, 0, y, -0.03))]),
     chair: mergeGeoms([T(box(0.42, 0.04, 0.42), 0x2b2f35, 0, 0.45, 0), T(box(0.42, 0.4, 0.04), 0x2b2f35, 0, 0.67, -0.19), ...[[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].map(([x, z]) => T(box(0.03, 0.45, 0.03), 0x2b2f35, x, 0.22, z))]),
     meter: mergeGeoms([T(cyl(0.04, 0.05, 1.1, 6), 0x5a5f66, 0, 0.55, 0), T(box(0.2, 0.32, 0.16), 0x7a8088, 0, 1.25, 0)]),
+    sapling: mergeGeoms([T(cyl(0.07, 0.11, 2.6, 7), 0x4a3426, 0, 1.3, 0), T(new THREE.IcosahedronGeometry(0.85, 1), 0xd9822b, 0, 2.9, 0), T(new THREE.IcosahedronGeometry(0.6, 1), 0xc4501f, 0.45, 2.5, 0.2), T(new THREE.IcosahedronGeometry(0.6, 1), 0xe8b33a, -0.4, 2.6, -0.25)]),
   };
 }
 
@@ -230,8 +233,11 @@ function decal(key: string, x: number, y: number, z: number, ry: number, w: numb
   return put(key, g, x, y, z, ry);
 }
 
+/** The solid trees (a trunk the car and the body can't pass), as the town builds them (the small kerb trees are breakable props). */
+export const TREES: { x: number; z: number; r: number }[] = [];
 function autumnTree(x: number, z: number, s: number, rnd: () => number) {
   const h = (2.8 + rnd()) * s, y = SLAB;
+  if (tracking && Math.max(Math.abs(x), Math.abs(z)) < BOUNDS.maxX) TREES.push({ x, z, r: 0.22 * s });
   put("vc", tint(new THREE.CylinderGeometry(0.12 * s, 0.2 * s, h, 7), 0x4a3426), x, y + h / 2, z);
   const leaves = [0xd9822b, 0xc4501f, 0xe8b33a, 0xa83a22, 0xcf6a1c, 0x8f6a2a];
   for (let k = 0; k < 5; k++) {
@@ -269,7 +275,7 @@ export function buildTown(scene: THREE.Scene) {
 
   // ---- the town ----
   const town = new THREE.Group(); scene.add(town);
-  tracking = true; for (const k of Object.keys(counts)) delete counts[k];
+  tracking = true; for (const k of Object.keys(counts)) delete counts[k]; TREES.length = 0;
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   zone = "far"; put("ground", new THREE.PlaneGeometry(900, 900), 0, -0.03, 0, 0, -Math.PI / 2);
   zone = "dt"; put("road", new THREE.PlaneGeometry(2 * EDGE, 2 * EDGE), 0, 0, 0, 0, -Math.PI / 2);
@@ -348,7 +354,6 @@ export function buildTown(scene: THREE.Scene) {
   put("vc-metal", tint(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), 0x2b2f35), cfx + 0.6, SLAB + 0.37, cfz); put("vc", tint(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 16), 0x2b2f35), cfx + 0.6, SLAB + 0.76, cfz);
   put("vc", tint(BOX, 0xc0c4c8), cfx + 0.6, SLAB + 0.79, cfz, 0, 0, 0, 0.34, 0.02, 0.24); put("k-glow", tint(BOX, 0x9fc4ff), cfx + 0.6, SLAB + 0.9, cfz - 0.11, 0, -0.25, 0, 0.34, 0.22, 0.01);
   // sidewalk trees (the lamps are breakable props, instanced below)
-  for (const p of KERB) if (p.k === 0) autumnTree(p.x, p.z, 0.9 + rnd() * 0.3, rnd);
   for (let k = 0; k < 30; k++) { const x = -9.5 + rnd() * 19, z = -9.5 + rnd() * 19; if (Math.abs(x) < 3 && Math.abs(z) < 3) continue; autumnTree(x, z, 1 + rnd() * 0.4, rnd); } // the little park downtown
   for (const [x, z] of [[-9, -40], [9, -40], [-9, -44], [9, -44]]) autumnTree(x * 1.05, z + 9.5, 1.2, rnd); // the campus lawn
   // traffic lights: a pole at the far right corner for each way in, the head facing the traffic coming (bulbs: instanced)
@@ -405,6 +410,7 @@ export function buildTown(scene: THREE.Scene) {
   const pcar = new THREE.Group(), pbody = new THREE.Group(), pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 });
   pcar.add(pbody); pcar.visible = false; town.add(pcar);
   const models: (CarModel | null)[] = [null, null, null, null];
+  let pbodyInst: THREE.InstancedMesh | null = null;
   let pkey: unknown = null, pwheels: THREE.InstancedMesh | null = null, phubs: { hub: THREE.Vector3; front: boolean }[] = [], pbodyMat: THREE.MeshStandardMaterial = pmat, ptextured = false, playerId = -1;
   /** The car you drive as two draw calls: the body (on its springs) and one instanced mesh for its four wheels. */
   const buildPlayer = (mi: number) => {
@@ -412,7 +418,7 @@ export function buildTown(scene: THREE.Scene) {
     const m = models[mi], sp = m ? null : splitWheels(carMeshes[mi].geometry);
     const body = m ? m.body : sp ? sp.body : carMeshes[mi].geometry, wheels = m ? m.wheels : sp?.wheels ?? [];
     pbodyMat = m ? (m.material as THREE.MeshStandardMaterial).clone() : pmat; ptextured = !!m?.textured;
-    const b = new THREE.Mesh(body, pbodyMat); b.castShadow = true; pbody.add(b);
+    const b = new THREE.InstancedMesh(body, m ? m.material : pmat, 1); b.castShadow = true; b.frustumCulled = false; b.setMatrixAt(0, new THREE.Matrix4()); b.setColorAt(0, new THREE.Color(0xffffff)); pbody.add(b); pbodyInst = b; // one instance: its colour paints the body like the traffic's
     if (wheels.length) {
       pwheels = new THREE.InstancedMesh((wheels.find((w) => w.hub.x < 0) ?? wheels[0]).geo, m ? m.material : pmat, 4); // a left wheel; the right pair is it turned round
       pwheels.castShadow = true; pwheels.frustumCulled = false; pcar.add(pwheels);
@@ -452,6 +458,9 @@ export function buildTown(scene: THREE.Scene) {
   const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.14, 0.3), new THREE.MeshBasicMaterial({ toneMapped: false }), 20);
   for (let i = 0; i < 20; i++) bars.setColorAt(i, col.setHex(0xffffff));
   bars.count = 0; bars.visible = false; bars.frustumCulled = false; town.add(bars);
+  // the police's view cones: a faint red fan on the ground per cop (one small mesh each, a pool of 8), stopped by walls
+  const coneMats = [new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })];
+  const cones = Array.from({ length: 8 }, () => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(16 * 9), 3)); const m = new THREE.Mesh(g, coneMats[0]); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; town.add(m); return m; });
   // traffic-light bulbs: three per head, one instanced mesh, lit by colour each frame
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), heads.length * 3);
   heads.forEach((h, k) => [4.4, 4.0, 3.6].forEach((y, i) => bulbs.setMatrixAt(k * 3 + i, m4.compose(v.set(h.x, SLAB + y, h.z), q.identity(), one))));
@@ -490,7 +499,7 @@ export function buildTown(scene: THREE.Scene) {
         if (veh.id === playerId) continue; // drawn apart, with its springs and wheels
         const b = veh.body, i = n[mi]++;
         m.setMatrixAt(i, m4.compose(v.set(b.x, groundY(b.x, b.z) * 0.6, b.z), q.setFromAxisAngle(up, b.yaw), one));
-        col.setHex(veh.police ? 0xffffff : veh.paint); if (models[mi]?.textured) col.lerp(WHITE, 0.45); // the atlas carries its own colours: the paint only tints it
+        col.setHex(veh.police ? 0xffffff : veh.paint); if (models[mi]?.textured && !models[mi]?.paintable) col.setHex(0xffffff); // an atlas car with no paint mask keeps its own colours
         m.setColorAt(i, col.lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6));
       }
       let nb = 0;
@@ -504,8 +513,8 @@ export function buildTown(scene: THREE.Scene) {
       const mi = veh.police ? 3 : Math.min(2, veh.model ?? 0), key = models[mi] ?? carMeshes[mi].geometry;
       if (key !== pkey) { pkey = key; buildPlayer(mi); }
       playerId = veh.id; pcar.visible = true;
-      pbodyMat.color.setHex(veh.paint); if (ptextured) pbodyMat.color.lerp(WHITE, 0.45);
-      pbodyMat.color.lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
+      col.setHex(veh.police || (ptextured && !models[mi]?.paintable) ? 0xffffff : veh.paint).lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
+      pbodyInst?.setColorAt(0, col); if (pbodyInst?.instanceColor) pbodyInst.instanceColor.needsUpdate = true;
       const b = veh.body; pcar.position.set(b.x, groundY(b.x, b.z) * 0.6, b.z); pcar.rotation.y = b.yaw;
       pbody.position.y = s.heave; pbody.rotation.set(-s.pitch, 0, -s.roll); // nose down under braking, leaning out of a turn
       // the wheels: the right-hand pair turned round (so they mirror the left), spun by the road, the front pair steered
@@ -534,10 +543,22 @@ export function buildTown(scene: THREE.Scene) {
       bars.count = Math.min(20, units.length * 2); bars.visible = bars.count > 0;
       units.slice(0, 10).forEach((b, k) => { for (const s of [0, 1]) {
         const [rx, rz] = [Math.cos(b.yaw), -Math.sin(b.yaw)], off = s ? 0.3 : -0.3;
-        bars.setMatrixAt(k * 2 + s, m4.compose(v.set(b.x + rx * off, groundY(b.x, b.z) * 0.6 + 1.55, b.z + rz * off), q.setFromAxisAngle(up, b.yaw), one));
-        bars.setColorAt(k * 2 + s, col.setHex((Math.floor(t * 6) + s) % 2 ? 0xff2a2a : 0x2a5cff).multiplyScalar(2));
+        bars.setMatrixAt(k * 2 + s, m4.compose(v.set(b.x + rx * off, groundY(b.x, b.z) * 0.6 + 1.78, b.z + rz * off), q.setFromAxisAngle(up, b.yaw), one));
+        bars.setColorAt(k * 2 + s, col.setHex((Math.floor(t * 4) + s) % 2 ? 0xff2a2a : 0x2a5cff).multiplyScalar(2));
       } });
       bars.instanceMatrix.needsUpdate = true; if (bars.instanceColor) bars.instanceColor.needsUpdate = true;
+    },
+    /** The police cones (fans of points from the eye), brighter where one sees you; the rest hidden. */
+    drawCones(fans: { pts: [number, number][]; seeing: boolean }[], t: number) {
+      cones.forEach((m, k) => {
+        const f = fans[k]; m.visible = !!f;
+        if (!f) return;
+        const a = m.geometry.getAttribute("position") as THREE.BufferAttribute, arr = a.array as Float32Array, [ex, ez] = f.pts[0], y = groundY(ex, ez) + 0.05;
+        let i = 0;
+        for (let p = 1; p + 1 < f.pts.length && i < arr.length; p++) for (const [x, z] of [f.pts[0], f.pts[p], f.pts[p + 1]]) { arr[i++] = x; arr[i++] = y; arr[i++] = z; }
+        a.needsUpdate = true; m.geometry.setDrawRange(0, i / 3);
+        m.material = coneMats[f.seeing ? 1 : 0]; coneMats[1].opacity = 0.24 + 0.12 * Math.sin(t * 9); // spotted: brighter, pulsing
+      });
     },
     /** A shop's storefront damage: 1 the glass shatters, 2 the awnings tear, 3 the sign drops; 0 repairs it all. */
     damageShop(k: number, level: number) {

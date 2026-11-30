@@ -4,7 +4,8 @@
 import { describe, expect, it, vi, beforeAll } from "vitest";
 import * as THREE from "three";
 
-vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))), loadCreature: vi.fn(() => Promise.reject(new Error("404"))) }));
+vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))), loadCreature: vi.fn(() => Promise.reject(new Error("404"))), loadAvatarActor: vi.fn(() => Promise.reject(new Error("404"))) }));
+vi.mock("./ch8-cars", async (orig) => ({ ...(await orig<typeof import("./ch8-cars")>()), loadCarModels: async () => [null, null, null, null] }));
 const noop: unknown = new Proxy(() => noop, { get: (_t, k) => (k === "canvas" ? document.createElement("canvas") : noop), apply: () => noop });
 vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => noop as CanvasRenderingContext2D);
 vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -16,6 +17,9 @@ import { chapter4 } from "./ch4";
 import { chapterBreak } from "./ch-break";
 import { chapter6 } from "./ch6";
 import { chapter7 } from "./ch7";
+import { chapter8 } from "./ch8";
+import { TREES, PROPS as CH8_PROPS } from "./ch8-scene";
+import { newCar, stepCar, collideCar } from "../engine/car";
 import { TRAIL, CHECKPOINTS, SEAT_BOXES, TRAIL_FURNITURE } from "./ch-break-scene";
 import { FINDS, HOOP_X } from "./ch2-scene";
 import { MY_WINDOW, COUNTER_Z } from "./ch7-scene";
@@ -97,4 +101,24 @@ describe("Ch.5 the trail", () => {
 it("the checks bite: with nothing solid, the body walks straight into a footprint", () => {
   const empty = { ...chapter7, colliders: [], constrain: undefined };
   expect(blocks(empty, -1, -1, 1, 1)).toBe(false);
+});
+
+describe("Ch.8 Maryland's trees", () => {
+  beforeAll(async () => { await chapter8.build(new THREE.Scene()); });
+  it("the big trees' trunks are solid: the body can't walk through one, and a car driving at one stops at it", () => {
+    expect(TREES.length).toBeGreaterThan(40);
+    for (const t of TREES.slice(0, 60)) {
+      const p = new THREE.Vector3(t.x + 0.05, 0.15, t.z);
+      chapter8.constrain!(p);
+      expect(Math.hypot(p.x - t.x, p.z - t.z), `tree at ${t.x},${t.z}`).toBeGreaterThanOrEqual(t.r + 0.3); // (a neighbouring trunk may nudge it back a hair)
+    }
+    const t = TREES[0], box = new THREE.Box3(new THREE.Vector3(t.x - t.r, 0, t.z - t.r), new THREE.Vector3(t.x + t.r, 3, t.z + t.r));
+    const c = newCar(t.x, t.z + 6, 0);
+    let hit = false;
+    for (let k = 0; k < 120; k++) { stepCar(c, { throttle: 1, steer: 0, handbrake: false }, 1 / 60); hit = collideCar(c, [box]) || hit; }
+    expect(hit).toBe(true); expect(c.z).toBeGreaterThan(t.z); // stopped short of the trunk, not through it
+  });
+  it("the young kerb trees are breakable props instead (they go over, and come back)", () => {
+    expect(CH8_PROPS.filter((p) => p.kind === "sapling").length).toBeGreaterThan(10);
+  });
 });

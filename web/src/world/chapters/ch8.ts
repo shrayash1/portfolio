@@ -6,7 +6,8 @@ import {
   buildTown, groundY, type Town, BOUNDS, CAR_BOUNDS, COLLIDERS, LIT, LOOPS, AI_START, PARKED, PLAYER_CAR, SPAWN, SLAB, ROADS, RH, EDGE,
   APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR,
 } from "./ch8-scene";
-import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake } from "./ch8-districts";
+import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
+import { TREES } from "./ch8-scene";
 import { Sandbox, type Ev } from "./ch8-sandbox";
 import { loadCarModels } from "./ch8-cars";
 import { dressOfficer } from "./ch8-officer";
@@ -23,7 +24,7 @@ import { GAMES } from "../../portfolio/data";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
 const CLIP = (name: string) => `journey/clips/${name}.glb`;
-export const N_AI = AI_START.length; // the traffic is kept at this many cars
+export const N_AI = AI_START.length + 1; // the traffic is kept at this many cars (the patrol car included)
 
 // ---------- the job hunt ----------
 export const JOBS = ["tech", "cafe", "fair", "studio", "library"] as const;
@@ -102,6 +103,7 @@ export const AMB8: AmbienceSpec = {
 // ---------- state (per visit) ----------
 let town: Town | null = null, fleet = new Fleet(LOOPS, CAR_CAP), driving: Vehicle | null = null, entering = false, rules = new Rules();
 let visit = 0, now = 0, shake = 0, bumpCd = 0, respawnT = 0, camYaw = 0, meterKey = "", introStarted = false, arresting = false, arrests = 0;
+let treeBoxes: THREE.Box3[] = [], repaired = false;
 let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false;
 let sims = new Map<number, Sim>(), hood = false, lastShift = 0, lastGround = 0, manual = false; // each car's sim state; the hood cam; the manual gearbox
 let applied = new Set<Job>(), found = new Set<number>();
@@ -129,7 +131,10 @@ function walkActor(t01: number) {
 export function startFleet(): Fleet {
   const f = new Fleet(LOOPS, CAR_CAP);
   f.park(PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw, 0x2f7de1);
-  PARKED.forEach(([x, z, yaw], k) => f.park(x, z, yaw, undefined, k === 2 ? 2 : k % 2)); // the third: the special truck, outside the tech office
+  PARKED.forEach(([x, z, yaw], k) => f.park(x, z, yaw, undefined, k === 2 ? 2 : 0)); // the third: the special truck, outside the tech office
+  // the only police about when nobody's wanted: a cruiser parked at the station, one on patrol round it (no lights, no siren)
+  const parkedCruiser = f.park(-70.6, -37, 0, 0xffffff, 0); parkedCruiser.police = true; parkedCruiser.driven = true;
+  const patrol = f.addAi(LOOPS[LOOPS.length - 1], 20); patrol.police = true; patrol.model = 0;
   f.rare = 0.06; // now and then it turns up in traffic too
   for (const [l, s] of AI_START) f.addAi(LOOPS[l], LOOPS[l].len * s);
   return f;
@@ -179,7 +184,8 @@ export const chapter8: ChapterScene = {
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     town = buildTown(scene);
-    sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); arresting = false; arrests = 0; officer = null; station = []; arrestShot = false;
+    sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS;
+    treeBoxes = TREES.map((t) => new THREE.Box3(new THREE.Vector3(t.x - t.r, 0, t.z - t.r), new THREE.Vector3(t.x + t.r, 3, t.z + t.r))); repaired = false; arresting = false; arrests = 0; officer = null; station = []; arrestShot = false;
     void loadCarModels().then((g) => { if (mine === visit) town?.setCarModels(g); }).catch(() => { /* the procedural cars stay */ });
     town.tintCabinets(QUESTS.map((g) => hex(g.c)), QUESTS.map(() => false));
     town.updateLights(0); town.drawCars(fleet.cars); syncColliders();
@@ -210,7 +216,7 @@ export const chapter8: ChapterScene = {
     syncColliders();
     town?.drawPlayerCar(driving, driving ? sims.get(driving.id) ?? null : null); // before drawCars: it leaves this one out
     town?.drawCars(fleet.cars); town?.updateLights(t); town?.cull(me.x, me.z);
-    if (sandbox) { town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
+    if (sandbox) { town?.drawCones(sandbox.fans, t); town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);
     for (const c of station) c.update(dt);
     if (officer && sandbox && !arrestShot) { const o = sandbox.officer; officer.root.visible = o.active; if (o.active) { officer.root.position.set(o.x, groundY(o.x, o.z), o.z); officer.root.rotation.y = Math.atan2(-(me.x - o.x), -(me.z - o.z)); officer.setMotion(Math.hypot(me.x - o.x, me.z - o.z) > 1 ? 3 : 0); officer.update(dt); } }
@@ -245,7 +251,12 @@ export const chapter8: ChapterScene = {
     const p = paramsFor(driving.model, driving.police), surf = GRIP[AMB8_SURFACE(c.x, c.z)] ?? 1;
     stepVehicle(c, sim, p, { throttle: sandbox ? sandbox.throttleFor(driving, ctl.throttle) : ctl.throttle, steer: ctl.steer, handbrake: ctl.brake, shiftUp: ctl.shiftUp, shiftDown: ctl.shiftDown, assist: ctl.touch ? 1 : 0.5 }, dt, surf, driving.damage, kerb);
     if (sim.shifted !== lastShift) { lastShift = sim.shifted; api.sfx("shift"); }
-    const hit = collideCar(c, COLLIDERS); outOfLake(c, 1.6); boundCar(c, CAR_BOUNDS);
+    const hitTree = collideCar(c, treeBoxes); // a big tree stops the car dead (with damage); the young ones are props, they go over
+    const hit = collideCar(c, COLLIDERS) || hitTree; outOfLake(c, 1.6); boundCar(c, CAR_BOUNDS);
+    // the gas station fixes the car: roll in under the canopy
+    const inGas = c.x > GAS.canopy.x0 && c.x < GAS.canopy.x1 && c.z > GAS.canopy.z0 && c.z < GAS.canopy.z1;
+    if (inGas && !repaired && driving.damage > 0.05 && Math.abs(c.speed) < 3) { driving.damage = 0; sandbox?.stalled.delete(driving.id); repaired = true; api.toast("Patched up at the gas station. Good as new."); }
+    if (!inGas) repaired = false;
     bumpCd -= dt;
     if (sandbox) handle(sandbox.afterDrive(driving, v0, hit), api);
     if (ctl.horn) api.sfx("honk");
@@ -256,7 +267,7 @@ export const chapter8: ChapterScene = {
     // the meter: tickets and the clean-driving streak (the speed is on the gauges)
     const clean = Math.round((rules.clean / 60) * 100), label = `Limit ${LIMIT_MPH} mph · Tickets ${rules.tickets}${rules.stars ? " · " + "★".repeat(rules.stars) : ""}`;
     if (label + clean !== meterKey) { meterKey = label + clean; api.setMeter({ label, value: clean }); }
-    api.gauge({ speed: c.speed, rpm: sim.rpm, redline: p.redline, gear: gearLabel(sim, c.speed) });
+    api.gauge({ speed: c.speed, rpm: sim.rpm, redline: p.redline, gear: gearLabel(sim, c.speed), health: Math.round(Math.max(0, 1 - driving.damage) * 100) / 100 });
     // the cameras: a chase cam that trails further and widens with speed (C: the hood cam); a bump shakes it
     const au = Math.abs(c.speed);
     let d = c.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-dt * 9)); // firm: a little lag only in quick turns
@@ -275,6 +286,7 @@ export const chapter8: ChapterScene = {
   siren: () => sandbox?.siren(me) ?? 0,
   constrain(p) { // the lake, and the props still standing (a body can't walk through a hydrant)
     outOfLake(p, 0.4);
+    for (const t of TREES) { const dx = p.x - t.x, dz = p.z - t.z, r = t.r + 0.4, d = Math.hypot(dx, dz); if (d < r && d > 1e-6) { p.x = t.x + (dx / d) * r; p.z = t.z + (dz / d) * r; } } // tree trunks
     for (const q of PROPS) { if (q.down) continue; const dx = p.x - q.x, dz = p.z - q.z, r = PROP_R[q.kind] + 0.4, d = Math.hypot(dx, dz); if (d < r && d > 1e-6) { p.x = q.x + (dx / d) * r; p.z = q.z + (dz / d) * r; } }
   },
   spawn: new THREE.Vector3(SPAWN[0], SLAB, SPAWN[1]),
@@ -301,10 +313,12 @@ export const chapter8: ChapterScene = {
       { x: 0, z: -41.5, label: "WUST" }, { x: TENT.x, z: TENT.z - 6, label: "Career fair" }, { x: LAKE.x, z: LAKE.z, label: "Lake" },
       { x: -84, z: -42, label: "Police" }, { x: -84, z: 0, label: "Gas" }, { x: 82, z: -82, label: "Homes" }, { x: -34, z: 40, label: "Library" },
     ],
-    legend: [{ label: "Job to apply for", color: "#ffb347" }, { label: "Arcade side quest", color: "#c084fc" }, { label: "Police", color: "#ff3b3b" }],
+    legend: [{ label: "Job to apply for", color: "#ffb347" }, { label: "Arcade side quest", color: "#c084fc" }, { label: "Hideout (lie low)", color: "#5eead4" }, { label: "Police", color: "#ff3b3b" }],
+    cones: () => sandbox?.fans ?? [],
     badge: () => (sandbox?.wanted.stars ? { text: "★".repeat(sandbox.wanted.stars), blink: sandbox.wanted.searching } : null),
     dots: () => [
       ...(sandbox ? [...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)].map((b) => ({ x: b.x, z: b.z, color: Math.floor(now * 4) % 2 ? "#ff3b3b" : "#3b6bff" })) : []),
+      ...HIDEOUTS.map((h) => ({ x: h.x, z: h.z, color: "#5eead4" })),
       ...JOBS.filter((j) => !applied.has(j)).map((j) => ({ x: APPLY[j][0], z: APPLY[j][1], color: "#ffb347" })),
       ...CABINETS.slice(0, QUESTS.length).filter((_, k) => !found.has(k)).map(([x, z]) => ({ x, z, color: "#c084fc" })),
     ],
@@ -332,6 +346,7 @@ export const chapter8: ChapterScene = {
       if (!v) return true;
       entering = true;
       const w = fleet.take(v); // a traffic car stops; its driver gets out
+      if (sandbox?.swappedCars()) api.toast("New wheels, out of sight: they're looking for the old car. One star less.");
       if (w) release(w);
       syncColliders();
       const [dx, dz] = driverDoor(v.body);
@@ -409,4 +424,5 @@ function arrest(api: ChapterApi) {
 }
 
 /** For tests: the live state. */
-export const ch8State = () => ({ fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting });
+export const ch8State = () => ({ fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting, trees: TREES, sims });
+if (import.meta.env?.DEV) (globalThis as unknown as { __ch8: typeof ch8State }).__ch8 = ch8State; // the dev console's view of the sandbox

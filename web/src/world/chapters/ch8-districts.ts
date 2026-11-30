@@ -70,7 +70,21 @@ export const TENT = { x: -44, z: 80, w: 9, d: 6 }; // the career fair, in the pa
 export const POLICE = { x0: -94, x1: -74, z0: -50, z1: -34, h: 8 }; // the station, facing the street to the east
 export const POLICE_DOOR: [number, number] = [-68.2, -42]; // on its sidewalk: where you start again after an arrest
 export const GAS = { canopy: { x0: -92, x1: -76, z0: -8, z1: 8 }, shop: { x0: -98, x1: -93, z0: -9, z1: 3, h: 4 } };
-const special = (p: Rect) => [POLICE, GAS.canopy].some((s) => s.x0 >= p.x0 - 1 && s.x1 <= p.x1 + 1 && s.z0 >= p.z0 - 1 && s.z1 <= p.z1 + 1) || p === PARK_PLOT;
+// ---------- hideouts: where lying low clears the stars ----------
+/** The hideouts' places (each takes a plot's houses, or sits in the park): an alley, a parking garage, the car wash, a row
+ *  of residential garages, the park's underpass. */
+export const HIDE_SITES = {
+  alley: { x0: -6, x1: 6, z0: -96, z1: -68 }, // two tall brick walls, a lane between
+  garage: { x0: 70, x1: 94, z0: -50, z1: -30 }, // a roofed parking deck on pillars
+  carwash: { x0: -92, x1: -78, z0: 32, z1: 48 }, // a tunnel you drive through
+  garages: { x0: 70, x1: 94, z0: 72, z1: 92 }, // a row of four lock-up garages
+  underpass: { x0: -42, x1: -26, z0: 88, z1: 95.5 }, // a short tunnel under the park's path
+};
+export const HIDEOUTS = [
+  { x: 0, z: -82, r: 4.5, name: "alley" }, { x: 82, z: -40, r: 10, name: "parking garage" }, { x: -85, z: 40, r: 6.5, name: "car wash" },
+  { x: 82, z: 84, r: 8, name: "garages" }, { x: -34, z: 91.7, r: 5, name: "underpass" },
+];
+const special = (p: Rect) => [POLICE, GAS.canopy, HIDE_SITES.alley, HIDE_SITES.garage, HIDE_SITES.carwash, HIDE_SITES.garages].some((s) => s.x0 >= p.x0 - 1 && s.x1 <= p.x1 + 1 && s.z0 >= p.z0 - 1 && s.z1 <= p.z1 + 1) || p === PARK_PLOT;
 
 /** Houses: four per residential plot, set back behind a lawn and facing the nearer street. */
 export type House = Rect & { h: number; color: number; front: "n" | "s" | "e" | "w"; d: District };
@@ -143,7 +157,7 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   put("lake", lake, LAKE.x, SLAB + 0.03, LAKE.z, 0, 0, 0, LAKE.rx, 1, LAKE.rz);
   put("vc", tint(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), 0xa99a7a), LAKE.x, SLAB + 0.02, LAKE.z, 0, 0, 0, LAKE.rx + 1.2, 1, LAKE.rz + 1.2); // its sandy rim
   for (let k = 0; k < 56; k++) { const a = (k / 56) * Math.PI * 2, b = ((k + 1) / 56) * Math.PI * 2, x0 = JOG.x + Math.cos(a) * JOG.rx, z0 = JOG.z + Math.sin(a) * JOG.rz, x1 = JOG.x + Math.cos(b) * JOG.rx, z1 = JOG.z + Math.sin(b) * JOG.rz; put("vc", tint(BOX, 0xc2a886), (x0 + x1) / 2, SLAB + 0.03, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), 0, 0, 2.2, 0.04, Math.hypot(x1 - x0, z1 - z0) + 0.2); }
-  for (let k = 0; k < 40; k++) { const x = PARK_PLOT.x0 + 4 + rnd() * (PARK_PLOT.x1 - PARK_PLOT.x0 - 8), z = PARK_PLOT.z0 + 4 + rnd() * (PARK_PLOT.z1 - PARK_PLOT.z0 - 8); const e = ((x - JOG.x) / JOG.rx) ** 2 + ((z - JOG.z) / JOG.rz) ** 2; if (e > 0.75 && e < 1.3) continue; if (((x - LAKE.x) / (LAKE.rx + 2)) ** 2 + ((z - LAKE.z) / (LAKE.rz + 2)) ** 2 < 1) continue; if (Math.abs(x - TENT.x) < 7 && Math.abs(z - TENT.z) < 6) continue; tree(x, z, 1 + rnd() * 0.4); }
+  for (let k = 0; k < 40; k++) { const x = PARK_PLOT.x0 + 4 + rnd() * (PARK_PLOT.x1 - PARK_PLOT.x0 - 8), z = PARK_PLOT.z0 + 4 + rnd() * (PARK_PLOT.z1 - PARK_PLOT.z0 - 8); const e = ((x - JOG.x) / JOG.rx) ** 2 + ((z - JOG.z) / JOG.rz) ** 2; if (e > 0.75 && e < 1.3) continue; if (((x - LAKE.x) / (LAKE.rx + 2)) ** 2 + ((z - LAKE.z) / (LAKE.rz + 2)) ** 2 < 1) continue; if (Math.abs(x - TENT.x) < 7 && Math.abs(z - TENT.z) < 6) continue; if (x > -45 && x < -23 && z > 85) continue; /* the underpass */ tree(x, z, 1 + rnd() * 0.4); }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put("vc-metal", tint(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 8), 0xdddddd), TENT.x + sx * TENT.w / 2, SLAB + 1.4, TENT.z + sz * TENT.d / 2);
   put("vc", tint(new THREE.ConeGeometry(TENT.w * 0.74, 1.6, 4, 1), 0xf7f7f7), TENT.x, SLAB + 3.6, TENT.z, Math.PI / 4, 0, 0, 1, 1, TENT.d / TENT.w);
   for (const x of [-2.6, 0, 2.6]) put("vc", tint(BOX, 0x2a4a7a), TENT.x + x, SLAB + 0.4, TENT.z + 1.2, 0, 0, 0, 2.2, 0.8, 0.8);
@@ -166,6 +180,24 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   put("vc", tint(BOX, 0xe6dccb), (S.x0 + S.x1) / 2, SLAB + S.h / 2, (S.z0 + S.z1) / 2, 0, 0, 0, S.x1 - S.x0, S.h, S.z1 - S.z0);
   put("k-glass", tint(new THREE.PlaneGeometry(S.z1 - S.z0 - 2, 2.2), 0x2c3a44), S.x1 + 0.04, SLAB + 1.3, (S.z0 + S.z1) / 2, Math.PI / 2);
   signs("west", "FUEL · Snacks · Coffee", "#c0262d", "#ffffff", ccx, SLAB + 4.6, C.z1 + 0.32, 0, 9, 0.55);
+  // the hideouts
+  const H = HIDE_SITES, box = (c: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => put("vc", tint(BOX, c), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0, 0, x1 - x0, y1 - y0, z1 - z0);
+  zone("north"); // the alley: two brick walls, fire escapes, a dumpster
+  for (const sx of [-1, 1]) { box(0x8a4a3a, sx * 3.5 - 0.5, sx * 3.5 + 0.5, SLAB, 9, H.alley.z0, H.alley.z1); for (let z = H.alley.z0 + 4; z < H.alley.z1 - 2; z += 8) box(0x2b2f35, sx * 2.6 - 0.4, sx * 2.6 + 0.4, 4, 4.12, z - 1.2, z + 1.2); }
+  box(0x2f5d3a, 1.4, 2.8, SLAB, SLAB + 1.3, -78, -76);
+  zone("east"); // the parking deck
+  const G = H.garage; box(0x9a958c, G.x0, G.x1, 3.3, 3.6, G.z0, G.z1);
+  for (let x = G.x0 + 1; x <= G.x1 - 1; x += 7.6) for (const z of [G.z0 + 1, G.z1 - 1]) box(0x8a857c, x - 0.3, x + 0.3, SLAB, 3.3, z - 0.3, z + 0.3);
+  box(0x8a857c, G.x0, G.x1, SLAB, 1.1, G.z0, G.z0 + 0.3); signs("east", "PARKING · Lower deck", "#1f3f74", "#ffffff", (G.x0 + G.x1) / 2, 3.45, G.z1 + 0.02, 0, 7, 0.5);
+  const R = H.garages; // four lock-ups, open to the west
+  box(0xd8cfc0, R.x1 - 0.4, R.x1, SLAB, 3.2, R.z0, R.z1); box(0x6b5a48, R.x0 + 6, R.x1, 3.2, 3.5, R.z0, R.z1);
+  for (let k = 0; k <= 4; k++) { const z = R.z0 + (k * (R.z1 - R.z0)) / 4; box(0xd8cfc0, R.x0 + 6, R.x1, SLAB, 3.2, z - 0.15, z + 0.15); }
+  zone("west"); // the car wash: a blue and white tunnel
+  const W = H.carwash; for (const x of [W.x0, W.x1]) box(0xe8f0f6, x - 0.3, x + 0.3, SLAB, 3.8, W.z0, W.z1);
+  box(0x2a6ab0, W.x0 - 0.4, W.x1 + 0.4, 3.8, 4.3, W.z0, W.z1); signs("west", "CAR WASH", "#2a6ab0", "#ffffff", (W.x0 + W.x1) / 2, 4.05, W.z1 + 0.42, 0, 6, 0.5);
+  zone("south"); // the underpass: two walls and a deck under the path
+  const U = H.underpass; for (const z of [U.z0, U.z1]) box(0x9a958c, U.x0, U.x1, SLAB, 3.2, z - 0.35, z + 0.35);
+  box(0x8a857c, U.x0 - 0.5, U.x1 + 0.5, 3.2, 3.7, U.z0 - 0.5, U.z1 + 0.5);
 }
 
 /** Wall boxes outside downtown: houses, the station, the gas shop and canopy posts. */
@@ -177,6 +209,12 @@ export const DISTRICT_COLLIDERS: THREE.Box3[] = (() => {
     B(POLICE.x0, POLICE.z0, POLICE.x1, POLICE.z1, POLICE.h), B(GAS.shop.x0, GAS.shop.z0, GAS.shop.x1, GAS.shop.z1, GAS.shop.h),
     ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => B(ccx + sx * 6 - 0.25, ccz + sz * 6 - 0.25, ccx + sx * 6 + 0.25, ccz + sz * 6 + 0.25, 4.6))),
     ...[-3, 3].map((z) => B(ccx - 0.4, ccz + z - 0.3, ccx + 0.4, ccz + z + 0.3, 1.6)),
+    // the hideouts' walls and pillars (their roofs are overhead)
+    ...[-1, 1].map((sx) => B(sx * 3.5 - 0.5, HIDE_SITES.alley.z0, sx * 3.5 + 0.5, HIDE_SITES.alley.z1, 9)),
+    ...(() => { const G = HIDE_SITES.garage, out: THREE.Box3[] = [B(G.x0, G.z0, G.x1, G.z0 + 0.3, 1.1)]; for (let x = G.x0 + 1; x <= G.x1 - 1; x += 7.6) for (const z of [G.z0 + 1, G.z1 - 1]) out.push(B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 3.3)); return out; })(),
+    ...(() => { const R = HIDE_SITES.garages, out: THREE.Box3[] = [B(R.x1 - 0.4, R.z0, R.x1, R.z1, 3.2)]; for (let k = 0; k <= 4; k++) { const z = R.z0 + (k * (R.z1 - R.z0)) / 4; out.push(B(R.x0 + 6, z - 0.15, R.x1, z + 0.15, 3.2)); } return out; })(),
+    ...[HIDE_SITES.carwash.x0, HIDE_SITES.carwash.x1].map((x) => B(x - 0.3, HIDE_SITES.carwash.z0, x + 0.3, HIDE_SITES.carwash.z1, 3.8)),
+    ...[HIDE_SITES.underpass.z0, HIDE_SITES.underpass.z1].map((z) => B(HIDE_SITES.underpass.x0, z - 0.35, HIDE_SITES.underpass.x1, z + 0.35, 3.2)),
   ];
 })();
 

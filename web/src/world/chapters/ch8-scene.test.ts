@@ -20,7 +20,8 @@ it("draw calls: each district merges apart and stays small; the world-wide insta
   const count = (o: THREE.Object3D) => { let n = 0; o.traverse((x) => { if ((x as THREE.Mesh).isMesh) n++; }); return n; };
   const per = Object.fromEntries(Object.entries(t.groups).map(([d, g]) => [d, count(g!)]));
   let all = 0; scene.traverse((x) => { if ((x as THREE.Mesh).isMesh) all++; });
-  const lecture = count(t.lecture), shared = all - lecture - Object.values(per).reduce((a, b) => a + b, 0);
+  let hidden = 0; scene.traverse((x) => { if ((x as THREE.Mesh).isMesh && !x.visible) hidden++; }); // (the police cones, empty car models: not drawn)
+  const lecture = count(t.lecture), shared = all - hidden - lecture - Object.values(per).reduce((a, b) => a + b, 0);
   console.info("ch8 draw calls", { ...per, shared, lecture, all });
   expect(per.dt).toBeLessThanOrEqual(14); // downtown
   expect(per.north).toBeLessThanOrEqual(9); expect(per.east).toBeLessThanOrEqual(9); // residential
@@ -52,7 +53,7 @@ it("the world is about 3x downtown's area: bounds, roads out to the arterial, ev
   expect(isRoad(0, -ART)).toBe(true); expect(isRoad(-ART, 0)).toBe(true); expect(isRoad(-82, -82)).toBe(false);
   for (const p of PROPS) expect(p.x > BOUNDS.minX && p.x < BOUNDS.maxX && p.z > BOUNDS.minZ && p.z < BOUNDS.maxZ).toBe(true);
   expect(PROPS.length).toBeGreaterThan(150);
-  expect(new Set(PROPS.map((p) => p.kind))).toEqual(new Set(["lamp", "sign", "hydrant", "mailbox", "trash", "bench", "fence", "chair", "meter"]));
+  expect(new Set(PROPS.map((p) => p.kind))).toEqual(new Set(["lamp", "sign", "hydrant", "mailbox", "trash", "bench", "fence", "chair", "meter", "sapling"]));
 });
 
 it("bounds and colliders: you start, apply and play on clear sidewalk inside the bounds; the cars and lanes start clear", () => {

@@ -10,6 +10,12 @@ export interface MinimapSpec {
   badge?(): { text: string; blink: boolean } | null; // a line over the map (the wanted stars; blinking while they search)
   landmarks?: { x: number; z: number; label: string }[]; // named places, on the full map
   legend?: { label: string; color: string }[]; // what the dots mean, on the full map
+  cones?(): { pts: [number, number][]; seeing: boolean }[]; // the police's view cones (fans of points), while wanted
+}
+
+/** Draws the cones as faint red wedges (brighter where one sees you) with M mapping world (x, z) to the canvas. */
+export function drawCones(g: CanvasRenderingContext2D, cones: { pts: [number, number][]; seeing: boolean }[], M: (x: number, z: number) => [number, number]) {
+  for (const c of cones) { g.fillStyle = c.seeing ? "rgba(255,40,40,.45)" : "rgba(255,60,60,.22)"; g.beginPath(); c.pts.forEach(([x, z], i) => { const [px, py] = M(x, z); if (i) g.lineTo(px, py); else g.moveTo(px, py); }); g.closePath(); g.fill(); }
 }
 
 /** World (x, z) to canvas px on a size × size map showing ±extent. Pure. */
@@ -64,6 +70,7 @@ export class Minimap {
     // the window round the player: the world map at zoom, shifted so the player sits in the middle (whole map: no shift)
     const bs = s * this.zoom, [wx, wy] = toMap(x, z, this.spec.extent, bs), ox = this.zoom > 1 ? s / 2 - wx : 0, oy = this.zoom > 1 ? s / 2 - wy : 0;
     g.drawImage(this.base, ox, oy);
+    if (this.spec.cones) drawCones(g, this.spec.cones(), (cx, cz) => { const [mx, my] = toMap(cx, cz, this.spec.extent, bs); return [mx + ox, my + oy]; });
     for (const d of this.spec.dots()) { const [px, py] = toMap(d.x, d.z, this.spec.extent, bs); g.fillStyle = d.color; g.beginPath(); g.arc(px + ox, py + oy, s * 0.03, 0, Math.PI * 2); g.fill(); }
     const b = this.spec.badge?.();
     if (b && (!b.blink || Math.floor(performance.now() / 400) % 2)) { g.fillStyle = "#ffd23f"; g.font = `700 ${Math.round(s * 0.11)}px Arial`; g.textAlign = "center"; g.fillText(b.text, s / 2, s * 0.2); }

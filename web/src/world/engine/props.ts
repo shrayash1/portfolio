@@ -3,8 +3,8 @@
 // it is off-screen. Debris is a fixed pool: at the cap the oldest piece is reused.
 import { CAR, circles, forward, type CarState } from "./car";
 
-export type PropKind = "lamp" | "sign" | "hydrant" | "mailbox" | "trash" | "bench" | "fence" | "chair" | "meter";
-export const PROP_R: Record<PropKind, number> = { lamp: 0.2, sign: 0.15, hydrant: 0.3, mailbox: 0.35, trash: 0.35, bench: 0.8, fence: 0.9, chair: 0.3, meter: 0.15 };
+export type PropKind = "lamp" | "sign" | "hydrant" | "mailbox" | "trash" | "bench" | "fence" | "chair" | "meter" | "sapling";
+export const PROP_R: Record<PropKind, number> = { lamp: 0.2, sign: 0.15, hydrant: 0.3, mailbox: 0.35, trash: 0.35, bench: 0.8, fence: 0.9, chair: 0.3, meter: 0.15, sapling: 0.3 };
 export const BREAK_SPEED = 4; // m/s
 export const RESET_AFTER = 60; // s
 export interface Prop { kind: PropKind; x: number; z: number; ry: number; down: boolean; t: number; fall: number; fx: number; fz: number }

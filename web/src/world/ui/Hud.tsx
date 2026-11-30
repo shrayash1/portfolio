@@ -80,13 +80,15 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCa
 }
 
 /** Speedometer (mph, or km/h on a tap), a tachometer bar to the redline, the gear. Compact on phones. */
-export function Gauges({ g, kmh, onUnit }: { g: { speed: number; rpm: number; redline: number; gear: string }; kmh: boolean; onUnit: () => void }) {
-  const v = Math.round(Math.abs(g.speed) * (kmh ? 3.6 : 2.23694)), r = Math.max(0, Math.min(1, g.rpm / g.redline));
+export function Gauges({ g, kmh, onUnit }: { g: { speed: number; rpm: number; redline: number; gear: string; health?: number }; kmh: boolean; onUnit: () => void }) {
+  const v = Math.round(Math.abs(g.speed) * (kmh ? 3.6 : 2.23694)), r = Math.max(0, Math.min(1, g.rpm / g.redline)), hp = Math.round(Math.max(0, Math.min(1, g.health ?? 1)) * 100);
+  const hc = hp > 60 ? "ok" : hp >= 30 ? "warn" : "crit";
   return (
     <div className="gauges" role="status" aria-label={`${v} ${kmh ? "km/h" : "mph"}, gear ${g.gear}`}>
       <button type="button" className="gauge-speed" onClick={onUnit} title="mph / km/h"><b>{v}</b><small>{kmh ? "km/h" : "mph"}</small></button>
       <span className={"gauge-tach" + (r > 0.9 ? " red" : "")}><i style={{ width: `${Math.round(r * 100)}%` }} /><small>{Math.round(g.rpm / 100) / 10}k rpm</small></span>
       <b className="gauge-gear">{g.gear}</b>
+      {g.health !== undefined && <span className={"gauge-car " + hc} role="meter" aria-label={hp > 0 ? `Car condition ${hp}%` : "Car wrecked: get out (E)"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={hp}><small>{hp > 0 ? "Car" : "Wrecked"}</small><i><b style={{ width: `${hp}%` }} /></i>{hp === 0 && <em>Get out (E)</em>}</span>}
     </div>
   );
 }

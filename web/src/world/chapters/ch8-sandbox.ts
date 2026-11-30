@@ -3,7 +3,8 @@ import { CAR, bump, boundCar, collideCar, forward, stepCar, type CarState } from
 import { Fleet, driverDoor, type Vehicle } from "../engine/fleet";
 import { absorbBump } from "../engine/traffic";
 import { carHitsProp, stepProps, Debris, type Prop, type PropKind } from "../engine/props";
-import { Wanted, Arrest, unitsFor, roadblocksFor, SIGHT, type HeatKind } from "../engine/wanted";
+import { Wanted, Arrest, unitsFor, roadblocksFor, type HeatKind } from "../engine/wanted";
+import { sees, visionFan, inHideout, type Eye, type Hideout } from "../engine/vision";
 import { roadGraph, waypoint, driveTo, pursuitTarget, spawnNode, roadblockAt, type Driver } from "../engine/police";
 import { LINES } from "./ch8-districts";
 import type { SfxName } from "../engine/sfx";
@@ -16,7 +17,7 @@ export const GRAPH = roadGraph(LINES);
 export const POLICE_PAINT = 0xffffff;
 export const SHOP_BREAK = 6; // m/s: a car hitting a shop front this hard damages it
 export const RESET_AFTER = 60, OFFSCREEN = 45; // s; m (ponytail: "off-screen" is "this far from the player"; a frustum test if it shows)
-const PROP_COLOR: Record<PropKind, number> = { lamp: 0x2a2d33, sign: 0x9aa0a8, hydrant: 0xc8302a, mailbox: 0x2f4a6e, trash: 0x2f5d3a, bench: 0x8a5a34, fence: 0xf4f1ea, chair: 0x2b2f35, meter: 0x6a7078 };
+const PROP_COLOR: Record<PropKind, number> = { lamp: 0x2a2d33, sign: 0x9aa0a8, hydrant: 0xc8302a, mailbox: 0x2f4a6e, trash: 0x2f5d3a, bench: 0x8a5a34, fence: 0xf4f1ea, chair: 0x2b2f35, meter: 0x6a7078, sapling: 0xcf6a1c };
 
 export type Unit = { v: Vehicle; d: Driver; role: number; wp: [number, number]; repath: number; idle: number };
 export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: boolean; shop?: number; prop?: Prop; shake?: number };
@@ -27,6 +28,10 @@ export class Sandbox {
   shopLevel: number[]; shopT: number[];
   officer = { x: 0, z: 0, active: false };
   stalled = new Set<number>();
+  /** The police's view cones this frame (while wanted): each a fan of points, and whether it has you. */
+  fans: { pts: [number, number][]; seeing: boolean }[] = [];
+  seen = false; hideout: Hideout | null = null;
+  hideouts: Hideout[] = [];
   private smokeT = 0; private sprayT = 0; private sprayCue = 0; private blockCd = 0;
   constructor(public fleet: Fleet, public props: Prop[], public shopBoxes: THREE.Box3[], public walls: THREE.Box3[], public bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, private rnd: () => number) {
     this.shopLevel = shopBoxes.map(() => 0); this.shopT = shopBoxes.map(() => 0);
@@ -141,10 +146,27 @@ export class Sandbox {
     }
     const near = (cs: Vehicle[]) => cs.reduce((m, v) => Math.min(m, Math.hypot(v.body.x - player.x, v.body.z - player.z)), Infinity);
     const nearest = Math.min(near(this.units.map((u) => u.v)), near(this.blocks));
-    if (w.step(dt, nearest < SIGHT) === "escaped") out.push({ escaped: true, toast: "Lost them. The stars are gone." });
+    // who sees you: each car and the officer look ahead in a 60° cone, 35 m, and buildings block it
+    const eyes: Eye[] = w.stars ? this.eyes(player) : [];
+    this.seen = eyes.some((e) => sees(e, player.x, player.z, this.walls));
+    this.fans = eyes.map((e) => ({ pts: visionFan(e, this.walls), seeing: sees(e, player.x, player.z, this.walls) }));
+    const hide = inHideout(this.hideouts, player.x, player.z);
+    if (hide && hide !== this.hideout && w.stars) out.push({ toast: "Lying low…" });
+    this.hideout = hide;
+    if (w.step(dt, this.seen, !!hide) === "escaped") out.push({ escaped: true, toast: hide ? "They drove right past. The stars are gone." : "Lost them. The stars are gone." });
     const officer = this.officer.active ? Math.hypot(this.officer.x - player.x, this.officer.z - player.z) : Infinity;
     if (this.arrest.step(dt, { stars: w.stars, driving: !!driving, speed: driving?.body.speed ?? 0, unit: nearest, officer })) out.push({ arrested: true });
   }
+
+  /** The police's eyes: every pursuing car and roadblock car (looking the way it faces), and the officer on foot (looking at you). */
+  eyes(player: { x: number; z: number }): Eye[] {
+    const out: Eye[] = [...this.units.map((u) => u.v.body), ...this.blocks.map((b) => b.body)].map((b) => ({ x: b.x, z: b.z, yaw: b.yaw }));
+    if (this.officer.active) out.push({ x: this.officer.x, z: this.officer.z, yaw: Math.atan2(-(player.x - this.officer.x), -(player.z - this.officer.z)) });
+    return out;
+  }
+
+  /** You took another car: out of sight, it drops a star (they're looking for the old one). True if it did. */
+  swappedCars(): boolean { if (!this.wanted.stars || this.seen) return false; this.wanted.dropStar(); return true; }
 
   /** The siren's level: the nearest unit, while they chase. */
   siren(player: { x: number; z: number }) {
