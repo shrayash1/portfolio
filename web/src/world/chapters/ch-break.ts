@@ -74,7 +74,7 @@ export const chapterBreak: ChapterScene = {
     fogScene = scene; fogRef = null; fogK = -1;
   },
   update(t, dt, player) {
-    world?.update(t);
+    world?.update(t); if (player) world?.cull?.(player.x, player.z);
     const fog = fogScene?.fog as THREE.FogExp2 | null | undefined;
     if (!fog || !("density" in fog) || !player) return;
     if (fog !== fogRef) { fogRef = fog; fogMax = fog.density; } // a new time of day: its density is the new maximum

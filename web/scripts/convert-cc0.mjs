@@ -373,9 +373,9 @@ writeGlb("public/journey/nature/nature.glb", nature);
 // with a door or a window, plaster upper floors), a dark wood floor tile (a flat roof), a wooden fence; one mesh per texture
 // (stone, plaster, wood, brick); assembled into teahouses and houses at run time. Textures in village/*.jpg.
 {
-  const QV = path.join(SRC, "quaternius-village"), MAT = { MI_UnevenBrick: "stone", MI_Plaster: "plaster", MI_WoodTrim: "wood", MI_WoodTrim_Wear: "wood", MI_Brick: "brick" };
+  const QV = path.join(SRC, "quaternius-village"), MAT = { MI_UnevenBrick: "stone", MI_Plaster: "plaster", MI_WoodTrim: "wood", MI_WoodTrim_Wear: "wood", MI_Brick: "brick", MI_WindowGlass: "glass", MI_WoodDark: "wood" };
   const village = [];
-  for (const [file, id] of [["Wall_UnevenBrick_Straight", "stone-wall"], ["Wall_UnevenBrick_Door_Flat", "stone-door"], ["Wall_UnevenBrick_Window_Wide_Flat", "stone-window"], ["Wall_Plaster_Straight", "plaster-wall"], ["Wall_Plaster_Window_Wide_Flat", "plaster-window"], ["Floor_WoodDark", "roof"], ["Prop_WoodenFence_Single", "fence"]]) {
+  for (const [file, id] of [["Wall_UnevenBrick_Straight", "stone-wall"], ["Wall_UnevenBrick_Door_Flat", "stone-door"], ["Wall_UnevenBrick_Window_Wide_Flat", "stone-window"], ["Wall_Plaster_Straight", "plaster-wall"], ["Wall_Plaster_Window_Wide_Flat", "plaster-window"], ["Floor_WoodDark", "roof"], ["Prop_WoodenFence_Single", "fence"], ["Window_Wide_Flat1", "window"], ["WindowShutters_Wide_Flat_Open", "shutters"], ["DoorFrame_Flat_WoodDark", "doorframe"], ["Door_1_Flat", "door"]]) {
     const json = JSON.parse(fs.readFileSync(path.join(QV, `${file}.gltf`))), bin = fs.readFileSync(path.join(QV, json.buffers[0].uri)), by = {};
     const acc = (i) => { const a = json.accessors[i], v = json.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[a.componentType], off = (v.byteOffset ?? 0) + (a.byteOffset ?? 0); return new T(bin.buffer.slice(bin.byteOffset + off, bin.byteOffset + off + a.count * n * T.BYTES_PER_ELEMENT)); };
     for (const m of json.meshes) for (const pr of m.primitives) {

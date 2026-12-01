@@ -47,6 +47,22 @@ export function frostMats(): Record<string, THREE.Material> {
   })));
 }
 
+/** Like placeNature, but only the pieces near you are drawn: call the returned function with your position (it redraws
+ *  when you've moved ~6 m). far: each kind's range. */
+export function placeNatureNear(parent: THREE.Object3D, set: NatureSet, list: Plant[], frosted: boolean, far: (kind: string) => number) {
+  const meshes = placeNature(parent, set, list, frosted), byKind = new Map<string, Plant[]>(); for (const p of list) (byKind.get(p.kind) ?? byKind.set(p.kind, []).get(p.kind)!).push(p);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  let lx = 1e9, lz = 1e9;
+  return (x: number, z: number) => {
+    if (Math.hypot(x - lx, z - lz) < 6) return; lx = x; lz = z;
+    for (const m of meshes) {
+      const kind = m.name.split("-")[1], ps = byKind.get(kind) ?? [], r = far(kind), tinted = !!m.instanceColor; let n = 0;
+      ps.forEach((p, i) => { if (Math.hypot(p.x - x, p.z - z) > r) return; m.setMatrixAt(n, m4.compose(v.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.ry), s.setScalar(p.s))); if (tinted) m.setColorAt(n, col.setHex(p.c ?? GREENS[i % GREENS.length])); n++; });
+      m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.frustumCulled = false;
+    }
+  };
+}
+
 /** A placed piece: where, how big, which way, and (leaves) its colour. */
 export type Plant = { kind: string; x: number; y: number; z: number; s: number; ry: number; c?: number };
 export const GREENS = [0x5f8f34, 0x6f9a3a, 0x7fa244, 0x547f2e, 0x86a64c];

@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { wave } from "../engine/nature";
-import { natureNow, hillsNow, placeNature, type Plant } from "../engine/kit-nature";
-import { villageNow, buildVillage, houseBox, PAINTS, type House } from "../engine/kit-village";
+import { natureNow, hillsNow, placeNature, placeNatureNear, type Plant } from "../engine/kit-nature";
+import { villageNow, buildVillage, houseBox, roofLines, PAINTS, type House } from "../engine/kit-village";
 
 // The break: a small home study (the IELTS, at night), far off at x -400, and the trail to Api Base Camp, Darchula.
 // The valley runs north (-z): a teahouse and a mani wall at the start, stone steps switchbacking up through red
@@ -139,7 +139,8 @@ export function constrain(p: THREE.Vector3) {
   p.x = bx; p.z = bz;
 }
 // base camp's furniture (and the teahouse): solid, for the body and the camera
-export const TEAHOUSE_BOX = solid(-9.9, 1.9, -4.5, 6.5, 3.2);
+export const TEAHOUSE_BOX = solid(-9.9, 1.9, -4.5, 6.5, 6.6);
+export const WOODPILE: [number, number] = [-11.2, 3.2], TAP: [number, number] = [-3.9, 8.4]; // stacked firewood by the teahouse; the yard's water tap
 export const CAIRN: [number, number] = [CAMP.x, CAMP.z - 7];
 export const TENTS: [number, number, number, number][] = [[-5.5, CAMP.z + 1.5, 0.3, 0xe8742a], [-3.2, CAMP.z + 4.2, -0.2, 0xe8c02a]];
 export const SIGN: [number, number] = [5.3, CAMP.z + 6.5];
@@ -148,8 +149,8 @@ export const SIGN: [number, number] = [5.3, CAMP.z + 6.5];
  *  under each footprint (they sit into the slope). */
 export const HAMLET: House[] = (() => {
   const spots: Omit<House, "y">[] = [
-    { x: -7.2, z: 4.2, ry: Math.PI / 2, w: 2, d: 2, floors: 1, paint: PAINTS.whitewash },
-    { x: -16, z: 6, ry: Math.PI / 2, w: 2, d: 2, floors: 2, paint: PAINTS.ochre },
+    { x: -7.2, z: 4.2, ry: Math.PI / 2, w: 2, d: 2, floors: 2, paint: PAINTS.whitewash, tin: 0x2f6aa8 }, // the teahouse: whitewashed upstairs, a blue tin roof
+    { x: -16, z: 6, ry: Math.PI / 2, w: 2, d: 2, floors: 2, paint: PAINTS.ochre, tin: 0x9a3a2c },
     { x: -15.5, z: -5, ry: Math.PI / 2, w: 2, d: 1, floors: 2, paint: PAINTS.blue },
     { x: -15, z: 16, ry: Math.PI / 2, w: 2, d: 2, floors: 3, paint: PAINTS.pink, modern: true },
   ];
@@ -157,7 +158,7 @@ export const HAMLET: House[] = (() => {
 })();
 const rnd2 = (r: () => number) => r();
 export const TRAIL_FURNITURE = [
-  TEAHOUSE_BOX,
+  TEAHOUSE_BOX, solid(WOODPILE[0] - 0.6, WOODPILE[1] - 1.0, WOODPILE[0] + 0.6, WOODPILE[1] + 1.0, 1.1), solid(TAP[0] - 0.2, TAP[1] - 0.2, TAP[0] + 0.2, TAP[1] + 0.2, 1.0),
   ...HAMLET.slice(1).map((h) => { const [x0, z0, x1, z1, hh] = houseBox(h); return solid(x0, z0, x1, z1, hh, h.y); }),
   solid(CAIRN[0] - 1.0, CAIRN[1] - 1.0, CAIRN[0] + 1.0, CAIRN[1] + 1.0, 1.8, campY),
   ...TENTS.map(([x, z]) => solid(x - 1.3, z - 1.3, x + 1.3, z + 1.3, 1.3, campY)),
@@ -294,6 +295,7 @@ function bareColor(y: number, steep: number, x: number, z: number) {
 }
 
 export function buildBreak(scene: THREE.Scene) {
+  const edgeStones: (Plant & { frost: boolean })[] = []; let cullNature = (_x: number, _z: number) => {}; // (the hills kit's pieces near you: see the climb below)
   let seed = 41;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
@@ -363,8 +365,9 @@ export function buildBreak(scene: THREE.Scene) {
         c("flat", BOX, lerpHex(lerpHex(0x6e6a64, 0x8e8a82, rnd()), 0xeef3f8, smooth(SNOW_START + 4, SNOW_FULL - 4, p.y)), p.x, p.y + 0.02, p.z, Math.atan2(p.dx, p.dz) + (rnd() - 0.5) * 0.08, 0, 0, 2.0 + (rnd() - 0.5) * 0.3, 0.16, 0.5);
       }
       if (i % 6 === 0) for (const s of [-1, 1]) { // edge stones (snow-capped up high)
-        const o = 1.25 + rnd() * 0.35, r = 0.16 + rnd() * 0.22;
-        c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(lerpHex(0x5e5a54, 0x8a857c, rnd()), 0xeaf0f6, snowAt(p.y, p.x, p.z) * 0.85), p.x - p.dz * s * o, p.y + r * 0.3, p.z + p.dx * s * o, rnd() * 3, rnd() * 3, 0, 1, 0.7, 1);
+        const o = 1.25 + rnd() * 0.35, r = 0.16 + rnd() * 0.22, cc = lerpHex(lerpHex(0x5e5a54, 0x8a857c, rnd()), 0xeaf0f6, snowAt(p.y, p.x, p.z) * 0.85), ex = p.x - p.dz * s * o, ez = p.z + p.dx * s * o, rx = rnd() * 3, ry = rnd() * 3;
+        if (hillsNow()) edgeStones.push({ kind: "pebble", x: ex, y: p.y - 0.02, z: ez, s: r * 2.6, ry: rx + ry, frost: snowAt(p.y, p.x, p.z) > 0.35 }); // the kit's pebbles (the same draws)
+        else c("vc", new THREE.DodecahedronGeometry(r, 0), cc, ex, p.y + r * 0.3, ez, rx, ry, 0, 1, 0.7, 1);
       }
     }
   }
@@ -393,7 +396,10 @@ export function buildBreak(scene: THREE.Scene) {
       const x = t.p.x + (rr() - 0.5) * 6, z = t.p.z + (rr() - 0.5) * 6; if (nearest(x, z, 1.4)) continue;
       rocks.push({ kind: "fern", x, y: terrain(x, z) - 0.05, z, s: 0.35 + rr() * 0.2, ry: rr() * 6 });
     }
-    placeNature(scene, hills, rocks); placeNature(scene, hills, snowy, true);
+    for (const e of edgeStones) (e.frost ? snowy : rocks).push(e);
+    const far = (k: string) => (k === "pine" || k === "deadtree" ? 150 : k === "boulder" ? 110 : 50); // drawn near you only (like Ch.8's)
+    const near1 = placeNatureNear(scene, hills, rocks, false, far), near2 = placeNatureNear(scene, hills, snowy, true, far);
+    cullNature = (x, z) => { near1(x, z); near2(x, z); };
   }
 
   // the gorge: the milky glacial river, and rocks in the water
@@ -439,6 +445,13 @@ export function buildBreak(scene: THREE.Scene) {
     const tx = -7.2, tz = 4.2;
     const kitV = villageNow(); // the hamlet from the village kit (the teahouse among it); else the teahouse of its own
     if (kitV) buildVillage(scene, kitV, HAMLET);
+    { // stacked firewood (logs in rows, ends out) and the yard's water tap (a concrete post, a pipe, a bucket)
+      const [wx, wz] = WOODPILE, wy = terrain(wx, wz);
+      for (let row = 0; row < 4; row++) for (let k = 0; k < 6 - (row % 2); k++) c("vc", new THREE.CylinderGeometry(0.09, 0.09, 1.1, 6), lerpHex(0x6a4a30, 0x8a6a48, wave(k, row, 7)), wx, wy + 0.1 + row * 0.17, wz - 0.85 + k * 0.33 + (row % 2) * 0.16, 0, 0, Math.PI / 2);
+      const [px, pz] = TAP, py = terrain(px, pz);
+      c("vc", BOX, 0x9a958c, px, py + 0.45, pz, 0, 0, 0, 0.3, 0.9, 0.3); c("vc-metal", new THREE.CylinderGeometry(0.03, 0.03, 0.3, 8), 0x8a8e94, px + 0.15, py + 0.75, pz, 0, 0, Math.PI / 2);
+      c("vc-metal", new THREE.CylinderGeometry(0.16, 0.13, 0.28, 12), 0x3a6ab0, px + 0.32, py + 0.14, pz);
+    }
     if (!kitV) c("vc", rbox(5.2, 2.6, 4.2, 0.08), 0x8a7f72, tx, 1.3, tz);
     for (let k = 0; k < 40; k++) { const cc0 = lerpHex(0x6e6458, 0x9a8f80, rnd()); if (!kitV) c("vc", BOX, cc0, tx + 2.62, 0.3 + (k % 8) * 0.3, tz - 1.8 + Math.floor(k / 8) * 0.9 + (k % 2) * 0.3, 0, 0, 0, 0.04, 0.22, 0.55); } // stones in the wall
     if (!kitV) for (const s of [-1, 1]) c("vc-metal", BOX, 0x2f6aa8, tx, 3.0, tz + s * 1.15, 0, s * 0.42, 0, 5.8, 0.06, 2.6); // the tin roof
@@ -449,7 +462,8 @@ export function buildBreak(scene: THREE.Scene) {
     for (let z = -2.4; z < 7; z += 0.42) c("vc", rbox(0.5, 0.75 + (rnd() - 0.5) * 0.1, 0.4, 0.04), lerpHex(0x7a756c, 0x9a958c, rnd()), 2.1, 0.37, z, (rnd() - 0.5) * 0.1); // the mani wall
     for (let z = -2.4; z < 7; z += 0.84) c("vc", BOX, 0xe8e4da, 2.1, 0.77, z, 0, 0, 0, 0.52, 0.06, 0.4); // its white cap stones
     poster(scene, tx + 2.66, 2.3, tz - 0.6, Math.PI / 2, 1.6, 0.56, canvasTexture(320, 112, teaSign), 0.15);
-    flagLines.push({ a: V(tx + 2.6, 3.3, tz + 2), b: V(2.1, 3.0, -1.5), sag: 0.6 });
+    flagLines.push({ a: V(tx + 2.6, villageNow() ? 6.6 : 3.3, tz + 2), b: V(2.1, 3.0, -1.5), sag: 0.6 });
+    if (villageNow()) flagLines.push(...roofLines(HAMLET)); // prayer flags strung roof to roof
   }
 
   // the forest: red rhododendrons, dense below the gorge, thinning into scree shrubs above it (instanced: 3 draw calls)
@@ -550,6 +564,8 @@ export function buildBreak(scene: THREE.Scene) {
 
   const fm = new THREE.Matrix4(), fq = new THREE.Quaternion(), fe = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
   return {
+    /** The hills kit's pieces near (x, z) only. */
+    cull(x: number, z: number) { cullNature(x, z); },
     update(t: number) {
       streak.offset.x = -t * 0.35;
       spots.forEach((f, i) => { fe.set(Math.sin(t * 2.4 + f.ph) * 0.4, Math.atan2(f.dir.x, f.dir.z) + Math.PI / 2, 0); flags.setMatrixAt(i, fm.compose(f.p, fq.setFromEuler(fe), one)); });
