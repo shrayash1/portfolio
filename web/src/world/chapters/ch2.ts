@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { natureNow } from "../engine/kit-nature";
+import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import { VLOGS, CLIPS, localThumb } from "../story/vlogs";
 import { buildTrip, TRIP_KEYS, TRIP_RAILS, TRIP_PEOPLE, TRIP_AIR, type TripKey } from "./ch2-trip";
 import type { TimeName } from "../engine/sky";
@@ -163,18 +165,19 @@ export const chapter2: ChapterScene = {
   sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58 } },
   colliders: [...BASE_COLLIDERS],
   async build(scene) {
+    const natureSet = natureNow(); // the CC0 nature kit's trees, if in (else the chapter's own); built without waiting
     // build-local lists: a load from an earlier visit (the player left and came back) never reaches this one
     const me = ++visit, myRiders: THREE.Group[] = [], myRiderChars: Character[] = [], myCast: Character[] = [];
     labDone = false; riding = false; riders = myRiders; riderChars = myRiderChars; castChars = myCast;
     const myTripChars: Character[] = []; tripChars = myTripChars; tripApi = null; lit = null; tripScene = scene;
     found = new Set(loadFinds(2));
     takeSolids(); // (nothing left over from another build)
-    campus = buildCampus(scene);
+    kitTreesOn(natureSet); campus = buildCampus(scene); kitTreesFlush(scene);
     campus.setFound?.([...found]);
     const solids = takeSolids(); // the parked bikes, the bench; the trunks and poles
     chapter2.colliders!.length = 0; chapter2.colliders!.push(...BASE_COLLIDERS, ...solids.boxes);
     posts = solids.posts;
-    const pk = (pokhara = buildPokhara());
+    kitTreesOn(natureSet); const pk = (pokhara = buildPokhara()); kitTreesFlush(pk.root);
     scene.add(pk.root);
     const tp = (trip = buildTrip());
     for (const k of TRIP_KEYS) scene.add(tp.roots[k]);

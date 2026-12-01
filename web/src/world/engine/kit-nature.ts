@@ -13,9 +13,15 @@ export function loadNature(read: Read = fetchRead): Promise<NatureSet | null> {
   return (cached ??= read("journey/nature/nature.glb").then(parseGlb).then((root) => {
     const out: NatureSet = {};
     for (const b of root.children) { const sets: Record<string, THREE.BufferGeometry> = {}; for (const c of b.children) if ((c as THREE.Mesh).isMesh) sets[c.name.replace(/_\d+$/, "")] = floatGeo(c as THREE.Mesh); out[b.name] = sets; }
-    return out;
+    ready = out; return out;
   }).catch((e) => { console.warn("the nature set failed to load", e); cached = null; return null; }));
 }
+
+let ready: NatureSet | null = null;
+/** The set if it has loaded already (null: not yet, or it failed): for a chapter that builds without waiting. The load
+ *  starts with the page (this module's import), so by the time a chapter opens it is usually in. */
+export const natureNow = () => ready;
+if (typeof fetch === "function" && typeof location !== "undefined" && /^https?:/.test(location.protocol)) void loadNature().then((s) => { ready = s; });
 
 /** A placed piece: where, how big, which way, and (leaves) its colour. */
 export type Plant = { kind: string; x: number; y: number; z: number; s: number; ry: number; c?: number };

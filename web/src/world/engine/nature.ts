@@ -1,5 +1,17 @@
 import * as THREE from "three";
 import { put, tint } from "./build";
+import { placeNature, type NatureSet, type Plant } from "./kit-nature";
+
+// While on (a chapter loaded the CC0 nature kit), broadleaf() records the kit's tree instead of building its own (it makes
+// the same random draws, so the rest of the layout keeps its numbers); the flush places them instanced, one set of meshes
+// per area ("key@area"), so each area is still culled on its own.
+let kit: { set: NatureSet; list: (Plant & { area: string })[] } | null = null;
+export function kitTreesOn(set: NatureSet | null) { kit = set ? { set, list: [] } : null; }
+export function kitTreesFlush(parent: THREE.Object3D): THREE.InstancedMesh[] {
+  const k = kit; kit = null; if (!k) return [];
+  const areas = new Map<string, Plant[]>(); for (const p of k.list) (areas.get(p.area) ?? areas.set(p.area, []).get(p.area)!).push(p);
+  return [...areas.values()].flatMap((l) => placeNature(parent, k.set, l));
+}
 
 // Outdoor scenery made of vertex-coloured geometry (one draw call per bucket): heightfield terrain, a mountain range,
 // broad-leaf trees. Everything is deterministic (seeded), so a chapter looks the same every visit.
@@ -68,12 +80,14 @@ const TRUNK = new THREE.CylinderGeometry(0.55, 1, 1, 8, 1); // tapered: the radi
 /** A broad-leaf tree (trunk, two limbs, a cluster of squashed leafy blobs in varied greens) into the vertex-coloured bucket `key`. */
 export function broadleaf(key: string, x: number, y: number, z: number, s: number, rnd: () => number) {
   const h = (2.6 + rnd() * 1.2) * s, r = 0.2 * s;
-  put(key, tint(TRUNK, 0x4a3426), x, y + h / 2, z, 0, 0, 0, r, h, r);
+  if (kit) kit.list.push({ kind: "tree", x, y, z, s: 0.5 * s * (h / s / 3.2), ry: x * 1.3 + z, area: key.split("@")[1] ?? "" }); // the kit's tree (9.4 m) to this one's height
+  else put(key, tint(TRUNK, 0x4a3426), x, y + h / 2, z, 0, 0, 0, r, h, r);
   for (const a of [rnd() * 6, rnd() * 6]) // limbs lean out toward (-cos a, sin a): tilted about z, then turned by a
-    put(key, tint(TRUNK, 0x4a3426), x - Math.cos(a) * 0.3 * s, y + h * 0.8, z + Math.sin(a) * 0.3 * s, a, 0, 0.75, r * 0.5, h * 0.45, r * 0.5);
+    if (!kit) put(key, tint(TRUNK, 0x4a3426), x - Math.cos(a) * 0.3 * s, y + h * 0.8, z + Math.sin(a) * 0.3 * s, a, 0, 0.75, r * 0.5, h * 0.45, r * 0.5);
   const n = 5 + Math.floor(rnd() * 3), greens = [0x3f6b34, 0x4d7d3b, 0x5b8a40, 0x6a9446, 0x47733a];
-  for (let k = 0; k < n; k++) {
+  for (let k = 0; k < n; k++) { // (the same draws in the same order either way)
     const a = (k / n) * Math.PI * 2 + rnd(), out = k === 0 ? 0 : (0.7 + rnd() * 0.6) * s, br = (1.0 + rnd() * 0.6) * s * (k === 0 ? 1.25 : 1);
-    put(key, tint(blob(), greens[Math.floor(rnd() * greens.length)]), x + Math.sin(a) * out, y + h + (k === 0 ? 0.9 : 0.3 + rnd() * 0.9) * s, z + Math.cos(a) * out, rnd() * 6, 0, 0, br, br * 0.78, br);
+    const c = greens[Math.floor(rnd() * greens.length)], yy = y + h + (k === 0 ? 0.9 : 0.3 + rnd() * 0.9) * s, ry = rnd() * 6;
+    if (!kit) put(key, tint(blob(), c), x + Math.sin(a) * out, yy, z + Math.cos(a) * out, ry, 0, 0, br, br * 0.78, br);
   }
 }
