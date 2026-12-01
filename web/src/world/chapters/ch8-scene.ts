@@ -101,7 +101,7 @@ export const SHOPS: Shop[] = (() => {
     }
   }
   // each a Quaternius brick building fitted to its lot (its height follows): the tech office the tallest
-  list.forEach((s, k) => { s.model = k === 0 ? "large" : (["small", "medium", "large"] as const)[k % 3]; const al = s.front === "n" || s.front === "s"; s.h = +fit(DOWNTOWN_DIMS[s.model], al ? s.x1 - s.x0 : s.z1 - s.z0, al ? s.z1 - s.z0 : s.x1 - s.x0).h.toFixed(2); });
+  list.forEach((s, k) => { s.model = k === 0 ? "large" : (["small", "large"] as const)[k % 2]; /* (not "medium": its ornate trim is ~18k triangles drawn at any distance; the others keep their detail in the metal grids, drawn only near you) */ const al = s.front === "n" || s.front === "s"; s.h = +fit(DOWNTOWN_DIMS[s.model], al ? s.x1 - s.x0 : s.z1 - s.z0, al ? s.z1 - s.z0 : s.x1 - s.x0).h.toFixed(2); });
   return list;
 })();
 /** The commercial strip as a table: each building's model, centre, facing (ry: its front's direction) and collider box. A
@@ -246,6 +246,7 @@ function decal(key: string, x: number, y: number, z: number, ry: number, w: numb
 
 /** The solid trees (a trunk the car and the body can't pass), as the town builds them (the small kerb trees are breakable props). */
 export const TREES: { x: number; z: number; r: number }[] = [];
+const GREENS = [0x5f8f34, 0x6f9a3a, 0x7fa244, 0x547f2e, 0x86a64c];
 /** The nature kit's pieces to place (when it loaded): each instance's spot, size, turn and (trees) leaf colour. */
 type Plant = { x: number; z: number; s: number; ry: number; c?: number };
 let natureOn = false;
@@ -259,7 +260,7 @@ function autumnTree(x: number, z: number, s: number, rnd: () => number) {
   for (let k = 0; k < 5; k++) { // (the same draws from rnd either way: the rest of the town comes out the same)
     const a = (k / 5) * Math.PI * 2 + rnd(), o = k ? (0.6 + rnd() * 0.5) * s : 0, r = (k ? 0.9 + rnd() * 0.5 : 1.3) * s, c = leaves[Math.floor(rnd() * leaves.length)], yy = y + h + (k ? 0.2 + rnd() * 0.7 : 0.7) * s, ry = rnd() * 6;
     if (!natureOn) put("vc", tint(new THREE.IcosahedronGeometry(1, 1), c), x + Math.sin(a) * o, yy, z + Math.cos(a) * o, ry, 0, 0, r, r * 0.8, r);
-    else if (!k) plant("tree", x, z, 0.58 * s * (h / s / 3.3), ry, c); // the kit's tree (9.4 m) to the old one's height
+    else if (!k) plant("tree", x, z, 0.58 * s * (h / s / 3.3), ry, (plants.tree?.length ?? 0) % 5 === 2 ? c : GREENS[(plants.tree?.length ?? 0) % GREENS.length]); // the kit's tree (9.4 m) to the old one's height; mostly green, one in five turning
   }
 }
 
@@ -274,6 +275,12 @@ const boardTex = () => canvasTexture(1024, 360, (g) => {
 });
 
 const groundTex = (f: string) => { const t = new THREE.TextureLoader().load(`journey/downtown/${f}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+/** Trees within NEAR_TREES (m) are all drawn, those within SHADOW_TREES casting shadows; beyond, every other one. */
+const NEAR_TREES = 48, SHADOW_TREES = 28;
+/** Within this (m) a brick building draws its metal window grids (High only). */
+const METAL_NEAR = 32;
+/** The renderer's quality as last seen (Lite: no shadow map), read off a mesh that is always drawn. */
+const quality = { lite: false };
 /** The flashing bar's height: on the police car's roof (Quaternius's cruiser). */
 const BAR_Y = 1.52;
 /** How far the kit's facades stand out from a lot's line (m). */
@@ -335,6 +342,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     return new THREE.Matrix4().makeTranslation(pv.x + after.x, pv.y + after.y, pv.z + after.z).multiply(new THREE.Matrix4().makeRotationAxis(t, angle)).multiply(new THREE.Matrix4().makeTranslation(-pv.x, -pv.y, -pv.z));
   };
   // the brick buildings (when the kit loaded): every building's pieces merged by texture set (4 draw calls in all)
+  const nearMetal: { geo: THREE.BufferGeometry; x: number; z: number }[] = []; // each building's metal window grids (most of its triangles): drawn only near you, on High
   const dtGeo: Record<string, THREE.BufferGeometry[]> = {}, xf = new THREE.Matrix4(), xq = new THREE.Quaternion(), xs = new THREE.Vector3(), xp = new THREE.Vector3();
   for (const [k, s] of SHOPS.entries()) {
     const part: ShopParts = { glass: [], awning: [], sign: null, at: [0, 0] }; parts.push(part);
@@ -342,7 +350,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     if (kit) {
       const al = s.front === "n" || s.front === "s", sc = fit(DOWNTOWN_DIMS[s.model!], al ? s.x1 - s.x0 : s.z1 - s.z0, al ? s.z1 - s.z0 : s.x1 - s.x0);
       xf.compose(xp.set(cx, SLAB, cz), xq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), STRIP[k].ry), xs.set(sc.sx, sc.sy, sc.sz));
-      for (const set of DOWNTOWN_SETS) if (kit[set]) (dtGeo[set] ??= []).push(kit[set]!.clone().applyMatrix4(xf));
+      for (const set of DOWNTOWN_SETS) if (kit[set]) { const gg = kit[set]!.clone().applyMatrix4(xf); if (set === "metal") nearMetal.push({ geo: gg, x: cx, z: cz }); else (dtGeo[set] ??= []).push(gg); }
     } else {
       put("vc", tint(BOX, s.color), cx, s.h / 2, cz, 0, 0, 0, s.x1 - s.x0, s.h, s.z1 - s.z0);
       put("vc", tint(BOX, 0x4a4540), cx, s.h + 0.25, cz, 0, 0, 0, s.x1 - s.x0 + 0.3, 0.5, s.z1 - s.z0 + 0.3); // the cornice
@@ -420,14 +428,16 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const groups: Partial<Record<District | "far", THREE.Group>> = {};
   // the ground to match the brick: the kit's asphalt and concrete, mapped from above (a tile every 6 m / 3 m)
   for (const [k, m] of Object.entries(merged)) { const base = k.split("@")[0], tile = base === "road" ? 6 : base === "walk" ? 3 : 0; if (!tile) continue; const p = m.geometry.getAttribute("position"), uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / tile; uv[i * 2 + 1] = p.getZ(i) / tile; } m.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); m.castShadow = false; }
-  if (Object.keys(dtGeo).length) { const dm = downtownMats(); Object.assign(mats, { "dt-glass": dm.glass }); for (const set of DOWNTOWN_SETS) if (dtGeo[set]) { const m = new THREE.Mesh(mergeGeometries(dtGeo[set])!, dm[set]); m.name = `strip-${set}`; m.castShadow = set === "brick" || set === "trim"; /* the metal window grids (most of the triangles) and the glass: no shadow pass */ m.receiveShadow = true; merged[`strip-${set}@dt`] = m; } }
+  const metalMeshes: { m: THREE.Mesh; x: number; z: number }[] = [];
+  if (Object.keys(dtGeo).length) { const dm = downtownMats(); for (const [k, b] of nearMetal.entries()) { const m = new THREE.Mesh(b.geo, dm.metal); m.name = `strip-metal-${k}`; m.receiveShadow = true; m.visible = false; merged[`strip-metal-${k}@dt`] = m; metalMeshes.push({ m, x: b.x, z: b.z }); } Object.assign(mats, { "dt-glass": dm.glass }); for (const set of DOWNTOWN_SETS) if (dtGeo[set]) { const m = new THREE.Mesh(mergeGeometries(dtGeo[set])!, dm[set]); m.name = `strip-${set}`; m.castShadow = set === "brick"; /* the brick carries the shadow; the trim (cornices, frames: most of the triangles) and the glass stay out of the shadow pass */ m.receiveShadow = true; merged[`strip-${set}@dt`] = m; } }
   for (const [k, m] of Object.entries(merged)) { const d = (k.split("@")[1] ?? "dt") as District | "far"; (groups[d] ??= Object.assign(new THREE.Group(), { name: d })).add(m); }
+  const gnd = merged["ground@far"]; if (gnd) gnd.onBeforeRender = (rr) => { quality.lite = !rr.shadowMap.enabled; }; // (Lite turns the shadow map off)
   for (const [d, g] of Object.entries(groups)) { town.add(g!); if (d !== "dt") g!.traverse((o) => { o.castShadow = false; }); } // only downtown (round the start) casts shadows: fewer shadow-pass draws
 
   // the nature kit: trees (placed with the town), bushes, grass and flowers on the lawns and the park, rocks by the lake,
   // stepping stones along the jogging path. One instanced mesh per piece and texture; only those near you are drawn.
   const drawPlants = (() => {
-    if (!kits.nature) return () => {};
+    if (!kits.nature) return (_x: number, _z: number, _lite?: boolean) => {};
     const col = new THREE.Color(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v2 = new THREE.Vector3();
     let sd = 5; const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     for (const h of HOUSES) { // the front lawn: a bush by each front corner, tufts and flowers by the walk
@@ -442,23 +452,29 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 + rr() * 0.4; plant("rock", LAKE.x + Math.cos(a) * (LAKE.rx + 1.6), LAKE.z + Math.sin(a) * (LAKE.rz + 1.4), 0.35 + rr() * 0.3, rr() * 6); }
     for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2; const nx = Math.cos(a) / JOG.rx, nz = Math.sin(a) / JOG.rz, nl = Math.hypot(nx, nz); for (const o of [-1.9, 1.9]) plant("stone", JOG.x + Math.cos(a) * JOG.rx + (nx / nl) * o, JOG.z + Math.sin(a) * JOG.rz + (nz / nl) * o, 0.55 + rr() * 0.2, rr() * 6); } // the path's edges (out along the ellipse's normal)
     for (let k = 0; k < 14; k++) { const a = rr() * Math.PI * 2, d = 8.6 + rr() * 0.8; plant(k % 3 ? "grass" : "bush", Math.cos(a) * d, Math.sin(a) * d, 0.55 + rr() * 0.2, rr() * 6); } // the little park downtown, round its edge
-    const nm = natureMats(), meshes: { m: THREE.InstancedMesh; list: Plant[]; far: number; tinted: boolean }[] = [];
+    // each piece's ranges: trees near you full and casting shadows, past NEAR_TREES every other one and no shadow; on Lite
+    // the trees stop at NEAR_TREES (48 m)
+    type Band = { m: THREE.InstancedMesh; list: Plant[]; tinted: boolean; from: number; to: (lite: boolean) => number; every: number };
+    const nm = natureMats(), meshes: Band[] = [];
     for (const [kind, sets] of Object.entries(kits.nature)) {
       const list = plants[kind]; if (!list?.length || !sets) continue;
       for (const [set, geo] of Object.entries(sets)) {
-        const m = new THREE.InstancedMesh(geo, nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
-        m.castShadow = kind === "tree"; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${set}`;
-        const tinted = set === "leaves"; if (tinted) list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? 0xd9822b))); // the autumn colour: the leaves only
-        town.add(m); meshes.push({ m, list, tinted, far: kind === "tree" ? 90 : kind === "stone" || kind === "rock" ? 70 : 55 });
+        const tinted = set === "leaves", bands = kind === "tree" ? [{ from: 0, to: () => SHADOW_TREES, every: 1, cast: true }, { from: SHADOW_TREES, to: () => NEAR_TREES, every: 1, cast: false }, { from: NEAR_TREES, to: (l: boolean) => (l ? NEAR_TREES : 90), every: 2, cast: false }] : [{ from: 0, to: () => (kind === "stone" || kind === "rock" ? 70 : 55), every: 1, cast: false }];
+        for (const b of bands) {
+          const m = new THREE.InstancedMesh(geo, nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
+          m.castShadow = b.cast; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${set}${b.from ? `-${b.from}` : ""}`;
+          if (tinted) list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? 0x6f9a3a))); // the leaves' colour: the leaves only
+          town.add(m); meshes.push({ m, list, tinted, from: b.from, to: b.to, every: b.every });
+        }
       }
     }
-    let lx = 1e9, lz = 1e9;
-    return (x: number, z: number) => {
-      if (Math.hypot(x - lx, z - lz) < 5) return; lx = x; lz = z;
-      for (const { m, list, far, tinted } of meshes) {
-        let n = 0;
-        for (const p of list) {
-          if (Math.hypot(p.x - x, p.z - z) > far) continue;
+    let lx = 1e9, lz = 1e9, lastLite = false;
+    return (x: number, z: number, lite = false) => {
+      if (Math.hypot(x - lx, z - lz) < 5 && lite === lastLite) return; lx = x; lz = z; lastLite = lite;
+      for (const { m, list, tinted, from, to, every } of meshes) {
+        let n = 0; const far = to(lite);
+        for (const [i, p] of list.entries()) {
+          const d = Math.hypot(p.x - x, p.z - z); if (d < from || d > far || i % every) continue;
           m.setMatrixAt(n, m4.compose(v.set(p.x, groundY(p.x, p.z), p.z), q.setFromAxisAngle(up, p.ry), v2.setScalar(p.s)));
           if (tinted && p.c !== undefined) m.setColorAt(n, col.setHex(p.c));
           n++;
@@ -657,7 +673,11 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       if (pt.sign) xform(pt.sign.r, level >= 3 ? pt.sign.m : null);
     },
     /** Shows only the districts near (x, z). */
-    cull(x: number, z: number) { const near = new Set<string>(districtsInView(x, z)); for (const [d, g] of Object.entries(groups)) g!.visible = d === "far" || near.has(d); drawPlants(x, z); },
+    cull(x: number, z: number) {
+      const near = new Set<string>(districtsInView(x, z)); for (const [d, g] of Object.entries(groups)) g!.visible = d === "far" || near.has(d);
+      for (const b of metalMeshes) b.m.visible = !quality.lite && Math.hypot(b.x - x, b.z - z) < METAL_NEAR; // farther (or on Lite) the brick, trim and glass carry the facade
+      drawPlants(x, z, quality.lite);
+    },
     /** The cabinets' colours (and their screens' glow, dimmer once found). */
     tintCabinets(colors: number[], found: boolean[]) {
       colors.forEach((c, k) => { cabs.setColorAt(k, new THREE.Color(c)); screens.setColorAt(k, new THREE.Color(c).lerp(new THREE.Color(0xffffff), found[k] ? 0.1 : 0.45).multiplyScalar(found[k] ? 0.6 : 1.6)); });

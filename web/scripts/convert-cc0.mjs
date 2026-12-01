@@ -216,7 +216,7 @@ console.log("dims", JSON.stringify(dims));
 const QD = path.join(SRC, "quaternius-downtown");
 const SET = { MI_RedBrick: ["brick", 0.88], MI_RedBrick_Pale: ["brick", 1], MI_Trim: ["trim", 1], MI_Trim_Dark: ["trim", [0.26, 0.24, 0.23]], MI_Trim_Green: ["trim", [0.3, 0.42, 0.34]], MI_Trim_MetalConcrete: ["metal", 1], MI_Concrete: ["metal", 1], MI_Glass: ["glass", [0.05, 0.06, 0.07]], MI_FakeInterior_1: ["glass", [0.1, 0.09, 0.08]], MI_FakeInterior_2: ["glass", [0.08, 0.08, 0.09]], MI_FakeInterior_3: ["glass", [0.1, 0.09, 0.08]], MI_FakeInterior_4: ["glass", [0.07, 0.08, 0.09]] }; // the interiors (walls, floors) and the asphalt patch: dropped
 const town = [], tdims = {};
-for (const [file, id] of [["Building_Large_2", "large"], ["Building_Medium_2_001", "medium"], ["Building_Small_1", "small"]]) {
+for (const [file, id] of [["Building_Large_2", "large"], ["Building_Small_1", "small"]] /* (Medium dropped: its trim is too heavy to draw at every distance) */) {
   const json = JSON.parse(fs.readFileSync(path.join(QD, `${file}.gltf`))), bin = fs.readFileSync(path.join(QD, json.buffers[0].uri));
   const acc = (i) => { const a = json.accessors[i], v = json.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[a.componentType], off = (v.byteOffset ?? 0) + (a.byteOffset ?? 0); return new T(bin.buffer.slice(bin.byteOffset + off, bin.byteOffset + off + a.count * n * T.BYTES_PER_ELEMENT)); };
   const parts = {}; // set -> {pos, nor, uv, col, idx}
