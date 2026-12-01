@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { natureNow } from "../engine/kit-nature";
+import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import { AMB4 } from "./ambience";
 import type { DialogueLine } from "../story/types";
@@ -53,7 +55,7 @@ export const chapter4: ChapterScene = {
   async build(scene) {
     visit++;
     helped = new Set(); asking = new Set(); panning = false;
-    room = buildRoom(scene);
+    kitTreesOn(natureNow()); room = buildRoom(scene); kitTreesFlush(scene); // the CC0 nature kit's trees, if in
   },
   update(t) { room?.update(t); },
   spawn: SPAWN,
