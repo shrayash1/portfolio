@@ -86,6 +86,7 @@ describe("chapter 7: Take-off", () => {
       "dialogue:Officer", "miniGame:quiz", "dialogue:Officer",
       "moment:Visa approved 🎓", "complete:interview",
       ...GOODBYES.slice(0, 3).map((s) => `sequence:${s.title}`),
+      "toast:", "thought:", // the hall's token pill and line cleared
       "moment:Departures", // the departure lounge: yours until you board
     ]);
     expect(it_("board").radius).toBeGreaterThan(0); expect(chapter7.bounds.minZ).toBeGreaterThan(30); // in the lounge now

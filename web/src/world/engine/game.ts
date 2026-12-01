@@ -231,6 +231,7 @@ export class Game {
       return new Promise((res) => { this.miniDone = res; store.set({ miniGame: true, miniKind: kind, prompt: null }); });
     },
     toast: (text) => { if (this.disposed) return; this.toastT = 3; store.set({ toast: text }); },
+    setObjective: (text, optional = null) => { if (!this.disposed) store.set({ objective: text, optional }); },
     snapshot: () => { // drawn now and read back at once (the buffer is still there), shrunk to a 400 x 300 JPEG
       if (this.disposed) return null;
       try {

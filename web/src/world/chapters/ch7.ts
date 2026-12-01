@@ -139,6 +139,7 @@ async function enterLounge(api: ChapterApi) {
   Object.assign(HALL_BOUNDS, chapter7.bounds); Object.assign(chapter7.bounds, LOUNGE_BOUNDS);
   chapter7.colliders!.push(...lounge.colliders); lounge.group.visible = true;
   api.placePlayer(LOUNGE_SPAWN[0], LOUNGE_SPAWN[1], 0); loungeOpen(true);
+  api.toast(""); api.thought(""); api.setObjective?.("Board at gate 3", "Duty free · window seats · trolley race"); // the hall's token pill and lines don't follow you here
   await api.moment(DEPARTURES);
   await new Promise<void>((res) => { boarding = res; });
   boarding = null; seated = false; pushing = false; loungeOpen(false); lounge.group.visible = false;

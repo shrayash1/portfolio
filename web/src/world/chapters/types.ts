@@ -33,6 +33,7 @@ export interface ChapterApi {
   restoreTime(): void; // back to the player's own time of day (their pause-menu pick, else the chapter's)
   miniGame(kind?: MiniKind): Promise<boolean>; // a mini game overlay (default: the lab PC's "square that jumps"): true if a level was cleared, false on Quit / Esc without one
   toast(text: string): void;
+  setObjective?(text: string, optional?: string | null): void; // the objective lines for now (a stop off the objective list, e.g. Ch.7's lounge); the next complete() resets them
   snapshot?(): string | null; // a photo: the view as the camera sees it now, a small 4:3 JPEG data URL (null if it can't) // a short HUD note (e.g. "Found 2/5"), gone after a few seconds
   placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind
   setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it
