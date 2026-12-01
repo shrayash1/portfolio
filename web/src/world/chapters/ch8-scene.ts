@@ -110,7 +110,7 @@ export const STRIP = SHOPS.map((s) => ({ model: s.model!, x: (s.x0 + s.x1) / 2, 
 
 /** Static wall boxes for the body, the cars and the camera (the chapter adds the parked cars' boxes). */
 export const COLLIDERS: THREE.Box3[] = [
-  ...SHOPS.map((s) => B(s.x0, 0, s.z0, s.x1, s.h, s.z1)),
+  ...SHOPS.map((s) => B(s.x0 - 0.45, 0, s.z0 - 0.45, s.x1 + 0.45, s.h, s.z1 + 0.45)), // (the brick facades stand ~0.45 m proud of the lot: the body and the camera stop at the facade, not inside it)
   B(WUST.x0, 0, WUST.z0, WUST.x1, WUST.h + 3, WUST.z1),
   ...COLUMNS.map(([x, z]) => B(x - 0.3, 0, z - 0.3, x + 0.3, 6.4, z + 0.3)),
   B(BUS_STOP.x - 2, 0, BUS_STOP.z - 0.9, BUS_STOP.x + 2, 2.6, BUS_STOP.z - 0.6), // the shelter's back wall
@@ -528,10 +528,13 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const slot = new Map<Prop, number>(), byKind: Record<string, Prop[]> = {};
   for (const pr of PROPS) { const l = (byKind[pr.kind] ??= []); slot.set(pr, l.length); l.push(pr); }
   const propMeshes: Record<string, THREE.InstancedMesh> = {};
+  // the young kerb trees (they go over if hit): the nature kit's tree, small and green, when it loaded
+  const kitTree = kits.nature?.tree, nmat = kitTree ? natureMats() : null;
+  if (kitTree?.bark && kitTree.leaves) { PG.sapling = kitTree.bark.clone().scale(0.32, 0.32, 0.32); PG.saplingLeaves = kitTree.leaves.clone().scale(0.32, 0.32, 0.32); }
   for (const k of Object.keys(PG)) {
-    const base = k === "lampHead" ? "lamp" : k === "signFace" ? "sign" : k, n = byKind[base]?.length ?? 0;
+    const base = k === "lampHead" ? "lamp" : k === "signFace" ? "sign" : k === "saplingLeaves" ? "sapling" : k, n = byKind[base]?.length ?? 0;
     if (!n) continue;
-    const m = new THREE.InstancedMesh(PG[k], k === "lampHead" ? mats.lamp : k === "signFace" ? mats.signs : propMat, n);
+    const m = new THREE.InstancedMesh(PG[k], k === "lampHead" ? mats.lamp : k === "signFace" ? mats.signs : nmat && k === "sapling" ? nmat.bark : nmat && k === "saplingLeaves" ? nmat.leaves : propMat, n);
     m.castShadow = false; m.receiveShadow = true; propMeshes[k] = m; town.add(m); // small things: no shadow pass
   }
   const ax = new THREE.Vector3(), qf = new THREE.Quaternion(), qy = new THREE.Quaternion();
@@ -540,7 +543,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     qy.setFromAxisAngle(up, pr.ry);
     if (pr.down) { ax.set(pr.fz, 0, -pr.fx).normalize(); qf.setFromAxisAngle(ax, pr.fall * Math.PI * 0.47); q.copy(qf).multiply(qy); } else q.copy(qy);
     m4.compose(v.set(pr.x, y, pr.z), q, pr.down && pr.kind === "hydrant" ? zero : one); // a burst hydrant is gone (its spray stays)
-    for (const k of pr.kind === "lamp" ? ["lamp", "lampHead"] : pr.kind === "sign" ? ["sign", "signFace"] : [pr.kind]) { const m = propMeshes[k]; m.setMatrixAt(i, m4); m.instanceMatrix.needsUpdate = true; }
+    for (const k of pr.kind === "lamp" ? ["lamp", "lampHead"] : pr.kind === "sign" ? ["sign", "signFace"] : pr.kind === "sapling" && propMeshes.saplingLeaves ? ["sapling", "saplingLeaves"] : [pr.kind]) { const m = propMeshes[k]; m.setMatrixAt(i, m4); m.instanceMatrix.needsUpdate = true; }
   };
   for (const pr of PROPS) drawProp(pr);
   for (const m of Object.values(propMeshes)) m.computeBoundingSphere();

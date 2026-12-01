@@ -6,6 +6,9 @@ export function stickVector(dx: number, dy: number, radius = 50) {
   return { x: (dx * k) / radius, y: (dy * k) / radius };
 }
 
+/** The stick pushed this far (of its radius) runs. */
+export const RUN_STICK = 0.85;
+
 const FWD = ["w", "arrowup"], BACK = ["s", "arrowdown"], RIGHT = ["d", "arrowright"], LEFT = ["a", "arrowleft"];
 
 export function createInput(el: HTMLElement) {
@@ -54,7 +57,7 @@ export function createInput(el: HTMLElement) {
     state(): InputState {
       const s = {
         move: { x: any(RIGHT) - any(LEFT) + joy.x, y: any(FWD) - any(BACK) - joy.y },
-        run: keys.has("shift"), lookDX, lookDY, interact, pause, held: keys.has("escape"), brake: keys.has(" ") || touchBrake, horn, cam, shiftUp, shiftDown, manual, map,
+        run: keys.has("shift") || Math.hypot(joy.x, joy.y) > RUN_STICK, /* touch: the stick pushed nearly to its rim runs (the same stamina) */ lookDX, lookDY, interact, pause, held: keys.has("escape"), brake: keys.has(" ") || touchBrake, horn, cam, shiftUp, shiftDown, manual, map,
       };
       interact = pause = horn = cam = shiftUp = shiftDown = manual = map = false;
       return s;
