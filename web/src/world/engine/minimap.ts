@@ -11,6 +11,7 @@ export interface MinimapSpec {
   landmarks?: { x: number; z: number; label: string }[]; // named places, on the full map
   legend?: { label: string; color: string }[]; // what the dots mean, on the full map
   cones?(): { pts: [number, number][]; seeing: boolean }[]; // the police's view cones (fans of points), while wanted
+  todo?(): { label: string; done?: string }[]; // the full map's "Things to do" (a free-roam world): each with its tally so far
 }
 
 /** Draws the cones as faint red wedges (brighter where one sees you) with M mapping world (x, z) to the canvas. */

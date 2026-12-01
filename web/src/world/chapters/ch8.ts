@@ -13,7 +13,8 @@ import { TREES } from "./ch8-scene";
 import { Sandbox, newPed, type Ev } from "./ch8-sandbox";
 import { loadCarModels } from "./ch8-cars";
 import { loadKits } from "./ch8-kits";
-import { CabShift, type Spot } from "./ch8-cab";
+import { CabShift, FOOD, TOW, type Spot } from "./ch8-cab";
+import { memoryCount } from "../story/memories";
 import { dressOfficer } from "./ch8-officer";
 import { PROP_R } from "../engine/props";
 import { fineFor } from "../engine/wanted";
@@ -112,6 +113,15 @@ let treeBoxes: THREE.Box3[] = [], repaired = false;
 export const FARE_SPOTS: Spot[] = [...KERB.filter((_, k) => k % 3 === 0).map((p): Spot => [p.x, p.z]), ...HOUSES.filter((_, k) => k % 4 === 1).map((h): Spot => { const f = houseFront(h); return [f.x, f.z]; })];
 export const TAXI_STAND = PARKED[0];
 const isTaxi = (v: Vehicle) => v.model === 21 || v.model === 9;
+// the other odd jobs, in the cab's frame: food delivery (orders from the kerbs by the restaurants to the houses) and tow
+// jobs (a broken-down car at a kerb, to the gas station's garage); start one on foot (the café / the garage), then take any car
+export const FOOD_FROM: Spot[] = KERB.filter((_, k) => k % 5 === 2).slice(0, 8).map((p): Spot => [p.x, p.z]);
+export const FOOD_TO: Spot[] = HOUSES.map((h): Spot => { const f = houseFront(h); return [f.x, f.z]; });
+export const GARAGE: Spot = [(GAS.canopy.x0 + GAS.canopy.x1) / 2, (GAS.canopy.z0 + GAS.canopy.z1) / 2];
+export const TOW_FROM: Spot[] = KERB.filter((_, k) => k % 4 === 1).map((p): Spot => [p.x, p.z]);
+export const JOB_SPOTS = { food: [APPLY.cafe[0], APPLY.cafe[1] + 3.5] as Spot, tow: [GARAGE[0], GAS.canopy.z1 - 1.2] as Spot };
+let pending: "food" | "tow" | null = null, towed: THREE.Group | null = null;
+const jobsDone = { cab: 0, food: 0, tow: 0 };
 let cab: CabShift | null = null, cabFigs: Character[] = [], dropFig: { k: number; x: number; z: number; yaw: number; t: number } | null = null;
 let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false, pedFigs: Character[] = [];
 /** The pedestrians' sidewalks (x0, z0, x1, z1): up and down a block each. */
@@ -207,7 +217,7 @@ export const chapter8: ChapterScene = {
     const mine = ++visit;
     sims = new Map(); hood = false; manual = false; lastGround = 0;
     fleet = startFleet(); driving = null; entering = false; rules = new Rules(); shake = bumpCd = respawnT = 0; meterKey = ""; introStarted = false; walking = false;
-    applied = new Set(); found = new Set(); cab = null; cabFigs = []; dropFig = null; actor = null; people = []; walkers = []; seed = 1;
+    applied = new Set(); found = new Set(); cab = null; pending = null; towed = makeTowed(scene); cabFigs = []; dropFig = null; actor = null; people = []; walkers = []; seed = 1;
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     const kits = await loadKits(); if (mine !== visit) return; // the brick downtown and the houses (the town's own boxes if they fail)
@@ -252,6 +262,15 @@ export const chapter8: ChapterScene = {
     for (const c of station) c.update(dt);
     // the cab's fare: waiting at the kerb (looking out for you), then gone in the car; at the stop, walking off
     cabFigs.forEach((f, k) => { if (f) f.root.visible = false; void k; });
+    if (towed) { // the broken-down car: at its kerb, then on the hook behind you, then gone
+      const tow = cab?.p.kind === "tow" ? cab : null; towed.visible = !!tow && tow.state !== "wait";
+      if (tow?.state === "pickup") { // pulled over at the kerb: on the road beside the spot, along it
+        const [fx, fz] = tow.fare.from, rx = ROADS.reduce((a, r) => (Math.abs(fx - r) < Math.abs(fx - a) ? r : a)), rz = ROADS.reduce((a, r) => (Math.abs(fz - r) < Math.abs(fz - a) ? r : a)), alongZ = Math.abs(fx - rx) < Math.abs(fz - rz);
+        const x = alongZ ? fx + Math.sign(rx - fx) * 2.2 : fx, z = alongZ ? fz : fz + Math.sign(rz - fz) * 2.2;
+        towed.position.set(x, groundY(x, z) * 0.6, z); towed.rotation.y = alongZ ? 0 : Math.PI / 2;
+      }
+      else if (tow?.state === "ride" && driving) { const b = driving.body, [fx, fz] = forward(b.yaw); towed.position.set(b.x - fx * 5.4, groundY(b.x, b.z) * 0.6, b.z - fz * 5.4); towed.rotation.y = b.yaw; }
+    }
     if (cab && cab.state === "pickup") { const f = cabFigs[cab.fare.who % 4]; if (f) { const [fx, fz] = cab.fare.from; f.root.visible = true; f.root.position.set(fx, groundY(fx, fz), fz); f.root.rotation.set(0, Math.atan2(-(me.x - fx), -(me.z - fz)), 0); f.setMotion(0); f.update(dt); } }
     if (dropFig && (dropFig.t += dt) < 4) { const f = cabFigs[dropFig.k]; if (f) { dropFig.x += Math.sin(dropFig.yaw) * 1.25 * dt; dropFig.z += Math.cos(dropFig.yaw) * 1.25 * dt; f.root.visible = true; f.root.position.set(dropFig.x, groundY(dropFig.x, dropFig.z), dropFig.z); f.root.rotation.set(0, dropFig.yaw + Math.PI, 0); f.setMotion(1.25); f.update(dt); } } else dropFig = null;
     // the pedestrians: walking, or tumbling over and getting up after a knock (no harm shown), then running off
@@ -301,13 +320,14 @@ export const chapter8: ChapterScene = {
     const inGas = c.x > GAS.canopy.x0 && c.x < GAS.canopy.x1 && c.z > GAS.canopy.z0 && c.z < GAS.canopy.z1;
     if (inGas && !repaired && driving.damage > 0.05 && Math.abs(c.speed) < 3) { driving.damage = 0; sandbox?.stalled.delete(driving.id); repaired = true; api.toast("Patched up at the gas station. Good as new."); }
     if (!inGas) repaired = false;
+    if (cab?.p.kind === "tow" && cab.state === "ride") c.speed = Math.min(c.speed, 14); // a car on the hook: steady does it
     bumpCd -= dt;
     if (sandbox) handle(sandbox.afterDrive(driving, v0, hit), api);
     if (!driving) return null; // it blew up: you're on foot
     if (cab) for (const e of cab.step(dt, c, (sandbox?.wanted.stars ?? 0) > 0)) { // the fare: in, the ride, paid (or they bail)
       if (e.toast) api.toast(e.toast);
       if (e.line) void api.dialogue([e.line]);
-      if (e.paid !== undefined) { api.sfx("shift"); const [tx, tz] = cab.fare.to; dropFig = { k: cab.fare.who % 4, x: tx, z: tz, yaw: Math.atan2(tx - c.x, tz - c.z), t: 0 }; }
+      if (e.paid !== undefined) { jobsDone[cab.p.kind]++; api.sfx("shift"); const [tx, tz] = cab.fare.to; dropFig = { k: cab.fare.who % 4, x: tx, z: tz, yaw: Math.atan2(tx - c.x, tz - c.z), t: 0 }; }
       if (e.bailed) dropFig = { k: cab.fare.who % 4, x: c.x + 2, z: c.z, yaw: c.yaw + Math.PI / 2, t: 0 };
       meterKey = "";
     }
@@ -329,10 +349,10 @@ export const chapter8: ChapterScene = {
     const y = groundY(c.x, c.z) * 0.6, sh = shake * 0.35, [cx, cz] = forward(c.yaw);
     const view = { seat: new THREE.Vector3(c.x, y, c.z), yaw: c.yaw, speed: c.speed, rpm: sim.rpm, load: sim.load, screech: au > 4 && sim.slip > 0.14 ? Math.min(1, (sim.slip - 0.14) * 3) : 0, fov: 58 + Math.min(14, au * 0.45) };
     if (hood) return { ...view, snap: true, cam: new THREE.Vector3(c.x + cx * 0.4, y + 1.3 + sim.heave, c.z + cz * 0.4), look: new THREE.Vector3(c.x + cx * 12, y + 1.1, c.z + cz * 12) };
-    const [fx, fz] = forward(camYaw), back = 6.4 + Math.min(2.5, au * 0.1); // close and low enough to see the wheels on the road
+    const [fx, fz] = forward(camYaw), back = 6.4 + Math.min(2.5, au * 0.1) + (towing() ? 7 : 0); // (a car on the hook: the camera stands off behind it too) // close and low enough to see the wheels on the road
     return {
       ...view,
-      cam: new THREE.Vector3(c.x - fx * back + (rnd() - 0.5) * sh, y + 2.35 + Math.min(0.5, au * 0.02) + (rnd() - 0.5) * sh, c.z - fz * back + (rnd() - 0.5) * sh),
+      cam: new THREE.Vector3(c.x - fx * back + (rnd() - 0.5) * sh, y + 2.35 + (towing() ? 2.8 : 0) + Math.min(0.5, au * 0.02) + (rnd() - 0.5) * sh, c.z - fz * back + (rnd() - 0.5) * sh),
       look: new THREE.Vector3(c.x + fx * 4, y + 1.2, c.z + fz * 4),
     };
   },
@@ -355,10 +375,12 @@ export const chapter8: ChapterScene = {
     { id: "intro", label: "", position: [SPAWN[0], SLAB, SPAWN[1]], radius: 3, auto: true }, // you start inside it: the opening plays at once
     carIt,
     ...JOBS.map((j): Interactable => ({ id: `apply-${j}`, label: JOB_LABEL[j], position: [APPLY[j][0], SLAB, APPLY[j][1]], radius: 2.2, completes: `app-${j}` })),
+    { id: "job-food", label: "Food delivery: start a shift", position: [JOB_SPOTS.food[0], SLAB, JOB_SPOTS.food[1]], radius: 1.8 },
+    { id: "job-tow", label: "Tow jobs: start a shift", position: [JOB_SPOTS.tow[0], SLAB, JOB_SPOTS.tow[1]], radius: 2.2 },
     { id: "nyc", label: "Watch the NYC vlog", position: [BUS_STOP.x + 2.9, SLAB, BUS_STOP.z + 0.4], radius: 2.0 },
     ...CABINETS.slice(0, QUESTS.length).map(([x, z, ry], k): Interactable => ({ id: `cab-${k}`, label: `Play: ${QUESTS[k].n}`, position: [x - Math.sin(ry) * 1.0, SLAB, z - Math.cos(ry) * 1.0], radius: 1.8 })),
   ],
-  markerTarget: () => { const t = cab?.target(); return t ? [t[0], SLAB, t[1]] : undefined; }, // on a cab shift the marker shows the fare (or their stop)
+  markerTarget: () => { const t = cab?.target(); if (t) return [t[0], SLAB, t[1]]; if (pending && !driving) return null; return undefined; }, // on a shift the marker shows the pickup (or the drop) // on a cab shift the marker shows the fare (or their stop)
   minimap: {
     extent: WORLD, view: 60, // the whole world, a 120 m window round you
     roads: [...ROADS.flatMap((R) => [{ x0: R - RH, z0: -EDGE, x1: R + RH, z1: EDGE, w: 0 }, { x0: -EDGE, z0: R - RH, x1: EDGE, z1: R + RH, w: 0 }]),
@@ -368,12 +390,14 @@ export const chapter8: ChapterScene = {
       { x: 0, z: -41.5, label: "WUST" }, { x: TENT.x, z: TENT.z - 6, label: "Career fair" }, { x: LAKE.x, z: LAKE.z, label: "Lake" },
       { x: -84, z: -42, label: "Police" }, { x: -84, z: 0, label: "Gas" }, { x: 82, z: -82, label: "Homes" }, { x: -34, z: 40, label: "Library" }, { x: TAXI_STAND[0], z: TAXI_STAND[1], label: "Taxi stand" },
     ],
-    legend: [{ label: "Job to apply for", color: "#ffb347" }, { label: "Arcade side quest", color: "#c084fc" }, { label: "Hideout (lie low)", color: "#5eead4" }, { label: "Police", color: "#ff3b3b" }, { label: "Cab fare waiting", color: "#ffd166" }, { label: "Cab drop-off", color: "#4ade80" }],
+    legend: [{ label: "Job to apply for", color: "#ffb347" }, { label: "Arcade side quest", color: "#c084fc" }, { label: "Hideout (lie low)", color: "#5eead4" }, { label: "Police", color: "#ff3b3b" }, { label: "Pickup (fare, order, breakdown)", color: "#ffd166" }, { label: "Drop-off", color: "#4ade80" }, { label: "Odd jobs (café, garage)", color: "#f97316" }],
+    todo: () => thingsToDo(),
     cones: () => sandbox?.fans ?? [],
     badge: () => (sandbox?.wanted.stars ? { text: "★".repeat(sandbox.wanted.stars), blink: sandbox.wanted.searching } : null),
     dots: () => [
       ...(sandbox ? [...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)].map((b) => ({ x: b.x, z: b.z, color: Math.floor(now * 4) % 2 ? "#ff3b3b" : "#3b6bff" })) : []),
       ...HIDEOUTS.map((h) => ({ x: h.x, z: h.z, color: "#5eead4" })),
+      ...(cab ? [] : [JOB_SPOTS.food, JOB_SPOTS.tow].map(([x, z]) => ({ x, z, color: "#f97316" }))),
       ...(cab?.target() ? [{ x: cab.target()![0], z: cab.target()![1], color: cab.state === "pickup" ? "#ffd166" : "#4ade80" }] : []),
       ...JOBS.filter((j) => !applied.has(j)).map((j) => ({ x: APPLY[j][0], z: APPLY[j][1], color: "#ffb347" })),
       ...CABINETS.slice(0, QUESTS.length).filter((_, k) => !found.has(k)).map(([x, z]) => ({ x, z, color: "#c084fc" })),
@@ -381,6 +405,12 @@ export const chapter8: ChapterScene = {
   },
   onInteract(id, api) {
     if (MEM.handle(id, api)) return true;
+    if (id === "job-food" || id === "job-tow") {
+      if (cab) { api.toast("Finish this shift first: get out of the car to clock off"); return true; }
+      pending = id === "job-food" ? "food" : "tow";
+      api.toast(pending === "food" ? "Delivery shift: take any car, then pick up the order (see the marker)" : "Tow shift: take any car, then find the breakdown (see the marker)");
+      return true;
+    }
     const mine = visit;
     if (id === "intro") {
       if (introStarted) return true;
@@ -412,7 +442,10 @@ export const chapter8: ChapterScene = {
         await api.sequence(enterShot(v.body)); // in, and the camera slides round behind
         if (mine !== visit) return;
         entering = false; driving = v; camYaw = v.body.yaw;
-        if (isTaxi(v) && !cab) { cab = new CabShift(FARE_SPOTS, rnd, [v.body.x, v.body.z]); api.toast("Cab shift on! A fare is waiting."); }
+        if (!cab && pending) { // a shift you signed up for on foot: in any car
+          cab = new CabShift(FARE_SPOTS, rnd, [v.body.x, v.body.z], pending === "food" ? FOOD(FOOD_FROM, FOOD_TO) : TOW(TOW_FROM, GARAGE)); pending = null;
+          api.toast(cab.p.kind === "food" ? "Delivery shift on! An order is waiting." : "Tow shift on! A car has broken down.");
+        } else if (isTaxi(v) && !cab) { cab = new CabShift(FARE_SPOTS, rnd, [v.body.x, v.body.z]); api.toast("Cab shift on! A fare is waiting."); }
       })();
       return true;
     }
@@ -496,5 +529,26 @@ function arrest(api: ChapterApi) {
 /** The junctions (LIT indices) with a traffic-light pole down: their lights are out. */
 const darkJunctions = () => new Set(SIGNALS.filter((s, k) => SIGNAL_PROPS[k]?.down).map((s) => s.j));
 const SIGNAL_PROPS = SIGNALS.map((s) => PROPS.find((p) => p.kind === "signal" && p.x === s.x && p.z === s.z));
-export const ch8State = () => ({ cab, dark: darkJunctions(), fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting, trees: TREES, sims });
+const towing = () => cab?.p.kind === "tow" && cab.state === "ride";
+/** The map's "Things to do": everything open, in any order (the story's applications among them). */
+export function thingsToDo(): { label: string; done?: string }[] {
+  const mem = memoryCount(8);
+  return [
+    { label: "Apply for jobs", done: `${applied.size}/${JOBS.length}` },
+    { label: "Arcade side quests", done: `${found.size}/${QUESTS.length}` },
+    { label: "Drive a cab (the taxi stand)", done: jobsDone.cab ? `${jobsDone.cab} fares` : undefined },
+    { label: "Deliver food (by the café)", done: jobsDone.food ? `${jobsDone.food} deliveries` : undefined },
+    { label: "Tow broken-down cars (the garage)", done: jobsDone.tow ? `${jobsDone.tow} tows` : undefined },
+    { label: "Hidden memories", done: `${mem.found}/${mem.total}` },
+  ];
+}
+/** The tow job's broken-down car: a plain hatchback in boxes (one draw call), hidden until a tow. */
+function makeTowed(scene: THREE.Scene) {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x8a9aa6, roughness: 0.5, metalness: 0.3 }), d = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.7 });
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
+  add(new THREE.BoxGeometry(1.7, 0.6, 3.9), m, 0, 0.62, 0); add(new THREE.BoxGeometry(1.5, 0.5, 2.0), m, 0, 1.15, 0.2); add(new THREE.BoxGeometry(1.52, 0.4, 1.9), d, 0, 1.15, 0.2);
+  for (const [x, z] of [[-0.8, -1.25], [0.8, -1.25], [-0.8, 1.25], [0.8, 1.25]]) add(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 12).rotateZ(Math.PI / 2), d, x, 0.32, z);
+  g.visible = false; scene.add(g); return g;
+}
+export const ch8State = () => ({ cab, pending, jobsDone, dark: darkJunctions(), fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting, trees: TREES, sims });
 if (import.meta.env?.DEV) (globalThis as unknown as { __ch8: typeof ch8State }).__ch8 = ch8State; // the dev console's view of the sandbox

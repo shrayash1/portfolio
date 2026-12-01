@@ -326,7 +326,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 
 /* Ch.8: the full map (the game paused under it); a Map button on phones */
 .worldmap { box-sizing: border-box; position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10, 8, 6, .72); padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); }
-.worldmap-card { box-sizing: border-box; width: min(100%, 78vh, 760px); display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.worldmap-card { box-sizing: border-box; max-height: calc(100dvh - 24px); overflow-y: auto; width: min(100%, 78vh, 760px); display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
 .worldmap-card header { display: flex; align-items: center; justify-content: space-between; font: 700 20px/1 var(--display); }
 .worldmap-card canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 10px; }
 .worldmap-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
@@ -334,6 +334,19 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .worldmap-legend i.you { background: #fff6e6; clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); border-radius: 0; }
 .worldmap-legend i.ring { border: 2px solid #ffb347; }
 .worldmap-keys { margin: 0; font-size: 12px; opacity: .7; }
+.worldmap-todo { display: grid; gap: 4px; font-size: 13px; } /* the free-roam list under the map */
+.worldmap-todo b { font: 700 16px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.worldmap-todo ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 14px; }
+.worldmap-todo li { display: flex; justify-content: space-between; gap: 8px; }
+.worldmap-todo em { font-style: normal; opacity: .75; }
+/* a wide screen: the map on the left, the key and the things to do beside it */
+@media (min-aspect-ratio: 1/1) and (min-width: 700px) {
+  .worldmap-card { width: min(100%, calc(72vh + 270px), 1040px); grid-template-columns: minmax(0, 1fr) 250px; align-content: start; }
+  .worldmap-card header { grid-column: 1 / -1; }
+  .worldmap-card canvas { grid-row: 2 / span 3; }
+  .worldmap-todo ul { grid-template-columns: 1fr; }
+  .worldmap-legend { align-content: start; }
+}
 .tbtn.mapbtn { display: none; position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(226px + env(safe-area-inset-top, 0px)); min-width: 56px; min-height: 44px; border-radius: 12px; font-size: 15px; pointer-events: auto; z-index: 2; }
 @media (hover: none) { .tbtn.mapbtn { display: block; } .worldmap-keys { display: none; } }
 

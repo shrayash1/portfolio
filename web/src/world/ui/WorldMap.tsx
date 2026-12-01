@@ -45,6 +45,7 @@ export function WorldMap({ view, onClose }: { view: MapView; onClose: () => void
           {view.target && <li><i className="ring" />Next objective</li>}
           {legend.map((l) => <li key={l.label}><i style={{ background: l.color }} />{l.label}</li>)}
         </ul>
+        {view.spec.todo && <section className="worldmap-todo" aria-label="Things to do"><b>Things to do</b><ul>{view.spec.todo().map((d) => <li key={d.label}><span>{d.label}</span>{d.done && <em>{d.done}</em>}</li>)}</ul></section>}
         <p className="worldmap-keys">M or Tab (Esc) to close · the game is paused</p>
       </div>
     </div>
