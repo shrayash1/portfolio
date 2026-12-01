@@ -73,7 +73,7 @@ const CAB6: [number, number, number] = [2.2, 5.05, Math.PI]; // the arcade cabin
 
 const MEM = memories(6, [
   { id: "doodle", at: [-1.8, Y, 4.9], name: "A Tashi doodle", thought: "The very first Tashi. He had three eyes at first." },
-  { id: "crayon", at: [6.6, Y, -2.5], name: "A crayon", thought: "Colorbook's palette came from a real box of crayons. This one's from it." },
+  { id: "crayon", at: [6.1, Y, -2.5], name: "A crayon", thought: "Colorbook's palette came from a real box of crayons. This one's from it." },
   { id: "note", at: [-6.5, Y, -1.2], name: "A sticky note", thought: "\"Ship it before Dashain.\" We did. Just." },
 ]); // the hidden memories (story/memories)
 

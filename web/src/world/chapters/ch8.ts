@@ -190,7 +190,7 @@ const MEM = memories(8, [
   { id: "map", at: [-12, SLAB, -28.6], name: "A campus map", thought: "The first week, this map lived in my pocket." },
   { id: "ticket", at: [9, SLAB, -28.8], name: "A bus ticket", thought: "My first bus here. Wrong direction, twice." },
   { id: "sleeve", at: [-4.5, SLAB, -33.9], name: "A coffee sleeve", thought: "The coffee here is enormous. Still not used to it." },
-  { id: "postcard", at: [19, SLAB, -29.2], name: "A postcard home", thought: "Wrote it, never sent it. Some things you say in person." },
+  { id: "postcard", at: [3, SLAB, -33.9], name: "A postcard home", thought: "Wrote it, never sent it. Some things you say in person." },
 ]); // the hidden memories (story/memories)
 
 export const chapter8: ChapterScene = {

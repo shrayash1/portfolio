@@ -244,6 +244,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .polaroids.three .polaroid:nth-child(2) { transform: rotate(1.5deg); margin-top: 14px; z-index: 1; }
 .polaroids.three .polaroid:nth-child(3) { transform: rotate(-1deg); margin-top: 4px; z-index: 2; }
 .polaroids.three .polaroid img { height: min(28vh, 240px); }
+.polaroids.three .polaroid.wide img, .moment-body.has-photos .polaroids.three .polaroid.wide img { height: min(20vh, 150px, 21vw); } /* three landscape photos (an album) side by side still fit the card */
 @media (min-width: 600px) and (min-aspect-ratio: 1/1) { .moment-body.has-photos .polaroids.three .polaroid img { height: min(36vh, 260px); } }
 @media (max-width: 480px) { .polaroids.three .polaroid img { height: min(18vh, 25vw); } .polaroids.three .polaroid + .polaroid { margin-left: -16px; } } /* three fit across a 375 px phone */
 @media (max-height: 420px) { .moment-body.has-photos .polaroids.three .polaroid img { height: 32vh; } }

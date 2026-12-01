@@ -54,7 +54,7 @@ const CAB4: [number, number, number] = [2.0, -4.55, 0], TT: [number, number] = [
 const MEM = memories(4, [
   { id: "sticker", at: [-5.6, Y, 3.0], name: "A frog sticker", thought: "After Frog Jump shipped, the interns stuck frogs on everything." },
   { id: "spelling", at: [0, Y, -0.9], name: "A spelling list", thought: "B-A-L-L-O-O-N. We tested Spell-Splatter until we dreamed in letters." },
-  { id: "mug", at: [6.4, Y, 4.8], name: "A team mug", thought: "\"World's okayest team lead.\" They meant it kindly. I think." },
+  { id: "mug", at: [5.4, Y, 4.4], name: "A team mug", thought: "\"World's okayest team lead.\" They meant it kindly. I think." },
 ]); // the hidden memories (story/memories)
 
 export const chapter4: ChapterScene = {

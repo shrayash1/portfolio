@@ -231,6 +231,16 @@ export class Game {
       return new Promise((res) => { this.miniDone = res; store.set({ miniGame: true, miniKind: kind, prompt: null }); });
     },
     toast: (text) => { if (this.disposed) return; this.toastT = 3; store.set({ toast: text }); },
+    snapshot: () => { // drawn now and read back at once (the buffer is still there), shrunk to a 400 x 300 JPEG
+      if (this.disposed) return null;
+      try {
+        this.render(); const src = this.r.renderer.domElement, cv = document.createElement("canvas"); cv.width = 400; cv.height = 300;
+        const c = cv.getContext("2d"); if (!c) return null;
+        const sw = Math.min(src.width, (src.height * 4) / 3), sh = (sw * 3) / 4; // the middle 4:3 of the frame
+        c.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, 400, 300);
+        return cv.toDataURL("image/jpeg", 0.82);
+      } catch { return null; }
+    },
     sfx: (name, gain) => this.cue(name, gain),
     gauge: (g) => { if (!this.disposed) store.set({ gauge: g }); },
     wanted: (stars, searching) => { if (this.disposed) return; const w = stars > 0 ? { stars, searching } : null, o = store.get().wanted; if (w?.stars !== o?.stars || w?.searching !== o?.searching) store.set({ wanted: w }); },

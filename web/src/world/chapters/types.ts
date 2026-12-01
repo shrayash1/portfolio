@@ -32,7 +32,8 @@ export interface ChapterApi {
   setTime(name: TimeName): void;
   restoreTime(): void; // back to the player's own time of day (their pause-menu pick, else the chapter's)
   miniGame(kind?: MiniKind): Promise<boolean>; // a mini game overlay (default: the lab PC's "square that jumps"): true if a level was cleared, false on Quit / Esc without one
-  toast(text: string): void; // a short HUD note (e.g. "Found 2/5"), gone after a few seconds
+  toast(text: string): void;
+  snapshot?(): string | null; // a photo: the view as the camera sees it now, a small 4:3 JPEG data URL (null if it can't) // a short HUD note (e.g. "Found 2/5"), gone after a few seconds
   placePlayer(x: number, z: number, yaw?: number): void; // a cut: move the player (onto the ground there), turn them, snap the camera behind
   setMeter(m: { label: string; value: number } | null): void; // a small HUD meter (e.g. Confidence 0-100); null hides it
   sfx(name: SfxName, gain?: number): void; // a one-shot sound (a car horn, a bump)

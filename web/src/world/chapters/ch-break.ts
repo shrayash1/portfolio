@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { memories } from "../story/memories";
+import { loadAlbum, addPhoto } from "../story/album";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, SEAT_BOXES, STUDY_PROPS, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM, TRAIL } from "./ch-break-scene";
+import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, SEAT_BOXES, STUDY_PROPS, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM, TRAIL, TEAHOUSE } from "./ch-break-scene";
 import { roomBoxes } from "../engine/kit";
 import { AMB5, AMB_SUNRISE } from "./ambience";
 
@@ -56,6 +57,21 @@ const FOG_LOW = 0.32;
 const fogTarget = (y: number) => FOG_LOW + (1 - FOG_LOW) * THREE.MathUtils.smoothstep(y, 0, campY - 2);
 let reached = new Set<string>(), introStarted = false, rising = false, campDone = false, visit = 0;
 
+// viewpoints: E frames the view (the camera goes there), E again takes the photo; it lands as a polaroid in your album
+// (story/album), which you can look through at the teahouse yard or at base camp
+const view = (z: number, side: number, look: (x: number, y: number, z: number) => [number, number, number]) => {
+  const p = TRAIL.reduce((a, b) => (Math.abs(b.z - z) < Math.abs(a.z - z) ? b : a)), x = p.x + side * 0.6, y = groundY(x, p.z) + 1.65;
+  const lk = new THREE.Vector3(...look(x, y, p.z)), ahead = lk.clone().sub(new THREE.Vector3(x, y, p.z)).setY(0).normalize().multiplyScalar(0.9); // the lens a step ahead of you: your head stays out of the shot
+  return { at: [x, groundY(x, p.z), p.z] as [number, number, number], pos: new THREE.Vector3(x, y + 0.15, p.z).add(ahead), look: lk };
+};
+export const PHOTO_SPOTS = [
+  { id: "hamlet", caption: "The teahouse hamlet", ...view(-12, 0, () => [TEAHOUSE.x, groundY(TEAHOUSE.x, TEAHOUSE.z) + 3, TEAHOUSE.z]) },
+  { id: "river", caption: "Over the river", ...view(-95, 0, (x, y) => [x + 3, y - 5, -120]) },
+  { id: "api", caption: "Api from base camp", ...view(-216, 0, (x, y) => [x, y + 40, -620]) },
+];
+let framing: (typeof PHOTO_SPOTS)[number] | null = null; // the viewpoint whose view the camera holds now
+const ALBUM_AT: [number, number][] = [[-1.2, 9.6], [3.2, -216]]; // the teahouse yard; base camp
+
 const MEM = memories(5, (() => { // a step off the trail, on the ground there
   const off = (z: number, side: number): [number, number, number] => { const p = TRAIL.reduce((a, b) => (Math.abs(b.z - z) < Math.abs(a.z - z) ? b : a)); const x = p.x + side * 1.6; return [x, groundY(x, p.z), p.z]; };
   return [
@@ -65,6 +81,8 @@ const MEM = memories(5, (() => { // a step off the trail, on the ground there
     { id: "postcard", at: off(-214, -1), name: "A postcard of Api", thought: "Api Himal on a postcard. And there's the real thing, right there." },
   ];
 })()); // the hidden memories (story/memories)
+
+const setLabel = (id: string, label: string) => { const it = chapterBreak.interactables.find((i) => i.id === id); if (it) it.label = label; };
 
 export const chapterBreak: ChapterScene = {
   id: 5,
@@ -79,13 +97,15 @@ export const chapterBreak: ChapterScene = {
   },
   colliders: [...roomBoxes(ROOM), ROOM_DOOR, ...ROOM_FURNITURE, ...TRAIL_FURNITURE, ...SEAT_BOXES],
   async build(scene) {
-    MEM.build(scene);
+    MEM.build(scene); framing = null;
     visit++;
     reached = new Set(); introStarted = false; rising = false; campDone = false;
     world = buildBreak(scene);
     fogScene = scene; fogRef = null; fogK = -1;
   },
+  shot: () => (framing ? { pos: framing.pos.clone(), look: framing.look.clone() } : null), // a viewpoint framed: the camera holds its view
   update(t, dt, player) { MEM.update(t);
+    if (framing && player && Math.hypot(player.x - framing.at[0], player.z - framing.at[2]) > 2.2) { setLabel(`photo-${framing.id}`, "Viewpoint: frame a photo"); framing = null; } // walked away: cancelled
     world?.update(t); if (player) world?.cull?.(player.x, player.z);
     const fog = fogScene?.fog as THREE.FogExp2 | null | undefined;
     if (!fog || !("density" in fog) || !player) return;
@@ -103,6 +123,8 @@ export const chapterBreak: ChapterScene = {
     { id: "home", text: "Head back to Kathmandu", target: "home" },
   ],
   interactables: [
+    ...PHOTO_SPOTS.map((s) => ({ id: `photo-${s.id}`, label: "Viewpoint: frame a photo", position: s.at, radius: 1.6 })),
+    ...ALBUM_AT.map(([x, z], k) => ({ id: `album-${k}`, label: "Look through your photo album", position: [x, groundY(x, z), z] as [number, number, number], radius: 1.3 })),
     ...MEM.interactables,
     { id: "intro", label: "", position: [SPAWN.x, Y_ROOM, SPAWN.z], radius: 3, auto: true }, // you start inside it: the opening cutscene plays at once
     {
@@ -122,6 +144,21 @@ export const chapterBreak: ChapterScene = {
   },
   onInteract(id, api) {
     if (MEM.handle(id, api)) return true;
+    if (id.startsWith("photo-")) {
+      const s = PHOTO_SPOTS.find((x) => `photo-${x.id}` === id)!;
+      if (framing !== s) { framing = s; setLabel(id, "Take the photo"); api.toast("Photo mode · E to take it · walk away to cancel"); return true; }
+      const src = api.snapshot?.() ?? null; framing = null; setLabel(id, "Viewpoint: frame a photo");
+      if (!src) { api.toast("The camera didn't take it. Try again?"); return true; }
+      api.sfx("shift", 0.6); const album = addPhoto(5, { spot: s.id, src, caption: s.caption });
+      void api.moment({ title: s.caption, sub: `Saved to your album · ${album.length}/${PHOTO_SPOTS.length}`, tag: "Photo", photos: [{ src, caption: s.caption }] });
+      return true;
+    }
+    if (id.startsWith("album-")) {
+      const album = loadAlbum(5);
+      if (!album.length) { api.thought("No photos yet. There are viewpoints along the trail."); return true; }
+      void api.moment({ title: "Your album", sub: `${album.length}/${PHOTO_SPOTS.length} viewpoints`, tag: "Photos", photos: album.slice(-3).map((p) => ({ src: p.src, caption: p.caption })) });
+      return true;
+    }
     const me = visit;
     if (id === "intro") { // the getting-ready cutscene, then the cut to the trailhead under the card
       if (introStarted) return true;
