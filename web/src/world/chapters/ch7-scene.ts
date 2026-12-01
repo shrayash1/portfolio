@@ -117,6 +117,18 @@ export function buildHall(scene: THREE.Scene) {
 }
 
 // ---------- the airliner (one merged mesh; local +x is forward, wheels at y 0) ----------
+/** Puts a jet model in the airliner's frame whatever axes its file used: the tail fin's top sits on the fuselage's line,
+ *  far behind the middle, so where the highest points lie tells the fuselage's axis and its back; turned so the nose is +x. */
+export function squareJet(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  geo.computeBoundingBox(); const b = geo.boundingBox!, c = b.getCenter(new THREE.Vector3()), p = geo.getAttribute("position");
+  const top = b.max.y - (b.max.y - b.min.y) * 0.05; let sx = 0, sz = 0, n = 0;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) >= top) { sx += p.getX(i) - c.x; sz += p.getZ(i) - c.z; n++; }
+  if (!n) return geo;
+  const tail = Math.abs(sx) >= Math.abs(sz) ? new THREE.Vector2(Math.sign(sx), 0) : new THREE.Vector2(0, Math.sign(sz)); // where the fin is
+  geo.rotateY(Math.atan2(-tail.y, -tail.x)); // the fin to -x, so the nose points +x
+  return geo;
+}
+
 export function airliner(): THREE.BufferGeometry {
   const W = 0xf2f2f0, G = 0xc9ccd0, T = 0x1f4e8c, R = 0xc8342a, D = 0x1b1d24;
   const parts = [
@@ -323,7 +335,8 @@ export function buildSets(scene: THREE.Scene) {
   const plane = new THREE.Mesh(airliner(), mats.vc); plane.castShadow = true; plane.name = "the-plane"; plane.visible = false;
   // the jumbo jet (journey/plane/jumbo.glb, web/scripts/convert-jumbo.mjs): the same frame, our own plain paint; this
   // procedural airliner until it loads (and if it fails)
-  if (typeof fetch === "function") new GLTFLoader().loadAsync("journey/plane/jumbo.glb").then((g) => { const m = g.scene.getObjectByName("jumbo") as THREE.Mesh | undefined; if (m) { plane.geometry.dispose(); plane.geometry = m.geometry; tips.forEach((t) => t.removeFromParent()); /* (the procedural plane's wingtip lights: the jet's winglets don't sit where they did) */ } }).catch((e) => console.warn("the jumbo jet failed to load: the plane of its own", e));
+  if (typeof fetch === "function") new GLTFLoader().loadAsync("journey/plane/jumbo.glb").then((g) => { const m = g.scene.getObjectByName("jumbo") as THREE.Mesh | undefined; if (m) { plane.geometry.dispose(); plane.geometry = squareJet(m.geometry);
+    plane.material = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xb4b8be, roughness: 0.55, metalness: 0.12 }); /* its own satin paint: the shared one blew its white out under the bloom */ tips.forEach((t) => t.removeFromParent()); /* (the procedural plane's wingtip lights: the jet's winglets don't sit where they did) */ } }).catch((e) => console.warn("the jumbo jet failed to load: the plane of its own", e));
   const tips = [0xff3030, 0x30ff60].map((col, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); m.position.set(-3.2, 2.3, (k ? 1 : -1) * 17); plane.add(m); return m; });
   scene.add(plane);
   return {

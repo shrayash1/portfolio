@@ -47,3 +47,11 @@ it("the flight paths: a climb out, a level cruise high over the range, a descent
   expect(landingAt(8).x).toBeGreaterThan(landingAt(6).x); // rolling out
   expect(along(cruiseAt, 10, [0, 0, 0])).toHaveLength(9);
 });
+
+it("a jet model turned any way comes out nose +x, fin at the back", async () => {
+  const { airliner, squareJet } = await import("./ch7-scene");
+  const finX = (g: THREE.BufferGeometry) => { g.computeBoundingBox(); const p = g.getAttribute("position"), top = g.boundingBox!.max.y - 0.5; let s = 0, n = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) >= top) { s += p.getX(i); n++; } return s / n; };
+  const ref = finX(airliner());
+  expect(ref).toBeLessThan(0); // the procedural airliner's fin is aft (-x)
+  for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) expect(finX(squareJet(airliner().rotateY(a)))).toBeCloseTo(ref, 1);
+});
