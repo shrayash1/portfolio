@@ -420,7 +420,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const groups: Partial<Record<District | "far", THREE.Group>> = {};
   // the ground to match the brick: the kit's asphalt and concrete, mapped from above (a tile every 6 m / 3 m)
   for (const [k, m] of Object.entries(merged)) { const base = k.split("@")[0], tile = base === "road" ? 6 : base === "walk" ? 3 : 0; if (!tile) continue; const p = m.geometry.getAttribute("position"), uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / tile; uv[i * 2 + 1] = p.getZ(i) / tile; } m.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); m.castShadow = false; }
-  if (Object.keys(dtGeo).length) { const dm = downtownMats(); Object.assign(mats, { "dt-glass": dm.glass }); for (const set of DOWNTOWN_SETS) if (dtGeo[set]) { const m = new THREE.Mesh(mergeGeometries(dtGeo[set])!, dm[set]); m.name = `strip-${set}`; m.castShadow = set !== "glass"; m.receiveShadow = true; merged[`strip-${set}@dt`] = m; } }
+  if (Object.keys(dtGeo).length) { const dm = downtownMats(); Object.assign(mats, { "dt-glass": dm.glass }); for (const set of DOWNTOWN_SETS) if (dtGeo[set]) { const m = new THREE.Mesh(mergeGeometries(dtGeo[set])!, dm[set]); m.name = `strip-${set}`; m.castShadow = set === "brick" || set === "trim"; /* the metal window grids (most of the triangles) and the glass: no shadow pass */ m.receiveShadow = true; merged[`strip-${set}@dt`] = m; } }
   for (const [k, m] of Object.entries(merged)) { const d = (k.split("@")[1] ?? "dt") as District | "far"; (groups[d] ??= Object.assign(new THREE.Group(), { name: d })).add(m); }
   for (const [d, g] of Object.entries(groups)) { town.add(g!); if (d !== "dt") g!.traverse((o) => { o.castShadow = false; }); } // only downtown (round the start) casts shadows: fewer shadow-pass draws
 
@@ -440,7 +440,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     const free = (x: number, z: number) => !onPath(x, z) && !inLake(x, z) && !(Math.abs(x - TENT.x) < 7 && Math.abs(z - TENT.z) < 6);
     for (const [kind, n, s0] of [["grass", 70, 0.7], ["flowers", 26, 0.5], ["bush", 18, 0.7]] as const) for (let k = 0; k < n; k++) { const x = P.x0 + 3 + rr() * (P.x1 - P.x0 - 6), z = P.z0 + 3 + rr() * (P.z1 - P.z0 - 6); if (free(x, z)) plant(kind, x, z, s0 + rr() * 0.35, rr() * 6); }
     for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 + rr() * 0.4; plant("rock", LAKE.x + Math.cos(a) * (LAKE.rx + 1.6), LAKE.z + Math.sin(a) * (LAKE.rz + 1.4), 0.35 + rr() * 0.3, rr() * 6); }
-    for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2; for (const o of [-1.45, 1.45]) plant("stone", JOG.x + Math.cos(a) * (JOG.rx + o), JOG.z + Math.sin(a) * (JOG.rz + o * (JOG.rz / JOG.rx)), 0.55 + rr() * 0.2, rr() * 6); } // the path's edges
+    for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2; const nx = Math.cos(a) / JOG.rx, nz = Math.sin(a) / JOG.rz, nl = Math.hypot(nx, nz); for (const o of [-1.9, 1.9]) plant("stone", JOG.x + Math.cos(a) * JOG.rx + (nx / nl) * o, JOG.z + Math.sin(a) * JOG.rz + (nz / nl) * o, 0.55 + rr() * 0.2, rr() * 6); } // the path's edges (out along the ellipse's normal)
     for (let k = 0; k < 14; k++) { const a = rr() * Math.PI * 2, d = 8.6 + rr() * 0.8; plant(k % 3 ? "grass" : "bush", Math.cos(a) * d, Math.sin(a) * d, 0.55 + rr() * 0.2, rr() * 6); } // the little park downtown, round its edge
     const nm = natureMats(), meshes: { m: THREE.InstancedMesh; list: Plant[]; far: number; tinted: boolean }[] = [];
     for (const [kind, sets] of Object.entries(kits.nature)) {
@@ -449,7 +449,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
         const m = new THREE.InstancedMesh(geo, nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
         m.castShadow = kind === "tree"; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${set}`;
         const tinted = set === "leaves"; if (tinted) list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? 0xd9822b))); // the autumn colour: the leaves only
-        town.add(m); meshes.push({ m, list, tinted, far: kind === "tree" ? 125 : kind === "stone" || kind === "rock" ? 70 : 55 });
+        town.add(m); meshes.push({ m, list, tinted, far: kind === "tree" ? 90 : kind === "stone" || kind === "rock" ? 70 : 55 });
       }
     }
     let lx = 1e9, lz = 1e9;

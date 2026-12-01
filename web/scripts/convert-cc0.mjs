@@ -235,8 +235,12 @@ for (const [file, id] of [["Building_Large_2", "large"], ["Building_Medium_2_001
   let before = 0, after = 0;
   const children = Object.entries(parts).map(([name, p]) => {
     for (let i = 0; i < p.pos.length; i += 3) { p.pos[i] -= cx; p.pos[i + 1] -= mn[1]; p.pos[i + 2] -= cz; }
-    const pos = Float32Array.from(p.pos), [idx] = MeshoptSimplifier.simplify(Uint32Array.from(p.idx), pos, 3, Math.floor(p.idx.length * 0.3 / 3) * 3, 0.008);
-    before += p.idx.length / 3; after += idx.length / 3;
+    // simplified: the metal (ornate window frames, most of the triangles) welded by position first (its uv seams would
+    // otherwise pin every vertex; the texture is a plain concrete-metal, so a seam's uv slip doesn't show)
+    const pos = Float32Array.from(p.pos), weld = name === "metal", key = new Map(), rep = new Uint32Array(pos.length / 3);
+    for (let i = 0; i < rep.length; i++) { const k = `${Math.round(pos[i * 3] * 500)},${Math.round(pos[i * 3 + 1] * 500)},${Math.round(pos[i * 3 + 2] * 500)}`; if (!key.has(k)) key.set(k, i); rep[i] = weld ? key.get(k) : i; }
+    const src = Uint32Array.from(p.idx, (i) => rep[i]), [idx] = MeshoptSimplifier.simplify(src, pos, 3, Math.floor(src.length * (weld ? 0.2 : 0.3) / 3) * 3, weld ? 0.012 : 0.008);
+    before += p.idx.length / 3; after += idx.length / 3; if (process.env.DBG) console.log("  ", id, name, p.idx.length / 3, "->", idx.length / 3);
     const [ci, n] = MeshoptSimplifier.compactMesh(idx); // the vertices still used, renumbered (remap: old -> new or ~0)
     const g = new THREE.BufferGeometry(), keep = (a, k) => { const o = new Float32Array(n * k); for (let i = 0; i < ci.length; i++) if (ci[i] !== 0xffffffff) for (let c = 0; c < k; c++) o[ci[i] * k + c] = a[i * k + c]; return o; };
     g.setAttribute("position", new THREE.BufferAttribute(keep(pos, 3), 3)); g.setAttribute("normal", new THREE.BufferAttribute(keep(Float32Array.from(p.nor), 3), 3));

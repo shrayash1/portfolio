@@ -6,3 +6,9 @@ NPC models npcs/female-08, female-09, female-31, male-05, male-06, male-10, male
 Street dog animals/dog.glb and animals/dog-sleep.glb: Mesh2Motion fox rig "Dog" variation and "Sleep" animation, CC0, https://app.mesh2motion.org/api/rigs/fox/variations
 Extra human clips clips/*.glb (driving, sitting-idle, sitting-writing, sitting-talking, cheer-two-arms, clapping, idle-talkingphone): Mesh2Motion human animations (some from Quaternius), CC0, https://app.mesh2motion.org
 Car models car-1, car-2, cybertruck: supplied by the owner (licensed for use on this site)
+Ch.8 cars cars/q-cars.glb: Quaternius, "Cars" pack (7 cars), CC0, https://quaternius.com
+Ch.8 rare specials cars/kenney-cars.glb (+ kenney-colormap.png): Kenney, Car Kit 3.1, CC0, https://kenney.nl
+Ch.8 houses kenney-buildings.glb: Kenney, City Kit Suburban 2.0, CC0, https://kenney.nl
+Ch.8 downtown buildings and ground textures downtown/*: Quaternius, Downtown City MegaKit (Standard), CC0, https://quaternius.com
+Trees, bushes, grass, flowers, rocks and path stones nature/*: Quaternius, Stylized Nature MegaKit (Standard), CC0, https://quaternius.com
+(All converted, compressed and retextured for the web by web/scripts/convert-cc0.mjs; sources in .claude/design/cc0-src with their License files.)
