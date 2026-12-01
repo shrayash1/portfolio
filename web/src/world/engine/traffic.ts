@@ -13,6 +13,7 @@ export function light(axis: Axis, t: number): Light {
 }
 export const axisOf = (dx: number, dz: number): Axis => (Math.abs(dx) >= Math.abs(dz) ? "x" : "z");
 
+const NONE: ReadonlySet<number> = new Set();
 export const JUNCTION = 6; // half size of a junction box (the road's half width)
 export const STOP_AT = 11.6; // where a stopped car's centre waits, back from the junction centre (behind the stop line and crosswalk)
 
@@ -34,7 +35,7 @@ export function along(l: Loop, s: number) {
 }
 
 export const CRUISE = 9.5; // m/s (~21 mph): under the town's limit
-export interface AiCar { loop: Loop; s: number; speed: number; ox: number; oz: number; kx: number; kz: number; body: CarState; wait: number }
+export interface AiCar { loop: Loop; s: number; speed: number; ox: number; oz: number; kx: number; kz: number; body: CarState; wait: number; cleared?: number } // cleared: the dark junction (its lights knocked down) it has stopped at and may now cross
 export function newAi(loop: Loop, s: number): AiCar {
   const a: AiCar = { loop, s, speed: CRUISE, ox: 0, oz: 0, kx: 0, kz: 0, body: { x: 0, z: 0, yaw: 0, speed: CRUISE, steer: 0, kx: 0, kz: 0 }, wait: 0 };
   place(a); return a;
@@ -49,16 +50,16 @@ function place(a: AiCar) {
 
 /** The speed a car may have now: the cruise, less for a light that isn't green ahead (it stops at its line; on yellow it
  *  goes on if too close to stop), less for anything in its lane ahead (it keeps ~7 m). */
-export function targetSpeed(car: { x: number; z: number; dx: number; dz: number }, junctions: [number, number][], t: number, others: { x: number; z: number }[]): number {
+export function targetSpeed(car: { x: number; z: number; dx: number; dz: number }, junctions: [number, number][], t: number, others: { x: number; z: number }[], dark: ReadonlySet<number> = NONE, cleared = -1): number {
   let want = CRUISE;
   const ax = axisOf(car.dx, car.dz);
-  for (const [jx, jz] of junctions) {
+  for (const [i, [jx, jz]] of junctions.entries()) {
     const rx = jx - car.x, rz = jz - car.z, ahead = rx * car.dx + rz * car.dz, lat = Math.abs(rx * car.dz - rz * car.dx);
     if (lat > JUNCTION || ahead <= 0) continue; // not on this lane's way, or behind
     const gap = ahead - STOP_AT; // to the stop spot
     if (gap < -0.5 || gap > 30) continue; // past the line (committed), or far yet
-    const l = light(ax, t);
-    if (l === "green" || (l === "yellow" && gap < 4)) continue;
+    if (dark.has(i)) { if (i === cleared) continue; } // lights out: a 4-way stop (stop at the line, then go)
+    else { const l = light(ax, t); if (l === "green" || (l === "yellow" && gap < 4)) continue; }
     want = Math.min(want, Math.sqrt(2 * 5 * Math.max(0, gap - 0.3)));
   }
   for (const o of others) {
@@ -71,11 +72,14 @@ export function targetSpeed(car: { x: number; z: number; dx: number; dz: number 
 
 /** Steps every AI car: speed eases to its target, it moves along its loop, a knock offset springs back. `extra`: other
  *  things to keep clear of (the player's car, the player on foot). Mutates the cars. */
-export function stepTraffic(cars: AiCar[], junctions: [number, number][], t: number, dt: number, extra: { x: number; z: number }[] = []) {
+export function stepTraffic(cars: AiCar[], junctions: [number, number][], t: number, dt: number, extra: { x: number; z: number }[] = [], dark: ReadonlySet<number> = NONE) {
   for (const a of cars) {
     const here = along(a.loop, a.s);
     const others = [...cars.filter((b) => b !== a).map((b) => b.body), ...extra];
-    const want = a.wait > 0 ? 0 : targetSpeed({ x: a.body.x, z: a.body.z, dx: here.dx, dz: here.dz }, junctions, t, others);
+    // at a dark junction's line, stopped: wait a moment, then it may cross (a 4-way stop)
+    if (dark.size && a.speed < 0.3 && a.wait <= 0) for (const i of dark) { if (i === a.cleared) continue; const [jx, jz] = junctions[i], rx = jx - a.body.x, rz = jz - a.body.z, ahead = rx * here.dx + rz * here.dz; if (Math.abs(rx * here.dz - rz * here.dx) <= JUNCTION && Math.abs(ahead - STOP_AT) < 1.5) { a.cleared = i; a.wait = 1.1; } }
+    if (a.cleared !== undefined && a.cleared >= 0) { const [jx, jz] = junctions[a.cleared]; if ((jx - a.body.x) * here.dx + (jz - a.body.z) * here.dz < -JUNCTION * 2) a.cleared = -1; } // through it: the next time round it stops again
+    const want = a.wait > 0 ? 0 : targetSpeed({ x: a.body.x, z: a.body.z, dx: here.dx, dz: here.dz }, junctions, t, others, dark, a.cleared);
     a.wait = Math.max(0, a.wait - dt);
     a.speed += Math.max(-9 * dt, Math.min(3 * dt, want - a.speed));
     a.s = (a.s + a.speed * dt) % a.loop.len;
@@ -93,9 +97,9 @@ export function absorbBump(a: AiCar, before: { x: number; z: number }) {
 }
 
 /** True when a move from `prev` to `cur` enters a junction box while the light for that direction is red. */
-export function ranRed(prev: { x: number; z: number }, cur: { x: number; z: number }, junctions: [number, number][], t: number): boolean {
+export function ranRed(prev: { x: number; z: number }, cur: { x: number; z: number }, junctions: [number, number][], t: number, dark: ReadonlySet<number> = NONE): boolean {
   const inside = (p: { x: number; z: number }, j: [number, number]) => Math.abs(p.x - j[0]) < JUNCTION && Math.abs(p.z - j[1]) < JUNCTION;
-  for (const j of junctions) if (!inside(prev, j) && inside(cur, j)) return light(axisOf(cur.x - prev.x, cur.z - prev.z), t) === "red";
+  for (const [i, j] of junctions.entries()) if (!inside(prev, j) && inside(cur, j)) return !dark.has(i) && light(axisOf(cur.x - prev.x, cur.z - prev.z), t) === "red"; // (no light, no red)
   return false;
 }
 

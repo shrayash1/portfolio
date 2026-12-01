@@ -53,7 +53,7 @@ it("the world is about 3x downtown's area: bounds, roads out to the arterial, ev
   expect(isRoad(0, -ART)).toBe(true); expect(isRoad(-ART, 0)).toBe(true); expect(isRoad(-82, -82)).toBe(false);
   for (const p of PROPS) expect(p.x > BOUNDS.minX && p.x < BOUNDS.maxX && p.z > BOUNDS.minZ && p.z < BOUNDS.maxZ).toBe(true);
   expect(PROPS.length).toBeGreaterThan(150);
-  expect(new Set(PROPS.map((p) => p.kind))).toEqual(new Set(["lamp", "sign", "hydrant", "mailbox", "trash", "bench", "fence", "chair", "meter", "sapling", "stall", "tent"]));
+  expect(new Set(PROPS.map((p) => p.kind))).toEqual(new Set(["lamp", "sign", "hydrant", "mailbox", "trash", "bench", "fence", "chair", "meter", "sapling", "stall", "tent", "signal"]));
 });
 
 it("bounds and colliders: you start, apply and play on clear sidewalk inside the bounds; the cars and lanes start clear", () => {

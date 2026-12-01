@@ -3,7 +3,7 @@ import type { ChapterApi, ChapterScene, DriveView, Moment, SequenceSpec } from "
 import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec, Here } from "../engine/ambience";
 import {
-  buildTown, groundY, type Town, BOUNDS, CAR_BOUNDS, COLLIDERS, LIT, LOOPS, AI_START, PARKED, PLAYER_CAR, SPAWN, SLAB, ROADS, RH, EDGE,
+  buildTown, groundY, SIGNALS, type Town, BOUNDS, CAR_BOUNDS, COLLIDERS, LIT, LOOPS, AI_START, PARKED, PLAYER_CAR, SPAWN, SLAB, ROADS, RH, EDGE,
   APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR,
 } from "./ch8-scene";
 import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
@@ -217,20 +217,22 @@ export const chapter8: ChapterScene = {
     if (player) me.copy(player);
     for (const c of people) c.update(dt);
     actor?.update(dt);
-    fleet.step(LIT, t, dt, driving || !player ? [] : [player]);
+    const dark = darkJunctions(); // knocked-down traffic lights: their junction is a 4-way stop
+    fleet.step(LIT, t, dt, driving || !player ? [] : [player], dark);
     if ((respawnT -= dt) <= 0) { respawnT = 1; fleet.respawn(N_AI, me, rnd); }
     syncColliders();
     town?.drawPlayerCar(driving, driving ? sims.get(driving.id) ?? null : null); // before drawCars: it leaves this one out
-    town?.drawCars(fleet.cars); town?.updateLights(t); town?.cull(me.x, me.z);
+    town?.drawCars(fleet.cars); town?.updateLights(t, dark); if (sandbox) town?.drawSpikes?.(sandbox.spikes); town?.cull(me.x, me.z);
     if (sandbox) { town?.drawCones(sandbox.fans, t); town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);
     for (const c of station) c.update(dt);
     // the pedestrians: walking, or tumbling over and getting up after a knock (no harm shown), then running off
     sandbox?.peds.forEach((p, k) => {
       const c = pedFigs[k]; if (!c) return;
-      c.root.position.set(p.x, groundY(p.x, p.z) + p.tilt * 0.12, p.z);
-      c.root.rotation.set(p.state === "down" || p.state === "up" ? -p.tilt * 1.45 : 0, p.state === "down" || p.state === "up" ? Math.atan2(-p.fx, -p.fz) : p.yaw, 0, "YXZ");
-      c.setMotion(p.state === "down" ? 0 : p.state === "up" ? 0.3 : p.state === "run" ? 4.2 : 1.25);
+      const fell = p.state === "down" || p.state === "up";
+      c.root.position.set(p.x, groundY(p.x, p.z) + (fell ? p.tilt * 0.12 : p.state === "dodge" ? p.tilt * 0.9 : 0), p.z); // (a leap: off the ground a little)
+      c.root.rotation.set(fell ? -p.tilt * 1.45 : -p.tilt, fell ? Math.atan2(-p.fx, -p.fz) : p.yaw, 0, "YXZ");
+      c.setMotion(p.state === "down" || p.state === "shaken" ? 0 : p.state === "up" ? 0.3 : p.state === "run" || p.state === "flee" || p.state === "dodge" ? 4.2 : 1.25);
       c.update(dt);
     });
     if (officer && sandbox && !arrestShot) { const o = sandbox.officer; officer.root.visible = o.active; if (o.active) { officer.root.position.set(o.x, groundY(o.x, o.z), o.z); officer.root.rotation.y = Math.atan2(-(me.x - o.x), -(me.z - o.z)); officer.setMotion(Math.hypot(me.x - o.x, me.z - o.z) > 1 ? 3 : 0); officer.update(dt); } }
@@ -275,7 +277,7 @@ export const chapter8: ChapterScene = {
     if (sandbox) handle(sandbox.afterDrive(driving, v0, hit), api);
     if (!driving) return null; // it blew up: you're on foot
     if (ctl.horn) api.sfx("honk");
-    for (const e of rules.step(dt, { speed: c.speed, red: ranRed(prev, c, LIT, now) })) {
+    for (const e of rules.step(dt, { speed: c.speed, red: ranRed(prev, c, LIT, now, darkJunctions()) })) {
       if (e !== "star") sandbox?.wanted.add(e === "red" ? "red" : "speed");
       api.toast(e === "red" ? `Ticket! Red light · Tickets: ${rules.tickets}` : e === "speed" ? `Ticket! Speeding · Tickets: ${rules.tickets}` : `Good driver ${"★".repeat(rules.stars)}`);
     }
@@ -448,5 +450,8 @@ function arrest(api: ChapterApi) {
 }
 
 /** For tests: the live state. */
-export const ch8State = () => ({ fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting, trees: TREES, sims });
+/** The junctions (LIT indices) with a traffic-light pole down: their lights are out. */
+const darkJunctions = () => new Set(SIGNALS.filter((s, k) => SIGNAL_PROPS[k]?.down).map((s) => s.j));
+const SIGNAL_PROPS = SIGNALS.map((s) => PROPS.find((p) => p.kind === "signal" && p.x === s.x && p.z === s.z));
+export const ch8State = () => ({ dark: darkJunctions(), fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting, trees: TREES, sims });
 if (import.meta.env?.DEV) (globalThis as unknown as { __ch8: typeof ch8State }).__ch8 = ch8State; // the dev console's view of the sandbox

@@ -135,6 +135,13 @@ const clearOf = (x: number, z: number, r = 3.5) => ![...Object.values(APPLY), [B
 export const KERB = kerbSpots().filter((p) => clearOf(p.x, p.z));
 /** Every breakable prop: lamps and limit signs, hydrants at the corners, meters and trash cans on the kerbs, benches, the
  *  café's chairs, the houses' mailboxes and picket fences. */
+/** The traffic lights: a pole at the far right corner of each way into a lit junction, its head facing the traffic coming.
+ *  Each is a breakable prop ("signal"); j: its junction (an index into LIT). */
+export const SIGNALS = LIT.flatMap(([jx, jz], j) => ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]).flatMap(([dx, dz]) => {
+  if (Math.abs(jx - dx * 8) > 64 || Math.abs(jz - dz * 8) > 64) return []; // no arm off the map
+  const px = jx + dx * 7.3 - dz * 7.3, pz = jz + dz * 7.3 + dx * 7.3; // ahead and to the right of that traffic
+  return [{ x: px, z: pz, ry: Math.atan2(dx, dz), axis: (dx ? "x" : "z") as "x" | "z", dx, dz, j }];
+}));
 export const PROPS: Prop[] = (() => {
   const out: Prop[] = [], add = (k: PropKind, x: number, z: number, ry = 0) => out.push(newProp(k, x, z, ry));
   KERB.filter((p) => p.k === 2).forEach((p) => add("lamp", p.x, p.z));
@@ -142,6 +149,7 @@ export const PROPS: Prop[] = (() => {
   KERB.filter((p) => p.k === 1).forEach((p, i) => add(i % 2 ? "meter" : "trash", p.x, p.z));
   KERB.filter((p) => p.k === 3).forEach((p, i) => { if (i % 2 === 0) add("meter", p.x, p.z); });
   for (const [x, z, ry] of LIMIT_SIGNS) add("sign", x, z, ry);
+  for (const s of SIGNALS) add("signal", s.x, s.z, s.ry); // (PROPS order: the signals' props are found by position, below)
   for (const s of [-1, 1]) for (const a of [-80, -40, 0, 40, 80]) { add("sign", a + 10, s * (ART - 8.6), s > 0 ? Math.PI : 0); add("lamp", a - 10, s * (ART - 7.6)); add("lamp", s * (ART - 7.6), a - 10); }
   for (const [jx, jz] of LIT) { const x = jx + 8.2 * (jx >= 0 ? -1 : 1), z = jz + 8.2 * (jz >= 0 ? -1 : 1); if (clearOf(x, z, 2)) add("hydrant", x, z); }
   const [cfx, cfz] = APPLY.cafe; for (const [dx, dz] of [[1.2, 0.6], [1.2, -0.6], [0.0, 0.5]]) add("chair", cfx + dx, cfz + dz, Math.PI / 2);
@@ -202,6 +210,7 @@ function propGeometries(signUv: { u0: number; u1: number; v0: number; v1: number
     chair: mergeGeoms([T(box(0.42, 0.04, 0.42), 0x2b2f35, 0, 0.45, 0), T(box(0.42, 0.4, 0.04), 0x2b2f35, 0, 0.67, -0.19), ...[[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].map(([x, z]) => T(box(0.03, 0.45, 0.03), 0x2b2f35, x, 0.22, z))]),
     meter: mergeGeoms([T(cyl(0.04, 0.05, 1.1, 6), 0x5a5f66, 0, 0.55, 0), T(box(0.2, 0.32, 0.16), 0x7a8088, 0, 1.25, 0)]),
     stall: mergeGeoms([T(box(2.2, 0.9, 0.9), 0x8a5a34, 0, 0.45, 0), ...[[-1.05, -0.4], [1.05, -0.4], [-1.05, 0.4], [1.05, 0.4]].map(([x, z]) => T(box(0.08, 2.3, 0.08), 0x5a3a24, x, 1.15, z)), ...[0, 1, 2, 3, 4].map((k) => T(box(0.46, 0.06, 1.3), k % 2 ? 0xf4f1ea : 0xc0262d, -0.92 + k * 0.46, 2.32, 0.1, 0.18)), T(box(1.8, 0.3, 0.5), 0xe8b33a, 0, 1.05, -0.1)]),
+    signal: mergeGeoms([T(cyl(0.08, 0.1, 4.6, 8), 0x22262b, 0, 2.3, 0), T(box(0.42, 1.3, 0.32), 0x1a1c1f, 0, 4.0, -0.22)]),
     tent: mergeGeoms([T(new THREE.ConeGeometry(1.4, 1.5, 4), 0xd8692a, 0, 0.75, 0, 0, Math.PI / 4), T(box(0.5, 0.9, 0.02), 0x3a2418, 0, 0.45, 0.98)]),
     sapling: mergeGeoms([T(cyl(0.07, 0.11, 2.6, 7), 0x4a3426, 0, 1.3, 0), T(new THREE.IcosahedronGeometry(0.85, 1), 0xd9822b, 0, 2.9, 0), T(new THREE.IcosahedronGeometry(0.6, 1), 0xc4501f, 0.45, 2.5, 0.2), T(new THREE.IcosahedronGeometry(0.6, 1), 0xe8b33a, -0.4, 2.6, -0.25)]),
   };
@@ -398,15 +407,8 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   for (let k = 0; k < 30; k++) { const x = -9.5 + rnd() * 19, z = -9.5 + rnd() * 19; if ((Math.abs(x) < 3 && Math.abs(z) < 3) || Math.abs(z + 7) < 2.4) continue; autumnTree(x, z, 1 + rnd() * 0.4, rnd); } // the little park downtown (the market row kept clear: a car can get in at it)
   for (const [x, z] of [[-9, -40], [9, -40], [-9, -44], [9, -44]]) autumnTree(x * 1.05, z + 9.5, 1.2, rnd); // the campus lawn
   // traffic lights: a pole at the far right corner for each way in, the head facing the traffic coming (bulbs: instanced)
-  const heads: { x: number; z: number; axis: "x" | "z"; dx: number; dz: number }[] = [];
-  for (const [jx, jz] of LIT) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const ax = jx - dx * 8, az = jz - dz * 8; // the way in comes from there
-    if (Math.abs(ax) > 64 || Math.abs(az) > 64) continue;
-    const px = jx + dx * 7.3 - dz * 7.3, pz = jz + dz * 7.3 + dx * 7.3; // ahead and to the right of that traffic
-    put("vc-metal", tint(new THREE.CylinderGeometry(0.08, 0.1, 4.6, 8), 0x22262b), px, SLAB + 2.3, pz);
-    put("vc", tint(BOX, 0x1a1c1f), px - dx * 0.22, SLAB + 4.0, pz - dz * 0.22, Math.atan2(dx, dz), 0, 0, 0.42, 1.3, 0.32);
-    heads.push({ x: px - dx * 0.4, z: pz - dz * 0.4, axis: dx ? "x" : "z", dx, dz });
-  }
+  // (the poles and heads are breakable props, "signal"; their bulbs are instanced below)
+  const heads = SIGNALS.map((s) => ({ x: s.x - s.dx * 0.4, z: s.z - s.dz * 0.4, axis: s.axis, dx: s.dx, dz: s.dz, j: s.j, prop: PROPS.find((p) => p.kind === "signal" && p.x === s.x && p.z === s.z)! }));
   // the bus stop (its ad shows the NYC vlog)
   put("vc-metal", tint(BOX, 0x2b2f35), BUS_STOP.x, SLAB + 2.55, BUS_STOP.z, 0, 0, 0, 4.2, 0.1, 1.6);
   put("k-glass", tint(BOX, 0x9fb4c0), BUS_STOP.x, SLAB + 1.3, BUS_STOP.z - 0.75, 0, 0, 0, 4, 2.4, 0.05);
@@ -561,6 +563,10 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // the police's view cones: a faint red fan on the ground per cop (one small mesh each, a pool of 8), stopped by walls
   const coneMats = [new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })];
   const cones = Array.from({ length: 8 }, () => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(16 * 9), 3)); const m = new THREE.Mesh(g, coneMats[0]); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; town.add(m); return m; });
+  // spike strips (4+ stars): a dark strip with teeth across the road, a few at most
+  const spikeGeo = mergeGeoms([tint(new THREE.BoxGeometry(7, 0.05, 0.42), 0x1d1f22), ...Array.from({ length: 14 }, (_, k) => tint(new THREE.ConeGeometry(0.05, 0.14, 4), 0xb8bcc2).translate(-3.25 + k * 0.5, 0.09, 0))]);
+  const spikesMesh = new THREE.InstancedMesh(spikeGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.5 }), 4);
+  spikesMesh.count = 0; spikesMesh.frustumCulled = false; town.add(spikesMesh);
   // traffic-light bulbs: three per head, one instanced mesh, lit by colour each frame
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), heads.length * 3);
   heads.forEach((h, k) => [4.4, 4.0, 3.6].forEach((y, i) => bulbs.setMatrixAt(k * 3 + i, m4.compose(v.set(h.x, SLAB + y, h.z), q.identity(), one))));
@@ -665,6 +671,11 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
         m.material = coneMats[f.seeing ? 1 : 0]; coneMats[1].opacity = 0.24 + 0.12 * Math.sin(t * 9); // spotted: brighter, pulsing
       });
     },
+    /** The spike strips down now: across the road, square to the way it runs. */
+    drawSpikes(list: { x: number; z: number; yaw: number }[]) {
+      let n = 0; for (const s of list.slice(0, 4)) spikesMesh.setMatrixAt(n++, m4.compose(v.set(s.x, groundY(s.x, s.z) + 0.01, s.z), q.setFromAxisAngle(up, s.yaw + Math.PI / 2), one));
+      spikesMesh.count = n; spikesMesh.visible = n > 0; spikesMesh.instanceMatrix.needsUpdate = true;
+    },
     /** A shop's storefront damage: 1 the glass shatters, 2 the awnings tear, 3 the sign drops; 0 repairs it all. */
     damageShop(k: number, level: number) {
       const pt = parts[k]; if (!pt) return;
@@ -683,13 +694,16 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       colors.forEach((c, k) => { cabs.setColorAt(k, new THREE.Color(c)); screens.setColorAt(k, new THREE.Color(c).lerp(new THREE.Color(0xffffff), found[k] ? 0.1 : 0.45).multiplyScalar(found[k] ? 0.6 : 1.6)); });
       if (cabs.instanceColor) cabs.instanceColor.needsUpdate = true; if (screens.instanceColor) screens.instanceColor.needsUpdate = true;
     },
-    /** The lights at time t: only re-tinted when a phase changes. */
-    updateLights(t: number) {
-      const lx = light("x", t), lz = light("z", t), key = lx + lz;
+    /** The lights at time t: only re-tinted when a phase (or a knocked-down pole) changes. dark: junctions whose lights are out. */
+    updateLights(t: number, dark: ReadonlySet<number> = new Set()) {
+      const lx = light("x", t), lz = light("z", t), key = lx + lz + [...dark].join(",") + heads.map((h) => (h.prop?.down ? 1 : 0)).join("");
       if (key === lastLights) return; lastLights = key;
       const on = { red: new THREE.Color(3, 0.15, 0.1), yellow: new THREE.Color(2.6, 1.6, 0.1), green: new THREE.Color(0.2, 2.6, 0.9) }, off = new THREE.Color(0.08, 0.08, 0.08);
-      heads.forEach((h, k) => (["red", "yellow", "green"] as const).forEach((c, i) => bulbs.setColorAt(k * 3 + i, (h.axis === "x" ? lx : lz) === c ? on[c] : off)));
-      if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
+      heads.forEach((h, k) => (["red", "yellow", "green"] as const).forEach((c, i) => {
+        bulbs.setColorAt(k * 3 + i, !dark.has(h.j) && (h.axis === "x" ? lx : lz) === c ? on[c] : off); // its junction dark: every bulb off
+        bulbs.setMatrixAt(k * 3 + i, m4.compose(v.set(h.x, SLAB + [4.4, 4.0, 3.6][i], h.z), q.identity(), h.prop?.down ? zero : one)); // its pole down: the bulbs go with it
+      }));
+      if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true; bulbs.instanceMatrix.needsUpdate = true;
     },
     setLamps(level: number) {
       (mats.win as THREE.MeshStandardMaterial).emissiveIntensity = level * 0.7;

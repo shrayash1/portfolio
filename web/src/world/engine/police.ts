@@ -87,3 +87,31 @@ export function roadblockAt(g: Graph, p: CarState): [number, number][] | null {
   const ax = Math.abs(fx) > Math.abs(fz); // across the road you're on
   return [ax ? [best[0], best[1] - 2.6] : [best[0] - 2.6, best[1]], ax ? [best[0], best[1] + 2.6] : [best[0] + 2.6, best[1]]];
 }
+
+/** How hard the police come at you, by stars (keep it beatable: the cones and hideouts work at every level).
+ *  1: follow and warn (no contact); 2: pursue close, box you in when you slow; 3: PIT nudges at your rear corner, cut-offs;
+ *  4: hard rams, roadblocks, spike strips; 5: all that, faster cars, a roadblock on every way out of your block. */
+export function aggression(stars: number) {
+  return { follow: stars === 1, boxIn: stars >= 2, pit: stars >= 3 ? (stars >= 4 ? 2 : 1) : 0, spikes: stars >= 4, boost: stars >= 5, exits: stars >= 5 };
+}
+/** A unit's target by stars and role: following behind (1), boxing you in or chasing (2), at your rear corner (3+, the
+ *  even roles) or cutting in ahead (the odd ones). */
+export function targetFor(stars: number, role: number, p: CarState): [number, number] {
+  const [fx, fz] = forward(p.yaw), rx = -fz, rz = fx, side = role % 4 < 2 ? 1 : -1;
+  if (stars <= 1) return [p.x - fx * 14, p.z - fz * 14];
+  if (stars === 2 && Math.abs(p.speed) < 3) return role % 2 ? [p.x + fx * 6, p.z + fz * 6] : [p.x + rx * 3.2 * side, p.z + rz * 3.2 * side]; // stopped: one alongside, one across your nose
+  if (stars >= 3 && role % 2 === 0) return [p.x - fx * 2.2 + rx * 1.1 * side, p.z - fz * 2.2 + rz * 1.1 * side]; // the rear corner: a PIT
+  return pursuitTarget(role, p);
+}
+/** The ways out of the block you're in (5 stars: a roadblock on each): the nearest junction in each direction, 18-55 m off;
+ *  each as two car spots across the road that leads to you. */
+export function exitsAround(g: Graph, p: { x: number; z: number }): [number, number][][] {
+  const best: ([number, number] | null)[] = [null, null, null, null], bd = [Infinity, Infinity, Infinity, Infinity];
+  for (const [x, z] of g.nodes) {
+    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+    if (d < 18 || d > 55) continue;
+    const q = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 0 : 1) : dz > 0 ? 2 : 3;
+    if (d < bd[q]) { bd[q] = d; best[q] = [x, z]; }
+  }
+  return best.filter((n): n is [number, number] => !!n).map(([x, z]) => (Math.abs(x - p.x) > Math.abs(z - p.z) ? [[x, z - 2.6], [x, z + 2.6]] : [[x - 2.6, z], [x + 2.6, z]]));
+}

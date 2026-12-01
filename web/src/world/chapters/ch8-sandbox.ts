@@ -5,8 +5,8 @@ import { absorbBump } from "../engine/traffic";
 import { carHitsProp, stepProps, Debris, type Prop, type PropKind } from "../engine/props";
 import { Wanted, Arrest, unitsFor, roadblocksFor, type HeatKind } from "../engine/wanted";
 import { sees, visionFan, inHideout, type Eye, type Hideout } from "../engine/vision";
-import { roadGraph, waypoint, driveTo, pursuitTarget, spawnNode, roadblockAt, type Driver } from "../engine/police";
-import { LINES } from "./ch8-districts";
+import { roadGraph, waypoint, driveTo, spawnNode, roadblockAt, aggression, targetFor, exitsAround, type Driver } from "../engine/police";
+import { LINES, isRoad } from "./ch8-districts";
 import type { SfxName } from "../engine/sfx";
 
 // Ch.8's sandbox rules, apart from the scene (tested): what a car breaks (props, shop fronts, other cars) and what that
@@ -16,20 +16,32 @@ import type { SfxName } from "../engine/sfx";
 export const GRAPH = roadGraph(LINES);
 export const POLICE_PAINT = 0xffffff;
 export const SHOP_BREAK = 6; // m/s: a car hitting a shop front this hard damages it
+/** The 1-star loudspeaker: a warning, never a threat. */
+export const SPEAKER = ["Police! Pull over to the side.", "Driver, slow down and pull over.", "This is the police. Stop the car.", "Pull over now. Last warning.", "Driver of the car ahead: pull over.", "Ease off and pull over, please."];
 export const RESET_AFTER = 60, OFFSCREEN = 45; // s; m (ponytail: "off-screen" is "this far from the player"; a frustum test if it shows)
-const PROP_COLOR: Record<PropKind, number> = { lamp: 0x2a2d33, sign: 0x9aa0a8, hydrant: 0xc8302a, mailbox: 0x2f4a6e, trash: 0x2f5d3a, bench: 0x8a5a34, fence: 0xf4f1ea, chair: 0x2b2f35, meter: 0x6a7078, sapling: 0xcf6a1c, stall: 0x8a5a34, tent: 0xd8692a };
+const PROP_COLOR: Record<PropKind, number> = { lamp: 0x2a2d33, sign: 0x9aa0a8, hydrant: 0xc8302a, mailbox: 0x2f4a6e, trash: 0x2f5d3a, bench: 0x8a5a34, fence: 0xf4f1ea, chair: 0x2b2f35, meter: 0x6a7078, sapling: 0xcf6a1c, stall: 0x8a5a34, tent: 0xd8692a, signal: 0x22262b };
 
 export type Unit = { v: Vehicle; d: Driver; role: number; wp: [number, number]; repath: number; idle: number };
 export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: boolean; shop?: number; prop?: Prop; shake?: number; exploded?: Vehicle; ped?: Ped };
 
 /** A pedestrian on a sidewalk path: walking up and down it; knocked down by a car (a tumble, no harm shown), up again, then running off. */
-export type Ped = { path: [number, number, number, number]; s: number; dir: 1 | -1; x: number; z: number; yaw: number; state: "walk" | "down" | "up" | "run"; t: number; fx: number; fz: number; tilt: number };
-export const newPed = (path: Ped["path"], s: number): Ped => ({ path, s, dir: 1, x: path[0], z: path[1], yaw: 0, state: "walk", t: 0, fx: 0, fz: 0, tilt: 0 });
+/** A pedestrian on a sidewalk path: walking up and down it; they glance at a slow car, leap clear of a fast one (then stand
+ *  shaken a moment), run from a crash or a chase; only if they can't get clear, knocked down (a tumble, no harm shown). */
+export type Ped = { path: [number, number, number, number]; s: number; dir: 1 | -1; x: number; z: number; yaw: number; state: "walk" | "down" | "up" | "run" | "dodge" | "shaken" | "flee"; t: number; fx: number; fz: number; tilt: number; glance: number; face: number };
+export const newPed = (path: Ped["path"], s: number): Ped => ({ path, s, dir: 1, x: path[0], z: path[1], yaw: 0, state: "walk", t: 0, fx: 0, fz: 0, tilt: 0, glance: 0, face: 0 });
+/** What people shout as they jump clear (short, never rude). */
+export const SHOUTS = ["Hey!", "Whoa, watch it!", "Slow down!", "Are you kidding me?!", "Easy there!", "That was close!"];
 /** Moves a pedestrian on. Pure (but for the ped). */
 export function stepPed(p: Ped, dt: number) {
   const [x0, z0, x1, z1] = p.path, len = Math.hypot(x1 - x0, z1 - z0) || 1;
   if (p.state === "down") { p.t += dt; p.tilt = Math.min(1, p.t / 0.35); const k = Math.max(0, 1 - p.t * 1.6); p.x += p.fx * 5.5 * k * dt; p.z += p.fz * 5.5 * k * dt; if (p.t > 2.4) { p.state = "up"; p.t = 0; } return; }
   if (p.state === "up") { p.t += dt; p.tilt = Math.max(0, 1 - p.t / 0.6); if (p.t > 0.6) { p.state = "run"; p.t = 0; p.tilt = 0; } return; }
+  if (p.state === "dodge") { // a quick leap sideways, leaning into it
+    p.t += dt; const k = Math.min(1, p.t / DODGE_T); p.x += p.fx * 6 * (1 - k) * dt * 1.6; p.z += p.fz * 6 * (1 - k) * dt * 1.6; p.tilt = Math.sin(k * Math.PI) * 0.35; p.yaw = Math.atan2(-p.fx, -p.fz);
+    if (p.t > DODGE_T) { p.state = "shaken"; p.t = 0; p.tilt = 0; } return;
+  }
+  if (p.state === "shaken") { p.t += dt; p.yaw = p.face; if (p.t > 1.6) { p.state = "walk"; p.t = 0; } return; } // stood still, looking after the car
+  if (p.state === "flee") { p.t += dt; p.x += p.fx * 4.2 * dt; p.z += p.fz * 4.2 * dt; p.yaw = Math.atan2(-p.fx, -p.fz); if (p.t > 3) { p.state = "walk"; p.t = 0; } return; }
   const speed = p.state === "run" ? 4.2 : 1.25;
   if (p.state === "run" && (p.t += dt) > 3) p.state = "walk";
   p.s += (p.dir * speed * dt) / len;
@@ -37,6 +49,32 @@ export function stepPed(p: Ped, dt: number) {
   const tx = x0 + (x1 - x0) * p.s, tz = z0 + (z1 - z0) * p.s;
   p.x += (tx - p.x) * Math.min(1, dt * 3); p.z += (tz - p.z) * Math.min(1, dt * 3); // back onto the path after a tumble
   p.yaw = Math.atan2(-(x1 - x0) * p.dir, -(z1 - z0) * p.dir);
+  if (p.glance > 0) { p.glance -= dt; p.yaw = p.face; } // a look at the car going by
+}
+const DODGE_T = 0.45;
+/** People react to a car: a slow one near gets a glance; a fast one bearing down, if there's time to get clear (over 0.3 s
+ *  out), they leap aside, away from its path. Returns the ones who jumped. Pure (but for the peds). */
+export function reactToCar(peds: Ped[], c: CarState): Ped[] {
+  const v = Math.abs(c.speed), [fx0, fz0] = forward(c.yaw), sg = Math.sign(c.speed) || 1, fx = fx0 * sg, fz = fz0 * sg, rx = -fz, rz = fx, out: Ped[] = [];
+  for (const p of peds) {
+    if (p.state !== "walk" && p.state !== "run") continue;
+    const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), ahead = dx * fx + dz * fz, lat = dx * rx + dz * rz;
+    if (v < 4) { if (d < 9 && v > 0.5 && p.glance <= 0) { p.glance = 1.2; p.face = Math.atan2(-(c.x - p.x), -(c.z - p.z)); } continue; }
+    if (ahead <= 0 || Math.abs(lat) > CAR.half + 1.4 || ahead > v * 1.6 + 2) continue; // not in its path (soon)
+    if ((ahead - 1.5) / v < 0.3) continue; // too late to get clear
+    const side = Math.sign(lat) || (p.dir > 0 ? 1 : -1);
+    p.state = "dodge"; p.t = 0; p.fx = rx * side; p.fz = rz * side; p.face = Math.atan2(-(c.x - p.x), -(c.z - p.z)); out.push(p);
+  }
+  return out;
+}
+/** A crash or a chase nearby: people within r of (x, z) run from it. Pure (but for the peds). */
+export function scare(peds: Ped[], x: number, z: number, r: number) {
+  for (const p of peds) {
+    if (p.state !== "walk" && p.state !== "shaken" && p.state !== "run") continue;
+    const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
+    if (d > r) continue;
+    p.state = "flee"; p.t = 0; p.fx = d > 0.1 ? dx / d : 1; p.fz = d > 0.1 ? dz / d : 0;
+  }
 }
 
 export class Sandbox {
@@ -50,6 +88,9 @@ export class Sandbox {
   seen = false; hideout: Hideout | null = null;
   hideouts: Hideout[] = [];
   peds: Ped[] = [];
+  /** Spike strips across the road ahead (4+ stars): one pops a tyre. */
+  spikes: { x: number; z: number; yaw: number; t: number }[] = [];
+  private spikeCd = 6; private speakCd = 2; private speakN = 0; private shoutCd = 0; private shoutN = 0;
   private smokeT = 0; private sprayT = 0; private sprayCue = 0; private blockCd = 0;
   constructor(public fleet: Fleet, public props: Prop[], public shopBoxes: THREE.Box3[], public walls: THREE.Box3[], public bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, private rnd: () => number) {
     this.shopLevel = shopBoxes.map(() => 0); this.shopT = shopBoxes.map(() => 0);
@@ -68,6 +109,7 @@ export class Sandbox {
       out.push({ sfx: p.kind === "hydrant" ? "spray" : "crunch", prop: p });
     }
     if (hitWall && v0 >= 3) car.damage += v0 * 0.012;
+    if (hitWall && v0 >= 6) scare(this.peds, c.x, c.z, 20); // a crash: people nearby run
     if (hitWall && v0 >= SHOP_BREAK) {
       const k = this.shopBoxes.findIndex((b) => { const cx = Math.max(b.min.x, Math.min(c.x, b.max.x)), cz = Math.max(b.min.z, Math.min(c.z, b.max.z)); return Math.hypot(c.x - cx, c.z - cz) < CAR.half + 0.6; });
       if (k >= 0 && this.shopLevel[k] < 3) {
@@ -83,7 +125,7 @@ export class Sandbox {
       if (o.ai) absorbBump(o.ai, before);
       car.damage += j * 0.03; o.damage += j * 0.03;
       out.push({ sfx: "crunch", shake: Math.min(1, 0.35 + j / 10) });
-      if (j > 2.5) this.heat(o.police ? "police" : "crash");
+      if (j > 2.5) { this.heat(o.police ? "police" : "crash"); scare(this.peds, c.x, c.z, 20); }
     }
     // pedestrians: knocked down (they tumble, get up and run off); it's heat
     for (const p of this.peds) {
@@ -94,12 +136,19 @@ export class Sandbox {
       p.state = "down"; p.t = 0; p.fx = tx / tl; p.fz = tz / tl; c.speed *= 0.6;
       this.heat("pedestrian"); out.push({ sfx: "thunk", ped: p, shake: 0.3, toast: "Whoa! Watch the sidewalk." });
     }
+    // a spike strip: a tyre goes (the car slows and pulls to one side: the damage does that)
+    for (const s of [...this.spikes]) {
+      const [sx, sz] = forward(s.yaw), along = (c.x - s.x) * sx + (c.z - s.z) * sz, across = Math.abs((c.x - s.x) * -sz + (c.z - s.z) * sx);
+      if (Math.abs(along) > 1.2 || across > 4) continue;
+      car.damage = Math.min(0.95, car.damage + 0.3); this.spikes.splice(this.spikes.indexOf(s), 1);
+      out.push({ sfx: "thunk", shake: 0.5, toast: "Spike strip! A tyre is gone." });
+    }
     // wrecked: it goes up in flames; you're thrown clear
     if (car.damage >= 1 && car.charred === undefined) {
       car.charred = 0; car.body.speed = 0;
       for (let k = 0; k < 18; k++) this.debris.spawn(1, car.body.x + (this.rnd() - 0.5) * 2, 0.8 + this.rnd(), car.body.z + (this.rnd() - 0.5) * 3, 0, 0, [0xffe08a, 0xffa03a, 0xff6a1a][k % 3], this.rnd, { rise: true, fire: true, life: 1.2 + this.rnd(), size: 0.7 });
       this.debris.spawn(10, car.body.x, 1, car.body.z, 0, 0, 0x2a2622, this.rnd, { up: 6, life: 2.5, size: 0.18 });
-      out.push({ sfx: "boom", shake: 1, exploded: car });
+      out.push({ sfx: "boom", shake: 1, exploded: car }); scare(this.peds, c.x, c.z, 30);
     }
     return out;
   }
@@ -131,6 +180,14 @@ export class Sandbox {
     }
     this.debris.step(dt);
     for (const p of this.peds) stepPed(p, dt);
+    // people and cars: a glance, a leap clear (with a shout), a run from a chase
+    if (driving) {
+      const jumped = reactToCar(this.peds, driving.body);
+      if (jumped.length && this.shoutCd <= 0) { this.shoutCd = 3; out.push({ toast: SHOUTS[this.shoutN++ % SHOUTS.length] }); }
+      if (this.wanted.stars >= 2) scare(this.peds, driving.body.x, driving.body.z, 14); // a chase coming through: they run
+    }
+    for (const u of this.units) reactToCar(this.peds, u.v.body);
+    this.shoutCd -= dt;
     // burnt-out shells go once out of sight, a minute on (the traffic tops itself up)
     for (const v of [...this.fleet.cars]) if (v.charred !== undefined && (v.charred += dt) > RESET_AFTER && far(v.body.x, v.body.z) && !v.driven) this.fleet.cars.splice(this.fleet.cars.indexOf(v), 1);
     // smoke from the shells
@@ -157,25 +214,46 @@ export class Sandbox {
       return keep;
     });
     if (w.stars === 0) this.units.forEach((u) => { u.v.body.speed *= 0.9; });
+    const ag = aggression(w.stars);
+    // 1 star: the loudspeaker (one line now and then, while a unit is close)
+    if (ag.follow && (this.speakCd -= dt) <= 0 && this.units.some((u) => Math.hypot(u.v.body.x - player.x, u.v.body.z - player.z) < 35)) { this.speakCd = 7; out.push({ toast: SPEAKER[this.speakN++ % SPEAKER.length] }); }
+    // 4+ stars: a spike strip across the road ahead of you now and then (they last 30 s)
+    this.spikes = this.spikes.filter((s) => (s.t += dt) < 30 && ag.spikes);
+    if (ag.spikes && driving && (this.spikeCd -= dt) <= 0 && Math.abs(driving.body.speed) > 6) {
+      const [fx, fz] = forward(driving.body.yaw), x = driving.body.x + fx * 45, z = driving.body.z + fz * 45;
+      this.spikeCd = 14; if (isRoad(x, z)) this.spikes.push({ x, z, yaw: driving.body.yaw, t: 0 });
+    }
     for (const u of this.units) {
       if (w.stars === 0) continue;
       const c = u.v.body, dist = Math.hypot(c.x - pb.x, c.z - pb.z);
-      if ((u.repath -= dt) <= 0) { u.repath = 0.4; const [tx, tz] = driving ? pursuitTarget(u.role, pb) : [pb.x, pb.z]; u.wp = waypoint(GRAPH, c.x, c.z, tx, tz); }
+      if ((u.repath -= dt) <= 0) { u.repath = 0.4; const [tx, tz] = driving ? targetFor(w.stars, u.role, pb) : [pb.x, pb.z]; u.wp = waypoint(GRAPH, c.x, c.z, tx, tz); }
       const stop = !driving && dist < 12; // you're on foot: pull up, and an officer gets out
-      const ctl = stop ? { throttle: 0, steer: 0, handbrake: true } : driveTo(c, u.wp[0], u.wp[1], dt, u.d);
+      const hold = ag.follow && dist < 11; // 1 star: it follows and warns, it never touches you
+      const ctl = stop || hold ? { throttle: 0, steer: 0, handbrake: stop } : driveTo(c, u.wp[0], u.wp[1], dt, u.d);
       if (u.v.damage >= 1) { ctl.throttle = 0; } // a wrecked unit is out of the chase
       stepCar(c, ctl, dt); collideCar(c, this.walls); boundCar(c, this.bounds);
-      for (const o of this.fleet.cars) { if (o === u.v) continue; const before = { x: o.body.x, z: o.body.z }, j = bump(c, o.body); if (!j) continue; if (o.ai) absorbBump(o.ai, before); o.damage += j * 0.02; if (o === driving) out.push({ sfx: "crunch", shake: Math.min(1, 0.3 + j / 10) }); }
+      if (ag.boost && ctl.throttle > 0) c.speed = Math.min(c.speed + 1.8 * dt, 29); // 5 stars: faster cars
+      for (const o of this.fleet.cars) {
+        if (o === u.v) continue;
+        const before = { x: o.body.x, z: o.body.z }, j = bump(c, o.body); if (!j) continue;
+        if (o.ai) absorbBump(o.ai, before); o.damage += j * 0.02;
+        if (o !== driving) continue;
+        out.push({ sfx: "crunch", shake: Math.min(1, 0.3 + j / 10) });
+        if (ag.pit) { // a PIT nudge: the tail kicked sideways, the nose round (harder at 4+ stars)
+          const [fx, fz] = forward(o.body.yaw), side = Math.sign((c.x - o.body.x) * -fz + (c.z - o.body.z) * fx) || 1;
+          o.body.kx += fz * side * j * 0.35 * ag.pit; o.body.kz += -fx * side * j * 0.35 * ag.pit; o.body.yaw += side * Math.min(0.35, j * 0.05 * ag.pit);
+        }
+      }
       if (stop && !this.officer.active && Math.abs(c.speed) < 1.5) { const [ox, oz] = driverDoor(c, 1.4); Object.assign(this.officer, { x: ox, z: oz, active: true }); }
     }
     for (const b of this.blocks) b.body.speed = 0;
     // roadblocks from 4 stars: two cars across the junction ahead of you
     const rb = driving ? roadblocksFor(w.stars) : 0;
     this.blocks = this.blocks.filter((b) => { const keep = rb > 0 && Math.hypot(b.body.x - player.x, b.body.z - player.z) < 140; if (!keep) this.fleet.cars.splice(this.fleet.cars.indexOf(b), 1); return keep; });
-    if ((this.blockCd -= dt) <= 0 && driving && this.blocks.length < rb * 2) {
-      this.blockCd = 4;
-      const at = roadblockAt(GRAPH, driving.body);
-      if (at) for (const [x, z] of at) { const v = this.fleet.park(x, z, driving.body.yaw + Math.PI / 2, POLICE_PAINT, 0); v.police = true; v.driven = true; this.blocks.push(v); }
+    if ((this.blockCd -= dt) <= 0 && driving && this.blocks.length < (ag.exits ? 2 : rb * 2)) {
+      this.blockCd = ag.exits ? 12 : 4;
+      const sites = ag.exits ? exitsAround(GRAPH, driving.body) : [roadblockAt(GRAPH, driving.body)].filter((a): a is [number, number][] => !!a); // 5 stars: every way out of your block
+      for (const at of sites) for (const [x, z] of at) { if (this.fleet.cars.some((o) => Math.hypot(o.body.x - x, o.body.z - z) < 3)) continue; const v = this.fleet.park(x, z, driving.body.yaw + Math.PI / 2, POLICE_PAINT, 0); v.police = true; v.driven = true; this.blocks.push(v); }
     }
     // the officer on foot walks to you; back in the car once you drive off
     if (this.officer.active) {
@@ -206,9 +284,9 @@ export class Sandbox {
   /** You took another car: out of sight, it drops a star (they're looking for the old one). True if it did. */
   swappedCars(): boolean { if (!this.wanted.stars || this.seen) return false; this.wanted.dropStar(); return true; }
 
-  /** The siren's level: the nearest unit, while they chase. */
+  /** The siren's level: the nearest unit, while they chase (from 1 star: it follows with the siren on). */
   siren(player: { x: number; z: number }) {
-    if (this.wanted.stars < 2 || !this.units.length) return 0;
+    if (this.wanted.stars < 1 || !this.units.length) return 0;
     const d = Math.min(...this.units.map((u) => Math.hypot(u.v.body.x - player.x, u.v.body.z - player.z)));
     return Math.max(0, 1 - d / 90);
   }
@@ -216,6 +294,6 @@ export class Sandbox {
   /** After an arrest (or leaving): the stars and every unit, roadblock and officer gone. */
   clearPolice() {
     for (const v of [...this.units.map((u) => u.v), ...this.blocks]) { const i = this.fleet.cars.indexOf(v); if (i >= 0) this.fleet.cars.splice(i, 1); }
-    this.units = []; this.blocks = []; this.officer.active = false; this.wanted.clear(); this.arrest.t = 0;
+    this.units = []; this.blocks = []; this.spikes = []; this.officer.active = false; this.wanted.clear(); this.arrest.t = 0;
   }
 }

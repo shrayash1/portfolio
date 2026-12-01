@@ -24,8 +24,8 @@ it("out of sight the stars blink (a search) and clear after 15-25 s; being seen 
   const s = new Wanted(); s.heat = 10; s.step(1, false); expect(s.heat).toBeLessThan(10);
 });
 
-it("police per star: none at 1, one more unit per star from 2, roadblocks from 4", () => {
-  expect([0, 1, 2, 3, 4, 5].map(unitsFor)).toEqual([0, 0, 1, 1, 2, 3]);
+it("police per star: one following at 1 (a warning, no contact), then more units per star, roadblocks from 4", () => {
+  expect([0, 1, 2, 3, 4, 5].map(unitsFor)).toEqual([0, 1, 1, 2, 3, 4]);
   expect([0, 1, 2, 3, 4, 5].map(roadblocksFor)).toEqual([0, 0, 0, 0, 1, 2]);
 });
 

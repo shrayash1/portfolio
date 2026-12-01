@@ -28,8 +28,9 @@ export class Wanted {
   clear() { this.heat = 0; this.stars = 0; this.unseen = 0; this.hidden = 0; }
 }
 
-/** Police per wanted level: none at 1 star (a warning that fades), then a unit at 2-3, two at 4, three at 5; roadblocks from 4 stars. */
-export const unitsFor = (stars: number) => [0, 0, 1, 1, 2, 3][Math.min(5, Math.max(0, stars))];
+/** Police per wanted level: one following you at 1 star (it warns, no contact), one at 2, two at 3, three at 4, four at 5;
+ *  roadblocks from 4 stars. */
+export const unitsFor = (stars: number) => [0, 1, 1, 2, 3, 4][Math.min(5, Math.max(0, stars))];
 export const roadblocksFor = (stars: number) => (stars >= 4 ? stars - 3 : 0);
 
 export const ARREST_FOR = 2; // s

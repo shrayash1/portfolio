@@ -78,9 +78,9 @@ export class Fleet {
   leave(v: Vehicle) { v.driven = false; v.body.speed = 0; }
 
   /** Steps the traffic (AI) and lets parked cars settle after a knock. `extra`: the player on foot, if so. */
-  step(junctions: [number, number][], t: number, dt: number, extra: { x: number; z: number }[] = []) {
+  step(junctions: [number, number][], t: number, dt: number, extra: { x: number; z: number }[] = [], dark?: ReadonlySet<number>) {
     const ai = this.traffic.map((v) => v.ai!);
-    stepTraffic(ai, junctions, t, dt, [...this.cars.filter((v) => !v.ai).map((v) => v.body), ...extra]);
+    stepTraffic(ai, junctions, t, dt, [...this.cars.filter((v) => !v.ai).map((v) => v.body), ...extra], dark);
     const d = Math.exp(-dt * CAR.knockDecay);
     for (const v of this.cars) {
       if (v.ai) { v.stuck = v.ai.speed < 0.2 ? v.stuck + dt : 0; continue; }

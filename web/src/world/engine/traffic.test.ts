@@ -65,3 +65,12 @@ it("rules: red lights and speeding are tickets (speeding once per spell), each 6
   g.step(0.1, { speed: 5, red: true }); expect(g.stars).toBe(0); // a ticket ends the streak
   const parked = new Rules(); for (let k = 0; k < 700; k++) parked.step(0.1, { speed: 0, red: false }); expect(parked.stars).toBe(0); // only driving counts
 });
+
+it("a junction whose lights are knocked down is a 4-way stop: cars stop at the line, wait, then cross; nobody runs a red there", async () => {
+  const { makeLoop: mk, newAi: na, stepTraffic: st, ranRed: rr, STOP_AT: SA } = await import("./traffic");
+  const J: [number, number][] = [[0, 0]], loop = mk([[-60, 0], [60, 0], [60, 20], [-60, 20]], 2.5), a = na(loop, 30), dark = new Set([0]);
+  let minSpeed = 99, crossed = false;
+  for (let k = 0; k < 60 * 12; k++) { st([a], J, 1, 1 / 60, [], dark); const nearLine = Math.abs(Math.abs(a.body.x) - SA) < 2 && Math.abs(a.body.z) < 6; if (nearLine) minSpeed = Math.min(minSpeed, a.speed); if (a.body.x > 8 && Math.abs(a.body.z) < 6) crossed = true; }
+  expect(minSpeed).toBeLessThan(0.4); expect(crossed).toBe(true); // green for x at t = 1, yet it stopped first
+  expect(rr({ x: -7, z: 0 }, { x: -5, z: 0 }, J, 15, dark)).toBe(false); expect(rr({ x: -7, z: 0 }, { x: -5, z: 0 }, J, 15)).toBe(true); // (red for x at 15)
+});

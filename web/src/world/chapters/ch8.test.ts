@@ -15,7 +15,7 @@ vi.mock("../engine/characters", async () => {
 });
 
 import { chapter8, ch8State, JOBS, OPEN_TO_ROLES, QUESTS, N_AI, LECTURE, WALK_OUT, INTRO_CARD } from "./ch8";
-import { PROPS, POLICE_DOOR } from "./ch8-scene";
+import { PROPS, POLICE_DOOR, SIGNALS } from "./ch8-scene";
 import { HIDEOUTS, GAS } from "./ch8-districts";
 import { forward } from "../engine/car";
 import { APPLY, PLAYER_CAR, SPAWN, COLLIDERS, BOUNDS, SLAB } from "./ch8-scene";
@@ -244,6 +244,19 @@ describe("Ch.8 · Now · Maryland", () => {
     expect(p.state).toBe("down"); expect(sb.wanted.heat).toBeGreaterThan(0); expect(log.some((l) => l.includes("Watch the sidewalk"))).toBe(true);
     for (let k = 0; k < 40; k++) chapter8.drive?.(0.1, STILL, api);
     expect(["run", "walk"]).toContain(p.state); expect(p.tilt).toBe(0); // back on their feet
+  });
+
+  it("a traffic light knocked down: its junction goes dark (a 4-way stop, no red to run there), it's heat; a spike strip pops a tyre", async () => {
+    const { api, log } = fakeApi();
+    chapter8.update?.(0, 0, at(PLAYER_CAR.x, PLAYER_CAR.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
+    const sb = ch8State().sandbox!, me = ch8State().driving!, sig = SIGNALS[0], pole = PROPS.find((q) => q.kind === "signal" && q.x === sig.x && q.z === sig.z)!;
+    me.body.yaw = 0; me.body.x = sig.x; me.body.z = sig.z + 1.6; me.body.speed = 9;
+    chapter8.drive?.(0.016, STILL, api);
+    expect(pole.down).toBe(true); expect(ch8State().dark.has(sig.j)).toBe(true); expect(sb.wanted.heat).toBeGreaterThan(0);
+    const before = me.damage; me.body.x = 0; me.body.z = -20; me.body.yaw = 0; me.body.speed = 10;
+    sb.wanted.heat = 260; sb.wanted.stars = 4; sb.spikes.push({ x: 0, z: -20.5, yaw: 0, t: 0 }); // (strips are down only at 4+ stars)
+    chapter8.drive?.(0.016, STILL, api);
+    expect(me.damage).toBeGreaterThan(before + 0.25); expect(sb.spikes).toHaveLength(0); expect(log.some((l) => l.includes("Spike strip"))).toBe(true);
   });
 
   it("a food stall smashes like the other props; at full damage the car goes up and you're thrown clear, the shell goes later", async () => {
