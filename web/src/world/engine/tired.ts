@@ -7,9 +7,9 @@ import * as THREE from "three";
 const X = new THREE.Vector3(1, 0, 0);
 /** Bend (radians about the world x axis, at the rig's rest pose) per bone: the tired stance. */
 const STANCE: Record<string, number> = {
-  spine_01: 0.3, spine_02: 0.3, spine_03: 0.25, neck_01: 0.15, head: 0.2, // bent over, head down
+  spine_01: 0.38, spine_02: 0.36, spine_03: 0.3, neck_01: 0.1, head: 0.15, // bent over, head down
   upperarm_l: -1.0, upperarm_r: -1.0, lowerarm_l: -0.12, lowerarm_r: -0.12, // the arms down toward the knees
-  thigh_l: -0.15, thigh_r: -0.15, calf_l: 0.3, calf_r: 0.3, foot_l: -0.15, foot_r: -0.15, // the knees a little bent
+  thigh_l: -0.4, thigh_r: -0.4, calf_l: 0.65, calf_r: 0.65, foot_l: -0.25, foot_r: -0.25, // the knees bent
 };
 const SLUMP: Record<string, number> = { spine_01: 0.1, spine_02: 0.1, spine_03: 0.08, neck_01: 0.06, head: 0.12 }; // the tired walk
 
@@ -41,6 +41,7 @@ export function tiredClips(rig: THREE.Object3D, idle: THREE.AnimationClip, walk:
   }
   const tired = new THREE.AnimationClip("tired", 1.2, tracks.map((t) => (t.times.length && t.times[t.times.length - 1] > 1.2 ? sliceTo(t, 1.2) : t)));
   sink(rig, idle, tired); // the knees bent: the hips come down so the feet stay on the ground
+  handsOnKnees(rig, tired); // then the arms reach down: the hands planted on the knees
   // the walk, slumped: its spine and head tracks turned forward at every key
   const slump = localTurns(rig, idle, SLUMP), wt = walk.tracks.map((t) => {
     const s = slump.get(t.name.split(".")[0]); if (!s || !t.name.endsWith(".quaternion")) return t.clone();
@@ -64,6 +65,25 @@ function sink(rig: THREE.Object3D, idle: THREE.AnimationClip, clip: THREE.Animat
   const rise = feet(clip) - feet(idle);
   const parent = pelvis.parent, a = parent.worldToLocal(new THREE.Vector3()), d = parent.worldToLocal(new THREE.Vector3(0, -rise, 0)).sub(a); // world down, in the pelvis's parent's space
   for (let i = 0; i < track.values.length; i += 3) { track.values[i] += d.x; track.values[i + 1] += d.y; track.values[i + 2] += d.z; }
+  for (const [o, q, p] of saved) { o.quaternion.copy(q); o.position.copy(p); } rig.updateMatrixWorld(true);
+}
+/** Replaces `clip`'s arm tracks with held turns that put each hand on its knee (a few CCD passes at the first frame). */
+function handsOnKnees(rig: THREE.Object3D, clip: THREE.AnimationClip) {
+  const saved: [THREE.Object3D, THREE.Quaternion, THREE.Vector3][] = []; rig.traverse((o) => saved.push([o, o.quaternion.clone(), o.position.clone()]));
+  const m = new THREE.AnimationMixer(rig); m.clipAction(clip).play(); m.update(0); rig.updateMatrixWorld(true);
+  const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), held: [string, THREE.Quaternion][] = [];
+  for (const s of ["l", "r"]) {
+    const up = rig.getObjectByName(`upperarm_${s}`), low = rig.getObjectByName(`lowerarm_${s}`), hand = rig.getObjectByName(`hand_${s}`), knee = rig.getObjectByName(`calf_${s}`);
+    if (!up?.parent || !low?.parent || !hand || !knee) continue;
+    const target = knee.getWorldPosition(V()).add(V().set(0, 0.09, 0.06)); // the wrist just above the kneecap: the palm on it
+    for (let it = 0; it < 12; it++) for (const b of [low, up]) {
+      const at = b.getWorldPosition(V()), turn = Q().setFromUnitVectors(hand.getWorldPosition(V()).sub(at).normalize(), target.clone().sub(at).normalize());
+      b.quaternion.copy(b.parent!.getWorldQuaternion(Q()).invert().multiply(turn).multiply(b.getWorldQuaternion(Q()))); b.updateMatrixWorld(true);
+    }
+    held.push([`upperarm_${s}`, up.quaternion.clone()], [`lowerarm_${s}`, low.quaternion.clone()]);
+  }
+  m.stopAllAction(); m.uncacheRoot(rig);
+  for (const [name, q] of held) { const i = clip.tracks.findIndex((t) => t.name === `${name}.quaternion`); const t = new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, [0], [q.x, q.y, q.z, q.w]); if (i >= 0) clip.tracks[i] = t; else clip.tracks.push(t); }
   for (const [o, q, p] of saved) { o.quaternion.copy(q); o.position.copy(p); } rig.updateMatrixWorld(true);
 }
 const sliceTo =(t: THREE.KeyframeTrack, end: number) => { const c = t.clone(); c.trim(0, end); return c; };

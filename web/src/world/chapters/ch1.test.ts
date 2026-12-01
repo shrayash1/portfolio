@@ -2,20 +2,21 @@ import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 const pending = vi.hoisted(() => [] as ((d: { root: unknown; update(dt: number): void }) => void)[]);
 vi.mock("./ch1-street", async (orig) => ({ ...(await orig<typeof import("./ch1-street")>()), buildStreet: () => ({ colliders: [], glass: {}, bulb: {}, updateFlags() {} }) }));
-vi.mock("../engine/characters", () => ({ loadCreature: () => new Promise((r) => pending.push(r)) }));
+vi.mock("../engine/characters", () => ({ loadCreature: () => new Promise((r) => pending.push(r)), loadAvatarActor: () => new Promise(() => {}) }));
 import { chapter1 } from "./ch1";
 
 describe("chapter 1", () => {
-  it("is golden hour with the two objectives", () => {
+  it("is golden hour with the objectives (the scooter optional)", () => {
     expect(chapter1.time).toBe("golden");
     expect(chapter1.objectives.map((o) => { const { target, icon, ...rest } = o; void target; void icon; return rest; })).toEqual([
       { id: "walk-to-school", text: "Walk to school" },
       { id: "cyber-cafe", text: "Optional: the cyber café is open early today", optional: true },
+      { id: "scooter", text: "Optional: take the scooter for a spin", optional: true },
     ]);
   });
 
   it("has the three talk spots and the auto thoughts", () => {
-    expect(chapter1.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["tea-shop", "cyber-cafe", "school-gate"]);
+    expect(chapter1.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["tea-shop", "cyber-cafe", "school-gate", "scooter"]);
     expect(chapter1.interactables.filter((i) => i.auto).every((i) => i.thought)).toBe(true);
     expect(chapter1.interactables.find((i) => i.id === "t-spawn")?.thought).toContain("Golden light");
     const gate = chapter1.interactables.find((i) => i.id === "school-gate")!;
