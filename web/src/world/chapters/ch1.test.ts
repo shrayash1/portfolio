@@ -23,7 +23,7 @@ describe("chapter 1", () => {
     expect(gate.position).toEqual([0, 0.01, -62]);
     expect(gate.dialogue).toHaveLength(4);
     expect(chapter1.interactables.find((i) => i.id === "cyber-cafe")?.radius).toBeGreaterThanOrEqual(4.5);
-    const tea = chapter1.interactables[0];
+    const tea = chapter1.interactables.find((i) => i.id === "tea-shop")!;
     expect(tea.dialogue?.[0].who).toBe("Tea-shop owner");
     expect(tea.dialogue?.[0].text).toContain("Running late again?");
   });

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { memories } from "../story/memories";
 import type { ChapterApi, ChapterScene, DriveView, Moment, SequenceSpec } from "./types";
 import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec, Here } from "../engine/ambience";
@@ -185,6 +186,13 @@ function exitCar(api: ChapterApi) {
   syncColliders();
 }
 
+const MEM = memories(8, [
+  { id: "map", at: [-12, SLAB, -28.6], name: "A campus map", thought: "The first week, this map lived in my pocket." },
+  { id: "ticket", at: [9, SLAB, -28.8], name: "A bus ticket", thought: "My first bus here. Wrong direction, twice." },
+  { id: "sleeve", at: [-4.5, SLAB, -33.9], name: "A coffee sleeve", thought: "The coffee here is enormous. Still not used to it." },
+  { id: "postcard", at: [19, SLAB, -29.2], name: "A postcard home", thought: "Wrote it, never sent it. Some things you say in person." },
+]); // the hidden memories (story/memories)
+
 export const chapter8: ChapterScene = {
   id: 8,
   time: "golden",
@@ -195,6 +203,7 @@ export const chapter8: ChapterScene = {
   sky: { golden: { dens: 0.0014, exp: 0.7, hemi: 0.62 }, morning: { dens: 0.0012 }, dusk: { dens: 0.0018, exp: 1.15 } },
   colliders: COLS,
   async build(scene) {
+    MEM.build(scene);
     const mine = ++visit;
     sims = new Map(); hood = false; manual = false; lastGround = 0;
     fleet = startFleet(); driving = null; entering = false; rules = new Rules(); shake = bumpCd = respawnT = 0; meterKey = ""; introStarted = false; walking = false;
@@ -227,7 +236,7 @@ export const chapter8: ChapterScene = {
   },
   setLamps(level) { town?.setLamps(level); },
   showWorld(v) { if (!town) return; town.town.visible = v; town.lecture.visible = !v; },
-  update(t, dt, player) {
+  update(t, dt, player) { MEM.update(t);
     now = t;
     if (player) me.copy(player);
     for (const c of people) c.update(dt);
@@ -342,6 +351,7 @@ export const chapter8: ChapterScene = {
     ...QUESTS.map((_, k): Objective => ({ id: `sq-${k}`, text: "Side quests", group: "sq", optional: true })),
   ],
   interactables: [
+    ...MEM.interactables,
     { id: "intro", label: "", position: [SPAWN[0], SLAB, SPAWN[1]], radius: 3, auto: true }, // you start inside it: the opening plays at once
     carIt,
     ...JOBS.map((j): Interactable => ({ id: `apply-${j}`, label: JOB_LABEL[j], position: [APPLY[j][0], SLAB, APPLY[j][1]], radius: 2.2, completes: `app-${j}` })),
@@ -370,6 +380,7 @@ export const chapter8: ChapterScene = {
     ],
   },
   onInteract(id, api) {
+    if (MEM.handle(id, api)) return true;
     const mine = visit;
     if (id === "intro") {
       if (introStarted) return true;

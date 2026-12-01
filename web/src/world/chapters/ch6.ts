@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { memories } from "../story/memories";
 import { arcade, arcadeBox, pingTable, tableBox } from "../engine/arcade";
 import { GAMES } from "../../portfolio/data";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
@@ -70,6 +71,12 @@ let met = false, found = new Set<string>(), introStarted = false, launching = fa
 
 const CAB6: [number, number, number] = [2.2, 5.05, Math.PI]; // the arcade cabinet: by the south wall, facing the room
 
+const MEM = memories(6, [
+  { id: "doodle", at: [-1.8, Y, 4.9], name: "A Tashi doodle", thought: "The very first Tashi. He had three eyes at first." },
+  { id: "crayon", at: [6.6, Y, -2.5], name: "A crayon", thought: "Colorbook's palette came from a real box of crayons. This one's from it." },
+  { id: "note", at: [-6.5, Y, -1.2], name: "A sticky note", thought: "\"Ship it before Dashain.\" We did. Just." },
+]); // the hidden memories (story/memories)
+
 export const chapter6: ChapterScene = {
   id: 6,
   time: "golden",
@@ -77,6 +84,7 @@ export const chapter6: ChapterScene = {
   sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 } },
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, BENCH_BOX, arcadeBox(...CAB6)], // and the media bench under the screen
   async build(scene) {
+    MEM.build(scene);
     const me = ++visit;
     met = false; found = new Set(); introStarted = false; launching = false; yeti = null; yetiWalking = false;
     studio = buildStudio(scene);
@@ -94,7 +102,7 @@ export const chapter6: ChapterScene = {
       })
       .catch((e) => console.warn("the yeti failed to load", e));
   },
-  update(t, dt, player) { studio?.update(t, player); yeti?.update(dt); },
+  update(t, dt, player) { MEM.update(t); studio?.update(t, player); yeti?.update(dt); },
   spawn: SPAWN,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.4, maxZ: IZ1 - 0.4 },
   objectives: [
@@ -105,6 +113,7 @@ export const chapter6: ChapterScene = {
     { id: "launch", text: "Launch KidSage Colorbook", target: "screen" },
   ],
   interactables: [
+    ...MEM.interactables,
     { id: "play-kidsage", label: "Play KidSage (one of yours)", position: [CAB6[0], Y, CAB6[1] - 0.95], radius: 1.2 },
     { id: "yeti-intro", label: "", position: [0, Y, -2.6], radius: 2.0, auto: true }, // on first approach to the screen
     { id: "circle", label: "Pick up the glowing circle", position: [DESK_X[0], Y, ROW_A - 1.25], radius: 1.4, completes: "shape-circle" },
@@ -114,6 +123,7 @@ export const chapter6: ChapterScene = {
     { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 2.5, auto: true, thought: "Baneshwor. New studio, bigger dreams." },
   ],
   onInteract(id, api) {
+    if (MEM.handle(id, api)) return true;
     if (id === "play-kidsage") { void api.miniGame("shapes"); return true; } // until you quit
     const me = visit;
     if (id === "yeti-intro") {

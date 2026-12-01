@@ -1,7 +1,8 @@
 import * as THREE from "three";
+import { memories } from "../story/memories";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, SEAT_BOXES, STUDY_PROPS, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM } from "./ch-break-scene";
+import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, SEAT_BOXES, STUDY_PROPS, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM, TRAIL } from "./ch-break-scene";
 import { roomBoxes } from "../engine/kit";
 import { AMB5, AMB_SUNRISE } from "./ambience";
 
@@ -55,6 +56,16 @@ const FOG_LOW = 0.32;
 const fogTarget = (y: number) => FOG_LOW + (1 - FOG_LOW) * THREE.MathUtils.smoothstep(y, 0, campY - 2);
 let reached = new Set<string>(), introStarted = false, rising = false, campDone = false, visit = 0;
 
+const MEM = memories(5, (() => { // a step off the trail, on the ground there
+  const off = (z: number, side: number): [number, number, number] => { const p = TRAIL.reduce((a, b) => (Math.abs(b.z - z) < Math.abs(a.z - z) ? b : a)); const x = p.x + side * 1.6; return [x, groundY(x, p.z), p.z]; };
+  return [
+    { id: "flag", at: off(-30, 1), name: "A prayer-flag scrap", thought: "Someone tied this for luck. I could use some." },
+    { id: "bell", at: off(-80, -1), name: "A yak bell", thought: "You hear them long before you see them." },
+    { id: "pole", at: off(-160, 1), name: "A trekking-pole tip", thought: "Someone's pole gave up here. Mine nearly did too." },
+    { id: "postcard", at: off(-214, -1), name: "A postcard of Api", thought: "Api Himal on a postcard. And there's the real thing, right there." },
+  ];
+})()); // the hidden memories (story/memories)
+
 export const chapterBreak: ChapterScene = {
   id: 5,
   staminaDrain: 1.6, // base camp's thin air: a sprint is over in under 4 s
@@ -68,12 +79,13 @@ export const chapterBreak: ChapterScene = {
   },
   colliders: [...roomBoxes(ROOM), ROOM_DOOR, ...ROOM_FURNITURE, ...TRAIL_FURNITURE, ...SEAT_BOXES],
   async build(scene) {
+    MEM.build(scene);
     visit++;
     reached = new Set(); introStarted = false; rising = false; campDone = false;
     world = buildBreak(scene);
     fogScene = scene; fogRef = null; fogK = -1;
   },
-  update(t, dt, player) {
+  update(t, dt, player) { MEM.update(t);
     world?.update(t); if (player) world?.cull?.(player.x, player.z);
     const fog = fogScene?.fog as THREE.FogExp2 | null | undefined;
     if (!fog || !("density" in fog) || !player) return;
@@ -91,6 +103,7 @@ export const chapterBreak: ChapterScene = {
     { id: "home", text: "Head back to Kathmandu", target: "home" },
   ],
   interactables: [
+    ...MEM.interactables,
     { id: "intro", label: "", position: [SPAWN.x, Y_ROOM, SPAWN.z], radius: 3, auto: true }, // you start inside it: the opening cutscene plays at once
     {
       id: "didi", label: "Talk to the teahouse didi", position: [-4.0, 0, 4.2], radius: 1.8,
@@ -108,6 +121,7 @@ export const chapterBreak: ChapterScene = {
     return [x, groundY(x, z), z];
   },
   onInteract(id, api) {
+    if (MEM.handle(id, api)) return true;
     const me = visit;
     if (id === "intro") { // the getting-ready cutscene, then the cut to the trailhead under the card
       if (introStarted) return true;

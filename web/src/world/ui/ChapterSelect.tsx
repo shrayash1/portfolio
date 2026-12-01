@@ -1,4 +1,5 @@
 import { CHAPTERS } from "../story/chapters";
+import { memoryCount } from "../story/memories";
 
 // `ready`: the chapters that have a scene built; an available chapter without one still shows "Coming soon"
 export function ChapterSelect({ done, ready, onPick, onBack }: { done: number[]; ready?: number[]; onPick: (id: number) => void; onBack: () => void }) {
@@ -15,6 +16,7 @@ export function ChapterSelect({ done, ready, onPick, onBack }: { done: number[];
                 <b>{c.en}</b>
                 <span className="dv" lang="ne">{c.dv} · {c.place}</span>
                 <span className="yrs">{!playable ? "Coming soon" : done.includes(c.id) ? "Completed" : c.years}</span>
+                {playable && memoryCount(c.id).total > 0 && <span className="mem">Memories {memoryCount(c.id).found}/{memoryCount(c.id).total}</span>}
               </button>
             </li>
           );

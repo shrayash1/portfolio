@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { memories } from "../story/memories";
 import { arcade, arcadeBox, pingTable, tableBox } from "../engine/arcade";
 import { GAMES } from "../../portfolio/data";
 import { natureNow, placeNature } from "../engine/kit-nature";
@@ -50,6 +51,12 @@ let helped = new Set<string>(), asking = new Set<string>(), panning = false, vis
 
 const CAB4: [number, number, number] = [2.0, -4.55, 0], TT: [number, number] = [4.3, -3.0]; // the cabinet by the north wall; the table-tennis table
 
+const MEM = memories(4, [
+  { id: "sticker", at: [-5.6, Y, 3.0], name: "A frog sticker", thought: "After Frog Jump shipped, the interns stuck frogs on everything." },
+  { id: "spelling", at: [0, Y, -0.9], name: "A spelling list", thought: "B-A-L-L-O-O-N. We tested Spell-Splatter until we dreamed in letters." },
+  { id: "mug", at: [6.4, Y, 4.8], name: "A team mug", thought: "\"World's okayest team lead.\" They meant it kindly. I think." },
+]); // the hidden memories (story/memories)
+
 export const chapter4: ChapterScene = {
   id: 4,
   time: "morning",
@@ -58,12 +65,13 @@ export const chapter4: ChapterScene = {
   sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58 }, golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 } },
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, arcadeBox(...CAB4), tableBox(...TT)],
   async build(scene) {
+    MEM.build(scene);
     visit++;
     helped = new Set(); asking = new Set(); panning = false;
     const ns = natureNow(); if (ns) kitPotsOn(); kitTreesOn(ns); room = buildRoom(scene); kitTreesFlush(scene); if (ns) placeNature(scene, ns, kitPotsTake(), false, true); // the CC0 nature kit's trees and potted bushes, if in
     { const g = GAMES.find((g) => g.n === "Frog Jump")!; arcade(scene, ...CAB4, g.n, g.c, Y); } pingTable(scene, ...TT, Y); // a cabinet with one of yours; the table-tennis table
   },
-  update(t) { room?.update(t); },
+  update(t) { MEM.update(t); room?.update(t); },
   spawn: SPAWN,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.85, maxZ: IZ1 - 0.4 }, // minZ: the camera never slips past the window glass (M3)
   objectives: [
@@ -73,6 +81,7 @@ export const chapter4: ChapterScene = {
     { id: "wall", text: "See what the team shipped", target: "wall" },
   ],
   interactables: [
+    ...MEM.interactables,
     { id: "play-frog", label: "Play Frog Jump (one of yours)", position: [CAB4[0], Y, CAB4[1] + 0.95], radius: 1.2 },
     { id: "pingpong", label: "Table tennis vs a coworker", position: [TT[0], Y, TT[1] + 1.15], radius: 1.4 },
     {
@@ -91,6 +100,7 @@ export const chapter4: ChapterScene = {
     { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 3, auto: true, thought: "Gairidhara. My first time leading a team. No pressure." },
   ],
   onInteract(id, api) {
+    if (MEM.handle(id, api)) return true;
     if (id === "play-frog") { void api.miniGame("frog"); return true; } // until you quit
     if (id === "pingpong") { void api.miniGame("pingpong"); return true; }
     const me = visit;

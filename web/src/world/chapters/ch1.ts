@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { memories } from "../story/memories";
 import { loadNature } from "../engine/kit-nature";
 import type { ChapterScene } from "./types";
 import { AMB1 } from "./ambience";
@@ -20,12 +21,20 @@ const scooterSpot = () => scooter?.c ?? { x: SCOOTER_AT[0], z: SCOOTER_AT[1] };
 
 const RIDE_BOUNDS = { minX: -(ROAD + 1.2), maxX: ROAD + 1.2, minZ: GATE_Z + 2.5, maxZ: 13 }; // the road and its sidewalks, short of the school gate
 
+const MEM = memories(1, [
+  { id: "marbles", at: [-3.9, 0.16, TEA_Z + 1.3], name: "A pocket of marbles", thought: "My marbles! I lost these behind the tea shop in grade three." },
+  { id: "kite", at: [3.9, 0.16, -47], name: "A torn kite", thought: "Dashain kites. We fought for the sky from every rooftop on this street." },
+  { id: "comic", at: [-3.8, 0.16, -26], name: "A comic book", thought: "Swapped my lunch for this. Worth it." },
+  { id: "token", at: [3.6, 0.16, 6], name: "A cyber café token", thought: "Ten rupees of game time. A fortune, back then." },
+]); // the hidden memories (story/memories)
+
 export const chapter1: ChapterScene = {
   id: 1,
   time: "golden",
   ambience: AMB1,
   colliders: [],
   async build(scene) {
+    MEM.build(scene);
     dog = null; scooter = null; rider = null;
     const me = ++visit;
     // the dog is scenery: if it fails to load, the street still plays (its load starts now, alongside the nature kit's)
@@ -51,7 +60,7 @@ export const chapter1: ChapterScene = {
     street.glass.emissiveIntensity = level * 2.2;
     street.bulb.emissiveIntensity = level * 4;
   },
-  update(t, dt) {
+  update(t, dt) { MEM.update(t);
     street?.updateFlags(t); dog?.update(dt); if (scooter?.riding) rider?.update(dt);
     const it = chapter1.interactables.find((i) => i.id === "scooter")!, sp = scooterSpot(); // the prompt follows the scooter
     it.position[0] = sp.x; it.position[2] = sp.z; it.label = scooter?.riding ? "Hop off the scooter" : "Ride the scooter";
@@ -60,6 +69,7 @@ export const chapter1: ChapterScene = {
     return scooter?.step(dt, ctl, api, chapter1.colliders!, posts.filter((q) => q !== scooter!.post), RIDE_BOUNDS, chapter1.groundY!) ?? null;
   },
   onInteract(id, api) {
+    if (MEM.handle(id, api)) return true;
     if (id !== "scooter" || !scooter) return;
     if (scooter.toggle(api) && scooter.riding) { api.complete("scooter"); api.toast("H horn · E hop off"); }
     return true;
@@ -74,6 +84,7 @@ export const chapter1: ChapterScene = {
     { id: "scooter", text: "Optional: take the scooter for a spin", optional: true, target: "scooter" },
   ],
   interactables: [
+    ...MEM.interactables,
     {
       id: "tea-shop", label: "Talk to the tea-shop owner", position: [-3.6, 0.16, TEA_Z], radius: 2.5,
       dialogue: [

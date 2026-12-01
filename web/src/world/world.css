@@ -53,6 +53,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .tile b { font: 600 28px/1 var(--display); text-transform: uppercase; }
 .tile .dv { font-size: 13px; opacity: .85; }
 .tile .yrs { margin-top: auto; font-size: 12px; opacity: .8; }
+.tile .mem { font: 8px/1.4 var(--pixel); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); } /* the chapter's hidden memories found */
 .tile:not(:disabled):hover { border-color: var(--accent); }
 .tile:disabled { cursor: not-allowed; opacity: .55; }
 .tile:disabled .label { color: var(--ink); }

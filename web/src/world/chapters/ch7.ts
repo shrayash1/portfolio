@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { memories } from "../story/memories";
 import { natureNow } from "../engine/kit-nature";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
@@ -118,12 +119,19 @@ const AMB7: AmbienceSpec = {
 };
 
 let visit = 0, busy = false;
+const MEM = memories(7, [
+  { id: "photo", at: [EX + 7.2, Y, 5.2], name: "A visa photo", thought: "Two by two, white background, no smiling. I smiled anyway." },
+  { id: "slip", at: [EX - 7.4, Y, 1.2], name: "An appointment slip", thought: "Window 2, 9:40. I got here at seven." },
+  { id: "pen", at: [EX + 6.5, Y, -2.4], name: "A lucky pen", thought: "Borrowed from the guard at the gate. Gave it back. Mostly." },
+]); // the hidden memories (story/memories)
+
 export const chapter7: ChapterScene = {
   id: 7,
   time: "morning",
   ambience: AMB7,
   colliders: [...roomBoxes(HALL), ...HALL_FURNITURE],
   async build(scene) {
+    MEM.build(scene);
     const mine = ++visit;
     busy = false; flowApi = null; lit = null; sceneRef = scene; cast = []; officer = null; interviewing = false;
     wait = { api: null, t: 0, shown: -1, called: false };
@@ -177,7 +185,7 @@ export const chapter7: ChapterScene = {
     if (!visible) { hallWas = hallObjs.map((o) => o.visible); for (const o of hallObjs) o.visible = false; }
     else hallObjs.forEach((o, i) => { o.visible = hallWas[i] ?? true; });
   },
-  update(_t, dt) {
+  update(_t, dt) { MEM.update(_t);
     for (const { c, set } of cast) if (set === "hall" ? c.root.visible : set === "studio" ? studioObjs[0]?.visible : sets?.[set as "home"].visible) c.update(dt);
     if (!wait.api || wait.called) return; // waiting for your turn: the display moves on every STEP seconds
     wait.t += dt;
@@ -197,11 +205,13 @@ export const chapter7: ChapterScene = {
     { id: "fly", text: "Say your goodbyes" },
   ],
   interactables: [
+    ...MEM.interactables,
     { id: "window", label: "", position: [MY_WINDOW, Y, COUNTER_Z + 0.75], radius: 0 }, // opens when your token is called
     { id: "skip-wait", label: "", position: [EX, Y, 0.5], radius: 0 }, // "Skip the wait", once the first number has passed
     { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 2.5, auto: true },
   ],
   onInteract(id, api) {
+    if (MEM.handle(id, api)) return true;
     if (id === "t-spawn") { // you're in: token 27, the display at 24
       if (!wait.api) { wait.api = api; api.toast(`Your token: ${TOKEN}`); api.thought(`Token ${TOKEN}. Now serving ${SERVING[0]}. Three to go.`); }
       return true;

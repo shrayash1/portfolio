@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { memories } from "../story/memories";
 import { arcade, arcadeBox, pingTable, tableBox } from "../engine/arcade";
 import { GAMES } from "../../portfolio/data";
 import { natureNow } from "../engine/kit-nature";
@@ -47,6 +48,12 @@ export const HOLD: SequenceSpec = { duration: 3, ambience: AMB_DUSK, points: [la
 
 const CAB3: [number, number, number] = [-3.4, -6.55, 0]; // the arcade cabinet: by the north wall, facing the room
 
+const MEM = memories(3, [
+  { id: "sketch", at: [-8.4, Y, -6.4], name: "A level sketch", thought: "The first level I drew for a real game. Far too many coins." },
+  { id: "payslip", at: [-1.6, Y, 5.4], name: "My first payslip", thought: "Spent half of it on momo for the whole team." },
+  { id: "phone", at: [-9.6, Y, -4.3], name: "The cracked test phone", thought: "Every build ran on this one first. If it worked here, it worked anywhere." },
+]); // the hidden memories (story/memories)
+
 export const chapter3: ChapterScene = {
   id: 3,
   time: "golden",
@@ -56,6 +63,7 @@ export const chapter3: ChapterScene = {
   sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 }, dusk: { dens: 0.0018, exp: 1.05 } },
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, arcadeBox(...CAB3)],
   async build(scene) {
+    MEM.build(scene);
     const me = ++visit, mine: THREE.Object3D[] = [], myChars: Character[] = [];
     done = new Set(); shipping = false; thought = null; walkers = mine; chars = myChars;
     kitTreesOn(natureNow()); studio = buildStudio(scene); kitTreesFlush(scene); // the CC0 nature kit's trees, if in
@@ -72,7 +80,7 @@ export const chapter3: ChapterScene = {
         .catch((e) => console.warn("passer-by failed to load", e))));
   },
   setLamps(level) { studio?.setLamps(level); },
-  update(t, dt) { studio?.update(t); for (const c of chars) c.update(dt); },
+  update(t, dt) { MEM.update(t); studio?.update(t); for (const c of chars) c.update(dt); },
   spawn: SPAWN,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.4, maxZ: OFFICE.z + OFFICE.d / 2 - 0.4 },
   objectives: [
@@ -83,6 +91,7 @@ export const chapter3: ChapterScene = {
     { id: "outside", text: "Step outside", target: "door" }, // last: the objective line only reaches it once the four are done
   ],
   interactables: [
+    ...MEM.interactables,
     { id: "play-football", label: "Play 2 Player Football (one of yours)", position: [CAB3[0], Y, CAB3[1] + 0.95], radius: 1.2 },
     { id: "lead", label: "Talk to the lead developer", position: [LEAD[0], Y, LEAD[1]], radius: 1.8, dialogue: [{ who: "Lead", text: "Welcome to Neo Digital. Your desk's by the window. Coffee's wherever you find it." }] },
     { id: "whiteboard", label: "Sketch the levels on the whiteboard", position: [BOARD_X, Y, IZ0 + 1.3], radius: 1.6, completes: "design", dialogue: [{ who: "You", text: "Levels on paper first. Always." }] },
@@ -96,6 +105,7 @@ export const chapter3: ChapterScene = {
     { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 3, auto: true, thought: "Maitidevi. My first real desk at a real studio." },
   ],
   onInteract(id, api) {
+    if (MEM.handle(id, api)) return true;
     if (id === "play-football") { void api.miniGame("football"); return true; } // until you quit
     const obj = STATIONS[id];
     if (obj) { // say the lines, then tick the station off
