@@ -1,0 +1,100 @@
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { JOG, LAKE, ART, PARK_PLOT, SLAB } from "./ch8-districts";
+
+// Ch.8's things to do in free roam besides the jobs: in the park, a basketball hoop (Ch.2's free throws), the jogging path's
+// time trial and the ducks on the lake; on the streets, a checkpoint race round downtown and a stunt ramp on the southern
+// arterial with a jump score. The rules here are pure (tested); the props are a handful of meshes.
+
+export type Pt = [number, number];
+/** A course: pass the points in order (within r m); the first starts the clock, back at it after the rest is a lap. */
+export class Course {
+  next = 0; t = 0; running = false; laps = 0; best = 0; last = 0;
+  constructor(public pts: Pt[], public r: number) {}
+  step(dt: number, x: number, z: number): "start" | "cp" | "lap" | null {
+    if (this.running) this.t += dt;
+    const [cx, cz] = this.pts[this.next];
+    if (Math.hypot(x - cx, z - cz) > this.r) return null;
+    if (!this.running) { if (this.next !== 0) return null; this.running = true; this.t = 0; this.next = 1; return "start"; }
+    if (this.next === 0) { this.laps++; this.last = this.t; this.best = this.best ? Math.min(this.best, this.t) : this.t; this.t = 0; this.next = 1; return "lap"; }
+    this.next = (this.next + 1) % this.pts.length; return "cp";
+  }
+  stop() { this.running = false; this.next = 0; this.t = 0; }
+}
+
+/** The jogging path's lap: eight points round the ellipse, from its east end. */
+export const JOG_PTS: Pt[] = Array.from({ length: 8 }, (_, k) => [JOG.x + Math.cos((k / 8) * Math.PI * 2) * JOG.rx, JOG.z + Math.sin((k / 8) * Math.PI * 2) * JOG.rz]);
+/** The street race: round downtown's outer streets, starting on the southern one. */
+export const RACE_PTS: Pt[] = [[-20, -60], [60, -60], [60, 60], [-60, 60], [-60, -60]];
+export const HOOP = { x: 47, z: 72, ry: Math.PI / 2 }; // in the park's east end, the board facing west
+export const DUCK_SPOT: Pt = [LAKE.x, LAKE.z + LAKE.rz + 2.2]; // where you stand to feed them (the lake's south shore)
+export const RAMP = { x: -70, z: ART, len: 10, w: 5, h: 1.1 }; // a hump on the southern arterial, cars crossing it along x
+
+/** A jump off the ramp: launched along it fast enough, airborne a while, landing with a score. Pure. */
+export class Jump {
+  y = 0; vy = 0; air = 0; dist = 0; best = 0; last = 0;
+  get flying() { return this.y > 0 || this.vy > 0; }
+  /** car: where it is, its yaw and speed. Returns "launch" or the landing's score. */
+  step(dt: number, c: { x: number; z: number; yaw: number; speed: number }): "launch" | number | null {
+    if (this.flying) {
+      this.air += dt; this.dist += Math.abs(c.speed) * dt; this.vy -= 9.8 * dt; this.y += this.vy * dt;
+      if (this.y > 0) return null;
+      this.y = 0; this.vy = 0; this.last = Math.round(this.dist * 10 + this.air * 100); this.best = Math.max(this.best, this.last); return this.last;
+    }
+    const onRamp = Math.abs(c.x - RAMP.x) < RAMP.len / 2 && Math.abs(c.z - RAMP.z) < RAMP.w / 2, along = Math.abs(Math.sin(c.yaw)) > 0.8; // heading along x
+    if (!onRamp || !along || Math.abs(c.speed) < 8 || Math.abs(c.x - RAMP.x) > 0.8) return null; // over the crest
+    this.vy = Math.min(9, Math.abs(c.speed) * 0.32); this.y = 0.01; this.air = 0; this.dist = 0; return "launch";
+  }
+}
+
+/** The props: the hoop, the ramp, the race's rings, the ducks (one instanced mesh). */
+export function buildPlay(scene: THREE.Scene) {
+  const g = new THREE.Group(); scene.add(g);
+  const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: THREE.DoubleSide });
+  const one_ = (parts: [THREE.BufferGeometry, number][], x: number, y: number, z: number, ry = 0) => { // vertex-coloured parts, one mesh (one draw call)
+    const m = new THREE.Mesh(mergeGeometries(parts.map(([geo, c]) => { const n = (geo.index ? geo.toNonIndexed() : geo).deleteAttribute("uv"), col = new THREE.Color(c), a = new Float32Array(n.getAttribute("position").count * 3); for (let i = 0; i < a.length; i += 3) a.set([col.r, col.g, col.b], i); n.setAttribute("color", new THREE.BufferAttribute(a, 3)); return n; }))!, vc);
+    m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; // (no shadow pass: small, or flat)
+  };
+  // the hoop: a post, the board, the rim, a painted pad under it (local: the rim toward -z)
+  const hoopM = one_([[new THREE.CylinderGeometry(0.08, 0.08, 3.2, 10).translate(0, 1.6, 0.5), 0x2f5f9a], [new THREE.BoxGeometry(1.8, 1.05, 0.05).translate(0, 3.4, 0.4), 0xf4f4f0],
+    [new THREE.TorusGeometry(0.23, 0.015, 6, 20).rotateX(Math.PI / 2).translate(0, 3.05, 0.1), 0xff6a1a], [new THREE.BoxGeometry(6, 0.02, 7).translate(0, 0.01, -2.4), 0x3f6f7a]], HOOP.x, SLAB, HOOP.z, HOOP.ry);
+  // the ramp: a hump of two wedges along x, black chevrons on its slopes
+  const wedge = new THREE.BufferGeometry(), L = RAMP.len / 2, W = RAMP.w / 2, H = RAMP.h;
+  wedge.setAttribute("position", new THREE.Float32BufferAttribute([-L, 0, -W, 0, H, -W, 0, H, W, -L, 0, -W, 0, H, W, -L, 0, W, 0, H, -W, L, 0, -W, L, 0, W, 0, H, -W, L, 0, W, 0, H, W, -L, 0, -W, L, 0, -W, 0, H, -W, -L, 0, W, 0, H, W, L, 0, W], 3)); wedge.computeVertexNormals();
+  const slope = Math.atan2(H, L), stripe = (s: number) => new THREE.BoxGeometry(0.4, 0.02, RAMP.w * 0.9).rotateZ(-s * slope).translate(s * L * 0.5, H * 0.5 + 0.02, 0);
+  const rampM = one_([[wedge, 0xf2c230], [stripe(-1), 0x1a1d22], [stripe(1), 0x1a1d22]], RAMP.x, SLAB + 0.01, RAMP.z);
+  // the race's rings: hoops of light over the road (instanced: the next one bright)
+  const rings = new THREE.InstancedMesh(new THREE.TorusGeometry(5.5, 0.18, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, toneMapped: false, depthWrite: false }), RACE_PTS.length);
+  { const m = new THREE.Matrix4(), qq = new THREE.Quaternion(); RACE_PTS.forEach(([x, z], k) => { rings.setMatrixAt(k, m.compose(new THREE.Vector3(x, SLAB + 3.0, z), qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (() => { const [px, pz] = RACE_PTS[(k + RACE_PTS.length - 1) % RACE_PTS.length]; return Math.atan2(x - px, z - pz); })()) /* square to the way in */, new THREE.Vector3(1, 1, 1))); rings.setColorAt(k, new THREE.Color(0x5eead4)); }); }
+  rings.frustumCulled = false; rings.visible = false; g.add(rings); // (shown while you drive)
+  // the ducks: a body and a head each (one instanced mesh)
+  const duckGeo = mergeGeometries([[new THREE.SphereGeometry(0.22, 8, 6).scale(1, 0.7, 1.4), 0xf4f0e0], [new THREE.SphereGeometry(0.12, 8, 6).translate(0, 0.22, 0.26), 0x2f6a3a], [new THREE.ConeGeometry(0.05, 0.12, 6).rotateX(Math.PI / 2).translate(0, 0.2, 0.42), 0xf2a23a]].map(([geo, c]) => { const n = (geo as THREE.BufferGeometry).toNonIndexed().deleteAttribute("uv"), col = new THREE.Color(c as number), a = new Float32Array(n.getAttribute("position").count * 3); for (let i = 0; i < a.length; i += 3) a.set([col.r, col.g, col.b], i); n.setAttribute("color", new THREE.BufferAttribute(a, 3)); return n; }))!;
+  const ducks = new THREE.InstancedMesh(duckGeo, vc, 7); ducks.castShadow = true; ducks.boundingSphere = new THREE.Sphere(new THREE.Vector3(LAKE.x, SLAB, LAKE.z), LAKE.rx + 4); g.add(ducks); // (culled with the lake)
+  const duck = Array.from({ length: 7 }, (_, k) => ({ a: (k / 7) * Math.PI * 2, x: LAKE.x, z: LAKE.z, yaw: 0 }));
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  let feeding = 0; const c3 = new THREE.Color();
+  return {
+    feed() { feeding = 9; },
+    get feeding() { return feeding > 0; },
+    /** Each frame: the ducks paddle round (or come to the shore while fed), the race's next ring lights up. */
+    update(t: number, dt: number, nextRing: number | null, driving = true, me?: { x: number; z: number }) {
+      if (me) { const near = (x: number, z: number, r: number) => Math.hypot(me.x - x, me.z - z) < r; ducks.visible = near(LAKE.x, LAKE.z, 70); hoopM.visible = near(HOOP.x, HOOP.z, 70); rampM.visible = near(RAMP.x, RAMP.z, 90); } // drawn only near you
+      rings.visible = driving; // the rings only matter in a car
+      feeding = Math.max(0, feeding - dt);
+      duck.forEach((d, k) => {
+        d.a += dt * (0.12 + (k % 3) * 0.03);
+        const rx = (LAKE.rx - 3) * (0.45 + (k % 3) * 0.2), rz = (LAKE.rz - 1.6) * (0.45 + (k % 3) * 0.2);
+        const tx = feeding ? DUCK_SPOT[0] + Math.cos(k * 1.9) * 1.8 : LAKE.x + Math.cos(d.a) * rx, tz = feeding ? LAKE.z + LAKE.rz - 1.4 + Math.sin(k * 1.3) * 0.6 : LAKE.z + Math.sin(d.a) * rz;
+        const dx = tx - d.x, dz = tz - d.z, f = 1 - Math.exp(-dt * (feeding ? 1.2 : 2.5));
+        if (Math.hypot(dx, dz) > 0.05) d.yaw = Math.atan2(dx, dz); d.x += dx * f; d.z += dz * f;
+        const bob = Math.sin(t * 3 + k) * 0.02;
+        ducks.setMatrixAt(k, m4.compose(v.set(d.x, SLAB + 0.08 + bob, d.z), q.setFromAxisAngle(up, d.yaw), one));
+      });
+      ducks.instanceMatrix.needsUpdate = true;
+      for (let k = 0; k < RACE_PTS.length; k++) rings.setColorAt(k, c3.setHex(0x5eead4).multiplyScalar(nextRing === null ? (k === 0 ? 0.7 : 0.15) : k === nextRing ? 0.9 + Math.sin(t * 6) * 0.3 : 0.12));
+      if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+    },
+  };
+}
+/** Spots the park's trees must leave clear (the hoop's pad). */
+export const PLAY_CLEAR = { x0: HOOP.x - 5, x1: Math.min(PARK_PLOT.x1, HOOP.x + 4), z0: HOOP.z - 6, z1: HOOP.z + 3 };

@@ -14,6 +14,8 @@ import { Sandbox, newPed, type Ev } from "./ch8-sandbox";
 import { loadCarModels } from "./ch8-cars";
 import { loadKits } from "./ch8-kits";
 import { CabShift, FOOD, TOW, type Spot } from "./ch8-cab";
+import { makeTowRig, TOW_MODEL } from "./ch8-tow";
+import { buildPlay, Course, Jump, JOG_PTS, RACE_PTS, HOOP, DUCK_SPOT, RAMP } from "./ch8-play";
 import { memoryCount } from "../story/memories";
 import { dressOfficer } from "./ch8-officer";
 import { PROP_R } from "../engine/props";
@@ -120,8 +122,35 @@ export const FOOD_TO: Spot[] = HOUSES.map((h): Spot => { const f = houseFront(h)
 export const GARAGE: Spot = [(GAS.canopy.x0 + GAS.canopy.x1) / 2, (GAS.canopy.z0 + GAS.canopy.z1) / 2];
 export const TOW_FROM: Spot[] = KERB.filter((_, k) => k % 4 === 1).map((p): Spot => [p.x, p.z]);
 export const JOB_SPOTS = { food: [APPLY.cafe[0], APPLY.cafe[1] + 3.5] as Spot, tow: [GARAGE[0], GAS.canopy.z1 - 1.2] as Spot };
-let pending: "food" | "tow" | null = null, towed: THREE.Group | null = null;
+let pending: "food" | "tow" | null = null, towed: ReturnType<typeof makeTowRig> | null = null;
 const jobsDone = { cab: 0, food: 0, tow: 0 };
+// the park and the streets (ch8-play): hoops, the jogging trial, the ducks; the street race, the stunt ramp
+let play: ReturnType<typeof buildPlay> | null = null, jog = new Course(JOG_PTS, 4.5), race = new Course(RACE_PTS, 7), jump = new Jump(), jogging = false;
+const played = { hoops: 0, fed: 0 };
+const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+export const PLAY_SPOTS = { hoops: [HOOP.x - 3.2, HOOP.z] as Spot, jog: JOG_PTS[0], ducks: DUCK_SPOT };
+/** The park and street activities each frame (from drive(): it has the api): the jog on foot, the race and the ramp in a car. */
+function stepPlay(dt: number, api: ChapterApi) {
+  if (jogging && !driving) {
+    const e = jog.step(dt, me.x, me.z);
+    if (e === "start") api.toast("Time trial: once round the lake!");
+    if (e === "lap") { api.toast(`Lap ${fmt(jog.last)} · best ${fmt(jog.best)}`); api.sfx("bell", 0.5); }
+    const off = Math.min(...JOG_PTS.map(([x, z]) => Math.hypot(me.x - x, me.z - z))) > 16;
+    if (off) { jogging = false; jog.stop(); api.toast("Time trial stopped"); api.setMeter(null); meterKey = ""; }
+    else { const m = { label: jog.running ? `Jog ${fmt(jog.t)}${jog.best ? ` · best ${fmt(jog.best)}` : ""}` : "Jog: start at the marker", value: jog.running ? Math.round((jog.next / JOG_PTS.length) * 100) : 0 }; if (m.label + m.value !== meterKey) { meterKey = m.label + m.value; api.setMeter(m); } }
+  }
+}
+/** In a car: the race's rings and the ramp (after the traffic rules, so a jump's score isn't hidden by a ticket's toast). */
+function stepDrivePlay(dt: number, api: ChapterApi) {
+  if (!driving) return;
+  const c = driving.body, e = race.step(dt, c.x, c.z);
+  if (e === "start") api.toast("Street race! Through the rings round downtown");
+  if (e === "cp") api.sfx("shift", 0.6);
+  if (e === "lap") { api.toast(`Race ${fmt(race.last)} · best ${fmt(race.best)}`); api.sfx("bell", 0.6); race.stop(); }
+  const j = jump.step(dt, c);
+  if (j === "launch") api.toast("Air!");
+  else if (typeof j === "number") { api.toast(`Jump ${jump.dist.toFixed(1)} m · score ${j}${j === jump.best ? " · best!" : ` · best ${jump.best}`}`); api.sfx("thunk", 1.2); }
+}
 let cab: CabShift | null = null, cabFigs: Character[] = [], dropFig: { k: number; x: number; z: number; yaw: number; t: number } | null = null;
 let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false, pedFigs: Character[] = [];
 /** The pedestrians' sidewalks (x0, z0, x1, z1): up and down a block each. */
@@ -217,14 +246,14 @@ export const chapter8: ChapterScene = {
     const mine = ++visit;
     sims = new Map(); hood = false; manual = false; lastGround = 0;
     fleet = startFleet(); driving = null; entering = false; rules = new Rules(); shake = bumpCd = respawnT = 0; meterKey = ""; introStarted = false; walking = false;
-    applied = new Set(); found = new Set(); cab = null; pending = null; towed = makeTowed(scene); cabFigs = []; dropFig = null; actor = null; people = []; walkers = []; seed = 1;
+    applied = new Set(); found = new Set(); cab = null; pending = null; play = buildPlay(scene); jog = new Course(JOG_PTS, 4.5); race = new Course(RACE_PTS, 7); jump = new Jump(); jogging = false; towed = makeTowRig(scene); cabFigs = []; dropFig = null; actor = null; people = []; walkers = []; seed = 1;
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     const kits = await loadKits(); if (mine !== visit) return; // the brick downtown and the houses (the town's own boxes if they fail)
     town = buildTown(scene, kits);
     sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS; sandbox.peds = PED_PATHS.map((p, k) => newPed(p, (k * 0.37) % 1)); pedFigs = [];
     treeBoxes = TREES.map((t) => new THREE.Box3(new THREE.Vector3(t.x - t.r, 0, t.z - t.r), new THREE.Vector3(t.x + t.r, 3, t.z + t.r))); repaired = false; arresting = false; arrests = 0; officer = null; station = []; arrestShot = false;
-    void loadCarModels().then((g) => { if (mine === visit) town?.setCarModels(g); }).catch(() => { /* the procedural cars stay */ });
+    void loadCarModels().then((g) => { if (mine === visit) { town?.setCarModels(g); towed?.setModel(g[TOW_MODEL]); } }).catch(() => { /* the procedural cars stay */ });
     town.tintCabinets(QUESTS.map((g) => hex(g.c)), QUESTS.map(() => false));
     town.updateLights(0); town.drawCars(fleet.cars); syncColliders();
     const myPeople: Character[] = [], myWalkers: typeof walkers = [];
@@ -255,7 +284,7 @@ export const chapter8: ChapterScene = {
     fleet.step(LIT, t, dt, driving || !player ? [] : [player], dark);
     if ((respawnT -= dt) <= 0) { respawnT = 1; fleet.respawn(N_AI, me, rnd); }
     syncColliders();
-    town?.drawPlayerCar(driving, driving ? sims.get(driving.id) ?? null : null); // before drawCars: it leaves this one out
+    { const sm = driving ? sims.get(driving.id) ?? null : null; town?.drawPlayerCar(driving, sm && jump.y > 0 ? { ...sm, heave: sm.heave + jump.y, pitch: sm.pitch - jump.vy * 0.03 } : sm); } play?.update(t, dt, race.running ? race.next : null, !!driving, me); // (off the ramp: up in the air) // before drawCars: it leaves this one out
     town?.drawCars(fleet.cars); town?.updateLights(t, dark); if (sandbox) town?.drawSpikes?.(sandbox.spikes); town?.cull(me.x, me.z);
     if (sandbox) { town?.drawCones(sandbox.fans, t); town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);
@@ -263,13 +292,13 @@ export const chapter8: ChapterScene = {
     // the cab's fare: waiting at the kerb (looking out for you), then gone in the car; at the stop, walking off
     cabFigs.forEach((f, k) => { if (f) f.root.visible = false; void k; });
     if (towed) { // the broken-down car: at its kerb, then on the hook behind you, then gone
-      const tow = cab?.p.kind === "tow" ? cab : null; towed.visible = !!tow && tow.state !== "wait";
+      const tow = cab?.p.kind === "tow" ? cab : null, g = towed.group; g.visible = !!tow && tow.state !== "wait";
       if (tow?.state === "pickup") { // pulled over at the kerb: on the road beside the spot, along it
         const [fx, fz] = tow.fare.from, rx = ROADS.reduce((a, r) => (Math.abs(fx - r) < Math.abs(fx - a) ? r : a)), rz = ROADS.reduce((a, r) => (Math.abs(fz - r) < Math.abs(fz - a) ? r : a)), alongZ = Math.abs(fx - rx) < Math.abs(fz - rz);
         const x = alongZ ? fx + Math.sign(rx - fx) * 2.2 : fx, z = alongZ ? fz : fz + Math.sign(rz - fz) * 2.2;
-        towed.position.set(x, groundY(x, z) * 0.6, z); towed.rotation.y = alongZ ? 0 : Math.PI / 2;
+        g.position.set(x, groundY(x, z) * 0.6, z); g.rotation.y = alongZ ? 0 : Math.PI / 2; towed.pose("kerb", t);
       }
-      else if (tow?.state === "ride" && driving) { const b = driving.body, [fx, fz] = forward(b.yaw); towed.position.set(b.x - fx * 5.4, groundY(b.x, b.z) * 0.6, b.z - fz * 5.4); towed.rotation.y = b.yaw; }
+      else if (tow?.state === "ride" && driving) { const b = driving.body, [fx, fz] = forward(b.yaw), back = driving.model === 2 ? 6.1 : 5.4; g.position.set(b.x - fx * back, groundY(b.x, b.z) * 0.6, b.z - fz * back); g.rotation.y = b.yaw; towed.pose("hook", t, back - 4.4); } // nose to your bumper, a strap between
     }
     if (cab && cab.state === "pickup") { const f = cabFigs[cab.fare.who % 4]; if (f) { const [fx, fz] = cab.fare.from; f.root.visible = true; f.root.position.set(fx, groundY(fx, fz), fz); f.root.rotation.set(0, Math.atan2(-(me.x - fx), -(me.z - fz)), 0); f.setMotion(0); f.update(dt); } }
     if (dropFig && (dropFig.t += dt) < 4) { const f = cabFigs[dropFig.k]; if (f) { dropFig.x += Math.sin(dropFig.yaw) * 1.25 * dt; dropFig.z += Math.cos(dropFig.yaw) * 1.25 * dt; f.root.visible = true; f.root.position.set(dropFig.x, groundY(dropFig.x, dropFig.z), dropFig.z); f.root.rotation.set(0, dropFig.yaw + Math.PI, 0); f.setMotion(1.25); f.update(dt); } } else dropFig = null;
@@ -302,6 +331,7 @@ export const chapter8: ChapterScene = {
     // the world's rules run every frame (on foot too): props and shops growing back, smoke and spray, the police
     if (sandbox && !arresting) handle(sandbox.step(dt, now, driving ? driving.body : me, driving), api);
     if (sandbox) api.wanted(sandbox.wanted.stars, sandbox.wanted.searching);
+    stepPlay(dt, api);
     if (!driving) return null;
     const c = driving.body, prev = { x: c.x, z: c.z }, v0 = Math.abs(c.speed);
     let sim = sims.get(driving.id);
@@ -336,9 +366,10 @@ export const chapter8: ChapterScene = {
       if (e !== "star") sandbox?.wanted.add(e === "red" ? "red" : "speed");
       api.toast(e === "red" ? `Ticket! Red light · Tickets: ${rules.tickets}` : e === "speed" ? `Ticket! Speeding · Tickets: ${rules.tickets}` : `Good driver ${"★".repeat(rules.stars)}`);
     }
+    stepDrivePlay(dt, api);
     // the meter: tickets and the clean-driving streak (the speed is on the gauges)
     const clean = Math.round((rules.clean / 60) * 100), label = `Limit ${LIMIT_MPH} mph · Tickets ${rules.tickets}${rules.stars ? " · " + "★".repeat(rules.stars) : ""}`;
-    const m = cab ? cab.hud() : { label, value: clean }; // on a cab shift: the fare meter, the time to spare, the takings
+    const m = cab ? cab.hud() : race.running ? { label: `Race ${fmt(race.t)} · ring ${race.next}/${RACE_PTS.length - 1}`, value: Math.round((race.next / (RACE_PTS.length - 1)) * 100) } : { label, value: clean }; // on a cab shift: the fare meter, the time to spare, the takings
     if (m.label + m.value !== meterKey) { meterKey = m.label + m.value; api.setMeter(m); }
     api.gauge({ speed: c.speed, rpm: sim.rpm, redline: p.redline, gear: gearLabel(sim, c.speed), health: Math.round(Math.max(0, 1 - driving.damage) * 100) / 100 });
     // the cameras: a chase cam that trails further and widens with speed (C: the hood cam); a bump shakes it
@@ -375,12 +406,15 @@ export const chapter8: ChapterScene = {
     { id: "intro", label: "", position: [SPAWN[0], SLAB, SPAWN[1]], radius: 3, auto: true }, // you start inside it: the opening plays at once
     carIt,
     ...JOBS.map((j): Interactable => ({ id: `apply-${j}`, label: JOB_LABEL[j], position: [APPLY[j][0], SLAB, APPLY[j][1]], radius: 2.2, completes: `app-${j}` })),
+    { id: "hoops8", label: "Shoot some hoops", position: [PLAY_SPOTS.hoops[0], SLAB, PLAY_SPOTS.hoops[1]], radius: 1.8 },
+    { id: "jog", label: "Jogging time trial: once round the lake", position: [PLAY_SPOTS.jog[0], SLAB, PLAY_SPOTS.jog[1]], radius: 2.2 },
+    { id: "ducks", label: "Feed the ducks", position: [PLAY_SPOTS.ducks[0], SLAB, PLAY_SPOTS.ducks[1]], radius: 2.0 },
     { id: "job-food", label: "Food delivery: start a shift", position: [JOB_SPOTS.food[0], SLAB, JOB_SPOTS.food[1]], radius: 1.8 },
     { id: "job-tow", label: "Tow jobs: start a shift", position: [JOB_SPOTS.tow[0], SLAB, JOB_SPOTS.tow[1]], radius: 2.2 },
     { id: "nyc", label: "Watch the NYC vlog", position: [BUS_STOP.x + 2.9, SLAB, BUS_STOP.z + 0.4], radius: 2.0 },
     ...CABINETS.slice(0, QUESTS.length).map(([x, z, ry], k): Interactable => ({ id: `cab-${k}`, label: `Play: ${QUESTS[k].n}`, position: [x - Math.sin(ry) * 1.0, SLAB, z - Math.cos(ry) * 1.0], radius: 1.8 })),
   ],
-  markerTarget: () => { const t = cab?.target(); if (t) return [t[0], SLAB, t[1]]; if (pending && !driving) return null; return undefined; }, // on a shift the marker shows the pickup (or the drop) // on a cab shift the marker shows the fare (or their stop)
+  markerTarget: () => { const t = cab?.target(); if (t) return [t[0], SLAB, t[1]]; if (race.running) { const [x, z] = RACE_PTS[race.next]; return [x, SLAB, z]; } if (pending && !driving) return null; return undefined; }, // on a shift the marker shows the pickup (or the drop) // on a cab shift the marker shows the fare (or their stop)
   minimap: {
     extent: WORLD, view: 60, // the whole world, a 120 m window round you
     roads: [...ROADS.flatMap((R) => [{ x0: R - RH, z0: -EDGE, x1: R + RH, z1: EDGE, w: 0 }, { x0: -EDGE, z0: R - RH, x1: EDGE, z1: R + RH, w: 0 }]),
@@ -390,7 +424,7 @@ export const chapter8: ChapterScene = {
       { x: 0, z: -41.5, label: "WUST" }, { x: TENT.x, z: TENT.z - 6, label: "Career fair" }, { x: LAKE.x, z: LAKE.z, label: "Lake" },
       { x: -84, z: -42, label: "Police" }, { x: -84, z: 0, label: "Gas" }, { x: 82, z: -82, label: "Homes" }, { x: -34, z: 40, label: "Library" }, { x: TAXI_STAND[0], z: TAXI_STAND[1], label: "Taxi stand" },
     ],
-    legend: [{ label: "Job to apply for", color: "#ffb347" }, { label: "Arcade side quest", color: "#c084fc" }, { label: "Hideout (lie low)", color: "#5eead4" }, { label: "Police", color: "#ff3b3b" }, { label: "Pickup (fare, order, breakdown)", color: "#ffd166" }, { label: "Drop-off", color: "#4ade80" }, { label: "Odd jobs (café, garage)", color: "#f97316" }],
+    legend: [{ label: "Job to apply for", color: "#ffb347" }, { label: "Arcade side quest", color: "#c084fc" }, { label: "Hideout (lie low)", color: "#5eead4" }, { label: "Police", color: "#ff3b3b" }, { label: "Pickup (fare, order, breakdown)", color: "#ffd166" }, { label: "Drop-off", color: "#4ade80" }, { label: "Odd jobs (café, garage)", color: "#f97316" }, { label: "Park and stunt ramp", color: "#f472b6" }, { label: "Street race ring", color: "#5eead4" }],
     todo: () => thingsToDo(),
     cones: () => sandbox?.fans ?? [],
     badge: () => (sandbox?.wanted.stars ? { text: "★".repeat(sandbox.wanted.stars), blink: sandbox.wanted.searching } : null),
@@ -398,6 +432,8 @@ export const chapter8: ChapterScene = {
       ...(sandbox ? [...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)].map((b) => ({ x: b.x, z: b.z, color: Math.floor(now * 4) % 2 ? "#ff3b3b" : "#3b6bff" })) : []),
       ...HIDEOUTS.map((h) => ({ x: h.x, z: h.z, color: "#5eead4" })),
       ...(cab ? [] : [JOB_SPOTS.food, JOB_SPOTS.tow].map(([x, z]) => ({ x, z, color: "#f97316" }))),
+      ...[PLAY_SPOTS.hoops, PLAY_SPOTS.jog, PLAY_SPOTS.ducks, [RAMP.x, RAMP.z] as Spot].map(([x, z]) => ({ x, z, color: "#f472b6" })),
+      ...(race.running ? [RACE_PTS[race.next]] : [RACE_PTS[0]]).map(([x, z]) => ({ x, z, color: "#5eead4" })),
       ...(cab?.target() ? [{ x: cab.target()![0], z: cab.target()![1], color: cab.state === "pickup" ? "#ffd166" : "#4ade80" }] : []),
       ...JOBS.filter((j) => !applied.has(j)).map((j) => ({ x: APPLY[j][0], z: APPLY[j][1], color: "#ffb347" })),
       ...CABINETS.slice(0, QUESTS.length).filter((_, k) => !found.has(k)).map(([x, z]) => ({ x, z, color: "#c084fc" })),
@@ -405,6 +441,9 @@ export const chapter8: ChapterScene = {
   },
   onInteract(id, api) {
     if (MEM.handle(id, api)) return true;
+    if (id === "hoops8") { played.hoops++; void api.miniGame("hoops"); return true; } // free throws (Ch.2's), until you quit
+    if (id === "jog") { jogging = !jogging; if (jogging) { jog = new Course(JOG_PTS, 4.5); api.toast("Run round the lake and back here. Shift to sprint (mind your breath)"); } else { jog.stop(); api.setMeter(null); meterKey = ""; } chapter8.interactables.find((i) => i.id === "jog")!.label = jogging ? "Stop the time trial" : "Jogging time trial: once round the lake"; return true; }
+    if (id === "ducks") { if (!play?.feeding) { play?.feed(); played.fed++; api.toast(played.fed === 1 ? "Quack! Here they come." : `Quack! Fed them ${played.fed} times`); api.thought("The ducks here are bolder than the pigeons at home."); } return true; }
     if (id === "job-food" || id === "job-tow") {
       if (cab) { api.toast("Finish this shift first: get out of the car to clock off"); return true; }
       pending = id === "job-food" ? "food" : "tow";
@@ -539,16 +578,13 @@ export function thingsToDo(): { label: string; done?: string }[] {
     { label: "Drive a cab (the taxi stand)", done: jobsDone.cab ? `${jobsDone.cab} fares` : undefined },
     { label: "Deliver food (by the café)", done: jobsDone.food ? `${jobsDone.food} deliveries` : undefined },
     { label: "Tow broken-down cars (the garage)", done: jobsDone.tow ? `${jobsDone.tow} tows` : undefined },
+    { label: "Shoot hoops in the park", done: played.hoops ? "played" : undefined },
+    { label: "Jog round the lake (time trial)", done: jog.best ? `best ${fmt(jog.best)}` : undefined },
+    { label: "Feed the ducks", done: played.fed ? `${played.fed}×` : undefined },
+    { label: "Street race (the ring by WUST)", done: race.best ? `best ${fmt(race.best)}` : undefined },
+    { label: "Stunt ramp (south road)", done: jump.best ? `best ${jump.best}` : undefined },
     { label: "Hidden memories", done: `${mem.found}/${mem.total}` },
   ];
 }
-/** The tow job's broken-down car: a plain hatchback in boxes (one draw call), hidden until a tow. */
-function makeTowed(scene: THREE.Scene) {
-  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x8a9aa6, roughness: 0.5, metalness: 0.3 }), d = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.7 });
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); };
-  add(new THREE.BoxGeometry(1.7, 0.6, 3.9), m, 0, 0.62, 0); add(new THREE.BoxGeometry(1.5, 0.5, 2.0), m, 0, 1.15, 0.2); add(new THREE.BoxGeometry(1.52, 0.4, 1.9), d, 0, 1.15, 0.2);
-  for (const [x, z] of [[-0.8, -1.25], [0.8, -1.25], [-0.8, 1.25], [0.8, 1.25]]) add(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 12).rotateZ(Math.PI / 2), d, x, 0.32, z);
-  g.visible = false; scene.add(g); return g;
-}
-export const ch8State = () => ({ cab, pending, jobsDone, dark: darkJunctions(), fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting, trees: TREES, sims });
+export const ch8State = () => ({ cab, pending, jobsDone, jog, race, jump, played, jogging, dark: darkJunctions(), fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting, trees: TREES, sims });
 if (import.meta.env?.DEV) (globalThis as unknown as { __ch8: typeof ch8State }).__ch8 = ch8State; // the dev console's view of the sandbox
