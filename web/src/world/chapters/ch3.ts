@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { arcade, arcadeBox, pingTable, tableBox } from "../engine/arcade";
+import { GAMES } from "../../portfolio/data";
 import { natureNow } from "../engine/kit-nature";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
@@ -43,6 +45,8 @@ export const OUTSIDE: SequenceSpec = {
 const last = <T,>(a: T[]) => a[a.length - 1];
 export const HOLD: SequenceSpec = { duration: 3, ambience: AMB_DUSK, points: [last(OUTSIDE.points), last(OUTSIDE.points)], look: [last(OUTSIDE.look), last(OUTSIDE.look)] };
 
+const CAB3: [number, number, number] = [-3.4, -6.55, 0]; // the arcade cabinet: by the north wall, facing the room
+
 export const chapter3: ChapterScene = {
   id: 3,
   time: "golden",
@@ -50,11 +54,12 @@ export const chapter3: ChapterScene = {
   // the studio's own light: less flat fill and haze than the shared golden hour (the room reads warm, not washed out),
   // and a dusk a touch darker than the preset so the billboard and shop signs carry the glow
   sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 }, dusk: { dens: 0.0018, exp: 1.05 } },
-  colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE],
+  colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, arcadeBox(...CAB3)],
   async build(scene) {
     const me = ++visit, mine: THREE.Object3D[] = [], myChars: Character[] = [];
     done = new Set(); shipping = false; thought = null; walkers = mine; chars = myChars;
     kitTreesOn(natureNow()); studio = buildStudio(scene); kitTreesFlush(scene); // the CC0 nature kit's trees, if in
+    { const g = GAMES.find((g) => g.n === "2 Player Football")!; arcade(scene, ...CAB3, g.n, g.c, Y); } // your own game, on a cabinet: play it
     // two passers-by on the street, seen only from the rise; one that fails to load is left out
     await Promise.all(WALKERS.map((w, k) =>
       loadNpc(w.url)
@@ -78,6 +83,7 @@ export const chapter3: ChapterScene = {
     { id: "outside", text: "Step outside", target: "door" }, // last: the objective line only reaches it once the four are done
   ],
   interactables: [
+    { id: "play-football", label: "Play 2 Player Football (one of yours)", position: [CAB3[0], Y, CAB3[1] + 0.95], radius: 1.2 },
     { id: "lead", label: "Talk to the lead developer", position: [LEAD[0], Y, LEAD[1]], radius: 1.8, dialogue: [{ who: "Lead", text: "Welcome to Neo Digital. Your desk's by the window. Coffee's wherever you find it." }] },
     { id: "whiteboard", label: "Sketch the levels on the whiteboard", position: [BOARD_X, Y, IZ0 + 1.3], radius: 1.6, completes: "design", dialogue: [{ who: "You", text: "Levels on paper first. Always." }] },
     { id: "unity", label: "Sit at your desk and open Unity", position: [HERO_X, Y, ROW_A + 1.3], radius: 1.4, completes: "build", dialogue: [{ who: "You", text: "Unity open, chiya on the left. Let's build." }] },
@@ -90,6 +96,7 @@ export const chapter3: ChapterScene = {
     { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 3, auto: true, thought: "Maitidevi. My first real desk at a real studio." },
   ],
   onInteract(id, api) {
+    if (id === "play-football") { void api.miniGame("football"); return true; } // until you quit
     const obj = STATIONS[id];
     if (obj) { // say the lines, then tick the station off
       const me = visit;

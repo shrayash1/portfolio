@@ -374,7 +374,7 @@ export class Game {
     // a vehicle (Ch.8's car): the chapter steps it; while it returns a view the player rides it, hidden, and the camera chases it
     const still = busy || !!this.dialogue;
     const ride = this.chapter.drive?.(dt, still ? STILL : { throttle: inp.move.y, steer: inp.move.x, brake: inp.brake, horn: inp.horn, cam: inp.cam, shiftUp: inp.shiftUp, shiftDown: inp.shiftDown, manual: inp.manual, touch: TOUCH() }, this.api) ?? null;
-    if (!!ride !== !!this.ride) store.set({ driving: !!ride, ...(ride ? {} : { gauge: null }) });
+    if (!!ride !== !!this.ride) store.set({ driving: !!ride, scooter: !!ride?.scooter, ...(ride ? {} : { gauge: null }) });
     const fov = ride?.fov ?? 58; // wider at speed in a car
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 4); this.camera.updateProjectionMatrix(); }
     this.ride = ride;

@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { arcade, arcadeBox, pingTable, tableBox } from "../engine/arcade";
+import { GAMES } from "../../portfolio/data";
 import { natureNow, placeNature } from "../engine/kit-nature";
 import { kitPotsOn, kitPotsTake } from "../engine/kit";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
@@ -46,17 +48,20 @@ export const HOLD = WIDE;
 let room: ReturnType<typeof buildRoom> | null = null;
 let helped = new Set<string>(), asking = new Set<string>(), panning = false, visit = 0; // visit: which build() is current
 
+const CAB4: [number, number, number] = [2.0, -4.55, 0], TT: [number, number] = [4.3, -3.0]; // the cabinet by the north wall; the table-tennis table
+
 export const chapter4: ChapterScene = {
   id: 4,
   time: "morning",
   ambience: AMB4,
   // a clear, contrasty morning like Ch.2's (and a golden hour like Ch.3's, for the pause-menu time setting)
   sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58 }, golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 } },
-  colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE],
+  colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, arcadeBox(...CAB4), tableBox(...TT)],
   async build(scene) {
     visit++;
     helped = new Set(); asking = new Set(); panning = false;
     const ns = natureNow(); if (ns) kitPotsOn(); kitTreesOn(ns); room = buildRoom(scene); kitTreesFlush(scene); if (ns) placeNature(scene, ns, kitPotsTake(), false, true); // the CC0 nature kit's trees and potted bushes, if in
+    { const g = GAMES.find((g) => g.n === "Frog Jump")!; arcade(scene, ...CAB4, g.n, g.c, Y); } pingTable(scene, ...TT, Y); // a cabinet with one of yours; the table-tennis table
   },
   update(t) { room?.update(t); },
   spawn: SPAWN,
@@ -68,6 +73,8 @@ export const chapter4: ChapterScene = {
     { id: "wall", text: "See what the team shipped", target: "wall" },
   ],
   interactables: [
+    { id: "play-frog", label: "Play Frog Jump (one of yours)", position: [CAB4[0], Y, CAB4[1] + 0.95], radius: 1.2 },
+    { id: "pingpong", label: "Table tennis vs a coworker", position: [TT[0], Y, TT[1] + 1.15], radius: 1.4 },
     {
       id: "intern1", label: "Help the intern with the frog", position: [INTERN_X[0], Y, INTERN_Z + 1.1], radius: 1.4, completes: "intern1",
       dialogue: [{ who: "Intern", text: "My frog keeps falling through the floor!" }, { who: "You", text: "Check the collider, and the physics layer. Gravity's not the bug." }],
@@ -84,6 +91,8 @@ export const chapter4: ChapterScene = {
     { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 3, auto: true, thought: "Gairidhara. My first time leading a team. No pressure." },
   ],
   onInteract(id, api) {
+    if (id === "play-frog") { void api.miniGame("frog"); return true; } // until you quit
+    if (id === "pingpong") { void api.miniGame("pingpong"); return true; }
     const me = visit;
     if (id in INTERNS) { // the intern's question and your answer; then their ? goes and the counter ticks
       if (asking.has(id) || helped.has(id)) return true; // each intern once (a stale prompt can't reopen it)

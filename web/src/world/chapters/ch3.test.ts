@@ -56,7 +56,7 @@ describe("chapter 3", () => {
   });
 
   it("has the four stations, the lead, the door and the spawn thought, with the brief's lines", () => {
-    expect(chapter3.interactables.filter((i) => !i.auto).map((i) => i.id).sort()).toEqual(["door", "lead", "phones", "rack", "unity", "whiteboard"]);
+    expect(chapter3.interactables.filter((i) => !i.auto).map((i) => i.id).sort()).toEqual(["door", "lead", "phones", "play-football", "rack", "unity", "whiteboard"]);
     for (const [id, obj] of Object.entries(STATIONS)) expect(it_(id).completes).toBe(obj);
     expect(it_("t-spawn").thought).toBe("Maitidevi. My first real desk at a real studio.");
     expect(it_("lead").dialogue).toEqual([{ who: "Lead", text: "Welcome to Neo Digital. Your desk's by the window. Coffee's wherever you find it." }]);

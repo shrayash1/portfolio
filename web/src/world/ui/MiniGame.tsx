@@ -3,6 +3,8 @@ import { create, frame, levelOf, W, H, GROUND, PX, SIZE, GOAL, type Jumper } fro
 import * as hoops from "./minigame/hoops";
 import * as pen from "./minigame/penalty";
 import * as row from "./minigame/boat";
+import * as pitch from "./minigame/pitch";
+import * as pick from "./minigame/pick";
 import type { MiniKind } from "../store";
 import { Quiz } from "./Quiz";
 
@@ -42,7 +44,7 @@ type Props = { onWin: () => void; onQuit: () => void; paused?: boolean };
 
 /** The mini game overlay of a kind: the lab's square that jumps, or the court's free throws. */
 export function MiniGame({ kind = "jumper", ...p }: Props & { kind?: MiniKind }) {
-  return kind === "quiz" ? <Quiz {...p} /> : kind === "hoops" ? <FreeThrows {...p} /> : kind === "penalty" ? <Penalties {...p} /> : kind === "boat" ? <Rowing {...p} /> : <SquareJumps {...p} />;
+  return kind === "quiz" ? <Quiz {...p} /> : kind === "hoops" ? <FreeThrows {...p} /> : kind === "penalty" ? <Penalties {...p} /> : kind === "boat" ? <Rowing {...p} /> : kind === "football" || kind === "pingpong" ? <PitchGame {...p} kind={kind} /> : kind === "frog" || kind === "shapes" ? <PickGame {...p} kind={kind} /> : <SquareJumps {...p} />;
 }
 
 function SquareJumps({ onWin, onQuit, paused = false }: Props) {
@@ -276,5 +278,89 @@ function Rowing(p: Props) {
     const key = (e: KeyboardEvent) => { if (frozen() || e.repeat) return; const k = e.key.toLowerCase(); if (k === "a" || k === "arrowleft") { e.preventDefault(); row.stroke(s, "l"); } if (k === "d" || k === "arrowright") { e.preventDefault(); row.stroke(s, "r"); } };
     addEventListener("keydown", key);
     return { tick(dt, c) { row.step(s, dt); if (c) drawRowing(c, s); return s.won; }, off: () => removeEventListener("keydown", key) };
+  }} />;
+}
+
+// ---------- your own games (2 Player Football, Frog Jump, KidSage) and office table tennis ----------
+function drawPitch(c: CanvasRenderingContext2D, m: pitch.Match) {
+  const { W: w, H: h } = pitch;
+  if (m.kind === "football") {
+    c.fillStyle = "#2f8a4a"; c.fillRect(0, 0, w, h);
+    c.fillStyle = "#34964f"; for (let x = 0; x < w; x += 40) c.fillRect(x, 0, 20, h); // mown stripes
+    c.strokeStyle = "rgba(255,255,255,.8)"; c.lineWidth = 2; c.strokeRect(2, 2, w - 4, h - 4);
+    c.beginPath(); c.moveTo(w / 2, 2); c.lineTo(w / 2, h - 2); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 22, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = "#f4f4f0"; c.fillRect(0, pitch.GOAL_Y0, 4, pitch.GOAL_Y1 - pitch.GOAL_Y0); c.fillRect(w - 4, pitch.GOAL_Y0, 4, pitch.GOAL_Y1 - pitch.GOAL_Y0); // the goals
+    for (const [p, col] of [[m.me, "#2a55a8"], [m.cpu, "#c0392b"]] as const) { c.fillStyle = col; c.beginPath(); c.arc(p.x, p.y, pitch.PR, 0, Math.PI * 2); c.fill(); c.fillStyle = "#fff6e6"; c.fillRect(p.x - 2, p.y - 2, 4, 4); }
+  } else {
+    c.fillStyle = "#3a3d44"; c.fillRect(0, 0, w, h); // the office floor
+    c.fillStyle = "#1f5f8a"; c.fillRect(30, 4, w - 60, h - 8); c.strokeStyle = "#f4f4f0"; c.lineWidth = 2; c.strokeRect(30, 4, w - 60, h - 8); // the table
+    c.beginPath(); c.moveTo(w / 2, 4); c.lineTo(w / 2, h - 4); c.stroke(); c.fillStyle = "#d9d4ca"; c.fillRect(26, h / 2 - 1, w - 52, 3); // the centre line, the net
+    for (const [p, col] of [[m.me, "#c0392b"], [m.cpu, "#1a1226"]] as const) { c.fillStyle = col; c.fillRect(p.x - pitch.BAT, p.y - 3, pitch.BAT * 2, 6); }
+  }
+  c.fillStyle = m.kind === "football" ? "#f4f4f0" : "#ff9a3c"; c.beginPath(); c.arc(m.ball.x, m.ball.y, pitch.BR, 0, Math.PI * 2); c.fill();
+  c.font = PIX; c.textBaseline = "top"; c.fillStyle = "#fff6e6"; c.textAlign = "left"; c.fillText(`YOU ${m.you}`, 8, 8);
+  c.textAlign = "right"; c.fillText(`${m.kind === "football" ? "CPU" : "THEM"} ${m.them}`, w - 8, 8);
+  c.textAlign = "center"; c.fillStyle = "#ffb347"; c.fillText(`FIRST TO ${m.to} · WINS ${m.wins}`, w / 2, 8);
+  if (m.msgT > 0) { c.fillStyle = "rgba(11,20,36,.6)"; c.fillRect(0, 74, w, 26); c.fillStyle = "#ffb347"; c.fillText(m.msg, w / 2, 83); }
+  c.textAlign = "left";
+}
+function PitchGame(p: Props & { kind: pitch.Kind }) {
+  const football = p.kind === "football";
+  return <Frame {...p} w={pitch.W} h={pitch.H} label={football ? "2 Player Football" : "Table tennis"} hint={football ? "Drag or arrows to run at the ball · first to 5 · Quit when done" : "Drag or A / D to move your bat · first to 7 · Quit when done"} setup={(cv, at, frozen) => {
+    const m = pitch.create(p.kind, (Date.now() % 100000) + 1), keys = new Set<string>();
+    let held = false;
+    cv.onpointerdown = (e) => { e.preventDefault(); held = true; const q = at(e); if (!frozen()) pitch.aim(m, q.x, q.y); cv.setPointerCapture?.(e.pointerId); };
+    cv.onpointermove = (e) => { if (held || e.pointerType === "mouse") { const q = at(e); if (!frozen()) pitch.aim(m, q.x, q.y); } };
+    cv.onpointerup = () => { held = false; };
+    const down = (e: KeyboardEvent) => { const k = e.key.toLowerCase(); if (["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", "w", "s"].includes(k)) { e.preventDefault(); keys.add(k); } };
+    const up = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
+    addEventListener("keydown", down); addEventListener("keyup", up);
+    return {
+      tick(dt, c) {
+        if (keys.size && !frozen()) { const dx = (keys.has("arrowright") || keys.has("d") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") ? 1 : 0), dy = (keys.has("arrowdown") || keys.has("s") ? 1 : 0) - (keys.has("arrowup") || keys.has("w") ? 1 : 0); pitch.aim(m, m.me.x + dx * 40, m.me.y + dy * 40); }
+        pitch.step(m, dt); if (c) drawPitch(c, m); return m.won;
+      },
+      off: () => { removeEventListener("keydown", down); removeEventListener("keyup", up); },
+    };
+  }} />;
+}
+
+function drawShape(c: CanvasRenderingContext2D, s: pick.Shape, x: number, y: number, r: number) {
+  c.beginPath();
+  if (s === "circle") c.arc(x, y, r, 0, Math.PI * 2);
+  else if (s === "square") c.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+  else if (s === "triangle") { c.moveTo(x, y - r); c.lineTo(x + r, y + r * 0.8); c.lineTo(x - r, y + r * 0.8); c.closePath(); }
+  else for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? r * 0.45 : r; c[k ? "lineTo" : "moveTo"](x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  c.fill();
+}
+const SHAPE_COL: Record<pick.Shape, string> = { circle: "#e8407e", triangle: "#2ab0ff", square: "#ffd447", star: "#4ade80" };
+function drawPick(c: CanvasRenderingContext2D, p: pick.Pick) {
+  const { W: w, H: h } = pick;
+  if (p.kind === "frog") {
+    c.fillStyle = "#2f6f8a"; c.fillRect(0, 0, w, h); c.fillStyle = "#6a8f4c"; c.fillRect(0, h - 14, w, 14); // the pond, the bank
+    for (const o of p.options) { c.fillStyle = "#3f9a4a"; c.beginPath(); c.ellipse(o.x, o.y, 26, 14, 0, 0.3, Math.PI * 2 - 0.3); c.lineTo(o.x, o.y); c.fill(); c.fillStyle = "#fff6e6"; c.font = "12px 'Press Start 2P', monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(o.label, o.x, o.y); }
+    const f = p.hop ? { x: p.hop.from.x + (p.hop.to.x - p.hop.from.x) * Math.min(1, p.hop.t / 0.3), y: p.hop.from.y + (p.hop.to.y - p.hop.from.y) * Math.min(1, p.hop.t / 0.3) - Math.sin(Math.min(1, p.hop.t / 0.3) * Math.PI) * 26 } : p.frog;
+    c.fillStyle = "#29d17a"; c.beginPath(); c.ellipse(f.x, f.y, 11, 8, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = "#1a1226"; c.fillRect(f.x - 6, f.y - 7, 3, 3); c.fillRect(f.x + 3, f.y - 7, 3, 3);
+  } else {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#8fd6ff"); g.addColorStop(1, "#e9fbff"); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = "#f4f4f0"; c.beginPath(); c.arc(28, h - 26, 18, 0, Math.PI * 2); c.fill(); c.fillStyle = "#2ab0ff"; c.fillRect(20, h - 32, 4, 4); c.fillRect(32, h - 32, 4, 4); // Tashi, peeking in
+    for (const o of p.options) { c.fillStyle = SHAPE_COL[o.shape!]; drawShape(c, o.shape!, o.x, o.y, 16); }
+  }
+  c.font = PIX; c.textBaseline = "top"; c.fillStyle = "#1a1226"; c.textAlign = "left"; if (p.kind === "frog") c.fillStyle = "#fff6e6";
+  c.fillText(`SCORE ${p.score}`, 8, 8); c.textAlign = "right"; c.fillText(`BEST ${p.best}`, w - 8, 8);
+  c.textAlign = "center"; c.fillStyle = p.kind === "frog" ? "#ffd447" : "#b3401a"; c.font = "10px 'Press Start 2P', monospace"; c.fillText(p.ask, w / 2, 26);
+  c.font = PIX;
+  if (p.flash > 0) { c.fillStyle = `rgba(232,64,126,${p.flash * 0.5})`; c.fillRect(0, 0, w, h); c.fillStyle = "#fff6e6"; c.fillText(p.kind === "frog" ? "SPLASH! AGAIN" : "OOPS! AGAIN", w / 2, 150); }
+  if (p.good > 0) { c.fillStyle = "#1f8a4a"; c.fillText(p.good > 0.7 ? `LEVEL ${p.cleared} COMPLETE!` : "YES!", w / 2, 44); }
+  c.textAlign = "left"; c.textBaseline = "alphabetic";
+}
+function PickGame(p: Props & { kind: pick.Kind }) {
+  const frog = p.kind === "frog";
+  return <Frame {...p} w={pick.W} h={pick.H} label={frog ? "Frog Jump" : "KidSage shapes"} hint={frog ? "Tap the leaf with the answer (or 1 / 2 / 3) · Quit when done" : "Tap the shape Tashi asks for (or 1-4) · Quit when done"} setup={(cv, at, frozen) => {
+    const s = pick.create(p.kind, (Date.now() % 100000) + 1);
+    cv.onpointerdown = (e) => { e.preventDefault(); if (frozen()) return; const q = at(e), i = pick.optionAt(s, q.x, q.y); if (i >= 0) pick.choose(s, i); };
+    const key = (e: KeyboardEvent) => { if (frozen()) return; const i = ["1", "2", "3", "4"].indexOf(e.key); if (i >= 0 && i < s.options.length) { e.preventDefault(); pick.choose(s, i); } };
+    addEventListener("keydown", key);
+    return { tick(dt, c) { pick.step(s, dt); if (c) drawPick(c, s); return s.won; }, off: () => removeEventListener("keydown", key) };
   }} />;
 }

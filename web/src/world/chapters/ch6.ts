@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { arcade, arcadeBox, pingTable, tableBox } from "../engine/arcade";
+import { GAMES } from "../../portfolio/data";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildStudio, yetiCoat, OFFICE, DOOR_BOX, BENCH_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, SCREEN, SHAPES, SAT0, YETI_START, YETI_END, Y } from "./ch6-scene";
@@ -66,16 +68,19 @@ let studio: ReturnType<typeof buildStudio> | null = null;
 let yeti: Character | null = null, yetiWalking = false;
 let met = false, found = new Set<string>(), introStarted = false, launching = false, visit = 0;
 
+const CAB6: [number, number, number] = [2.2, 5.05, Math.PI]; // the arcade cabinet: by the south wall, facing the room
+
 export const chapter6: ChapterScene = {
   id: 6,
   time: "golden",
   ambience: AMB6,
   sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 } },
-  colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, BENCH_BOX], // and the media bench under the screen
+  colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, BENCH_BOX, arcadeBox(...CAB6)], // and the media bench under the screen
   async build(scene) {
     const me = ++visit;
     met = false; found = new Set(); introStarted = false; launching = false; yeti = null; yetiWalking = false;
     studio = buildStudio(scene);
+    { const g = GAMES.find((g) => g.n === "KidSage")!; arcade(scene, ...CAB6, g.n, g.c, Y); } // your own game, on a cabinet: play it
     studio.setSaturation(SAT0); // every visit starts grey
     await loadNpc(YETI.url, YETI.tint)
       .then((c) => {
@@ -100,6 +105,7 @@ export const chapter6: ChapterScene = {
     { id: "launch", text: "Launch KidSage Colorbook", target: "screen" },
   ],
   interactables: [
+    { id: "play-kidsage", label: "Play KidSage (one of yours)", position: [CAB6[0], Y, CAB6[1] - 0.95], radius: 1.2 },
     { id: "yeti-intro", label: "", position: [0, Y, -2.6], radius: 2.0, auto: true }, // on first approach to the screen
     { id: "circle", label: "Pick up the glowing circle", position: [DESK_X[0], Y, ROW_A - 1.25], radius: 1.4, completes: "shape-circle" },
     { id: "triangle", label: "Take the glowing triangle", position: [IX0 + 1.3, Y, -3.4], radius: 1.5, completes: "shape-triangle" },
@@ -108,6 +114,7 @@ export const chapter6: ChapterScene = {
     { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 2.5, auto: true, thought: "Baneshwor. New studio, bigger dreams." },
   ],
   onInteract(id, api) {
+    if (id === "play-kidsage") { void api.miniGame("shapes"); return true; } // until you quit
     const me = visit;
     if (id === "yeti-intro") {
       if (introStarted) return true;

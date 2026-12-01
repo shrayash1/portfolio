@@ -50,7 +50,7 @@ export function makeScooter(scene: THREE.Scene, x: number, z: number, yaw: numbe
       let d = c.yaw - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-dt * 6));
       const [fx, fz] = forward(camYaw), back = 4.2 + k * 0.8, gy = root.position.y;
       return {
-        seat: new THREE.Vector3(c.x, gy, c.z), yaw: c.yaw, speed: c.speed, rpm: 1400 + Math.abs(c.speed) * 650, load: Math.max(0, ctl.throttle), fov: 58 + k * 6,
+        seat: new THREE.Vector3(c.x, gy, c.z), yaw: c.yaw, scooter: true, speed: c.speed, rpm: 1400 + Math.abs(c.speed) * 650, load: Math.max(0, ctl.throttle), fov: 58 + k * 6,
         cam: new THREE.Vector3(c.x - fx * back, gy + 1.9, c.z - fz * back), look: new THREE.Vector3(c.x + fx * 3, gy + 1.0, c.z + fz * 3),
       };
     },

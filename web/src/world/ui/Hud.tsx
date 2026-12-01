@@ -56,7 +56,10 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCa
         </div>
       )}
       <div className="panel help">
-        {s.driving ? <>
+        {s.driving && s.scooter ? <>
+          <span className="keys"><b>W/S</b> gas and brake · <b>A/D</b> steer · <b>H</b> horn · <b>E</b> hop off</span>
+          <span className="touch"><b>Left thumb</b> to ride · <b>Brake</b> and <b>Horn</b> on the right</span>
+        </> : s.driving ? <>
           <span className="keys"><b>W/S</b> gas and brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>H</b> horn · <b>C</b> camera · <b>M</b> manual (<b>R</b>/<b>Q</b> shift) · <b>Tab</b> map · <b>E</b> get out</span>
           <span className="touch"><b>Left thumb</b> to drive · <b>Brake</b> and <b>Horn</b> on the right</span>
         </> : <>

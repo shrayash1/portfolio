@@ -4,9 +4,9 @@ import { COURT, HOOP_X } from "./ch2-grounds";
 // The campus court doubles as a futsal pitch (as NCIT's does): a goal at its north end, a ball to kick about (walk into it,
 // run into it to blast it), "Goal!" when it goes in; the penalty shoot-out vs your classmates is the mini game at the spot.
 
-export const GOAL_W = 3, GOAL_H = 2, GOAL_Z = COURT.z0 + 0.3; // the goal mouth: x HOOP_X ± 1.5, on the court's north line
-export const CENTRE: [number, number] = [HOOP_X, COURT.z0 + 8];
-export const SPOT: [number, number] = [HOOP_X, COURT.z0 + 6]; // the penalty spot (futsal: 6 m)
+export const GOAL_W = 3, GOAL_H = 2, GOAL_Z = COURT.z0 + 1.5; // the goal mouth: x HOOP_X ± 1.5, in from the court's north edge so its net sits over the court
+export const CENTRE: [number, number] = [HOOP_X, GOAL_Z + 8];
+export const SPOT: [number, number] = [HOOP_X, GOAL_Z + 6]; // the penalty spot (futsal: 6 m)
 const R = 0.11, FOOT = 0.55; // the ball's radius; how close your feet must be to touch it
 
 export interface Ball { x: number; z: number; vx: number; vz: number; y: number; vy: number }
@@ -21,10 +21,10 @@ export function ballStep(b: Ball, dt: number, px: number, pz: number, pvx: numbe
     if (sp > 4) b.vy = 2.2; // a run-up lifts it
     b.x = px + nx * FOOT; b.z = pz + nz * FOOT;
   }
-  b.x += b.vx * dt; b.z += b.vz * dt; b.vy -= 9.8 * dt; b.y = Math.max(R, b.y + b.vy * dt); if (b.y <= R) b.vy = Math.abs(b.vy) > 1 ? -b.vy * 0.45 : 0;
+  const zWas = b.z; b.x += b.vx * dt; b.z += b.vz * dt; b.vy -= 9.8 * dt; b.y = Math.max(R, b.y + b.vy * dt); if (b.y <= R) b.vy = Math.abs(b.vy) > 1 ? -b.vy * 0.45 : 0;
   const f = Math.exp(-dt * (b.y > R + 0.01 ? 0.2 : 1.1)); b.vx *= f; b.vz *= f;
   const inMouth = Math.abs(b.x - HOOP_X) < GOAL_W / 2 - R && b.y < GOAL_H;
-  if (b.z < GOAL_Z && inMouth) return "goal";
+  if (zWas >= GOAL_Z && b.z < GOAL_Z && inMouth) return "goal"; // over the line from the pitch side (not round the back)
   const x0 = COURT.x0 + R, x1 = COURT.x1 - R, z0 = COURT.z0 + R, z1 = COURT.z1 - R;
   if (b.x < x0) { b.x = x0; b.vx = Math.abs(b.vx) * 0.6; } if (b.x > x1) { b.x = x1; b.vx = -Math.abs(b.vx) * 0.6; }
   if (b.z < z0) { b.z = z0; b.vz = Math.abs(b.vz) * 0.6; } if (b.z > z1) { b.z = z1; b.vz = -Math.abs(b.vz) * 0.6; }
