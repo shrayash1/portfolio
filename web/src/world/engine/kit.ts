@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Plant } from "./kit-nature";
 import { put, rbox, tint } from "./build";
 
 // Interior kit: rooms and furniture drawn into the shared put() buckets, vertex-coloured, so a furnished room merges
@@ -148,8 +149,13 @@ export function chair(x: number, z: number, ry = 0) {
 }
 
 /** A potted plant. */
+/** While on, plant() records the nature kit's bush for its pot (the chapter places them) instead of its own leaves. */
+let pots: Plant[] | null = null;
+export function kitPotsOn() { pots = []; }
+export function kitPotsTake(): Plant[] { const p = pots ?? []; pots = null; return p; }
 export function plant(x: number, z: number, s = 1) {
   put("k-in", tint(new THREE.CylinderGeometry(0.18 * s, 0.14 * s, 0.36 * s, 12), 0x9a4e34), x, 0.18 * s, z);
+  if (pots) { pots.push({ kind: "bush", x, y: 0.3 * s, z, s: 0.24 * s, ry: x * 3 + z }); return; }
   for (let k = 0; k < 4; k++) put("k-in", tint(new THREE.IcosahedronGeometry(0.2 * s, 1), [0x3f6b34, 0x4d7d3b, 0x5b8a40][k % 3]), x + Math.sin(k * 2.4) * 0.1 * s, (0.5 + k * 0.1) * s, z + Math.cos(k * 2.4) * 0.1 * s);
 }
 

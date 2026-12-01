@@ -52,8 +52,8 @@ export type Plant = { kind: string; x: number; y: number; z: number; s: number; 
 export const GREENS = [0x5f8f34, 0x6f9a3a, 0x7fa244, 0x547f2e, 0x86a64c];
 
 /** All of `list`, instanced: one mesh per piece and texture (the trees cast shadows; the leaves take each one's colour). */
-export function placeNature(parent: THREE.Object3D, set: NatureSet, list: Plant[], frosted = false): THREE.InstancedMesh[] {
-  const mats = frosted ? frostMats() : natureMats(), out: THREE.InstancedMesh[] = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+export function placeNature(parent: THREE.Object3D, set: NatureSet, list: Plant[], frosted = false, own = false): THREE.InstancedMesh[] {
+  const shared = frosted ? frostMats() : natureMats(), mats = own ? Object.fromEntries(Object.entries(shared).map(([k, m]) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return [k, c]; })) : shared, /* own: copies a chapter may patch further (Ch.6 greys them) */ out: THREE.InstancedMesh[] = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const kinds = new Map<string, Plant[]>(); for (const p of list) (kinds.get(p.kind) ?? kinds.set(p.kind, []).get(p.kind)!).push(p);
   for (const [kind, ps] of kinds) for (const [name, geo] of Object.entries(set[kind] ?? {})) {
     const m = new THREE.InstancedMesh(geo, mats[name] ?? mats.bark, ps.length);

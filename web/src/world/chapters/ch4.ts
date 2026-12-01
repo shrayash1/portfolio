@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { natureNow } from "../engine/kit-nature";
+import { natureNow, placeNature } from "../engine/kit-nature";
+import { kitPotsOn, kitPotsTake } from "../engine/kit";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import { AMB4 } from "./ambience";
@@ -55,7 +56,7 @@ export const chapter4: ChapterScene = {
   async build(scene) {
     visit++;
     helped = new Set(); asking = new Set(); panning = false;
-    kitTreesOn(natureNow()); room = buildRoom(scene); kitTreesFlush(scene); // the CC0 nature kit's trees, if in
+    const ns = natureNow(); if (ns) kitPotsOn(); kitTreesOn(ns); room = buildRoom(scene); kitTreesFlush(scene); if (ns) placeNature(scene, ns, kitPotsTake(), false, true); // the CC0 nature kit's trees and potted bushes, if in
   },
   update(t) { room?.update(t); },
   spawn: SPAWN,

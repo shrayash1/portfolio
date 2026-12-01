@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { natureNow, placeNature } from "../engine/kit-nature";
+import { kitPotsOn, kitPotsTake } from "../engine/kit";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
@@ -74,12 +76,14 @@ function colorbookPages(g: CanvasRenderingContext2D) { // three framed colouring
 function desaturate(root: THREE.Object3D, uSat: { value: number }) {
   const patch = (m: THREE.Material) => {
     if (m.userData.keepColour || !((m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshBasicMaterial).isMeshBasicMaterial)) return;
-    m.onBeforeCompile = (sh) => {
+    const prev = m.onBeforeCompile.bind(m); // (a material's own patch first: the nature kit's leaf tint)
+    m.onBeforeCompile = (sh, r) => {
+      prev(sh, r);
       sh.uniforms.uSat = uSat;
       sh.fragmentShader = "uniform float uSat;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
         "#include <opaque_fragment>\n  gl_FragColor.rgb = mix(vec3(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722))), gl_FragColor.rgb, uSat);");
     };
-    m.customProgramCacheKey = () => "desat";
+    const prevKey = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => "desat-" + prevKey();
     m.needsUpdate = true;
   };
   root.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) ([] as THREE.Material[]).concat(m).forEach(patch); });
@@ -87,6 +91,7 @@ function desaturate(root: THREE.Object3D, uSat: { value: number }) {
 
 // ---------- the scene ----------
 export function buildStudio(scene: THREE.Scene) {
+  if (natureNow()) kitPotsOn(); // the pots' plants: the nature kit's bush (placed below), if in
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const studio = new THREE.Group(); scene.add(studio); // everything that greys out lives here
 
@@ -155,6 +160,7 @@ export function buildStudio(scene: THREE.Scene) {
     p.name = `sparks-${s.kind}`; p.position.set(...s.pos); p.userData.k = k; p.frustumCulled = false; scene.add(p); return p;
   });
 
+  const ns = natureNow(); if (ns) placeNature(studio, ns, kitPotsTake(), false, true); // the potted bushes (own copies: greyed with the rest)
   const uSat = { value: SAT0 };
   desaturate(studio, uSat);
 
