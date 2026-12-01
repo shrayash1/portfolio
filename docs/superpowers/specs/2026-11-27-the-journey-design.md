@@ -38,7 +38,7 @@ Success: someone who opens it remembers the journey (Nepal → studios → Ameri
 
 - It runs in the browser, served by the site on Cloudflare (Workers static assets from `web/dist`). It is not a claude.ai artifact, so `.glb` files are served normally.
 - Built inside the existing `web/` Vite project as a third page (`world.html`), replacing the old island at the same address. The home page's handheld and the portfolio's dock already link to `world.html`.
-- Assets must be original or properly licensed. Mesh2Motion's animations and rig are CC0. Each Mesh2Motion character variation is checked before use, and any that need attribution get it on a credits screen.
+- Assets must be original or properly licensed (CC0 kits from Kenney and Quaternius; other models only when the owner confirms the licence allows the public site). No real brands, logos or police insignia, no weapons. Mesh2Motion's animations and rig are CC0. Each Mesh2Motion character variation is checked before use, and any that need attribution get it on a credits screen.
 - Motion is on by default, matching the site. Cutscenes can be skipped and camera shake can be turned off.
 
 ## Approaches considered
@@ -65,13 +65,14 @@ Within A, the user chose a **third-person camera** over an angled toy camera. Th
 
 Each chapter has a title card, a short walk with something to do, one scripted moment (the memory), then the road on. Every chapter can also be opened directly from Chapter select.
 
-1. **School days, Kathmandu.** Walk to school down a prayer-flag street, talk to the tea-shop owner, and try the scooter. The cyber café is where the spark happens (suggested moment).
-2. **Engineer in training, NCIT, Lalitpur, 2017–2022.** Build your first game in the lab. After lockdown, ride motorbikes to Simba Falls with friends, filming it for the channel (a real vlog). Graduation: B.E. Software Engineering, First Class Honors.
-3. **First studio, Neo Digital, Maitidevi, 2022–23.** Design, build, test and deploy, then see Super World Saga play on a billboard at night. Also shipped: 2 Player Football, Nimble Noggins, Ludo Super.
-4. **Team lead, Danson, Gairidhara, 2023.** Help three stuck interns. The team's wall fills with seven shipped games.
-5. **The yeti, DarkMatter, Baneshwor, 2024.** The KidSage yeti steps out of a screen and sets a task. KidSage Colorbook launches and the office fills with colour.
-6. **Take-off, Kathmandu → USA.** A goodbye at the airport, then a cutscene flight over the Himalayas and the ocean, shot like the "Crossing Continents" vlog, with a link to the real video.
-7. **Now, Maryland.** Arrive for the Master's at WUST, get the car, and free roam. Find the side quests and take a trip to Times Square from the NYC vlog. The ending is a mailbox, "Next quest: your studio", which shows the contact email.
+1. **School days, Gyaneshwor, Kathmandu.** Walk to Galaxy Public School down a prayer-flag street, talk to the tea-shop owner; the cyber café is where the spark happens.
+2. **Engineer in training, NCIT, Lalitpur, 2017–2022.** Build your first game in the lab (a playable "square that jumps"). Ride to Simba Falls with friends (the real vlog). Convocation in Pokhara: B.E. Software Engineering, First Class Honors.
+3. **First studio, Neo Digital, Maitidevi, 2022–23.** Design, build, test and deploy, then see Super World Saga on a billboard at dusk.
+4. **Team lead, ChimpVine, Gairidhara, 2023** ("A Danson company"). Help three stuck interns; the wall fills with seven shipped games.
+5. **The break, Api Base Camp, Darchula, 2023–24.** The IELTS desk, then a 3D confidence climb to base camp; snow and fog thicken with altitude.
+6. **The yeti, DarkMatter, Baneshwor, 2024.** The KidSage yeti steps out of a screen and sets a task; the KidSage Colorbook launch turns the office from grey to colour.
+7. **Take-off, Kathmandu → USA, 2024.** The airport goodbye and token queue, then the flight: take-off, a cruise over the Himalayas, descent and landing. The plane is a jumbo jet model (free3d.com, owner-confirmed licence) in our own plain white paint, never named as a brand.
+8. **Now, Maryland, 2024–now.** The WUST class, then an open driving and job-hunt sandbox: a downtown, a residential grid, a park with a lake and the career fair, the gas and police stations. Cars with arcade handling, a damage meter and repairs; a wanted level with police view cones, hideouts and police that get tougher with each star; breakable props, stalls and traffic lights; pedestrians who dodge (never graphic). Odd jobs while job hunting, starting with a cab driver shift (pick up fares, drive them across town, tips, play until you quit). The ending is a mailbox, "Next quest: your studio", which shows the contact email.
 
 Side quests: the 11 games, placed as described on the design canvas (arcade cabinets, posters, people). Bonus: a Pocket Wilds portal and a camera on a tripod that opens the YouTube channel. Game details come from the same data as the portfolio page (`web/src/portfolio/data.ts`), so they never go out of date.
 
@@ -95,8 +96,15 @@ Side quests: the 11 games, placed as described on the design canvas (arcade cabi
 - If 3D can't start, the page explains how to turn on hardware acceleration.
 
 **Environments.**
-- Built in code first, as in the look test: Newari brick buildings, carved windows, shops, power lines, prayer flags, the stupa.
-- Any piece can later be replaced by a Blender-made glTF without changing the game code. This is the planned upgrade path to Bruno-level detail.
+- First built in code (Newari brick, carved windows, shops, power lines, prayer flags, the stupa); any piece can be swapped for a glTF without changing game code.
+- **Art direction (owner, 2026-11-30): one look everywhere, stylised-realistic, textured and matte.** CC0 kits, converted with meshopt and 512 px textures, merged per building and instanced:
+  - Quaternius **Downtown City MegaKit**: Ch.8 downtown only.
+  - Kenney **City Kit Suburban / Industrial** and **Car Kit**, plus a Quaternius car pack: Ch.8 houses, edges and traffic, given matte materials and muted real paints so they sit next to the textured buildings.
+  - Quaternius **Stylized Nature MegaKit**: one shared set for every chapter (pines, rocks and frost for the hills and snow; leafy trees, bushes and flowers for the towns).
+  - **Nepal** is built from the Quaternius **Medieval Village MegaKit** (old brick and plaster, wooden roofs, dark shutters) mixed with some modern concrete houses reworked from Kenney Suburban (flat roofs, terraces, painted walls). Never European: no round-tile roofs, castles or churches; prayer flags, signs and chortens stay.
+  - Quaternius **house interior pack** for home rooms.
+  - The working brief with every rule is `.claude/design/cc0-src/ART-DIRECTION.md`.
+- Budgets: at most 150 draw calls per chapter, no slower on phones, shared sets downloaded once.
 
 **Characters.**
 - **The player is Shrayash's own Avaturn avatar,** in three versions by era:
@@ -125,6 +133,8 @@ Side quests: the 11 games, placed as described on the design canvas (arcade cabi
 - Side-quest tracker with game cards.
 - Settings: quality, sound, subtitles, camera shake.
 - Progress saved in the browser (localStorage, optional).
+- A sprint stamina bar on foot (all chapters): running drains it, empty means walking pace and a tired, out-of-breath animation; it drains faster at altitude and never blocks story beats.
+- Ch.8 systems: vehicles, wanted level and police, minimap and full map, damage and repair, breakable props, odd jobs.
 
 **Loading.** The first chapter must be playable within a few seconds on a normal connection. Later chapters load in the background or on demand.
 
