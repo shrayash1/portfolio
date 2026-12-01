@@ -59,7 +59,7 @@ describe("chapter 2", () => {
   });
 
   it("has the lab computer, the classmate and the gate, plus the two thoughts", () => {
-    expect(chapter2.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["lab-pc", "classmate", "gate-friend", "expo-vlogs", "my-stall", "hoops", "canteen", "notebook", "notices"]); // the path, then the campus extras
+    expect(chapter2.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["lab-pc", "classmate", "gate-friend", "expo-vlogs", "my-stall", "hoops", "penalty", "boat", "canteen", "notebook", "notices"]); // the path, then the campus extras
     expect(it_("t-spawn").thought).toBe("NCIT. Four years of code, deadlines and too much chiya start here.");
     expect(it_("t-lab").thought).toBe("The lab smells like warm computers.");
     expect(it_("lab-pc").completes).toBe("lab");
@@ -371,6 +371,15 @@ describe("the NCIT expansion: things to find and do around the campus", () => {
     chapter2.onInteract?.("hoops", api); await flush();
     chapter2.onInteract?.("hoops", api); await flush();
     expect(log.filter((l) => l === "miniGame:hoops")).toHaveLength(2);
+    expect(api.complete).not.toHaveBeenCalled();
+  });
+
+  it("the futsal goal's penalty shoot-out and the Phewa boats: mini games until you quit, any number of times", async () => {
+    const { api, log } = fakeApi(false);
+    chapter2.onInteract?.("penalty", api); await flush(); chapter2.onInteract?.("penalty", api); await flush();
+    expect(log.filter((l) => l === "miniGame:penalty")).toHaveLength(2);
+    chapter2.onInteract?.("boat", api); await flush();
+    expect(log.filter((l) => l === "miniGame:boat")).toHaveLength(1);
     expect(api.complete).not.toHaveBeenCalled();
   });
 

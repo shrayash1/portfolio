@@ -2,7 +2,7 @@ import type { Clip } from "./story/vlogs";
 import type { DialogueLine } from "./story/types";
 import type { Moment } from "./chapters/types";
 
-export type MiniKind = "jumper" | "hoops" | "quiz"; // the lab's square that jumps, the court's free throws, Ch.7's visa interview
+export type MiniKind = "jumper" | "hoops" | "quiz" | "penalty" | "boat"; // the lab's square that jumps, the court's free throws, Ch.7's visa interview
 
 export type UiState = { objective: string | null; optional: string | null; prompt: string | null; dialogue: DialogueLine | null; note: string | null; loading: boolean; thought: string | null; last: boolean; complete: boolean; moment: Moment | null; subtitle: { who: string; text: string } | null; rec: { title: string } | null; cinema: boolean; seqTitle: string | null; seqGroup: string | null; seqSkip: string | null; miniGame: boolean; miniKind: MiniKind; meter: { label: string; value: number } | null; clip: Clip | null; toast: string | null; driving: boolean; wanted: { stars: number; searching: boolean } | null; gauge: { speed: number; rpm: number; redline: number; gear: string; health?: number } | null; map: boolean; hasMap: boolean; stamina?: { value: number; tired: boolean } | null }; // stamina: the sprint bar (null: full, hidden)
 

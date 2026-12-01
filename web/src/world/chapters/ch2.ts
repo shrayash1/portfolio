@@ -11,6 +11,7 @@ import { loadFinds, addFind } from "../story/finds";
 import { takeSolids, pushOutPosts, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
 import { motorbikeGeometry, bikeMaterial } from "./ch1-street";
+import { makeFutsal, SPOT as PEN_SPOT, GOAL_Z } from "./ch2-futsal";
 import { buildPokhara, GRADS, FACULTY, RAIL } from "./ch2-pokhara";
 import { roomBoxes } from "../engine/kit";
 import { AMB2, AMB_RIDE, AMB_POKHARA } from "./ambience";
@@ -150,12 +151,17 @@ function placeRider(g: THREE.Group, t01: number, k: number) {
 }
 
 let campus: ReturnType<typeof buildCampus> | null = null;
+let futsal: ReturnType<typeof makeFutsal> | null = null, goals = 0; const me2 = new THREE.Vector3(); // the court's kick-about; where you stand
 let staticsWas: boolean[] = [];
 let labDone = false, riding = false, visit = 0; // visit: which build() is current, so a stale rider load is dropped
 let found = new Set<string>(); // the finds found so far (kept between visits in story/finds)
 let posts: Post[] = []; // the campus's trunks and thin poles: solid for the body only
 const BASE_COLLIDERS = [...roomBoxes(LAB), ...LAB_FURNITURE, COLLEGE, ...CAMPUS_FURNITURE];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const BOAT_LINES = [
+  { who: "Friend", text: "After the finals: Pokhara. Boats on Phewa, out to the temple on the island. You row, obviously." },
+  { who: "You", text: "Left, right, left, right. How hard can it be?" },
+];
 
 export const chapter2: ChapterScene = {
   id: 2,
@@ -173,6 +179,7 @@ export const chapter2: ChapterScene = {
     found = new Set(loadFinds(2));
     takeSolids(); // (nothing left over from another build)
     kitTreesOn(natureSet); campus = buildCampus(scene); kitTreesFlush(scene);
+    futsal = makeFutsal(scene, Y); goals = 0;
     campus.setFound?.([...found]);
     const solids = takeSolids(); // the parked bikes, the bench; the trunks and poles
     chapter2.colliders!.length = 0; chapter2.colliders!.push(...BASE_COLLIDERS, ...solids.boxes);
@@ -208,12 +215,18 @@ export const chapter2: ChapterScene = {
     const st = campus?.statics ?? [];
     if (!visible) { staticsWas = st.map((o) => o.visible); for (const o of st) o.visible = false; }
     else st.forEach((o, i) => { o.visible = staticsWas[i] ?? true; });
+    for (const m of futsal?.meshes ?? []) m.visible = visible;
   },
-  update(t, dt) {
+  update(t, dt, player) {
+    if (player) me2.copy(player);
     campus?.update(t);
     if (riders.some((g) => g?.visible)) for (const c of riderChars) c.update(dt); // only animate what is on screen
     if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(t); }
     if (trip?.roots.gangtok.visible) for (const c of tripChars) c.update(dt);
+  },
+  drive(dt, _ctl, api) { // (not a vehicle: the frame hook with the api) the futsal ball, kicked about
+    if (futsal?.meshes[0].visible && futsal.step(dt, me2)) { goals++; api.toast(goals === 1 ? "GOAL!" : `GOAL! That's ${goals}`); api.sfx("bell", 0.5); }
+    return null;
   },
   spawn: new THREE.Vector3(0, Y, 12),
   bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: -15.2, maxZ: WALL_S - 0.8 },
@@ -241,6 +254,8 @@ export const chapter2: ChapterScene = {
     { id: "expo-vlogs", label: "Watch the NEXT expo vlogs", position: [SCREEN[0], Y, SCREEN[2] - 1.8], radius: 1.8 },
     { id: "my-stall", label: "Show your game at your stall", position: [MY_STALL.x - 1.25, Y, MY_STALL.z], radius: 1.4 },
     { id: "hoops", label: "Shoot some hoops", position: [HOOP_X, Y, 34.2], radius: 1.6 },
+    { id: "penalty", label: "Penalty shoot-out vs your classmates", position: [PEN_SPOT[0], Y, PEN_SPOT[1]], radius: 1.4 },
+    { id: "boat", label: "Plan the Pokhara trip: row on Phewa Lake", position: [9.3, Y, 9.1], radius: 1.3 },
     { id: "canteen", label: "Order at the canteen", position: [-11.7, Y, 7.4], radius: 1.5, dialogue: CANTEEN_LINES },
     { id: "notebook", label: "Open your old idea notebook", position: [-11.0, Y, 17.15], radius: 1.5 },
     { id: "notices", label: "Read the notice board", position: [NOTICE.x - 0.9, Y, NOTICE.z], radius: 1.4 },
@@ -269,6 +284,8 @@ export const chapter2: ChapterScene = {
     }
     if (id === "expo-vlogs") { void api.moment(NEXT_EXPO); return true; }
     if (id === "hoops") { void api.miniGame("hoops"); return true; } // free throws, until you quit
+    if (id === "penalty") { void api.miniGame("penalty"); return true; } // shoot-outs vs your classmates, until you quit
+    if (id === "boat") { void (async () => { await api.dialogue(BOAT_LINES); await api.miniGame("boat"); })(); return true; } // rowing on Phewa, until you quit
     if (id === "notebook") { api.thought(NOTEBOOK); return true; }
     if (id === "notices") { api.thought(NOTICES); return true; }
     if (id === "my-stall") { // once the game exists: a visitor asks, and you hand over the square that jumps
@@ -298,6 +315,7 @@ export const chapter2: ChapterScene = {
   },
   npcs: [
     { url: NPC("male-10"), position: [11.0, Y, 6.9], rotationY: Math.PI / 2 + 0.6, motion: "talk" }, // the friends at the gate
+    { url: NPC("male-06"), position: [HOOP_X, Y, GOAL_Z + 0.7], rotationY: Math.PI, motion: "idle" }, // a classmate in the futsal goal
     { url: NPC("male-06"), position: [12.1, Y, 7.3], rotationY: Math.PI / 2 - 0.2, motion: "idle" },
     { url: NPC("female-09"), position: [DESK_X[1], Y, ROW_B + 0.75], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") }, // the classmate
     { url: NPC("male-15"), position: [DESK_X[0], Y, ROW_A + 0.75], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") },

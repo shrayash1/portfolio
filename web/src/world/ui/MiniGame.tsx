@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { create, frame, levelOf, W, H, GROUND, PX, SIZE, GOAL, type Jumper } from "./minigame/jumper";
 import * as hoops from "./minigame/hoops";
+import * as pen from "./minigame/penalty";
+import * as row from "./minigame/boat";
 import type { MiniKind } from "../store";
 import { Quiz } from "./Quiz";
 
@@ -40,7 +42,7 @@ type Props = { onWin: () => void; onQuit: () => void; paused?: boolean };
 
 /** The mini game overlay of a kind: the lab's square that jumps, or the court's free throws. */
 export function MiniGame({ kind = "jumper", ...p }: Props & { kind?: MiniKind }) {
-  return kind === "quiz" ? <Quiz {...p} /> : kind === "hoops" ? <FreeThrows {...p} /> : <SquareJumps {...p} />;
+  return kind === "quiz" ? <Quiz {...p} /> : kind === "hoops" ? <FreeThrows {...p} /> : kind === "penalty" ? <Penalties {...p} /> : kind === "boat" ? <Rowing {...p} /> : <SquareJumps {...p} />;
 }
 
 function SquareJumps({ onWin, onQuit, paused = false }: Props) {
@@ -158,4 +160,121 @@ function FreeThrows({ onWin, onQuit, paused = false }: Props) {
       </div>
     </div>
   );
+}
+
+/** A canvas mini game in the shared monitor frame: `setup` wires its input and returns `tick`, which steps and draws it
+ *  each frame (dt 0 while hidden or paused) and says whether a goal was ever reached (reported once). Quit / Esc close it. */
+type Setup = (cv: HTMLCanvasElement, at: (e: PointerEvent) => { x: number; y: number }, frozen: () => boolean) => { tick(dt: number, c: CanvasRenderingContext2D | null): boolean; off?(): void };
+function Frame({ onWin, onQuit, paused = false, w, h, label, hint, setup }: Props & { w: number; h: number; label: string; hint: string; setup: Setup }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const win = useRef(onWin); win.current = onWin;
+  const frozen = useRef(paused); frozen.current = paused;
+  const make = useRef(setup);
+  useEffect(() => {
+    const cv = canvas.current!, c = cv.getContext("2d");
+    const at = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) * w) / (r.width || w), y: ((e.clientY - r.top) * h) / (r.height || h) }; };
+    const g = make.current(cv, at, () => frozen.current);
+    let raf = 0, last = performance.now(), told = false;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const won = g.tick(document.hidden || frozen.current ? 0 : (now - last) / 1000, c); last = now;
+      if (won && !told) { told = true; win.current(); }
+    };
+    raf = requestAnimationFrame(loop); cv.focus();
+    return () => { cancelAnimationFrame(raf); g.off?.(); };
+  }, [w, h]);
+  return (
+    <div className="minigame" role="dialog" aria-label={label}>
+      <div className="mg-monitor">
+        <div className="mg-screen"><canvas ref={canvas} width={w} height={h} tabIndex={0} aria-label={label} /></div>
+        <div className="mg-bar">
+          <span className="mg-hint">{hint}</span>
+          <button type="button" className="btn" onClick={onQuit}>Quit</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+const PIX = "8px 'Press Start 2P', monospace";
+
+// ---------- the futsal court's penalty shoot-out ----------
+function drawPenalties(c: CanvasRenderingContext2D, s: pen.Shootout) {
+  const G = pen.GOAL;
+  c.fillStyle = "#9a4632"; c.fillRect(0, 0, pen.W, G.y1 - 20); // the compound wall behind
+  c.fillStyle = "#5f8f4c"; for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(10 + i * 44, 14, 18, 0, Math.PI * 2); c.fill(); }
+  c.fillStyle = "#3f6f7a"; c.fillRect(0, G.y1 - 20, pen.W, pen.H); // the court
+  c.strokeStyle = "rgba(255,255,255,.25)"; c.lineWidth = 1; // the net
+  for (let x = G.x0; x <= G.x1; x += 8) { c.beginPath(); c.moveTo(x, G.y0); c.lineTo(x, G.y1); c.stroke(); }
+  for (let y = G.y0; y <= G.y1; y += 8) { c.beginPath(); c.moveTo(G.x0, y); c.lineTo(G.x1, y); c.stroke(); }
+  c.fillStyle = "#f4f4f0"; c.fillRect(G.x0 - 4, G.y0 - 4, G.x1 - G.x0 + 8, 4); c.fillRect(G.x0 - 4, G.y0, 4, G.y1 - G.y0); c.fillRect(G.x1, G.y0, 4, G.y1 - G.y0); // the frame
+  c.fillStyle = "#e8eef0"; c.fillRect(0, G.y1, pen.W, 2);
+  // the keeper: theirs in red on your kicks, you in yellow on theirs, leaning into the dive
+  const kx = s.keeperX, lean = (kx - pen.SPOT.x) / 64, mine = s.turn === "them";
+  c.save(); c.translate(kx, G.y1 - 2); c.rotate(lean * 0.9);
+  c.fillStyle = mine ? "#f2c230" : "#c0392b"; c.fillRect(-9, -38, 18, 24); // the shirt
+  c.fillStyle = "#1a1226"; c.fillRect(-8, -14, 7, 14); c.fillRect(1, -14, 7, 14); // the legs
+  c.fillStyle = "#c68e6a"; c.beginPath(); c.arc(0, -45, 7, 0, Math.PI * 2); c.fill(); c.fillRect(-17, -40, 8, 5); c.fillRect(9, -40, 8, 5); // head, gloves
+  c.restore();
+  // the ball: on the spot, or flying (smaller as it goes)
+  const b = s.ball, k = b ? Math.min(1, b.t / pen.FLIGHT) : 0;
+  const bx = b ? b.x0 + (b.tx - b.x0) * k : pen.SPOT.x, by = b ? b.y0 + (b.ty - b.y0) * k - Math.sin(k * Math.PI) * 14 : pen.SPOT.y, r = 7 - k * 3.5;
+  c.fillStyle = "#f4f4f0"; c.beginPath(); c.arc(bx, by, r, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#1a1226"; c.beginPath(); c.arc(bx, by, r * 0.38, 0, Math.PI * 2); c.fill();
+  if (s.turn === "you" && !b && !s.over) { c.strokeStyle = "#ffb347"; c.lineWidth = 2; c.beginPath(); c.arc(s.aim.x, s.aim.y, 6, 0, Math.PI * 2); c.stroke(); } // the aim
+  c.font = PIX; c.textBaseline = "top"; c.fillStyle = "#fff6e6"; c.textAlign = "left";
+  c.fillText(`YOU ${s.you}`, 8, 8); c.textAlign = "right"; c.fillText(`THEM ${s.them}`, pen.W - 8, 8);
+  c.textAlign = "center"; c.fillStyle = "#ffb347"; c.fillText(`KICK ${Math.min(s.kicksYou, s.kicksThem) + 1} · WINS ${s.wins}`, pen.W / 2, 8);
+  const msg = s.msgT > 0 || s.over ? s.msg : s.turn === "you" ? "YOUR KICK: TAP WHERE TO SHOOT" : "THEIR KICK: TAP A SIDE TO DIVE";
+  c.fillStyle = "rgba(11,20,36,.6)"; c.fillRect(0, 22, pen.W, 14); c.fillStyle = "#fff6e6"; c.fillText(msg, pen.W / 2, 25); c.textAlign = "left";
+}
+/** Penalties vs your classmates: tap where to shoot (arrows move the aim, Space shoots); on their kicks tap the left,
+ *  middle or right of the screen to dive (←/↑/→). Shoot-out after shoot-out until Quit / Esc. */
+function Penalties(p: Props) {
+  return <Frame {...p} w={pen.W} h={pen.H} label="Penalty shoot-out" hint="Tap where to shoot · tap a side to dive · Quit when done" setup={(cv, at, frozen) => {
+    const s = pen.create((Date.now() % 100000) + 1);
+    cv.onpointerdown = (e) => { e.preventDefault(); if (frozen()) return; const q = at(e); if (s.turn === "you") { s.aim = q; pen.shoot(s, q.x, q.y); } else pen.dive(s, q.x < pen.W / 3 ? -1 : q.x > (2 * pen.W) / 3 ? 1 : 0); };
+    const key = (e: KeyboardEvent) => {
+      if (frozen()) return; const k = e.key.toLowerCase();
+      if (s.turn === "them") { const d = k === "arrowleft" || k === "a" ? -1 : k === "arrowright" || k === "d" ? 1 : k === "arrowup" || k === "w" ? 0 : null; if (d !== null) { e.preventDefault(); pen.dive(s, d as pen.Side); } return; }
+      const m: Record<string, [number, number]> = { arrowleft: [-12, 0], a: [-12, 0], arrowright: [12, 0], d: [12, 0], arrowup: [0, -10], w: [0, -10], arrowdown: [0, 10], s: [0, 10] };
+      if (m[k]) { e.preventDefault(); s.aim.x = Math.max(20, Math.min(pen.W - 20, s.aim.x + m[k][0])); s.aim.y = Math.max(20, Math.min(pen.H - 30, s.aim.y + m[k][1])); }
+      if (k === " " || k === "enter") { e.preventDefault(); pen.shoot(s, s.aim.x, s.aim.y); }
+    };
+    addEventListener("keydown", key);
+    return { tick(dt, c) { pen.step(s, dt); if (c) drawPenalties(c, s); return s.won; }, off: () => removeEventListener("keydown", key) };
+  }} />;
+}
+
+// ---------- rowing on Phewa Lake ----------
+function drawRowing(c: CanvasRenderingContext2D, s: row.Row) {
+  c.fillStyle = "#2f6f8a"; c.fillRect(0, 0, row.W, row.H); // the lake
+  c.strokeStyle = "rgba(255,255,255,.18)"; c.lineWidth = 1;
+  for (let i = 0; i < 14; i++) { const x = ((i * 47 + s.t * 6) % (row.W + 20)) - 10, y = (i * 29) % row.H; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 8, y); c.stroke(); } // ripples
+  c.fillStyle = "#6a8f4c"; c.fillRect(0, row.H - 10, row.W, 10); c.fillStyle = "#c9b58a"; c.fillRect(30, row.H - 12, 60, 6); // the shore, the boat hire's jetty
+  c.fillStyle = "#4f7a3c"; c.beginPath(); c.arc(row.ISLAND.x, row.ISLAND.y, row.ISLAND.r, 0, Math.PI * 2); c.fill(); // the island
+  c.fillStyle = "#e8e0d0"; c.fillRect(row.ISLAND.x - 6, row.ISLAND.y - 8, 12, 10); c.fillStyle = "#b3401a"; // the temple: a white shrine under a red roof
+  c.beginPath(); c.moveTo(row.ISLAND.x - 9, row.ISLAND.y - 8); c.lineTo(row.ISLAND.x, row.ISLAND.y - 16); c.lineTo(row.ISLAND.x + 9, row.ISLAND.y - 8); c.fill();
+  const hull = (x: number, y: number, a: number, col: string) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 5, 11, 0, 0, Math.PI * 2); c.fill(); c.restore(); };
+  for (const o of s.others) hull(o.x, o.y, Math.PI / 2, "#d6a640");
+  const b = s.boat; hull(b.x, b.y, b.a, "#c0392b");
+  c.save(); c.translate(b.x, b.y); c.rotate(b.a); c.strokeStyle = "#5a3a1a"; c.lineWidth = 2; // the oars, the one just pulled swept back
+  const sweep = (side: "l" | "r") => (s.last === side && s.t - s.lastT < 0.35 ? 5 : -2);
+  c.beginPath(); c.moveTo(-4, 0); c.lineTo(-14, sweep("l")); c.moveTo(4, 0); c.lineTo(14, sweep("r")); c.stroke(); c.restore();
+  c.font = PIX; c.textBaseline = "top"; c.fillStyle = "#fff6e6"; c.textAlign = "left";
+  c.fillText(`TIME ${s.done > 0 ? s.best.toFixed(1) : s.t.toFixed(1)}s`, 8, 8); c.textAlign = "right"; c.fillText(s.best ? `BEST ${s.best.toFixed(1)}s` : "TO THE TEMPLE", row.W - 8, 8);
+  c.textAlign = "center";
+  if (s.t < 3 && !s.trips) c.fillText("TAP LEFT / RIGHT TO ROW", row.W / 2, 30);
+  if (s.done > 0) { c.fillStyle = "rgba(11,20,36,.6)"; c.fillRect(0, 70, row.W, 26); c.fillStyle = "#ffb347"; c.fillText(`MADE IT! TRIP ${s.trips}`, row.W / 2, 79); }
+  c.textAlign = "left";
+}
+/** Rowing to the temple island: the left oar (tap the left half, or A / ←) and the right (the right half, D / →); alternate
+ *  to go straight. Trip after trip until Quit / Esc. */
+function Rowing(p: Props) {
+  return <Frame {...p} w={row.W} h={row.H} label="Rowing on Phewa Lake" hint="Tap left / right (A / D) to row · reach the temple island · Quit when done" setup={(cv, at, frozen) => {
+    const s = row.create();
+    cv.onpointerdown = (e) => { e.preventDefault(); if (!frozen()) row.stroke(s, at(e).x < row.W / 2 ? "l" : "r"); };
+    const key = (e: KeyboardEvent) => { if (frozen() || e.repeat) return; const k = e.key.toLowerCase(); if (k === "a" || k === "arrowleft") { e.preventDefault(); row.stroke(s, "l"); } if (k === "d" || k === "arrowright") { e.preventDefault(); row.stroke(s, "r"); } };
+    addEventListener("keydown", key);
+    return { tick(dt, c) { row.step(s, dt); if (c) drawRowing(c, s); return s.won; }, off: () => removeEventListener("keydown", key) };
+  }} />;
 }
