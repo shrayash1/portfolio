@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
+import { counterRun, furnish } from "../engine/kit-interior";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
@@ -216,10 +217,13 @@ export function buildRoom(scene: THREE.Scene) {
   const bag = (x: number, z: number, col: number, s: number) => c("k-in", new THREE.IcosahedronGeometry(0.5, 2), col, x, 0.26 * s, z, rnd() * 3, 0, 0, 0.95 * s, 0.55 * s, 0.9 * s);
   bag(MATES.beanbag[0] - 0.2, MATES.beanbag[1], 0xd99a2a, 1); bag(IX0 + 0.75, -0.05, 0x2f8a8a, 0.95); bag(IX0 + 0.8, 1.6, 0xd8584a, 0.9);
   for (const [x, z, s] of PLANTS) plant(x, z, s);
+  furnish("floorlamp", IX0 + 0.3, 2.7); furnish("tallshelf", IX0 + 0.25, 3.4, -Math.PI / 2); // a reading lamp and a shelf by the bean bags (the CC0 interior, if in)
 
   // the kettle corner by the door: a counter, the kettle, mugs, the blue water jar on its stand
-  c("k-in", rbox(0.65, 0.9, 2.4, 0.02), 0x6b5a48, IX1 - 0.33, 0.45, 2.3);
-  c("k-in", rbox(0.69, 0.04, 2.44, 0.01), 0xd9d4ca, IX1 - 0.34, 0.92, 2.3);
+  if (!counterRun(IX1 - 0.33, 1.13, ["counter", "counter", "counter", "sink"], Math.PI / 2)) { // the CC0 kitchen units, else its own counter
+    c("k-in", rbox(0.65, 0.9, 2.4, 0.02), 0x6b5a48, IX1 - 0.33, 0.45, 2.3);
+    c("k-in", rbox(0.69, 0.04, 2.44, 0.01), 0xd9d4ca, IX1 - 0.34, 0.92, 2.3);
+  }
   c("k-in-metal", new THREE.CylinderGeometry(0.08, 0.1, 0.22, 16), 0xc9ced4, IX1 - 0.3, 1.05, 1.6); // the kettle
   c("k-in", new THREE.TorusGeometry(0.06, 0.012, 6, 12, Math.PI), 0x22252b, IX1 - 0.3, 1.12, 1.6, Math.PI / 2, 0, -Math.PI / 2);
   for (let k = 0; k < 4; k++) c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), [0xf4efe6, 0x2f8a8a, 0xc0392b, 0xf4efe6][k], IX1 - 0.32, 0.985, 2.1 + k * 0.15);

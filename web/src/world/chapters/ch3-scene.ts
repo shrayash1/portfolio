@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, carve, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
+import { counterRun } from "../engine/kit-interior";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
@@ -331,12 +332,14 @@ export function buildStudio(scene: THREE.Scene) {
   scene.add(leds);
 
   // the coffee corner: a counter, the machine, mugs, a small fridge
-  c("k-in", rbox(0.7, 0.9, 2.4, 0.02), 0x6b5a48, IX0 + 0.35, 0.45, IZ1 - 1.2);
-  c("k-in", rbox(0.74, 0.04, 2.44, 0.01), 0xd9d4ca, IX0 + 0.37, 0.92, IZ1 - 1.2);
+  if (!counterRun(IX0 + 0.35, IZ1 - 2.4, ["sink", "counter", "counter", "counter"], -Math.PI / 2)) { // the CC0 kitchen units, else its own counter
+    c("k-in", rbox(0.7, 0.9, 2.4, 0.02), 0x6b5a48, IX0 + 0.35, 0.45, IZ1 - 1.2);
+    c("k-in", rbox(0.74, 0.04, 2.44, 0.01), 0xd9d4ca, IX0 + 0.37, 0.92, IZ1 - 1.2);
+  }
   c("k-in", rbox(0.3, 0.38, 0.28, 0.03), 0x22252b, IX0 + 0.3, 1.13, IZ1 - 0.6); // the coffee machine
   c("k-in-metal", BOX, 0xb9bec6, IX0 + 0.42, 1.02, IZ1 - 0.6, 0, 0, 0, 0.1, 0.03, 0.12);
-  for (let k = 0; k < 4; k++) c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), [0xf4efe6, 0xc0392b, 0x2a55a8, 0xf4efe6][k], IX0 + 0.3, 0.985, IZ1 - 1.2 - k * 0.14);
-  c("k-in", rbox(0.3, 0.32, 0.26, 0.02), 0xbfc4ca, IX0 + 0.28, 1.1, IZ1 - 1.9); // the kettle stand
+  for (let k = 0; k < 4; k++) c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), [0xf4efe6, 0xc0392b, 0x2a55a8, 0xf4efe6][k], IX0 + 0.3, 0.985, IZ1 - 0.95 - k * 0.12);
+  c("k-in", rbox(0.3, 0.32, 0.26, 0.02), 0xbfc4ca, IX0 + 0.28, 1.1, IZ1 - 1.55); // the kettle stand
   for (const [x, z, s] of PLANTS) plant(x, z, s);
 
   // signs and the games wall

@@ -3,6 +3,7 @@ import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { wave } from "../engine/nature";
 import { natureNow, hillsNow, placeNature, placeNatureNear, type Plant } from "../engine/kit-nature";
+import { furnish, interiorNow } from "../engine/kit-interior";
 import { villageNow, buildVillage, houseBox, roofLines, PAINTS, type House } from "../engine/kit-village";
 
 // The break: a small home study (the IELTS, at night), far off at x -400, and the trail to Api Base Camp, Darchula.
@@ -32,7 +33,7 @@ export const STUDY_PROPS: Record<"books" | "sheet" | "passport" | "folder" | "ma
 export const ROOM_DOOR = solid(ROOM.x - 0.45, RZ1, ROOM.x + 0.45, RZ1 + (ROOM.t ?? 0.3), 2.1);
 export const ROOM_FURNITURE = [
   solid(DESK[0] - 0.75, RZ0, DESK[0] + 0.75, DESK[1] + 1.01, 1.3), // the desk and its chair
-  solid(RX0, -0.4, RX0 + 1.0, RZ1, 0.6), // the bed
+  solid(RX0, -0.7, RX0 + 1.0, RZ1, 0.6), // the bed (and its nightstand)
   solid(RX1 - 0.35, -1.2, RX1, 0.6, 1.8), // the bookshelf
 ];
 
@@ -330,10 +331,20 @@ export function buildBreak(scene: THREE.Scene) {
   const lamp = new THREE.PointLight(0xffc98a, 3.5, 5, 1.6); lamp.position.set(DESK[0] - 0.5, 1.05, DESK[1] - 0.1); scene.add(lamp);
   const fill = new THREE.PointLight(0x9fb0e0, 0.8, 6, 1.6); fill.position.set(ROOM.x, ROOM.h - 0.3, ROOM.z + 0.5); scene.add(fill); // moonlight-ish fill
   poster(scene, RX0 + 0.02, 1.5, -1.0, Math.PI / 2, 0.9, 0.9, canvasTexture(256, 256, nightWindow), 0.3, true); // the window, at night
-  c("k-in", rbox(1.0, 0.4, 2.2, 0.04), 0x6a5a48, RX0 + 0.5, 0.2, 0.75); c("k-in", rbox(0.96, 0.14, 2.1, 0.05), 0x3a5a8a, RX0 + 0.5, 0.46, 0.8); c("k-in", rbox(0.5, 0.1, 0.35, 0.05), 0xf4efe6, RX0 + 0.5, 0.56, 1.6); // the bed
-  c("k-in", rbox(0.32, 1.8, 1.8, 0.02), 0x8a6a4a, RX1 - 0.17, 0.9, -0.3); // the bookshelf
-  for (let k = 0; k < 24; k++) c("k-in", BOX, [0xc0392b, 0x2a55a8, 0xf2c230, 0x2f9e44, 0xe8e0d0][k % 5], RX1 - 0.18, 0.45 + Math.floor(k / 8) * 0.5, -1.05 + (k % 8) * 0.2, 0, 0, 0, 0.22, 0.3 + (k % 3) * 0.04, 0.12);
-  plant(RX1 - 0.35, RZ1 - 0.35, 0.9);
+  if (interiorNow()) { // the CC0 house interior: a real bed, the bookshelf, a rug, curtains at the window, a nightstand, a plant
+    furnish("bed", RX0 + 0.5, 0.85, 0, Y_ROOM); furnish("nightstand", RX0 + 0.3, -0.42, 0, Y_ROOM); furnish("bookshelf", RX1 - 0.2, -0.3, Math.PI / 2, Y_ROOM);
+    let bs = 7; const br = () => (bs = (bs * 16807) % 2147483647) / 2147483647; // (its own seed: the valley's stays as it was)
+    for (const [k, sy] of [0.333, 0.646, 0.96, 1.274].entries()) for (let z = -0.8 + (k % 2) * 0.12; z < 0.12 + (k % 2) * 0.08; ) { // books along four of its shelves, a gap here and there
+      const t = 0.03 + br() * 0.03, h = 0.2 + br() * 0.08; c("k-in", BOX, [0xc0392b, 0x2a55a8, 0xf2c230, 0x2f9e44, 0xe8e0d0, 0x6a3a7a][Math.floor(br() * 6)], RX1 - 0.2, Y_ROOM + sy + h / 2, z + t / 2, 0, 0, 0, 0.24, h, t);
+      z += t + (br() < 0.12 ? 0.12 : 0.004);
+    }
+    furnish("rug", ROOM.x + 0.35, 0.45, 0, Y_ROOM); furnish("curtains", RX0 + 0.13, -1.0, -Math.PI / 2, Y_ROOM); furnish("plant2", RX1 - 0.3, RZ1 - 0.3, 0, Y_ROOM);
+  } else { // (its own, if the kit isn't in)
+    c("k-in", rbox(1.0, 0.4, 2.2, 0.04), 0x6a5a48, RX0 + 0.5, 0.2, 0.75); c("k-in", rbox(0.96, 0.14, 2.1, 0.05), 0x3a5a8a, RX0 + 0.5, 0.46, 0.8); c("k-in", rbox(0.5, 0.1, 0.35, 0.05), 0xf4efe6, RX0 + 0.5, 0.56, 1.6); // the bed
+    c("k-in", rbox(0.32, 1.8, 1.8, 0.02), 0x8a6a4a, RX1 - 0.17, 0.9, -0.3); // the bookshelf
+    for (let k = 0; k < 24; k++) c("k-in", BOX, [0xc0392b, 0x2a55a8, 0xf2c230, 0x2f9e44, 0xe8e0d0][k % 5], RX1 - 0.18, 0.45 + Math.floor(k / 8) * 0.5, -1.05 + (k % 8) * 0.2, 0, 0, 0, 0.22, 0.3 + (k % 3) * 0.04, 0.12);
+    plant(RX1 - 0.35, RZ1 - 0.35, 0.9);
+  }
 
   // ---------- the valley ----------
   const xs = axis(-820, 820, [-45, 45], 2, 0.07), zs = axis(-1050, 70, [-240, 30], 2, 0.08);

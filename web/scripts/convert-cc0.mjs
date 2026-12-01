@@ -13,7 +13,7 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import path from "node:path";
 const THREE = await import("three");
-const { mergeVertices } = await import("three/examples/jsm/utils/BufferGeometryUtils.js");
+const { mergeVertices, mergeGeometries } = await import("three/examples/jsm/utils/BufferGeometryUtils.js");
 const { MeshoptEncoder, MeshoptSimplifier } = await import("meshoptimizer");
 await MeshoptSimplifier.ready;
 await MeshoptEncoder.ready;
@@ -127,7 +127,7 @@ function writeGlb(file, nodes) {
     if (g.getAttribute("paint")) attrs._PAINT = attr(remapped(g.getAttribute("paint").array, 1), 1, 10); // the body paint's shade (0: not paint)
     if (g.getAttribute("color")) { // colours: 8-bit RGBA
       const cr = remapped(g.getAttribute("color").array, 3), count = cr.length / 3, c4 = new Uint8Array(count * 4);
-      for (let i = 0; i < count; i++) c4.set([...[0, 1, 2].map((k) => Math.round(cr[i * 3 + k] * 255)), 255], i * 4);
+      for (let i = 0; i < count; i++) c4.set([...[0, 1, 2].map((k) => Math.min(255, Math.round(cr[i * 3 + k] * 255))), 255], i * 4);
       json.accessors.push({ bufferView: view(c4, count, 4, "ATTRIBUTES"), componentType: 5121, normalized: true, count, type: "VEC4" });
       attrs.COLOR_0 = json.accessors.length - 1;
     }
@@ -152,6 +152,70 @@ const merge = (gs) => { // indexed geometries -> one
   for (const g of gs) { pos.push(...g.getAttribute("position").array); nor.push(...g.getAttribute("normal").array); uv.push(...g.getAttribute("uv").array); for (const i of g.index.array) idx.push(i + n); n += g.getAttribute("position").count; }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(idx), 1)); return g;
 };
+
+// ---------- Quaternius's house interior (Interiror FBX, flat-coloured, CC0): interior/interior.glb ----------
+// one node per piece (bed, couch, fridge, ...), its flat colours baked into vertex colours (linear): a "body" mesh, and a
+// "glow" mesh for a lamp's shade (unlit in the game); metres, footprint centred, on y = 0 (a ceiling lamp hangs from
+// y = 0), its front (where you sit, the bed's foot, the doors) to -z like engine/kit.ts's furniture.
+//   node scripts/convert-cc0.mjs "<.claude/design/cc0-src>" interior   (this kit only)
+{
+  globalThis.self = globalThis; globalThis.window = globalThis;
+  globalThis.document ??= { createElementNS: () => ({ style: {}, addEventListener() {}, removeEventListener() {}, setAttribute() {} }), createElement: () => ({ style: {}, getContext: () => null }) };
+  const { FBXLoader } = await import("three/examples/jsm/loaders/FBXLoader.js");
+  const warn = console.warn; console.warn = () => {};
+  const QI = path.join(SRC, "Interiror FBX", "FBX"), S = 0.005; // the kit's units -> metres (a single bed 2 m long)
+  // [id, file, scale (x S), front: "back" = away from the tall side (seats, beds), "+z"/"-z" = the kit's own z]
+  const PIECES = [
+    ["bed", "Bed_Single", 1, "back"], ["bunk", "Bed_Bunk", 1, "back"], ["bedking", "Bed_King", 1, "back"],
+    ["couch", "Couch_Medium1", 1, "back"], ["armchair", "Couch_Small1", 1, "back"], ["couchL", "Couch_L", 1, "back"], ["chair", "Chair_2", 1.15, "back"], ["stool", "Stool", 1, "+z"],
+    ["table", "Table_RoundSmall", 1, "+z"], ["bookshelf", "Bookshelf", 1, "+z"], ["shelf", "Shelf_Small1", 1, "+z"], ["tallshelf", "Shelf_1", 1, "+z"],
+    ["nightstand", "NightStand_1", 1, "+z"], ["drawer", "Drawer_1", 1, "+z"],
+    ["fridge", "Kitchen_Fridge", 1.15, "+z"], ["oven", "Kitchen_Oven", 1, "+z"], ["sink", "Kitchen_Sink", 1, "+z"], ["counter", "Kitchen_2Drawers", 1, "+z"], ["cabinet", "Kitchen_Cabinet1", 1, "+z"],
+    ["plant1", "Houseplant_1", 1.6, "+z"], ["plant2", "Houseplant_3", 2, "+z"], ["plant3", "Houseplant_5", 1, "+z"],
+    ["floorlamp", "Light_Floor1", 2, "+z"], ["desklamp", "Light_Desk", 1, "+z"], ["ceilinglamp", "Light_Ceiling1", 1, "+z"],
+    ["carpet", "Carpet_1", 1, "+z"], ["rug", "Carpet_Round", 1, "+z"], ["bin", "Trashcan_Small1", 1, "+z"], ["curtains", "Curtains_Double", 1, "+z"],
+  ];
+  const DARK_GLASS = new THREE.Color(0.012, 0.016, 0.02); // the oven's window: dark glass, not white
+  const lift = (c) => new THREE.Color().setRGB(...c.clone().convertLinearToSRGB().toArray().map((v) => Math.min(1, v * 1.6))).convertSRGBToLinear(); // the kit's colours are dark (its white is mid grey) for its bright preview lighting: x1.6 in sRGB, to sit with the rooms' own furniture
+  const interior = [];
+  for (const [id, file, k, front] of PIECES) {
+    const b = fs.readFileSync(path.join(QI, `${file}.fbx`)), root = new FBXLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ""); root.updateMatrixWorld(true);
+    const parts = { body: [], glow: [] };
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = g.getAttribute("position").count, mats = [].concat(o.material);
+      g.applyMatrix4(o.matrixWorld);
+      const groups = g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }];
+      for (const gr of groups) {
+        const m = mats[gr.materialIndex ?? 0], glow = m.name === "Light", c = m.name === "Glass" ? DARK_GLASS : lift(m.color);
+        const idx = []; for (let i = gr.start; i < Math.min(n, gr.start + gr.count); i++) idx.push(i);
+        const one = new THREE.BufferGeometry();
+        for (const nm of ["position", "normal"]) { const a = g.getAttribute(nm), arr = new Float32Array(idx.length * 3); idx.forEach((v, j) => arr.set([a.getX(v), a.getY(v), a.getZ(v)], j * 3)); one.setAttribute(nm, new THREE.BufferAttribute(arr, 3)); }
+        const ca = new Float32Array(idx.length * 3); idx.forEach((v, j) => ca.set([c.r, c.g, c.b], j * 3)); one.setAttribute("color", new THREE.BufferAttribute(ca, 3));
+        parts[glow ? "glow" : "body"].push(one);
+      }
+    });
+    const all = [...parts.body, ...parts.glow], bb = new THREE.Box3(); for (const g of all) { g.computeBoundingBox(); bb.union(g.boundingBox); }
+    let turn = front === "-z" ? 0 : Math.PI; // front to -z
+    if (front === "back") { // the tall side (a backrest, a headboard) is the back: the front faces away from it
+      const top = bb.min.y + (bb.max.y - bb.min.y) * 0.75, mid = (bb.min.z + bb.max.z) / 2; let s = 0, w = 0;
+      for (const g of parts.body) { const p = g.getAttribute("position"); for (let i = 0; i < p.count; i++) if (p.getY(i) > top) { s += p.getZ(i) - mid; w++; } }
+      turn = s / Math.max(1, w) < 0 ? Math.PI : 0; // the back on -z: turn it round so it's on +z, the front on -z
+    }
+    const c = bb.getCenter(new THREE.Vector3()), hang = /ceiling/.test(id);
+    const fit = new THREE.Matrix4().makeRotationY(turn).multiply(new THREE.Matrix4().makeScale(S * k, S * k, S * k)).multiply(new THREE.Matrix4().makeTranslation(-c.x, hang ? -bb.max.y : -bb.min.y, -c.z));
+    const children = Object.entries(parts).filter(([, gs]) => gs.length).map(([name, gs]) => {
+      let g = mergeGeometries(gs); g.applyMatrix4(fit); g = mergeVertices(g, 1e-4); return { name, geo: g };
+    });
+    const size = bb.getSize(new THREE.Vector3()).multiplyScalar(S * k);
+    console.log("interior", id.padEnd(12), size.toArray().map((v) => v.toFixed(2)).join(" x "), "tris", children.reduce((a, ch) => a + ch.geo.index.count / 3, 0), front === "back" ? (turn ? "turned" : "as is") : "");
+    interior.push({ name: id, children });
+  }
+  console.warn = warn;
+  fs.mkdirSync("public/journey/interior", { recursive: true });
+  writeGlb("public/journey/interior/interior.glb", interior);
+  if (process.argv[3] === "interior") process.exit(0);
+}
 
 // ---------- the cars ----------
 const CARS = ["ambulance", "garbage-truck", "firetruck"]; // only the specials: the traffic and the police are Quaternius's (below), the better fit next to the brick

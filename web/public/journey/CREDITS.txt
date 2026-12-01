@@ -14,3 +14,4 @@ Trees, bushes, grass, flowers, rocks and path stones nature/*: Quaternius, Styli
 (All converted, compressed and retextured for the web by web/scripts/convert-cc0.mjs; sources in .claude/design/cc0-src with their License files.)
 Ch.7 jumbo jet plane/jumbo.glb: free3d.com "747-400" (the owner checked the page; may be used), simplified and repainted plain white by web/scripts/convert-jumbo.mjs; credit: Jumbo jet model: free3d.com
 Nepal buildings village/*: Quaternius, Medieval Village MegaKit (Standard), CC0, https://quaternius.com
+Furniture interior/interior.glb (beds, kitchen units, shelves, plants, lamps, rugs, curtains): Quaternius, house interior pack (FBX), CC0, https://quaternius.com
