@@ -99,7 +99,7 @@ export const AIRPORT = shot("tia", {
 export const WHEELS_UP = shot("tia", { title: "Wheels up", duration: 7, clip: CLIPS.usa, points: along(takeoffAt, 7, [-46, 16, -24]), look: along(takeoffAt, 7, [26, -10, 10]) }, takeoffAt);
 export const HIMALAYAS = shot("sky", {
   title: "Over the Himalayas", duration: 10, clip: CLIPS.usa,
-  points: along(cruiseAt, 10, [-48, 12, -34]), look: along(cruiseAt, 10, [40, -50, 160]),
+  points: along(cruiseAt, 10, [-48, 12, -34]), look: along(cruiseAt, 10, typeof innerWidth === "number" && innerWidth < innerHeight ? [4, -8, 10] : [40, -50, 160]), // (a portrait phone looks at the jet itself: its narrow view would lose it; wide screens keep the range-filling framing)
   lines: [{ at: 1.5, who: "You", text: "Everything I'd built so far started in that city. Now it was time to see how far it could go." }],
 }, cruiseAt);
 export const OCEAN_NIGHT = shot("ocean", { title: "Somewhere over the ocean", duration: 7, clip: CLIPS.usa, points: along(oceanAt, 7, [-32, 9, -28]), look: along(oceanAt, 7, [30, -12, 70]) }, oceanAt);

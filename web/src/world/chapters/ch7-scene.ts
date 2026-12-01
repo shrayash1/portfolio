@@ -323,7 +323,7 @@ export function buildSets(scene: THREE.Scene) {
   const plane = new THREE.Mesh(airliner(), mats.vc); plane.castShadow = true; plane.name = "the-plane"; plane.visible = false;
   // the jumbo jet (journey/plane/jumbo.glb, web/scripts/convert-jumbo.mjs): the same frame, our own plain paint; this
   // procedural airliner until it loads (and if it fails)
-  if (typeof fetch === "function") new GLTFLoader().loadAsync("journey/plane/jumbo.glb").then((g) => { const m = g.scene.getObjectByName("jumbo") as THREE.Mesh | undefined; if (m) { plane.geometry.dispose(); plane.geometry = m.geometry; } }).catch((e) => console.warn("the jumbo jet failed to load: the plane of its own", e));
+  if (typeof fetch === "function") new GLTFLoader().loadAsync("journey/plane/jumbo.glb").then((g) => { const m = g.scene.getObjectByName("jumbo") as THREE.Mesh | undefined; if (m) { plane.geometry.dispose(); plane.geometry = m.geometry; tips.forEach((t) => t.removeFromParent()); /* (the procedural plane's wingtip lights: the jet's winglets don't sit where they did) */ } }).catch((e) => console.warn("the jumbo jet failed to load: the plane of its own", e));
   const tips = [0xff3030, 0x30ff60].map((col, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); m.position.set(-3.2, 2.3, (k ? 1 : -1) * 17); plane.add(m); return m; });
   scene.add(plane);
   return {
