@@ -12,3 +12,5 @@ Ch.8 houses kenney-buildings.glb: Kenney, City Kit Suburban 2.0, CC0, https://ke
 Ch.8 downtown buildings and ground textures downtown/*: Quaternius, Downtown City MegaKit (Standard), CC0, https://quaternius.com
 Trees, bushes, grass, flowers, rocks and path stones nature/*: Quaternius, Stylized Nature MegaKit (Standard), CC0, https://quaternius.com
 (All converted, compressed and retextured for the web by web/scripts/convert-cc0.mjs; sources in .claude/design/cc0-src with their License files.)
+Ch.7 jumbo jet plane/jumbo.glb: free3d.com "747-400" (the owner checked the page; may be used), simplified and repainted plain white by web/scripts/convert-jumbo.mjs; credit: Jumbo jet model: free3d.com
+Nepal buildings village/*: Quaternius, Medieval Village MegaKit (Standard), CC0, https://quaternius.com

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, chair, plant, poster, windowLight, canvasTexture, fitFont, kitMats, type RoomSpec } from "../engine/kit";
@@ -320,6 +321,9 @@ export function buildSets(scene: THREE.Scene) {
 
   // the plane: one mesh, moved from shot to shot, with its wingtip lights
   const plane = new THREE.Mesh(airliner(), mats.vc); plane.castShadow = true; plane.name = "the-plane"; plane.visible = false;
+  // the jumbo jet (journey/plane/jumbo.glb, web/scripts/convert-jumbo.mjs): the same frame, our own plain paint; this
+  // procedural airliner until it loads (and if it fails)
+  if (typeof fetch === "function") new GLTFLoader().loadAsync("journey/plane/jumbo.glb").then((g) => { const m = g.scene.getObjectByName("jumbo") as THREE.Mesh | undefined; if (m) { plane.geometry.dispose(); plane.geometry = m.geometry; } }).catch((e) => console.warn("the jumbo jet failed to load: the plane of its own", e));
   const tips = [0xff3030, 0x30ff60].map((col, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); m.position.set(-3.2, 2.3, (k ? 1 : -1) * 17); plane.add(m); return m; });
   scene.add(plane);
   return {

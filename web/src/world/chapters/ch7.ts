@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { natureNow } from "../engine/kit-nature";
+import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import type { TimeName } from "../engine/sky";
@@ -141,7 +143,7 @@ export const chapter7: ChapterScene = {
     const b1 = new Set(scene.children);
     hall = buildHall(scene);
     hallObjs = scene.children.filter((o) => !b1.has(o) && !(o as THREE.Light).isLight);
-    sets = buildSets(scene);
+    kitTreesOn(natureNow()); sets = buildSets(scene); kitTreesFlush(scene); // the CC0 nature kit's trees, if in
     const studioCast = new THREE.Group(); scene.add(studioCast); studioObjs.push(studioCast);
     show(null);
     const place = (set: SetKey, parent: THREE.Object3D, url: string, pos: [number, number, number], ry: number, clip?: string, motion: "idle" | "talk" = "idle") =>
