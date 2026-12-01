@@ -4,13 +4,15 @@ import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec, Here } from "../engine/ambience";
 import {
   buildTown, groundY, SIGNALS, type Town, BOUNDS, CAR_BOUNDS, COLLIDERS, LIT, LOOPS, AI_START, PARKED, PLAYER_CAR, SPAWN, SLAB, ROADS, RH, EDGE,
-  APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR,
+  APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
 } from "./ch8-scene";
+import { HOUSES, houseFront } from "./ch8-districts";
 import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
 import { TREES } from "./ch8-scene";
 import { Sandbox, newPed, type Ev } from "./ch8-sandbox";
 import { loadCarModels } from "./ch8-cars";
 import { loadKits } from "./ch8-kits";
+import { CabShift, type Spot } from "./ch8-cab";
 import { dressOfficer } from "./ch8-officer";
 import { PROP_R } from "../engine/props";
 import { fineFor } from "../engine/wanted";
@@ -105,6 +107,11 @@ export const AMB8: AmbienceSpec = {
 let town: Town | null = null, fleet = new Fleet(LOOPS, CAR_CAP), driving: Vehicle | null = null, entering = false, rules = new Rules();
 let visit = 0, now = 0, shake = 0, bumpCd = 0, respawnT = 0, camYaw = 0, meterKey = "", introStarted = false, arresting = false, arrests = 0;
 let treeBoxes: THREE.Box3[] = [], repaired = false;
+/** The cab job: where fares wait and go (downtown's kerbs, the houses' front walks); the shift while you drive a taxi. */
+export const FARE_SPOTS: Spot[] = [...KERB.filter((_, k) => k % 3 === 0).map((p): Spot => [p.x, p.z]), ...HOUSES.filter((_, k) => k % 4 === 1).map((h): Spot => { const f = houseFront(h); return [f.x, f.z]; })];
+export const TAXI_STAND = PARKED[0];
+const isTaxi = (v: Vehicle) => v.model === 21 || v.model === 9;
+let cab: CabShift | null = null, cabFigs: Character[] = [], dropFig: { k: number; x: number; z: number; yaw: number; t: number } | null = null;
 let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false, pedFigs: Character[] = [];
 /** The pedestrians' sidewalks (x0, z0, x1, z1): up and down a block each. */
 export const PED_PATHS: [number, number, number, number][] = [[-14, -27.6, 12, -27.6], [27.6, 26, 27.6, 54], [-14, 12.4, 14, 12.4], [26, -12.4, 54, -12.4], [-27.6, -54, -27.6, -26], [-54, 27.6, -26, 27.6]];
@@ -135,7 +142,7 @@ function walkActor(t01: number) {
 export function startFleet(): Fleet {
   const f = new Fleet(LOOPS, CAR_CAP);
   f.park(PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw, 0x2a5a8c, 18); // yours: the sports car, in a deep blue
-  PARKED.forEach(([x, z, yaw], k) => f.park(x, z, yaw, undefined, k === 2 ? 20 : undefined)); // the third: an SUV outside the tech office
+  PARKED.forEach(([x, z, yaw], k) => f.park(x, z, yaw, k === 0 ? 0xffffff : undefined, k === 0 ? 21 : k === 2 ? 20 : undefined)); // the first: a cab at the taxi stand (take it: a cab shift); the third: an SUV outside the tech office
   // the only police about when nobody's wanted: a cruiser parked at the station, one on patrol round it (no lights, no siren)
   const parkedCruiser = f.park(-70.6, -37, 0, 0xffffff, 0); parkedCruiser.police = true; parkedCruiser.driven = true;
   const patrol = f.addAi(LOOPS[LOOPS.length - 1], 20); patrol.police = true; patrol.model = 0;
@@ -160,6 +167,12 @@ const enterShot = (c: CarState): SequenceSpec => {
   return { duration: 0.9, points: [[dx - fx * 1.5, 1.9, dz - fz * 1.5], [c.x - fx * 7.5, 3.2, c.z - fz * 7.5]], look: [[c.x, 1.1, c.z], [c.x + fx * 4, 1.2, c.z + fz * 4]] };
 };
 
+/** Clocking off the cab: the takings on a small card (the shift plays on until you get out, like a mini game). */
+function endShift(api: ChapterApi) {
+  if (!cab) return;
+  const card = cab.summary(); cab = null; dropFig = null; for (const f of cabFigs) if (f) f.root.visible = false;
+  void api.moment(card);
+}
 function exitCar(api: ChapterApi) {
   const v = driving!, c = v.body;
   if (Math.abs(c.speed) > 3) { api.toast("Slow down to get out"); return; }
@@ -167,6 +180,7 @@ function exitCar(api: ChapterApi) {
   const spot = exitSpot(c, COLS, BOUNDS, fleet.cars.map((o) => o.body));
   if (!spot) { api.toast("No room to get out here"); return; }
   fleet.leave(v); driving = null; meterKey = ""; api.sfx("crunch", 0.15); api.gauge(null); sims.delete(v.id); // the door
+  endShift(api);
   api.placePlayer(spot[0], spot[1], c.yaw); api.setMeter(null);
   syncColliders();
 }
@@ -184,7 +198,7 @@ export const chapter8: ChapterScene = {
     const mine = ++visit;
     sims = new Map(); hood = false; manual = false; lastGround = 0;
     fleet = startFleet(); driving = null; entering = false; rules = new Rules(); shake = bumpCd = respawnT = 0; meterKey = ""; introStarted = false; walking = false;
-    applied = new Set(); found = new Set(); actor = null; people = []; walkers = []; seed = 1;
+    applied = new Set(); found = new Set(); cab = null; cabFigs = []; dropFig = null; actor = null; people = []; walkers = []; seed = 1;
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     const kits = await loadKits(); if (mine !== visit) return; // the brick downtown and the houses (the town's own boxes if they fail)
@@ -207,6 +221,7 @@ export const chapter8: ChapterScene = {
       ...["male-05", "female-08"].map((n) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out
       ok(loadNpc(NPC("male-10"))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.visible = false; scene.add(c.root); officer = c; }), // the officer on foot (and at an arrest)
       ...PED_CAST.map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.setMotion(1.25); scene.add(c.root); pedFigs[k] = c; })), // people on the sidewalks
+      ...["male-10", "female-08", "male-32", "female-31"].map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); cabFigs[k] = c; })), // the cab's fares (the last two older)
       ...(["female-08", "male-06"] as const).map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.position.set(POLICE_DOOR[0] - 1.6, SLAB, POLICE_DOOR[1] + (k ? 2.2 : -2.2)); c.root.rotation.y = -Math.PI / 2 + (k ? 0.5 : -0.5); c.play(k ? "talk" : "idle"); scene.add(c.root); station.push(c); })), // two at the station's door
     ]);
   },
@@ -226,6 +241,10 @@ export const chapter8: ChapterScene = {
     if (sandbox) { town?.drawCones(sandbox.fans, t); town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);
     for (const c of station) c.update(dt);
+    // the cab's fare: waiting at the kerb (looking out for you), then gone in the car; at the stop, walking off
+    cabFigs.forEach((f, k) => { if (f) f.root.visible = false; void k; });
+    if (cab && cab.state === "pickup") { const f = cabFigs[cab.fare.who % 4]; if (f) { const [fx, fz] = cab.fare.from; f.root.visible = true; f.root.position.set(fx, groundY(fx, fz), fz); f.root.rotation.set(0, Math.atan2(-(me.x - fx), -(me.z - fz)), 0); f.setMotion(0); f.update(dt); } }
+    if (dropFig && (dropFig.t += dt) < 4) { const f = cabFigs[dropFig.k]; if (f) { dropFig.x += Math.sin(dropFig.yaw) * 1.25 * dt; dropFig.z += Math.cos(dropFig.yaw) * 1.25 * dt; f.root.visible = true; f.root.position.set(dropFig.x, groundY(dropFig.x, dropFig.z), dropFig.z); f.root.rotation.set(0, dropFig.yaw + Math.PI, 0); f.setMotion(1.25); f.update(dt); } } else dropFig = null;
     // the pedestrians: walking, or tumbling over and getting up after a knock (no harm shown), then running off
     sandbox?.peds.forEach((p, k) => {
       const c = pedFigs[k]; if (!c) return;
@@ -276,6 +295,13 @@ export const chapter8: ChapterScene = {
     bumpCd -= dt;
     if (sandbox) handle(sandbox.afterDrive(driving, v0, hit), api);
     if (!driving) return null; // it blew up: you're on foot
+    if (cab) for (const e of cab.step(dt, c, (sandbox?.wanted.stars ?? 0) > 0)) { // the fare: in, the ride, paid (or they bail)
+      if (e.toast) api.toast(e.toast);
+      if (e.line) void api.dialogue([e.line]);
+      if (e.paid !== undefined) { api.sfx("shift"); const [tx, tz] = cab.fare.to; dropFig = { k: cab.fare.who % 4, x: tx, z: tz, yaw: Math.atan2(tx - c.x, tz - c.z), t: 0 }; }
+      if (e.bailed) dropFig = { k: cab.fare.who % 4, x: c.x + 2, z: c.z, yaw: c.yaw + Math.PI / 2, t: 0 };
+      meterKey = "";
+    }
     if (ctl.horn) api.sfx("honk");
     for (const e of rules.step(dt, { speed: c.speed, red: ranRed(prev, c, LIT, now, darkJunctions()) })) {
       if (e !== "star") sandbox?.wanted.add(e === "red" ? "red" : "speed");
@@ -283,7 +309,8 @@ export const chapter8: ChapterScene = {
     }
     // the meter: tickets and the clean-driving streak (the speed is on the gauges)
     const clean = Math.round((rules.clean / 60) * 100), label = `Limit ${LIMIT_MPH} mph · Tickets ${rules.tickets}${rules.stars ? " · " + "★".repeat(rules.stars) : ""}`;
-    if (label + clean !== meterKey) { meterKey = label + clean; api.setMeter({ label, value: clean }); }
+    const m = cab ? cab.hud() : { label, value: clean }; // on a cab shift: the fare meter, the time to spare, the takings
+    if (m.label + m.value !== meterKey) { meterKey = m.label + m.value; api.setMeter(m); }
     api.gauge({ speed: c.speed, rpm: sim.rpm, redline: p.redline, gear: gearLabel(sim, c.speed), health: Math.round(Math.max(0, 1 - driving.damage) * 100) / 100 });
     // the cameras: a chase cam that trails further and widens with speed (C: the hood cam); a bump shakes it
     const au = Math.abs(c.speed);
@@ -321,6 +348,7 @@ export const chapter8: ChapterScene = {
     { id: "nyc", label: "Watch the NYC vlog", position: [BUS_STOP.x + 2.9, SLAB, BUS_STOP.z + 0.4], radius: 2.0 },
     ...CABINETS.slice(0, QUESTS.length).map(([x, z, ry], k): Interactable => ({ id: `cab-${k}`, label: `Play: ${QUESTS[k].n}`, position: [x - Math.sin(ry) * 1.0, SLAB, z - Math.cos(ry) * 1.0], radius: 1.8 })),
   ],
+  markerTarget: () => { const t = cab?.target(); return t ? [t[0], SLAB, t[1]] : undefined; }, // on a cab shift the marker shows the fare (or their stop)
   minimap: {
     extent: WORLD, view: 60, // the whole world, a 120 m window round you
     roads: [...ROADS.flatMap((R) => [{ x0: R - RH, z0: -EDGE, x1: R + RH, z1: EDGE, w: 0 }, { x0: -EDGE, z0: R - RH, x1: EDGE, z1: R + RH, w: 0 }]),
@@ -328,14 +356,15 @@ export const chapter8: ChapterScene = {
     blocks: [{ ...block(1, 1), color: "#4f6b34" }, { ...block(1, 0), color: "#7a3a2c" }, { ...PARK_PLOT, color: "#4f6b34" }, { x0: LAKE.x - LAKE.rx, x1: LAKE.x + LAKE.rx, z0: LAKE.z - LAKE.rz, z1: LAKE.z + LAKE.rz, color: "#3f6f8a" }],
     landmarks: [
       { x: 0, z: -41.5, label: "WUST" }, { x: TENT.x, z: TENT.z - 6, label: "Career fair" }, { x: LAKE.x, z: LAKE.z, label: "Lake" },
-      { x: -84, z: -42, label: "Police" }, { x: -84, z: 0, label: "Gas" }, { x: 82, z: -82, label: "Homes" }, { x: -34, z: 40, label: "Library" },
+      { x: -84, z: -42, label: "Police" }, { x: -84, z: 0, label: "Gas" }, { x: 82, z: -82, label: "Homes" }, { x: -34, z: 40, label: "Library" }, { x: TAXI_STAND[0], z: TAXI_STAND[1], label: "Taxi stand" },
     ],
-    legend: [{ label: "Job to apply for", color: "#ffb347" }, { label: "Arcade side quest", color: "#c084fc" }, { label: "Hideout (lie low)", color: "#5eead4" }, { label: "Police", color: "#ff3b3b" }],
+    legend: [{ label: "Job to apply for", color: "#ffb347" }, { label: "Arcade side quest", color: "#c084fc" }, { label: "Hideout (lie low)", color: "#5eead4" }, { label: "Police", color: "#ff3b3b" }, { label: "Cab fare waiting", color: "#ffd166" }, { label: "Cab drop-off", color: "#4ade80" }],
     cones: () => sandbox?.fans ?? [],
     badge: () => (sandbox?.wanted.stars ? { text: "★".repeat(sandbox.wanted.stars), blink: sandbox.wanted.searching } : null),
     dots: () => [
       ...(sandbox ? [...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)].map((b) => ({ x: b.x, z: b.z, color: Math.floor(now * 4) % 2 ? "#ff3b3b" : "#3b6bff" })) : []),
       ...HIDEOUTS.map((h) => ({ x: h.x, z: h.z, color: "#5eead4" })),
+      ...(cab?.target() ? [{ x: cab.target()![0], z: cab.target()![1], color: cab.state === "pickup" ? "#ffd166" : "#4ade80" }] : []),
       ...JOBS.filter((j) => !applied.has(j)).map((j) => ({ x: APPLY[j][0], z: APPLY[j][1], color: "#ffb347" })),
       ...CABINETS.slice(0, QUESTS.length).filter((_, k) => !found.has(k)).map(([x, z]) => ({ x, z, color: "#c084fc" })),
     ],
@@ -372,6 +401,7 @@ export const chapter8: ChapterScene = {
         await api.sequence(enterShot(v.body)); // in, and the camera slides round behind
         if (mine !== visit) return;
         entering = false; driving = v; camYaw = v.body.yaw;
+        if (isTaxi(v) && !cab) { cab = new CabShift(FARE_SPOTS, rnd, [v.body.x, v.body.z]); api.toast("Cab shift on: a fare is waiting. Get out to clock off."); }
       })();
       return true;
     }
@@ -388,9 +418,9 @@ export const chapter8: ChapterScene = {
       return true;
     }
     if (id === "nyc") { void api.moment(NYC); return true; }
-    const cab = /^cab-(\d+)$/.exec(id);
-    if (cab) {
-      const k = Number(cab[1]);
+    const arcade = /^cab-(\d+)$/.exec(id);
+    if (arcade) {
+      const k = Number(arcade[1]);
       if (!found.has(k)) { found.add(k); api.complete(`sq-${k}`); town?.tintCabinets(QUESTS.map((g) => hex(g.c)), QUESTS.map((_, i) => found.has(i))); }
       void api.moment(questCard(k));
       return true;
@@ -411,7 +441,7 @@ function blownOut(api: ChapterApi) {
   const v = driving!, c = v.body, spot = exitSpot(c, COLS, BOUNDS, fleet.cars.map((o) => o.body)) ?? [c.x + 3, c.z];
   fleet.leave(v); driving = null; meterKey = ""; sims.delete(v.id);
   api.placePlayer(spot[0], spot[1], c.yaw); api.setMeter(null); api.gauge(null);
-  api.toast("Boom! Out without a scratch.");
+  api.toast("Boom! Out without a scratch."); endShift(api);
   syncColliders();
 }
 function handle(evs: Ev[], api: ChapterApi) {
@@ -419,6 +449,7 @@ function handle(evs: Ev[], api: ChapterApi) {
   for (const e of evs) {
     if (e.sfx && !sounds.has(e.sfx)) { sounds.add(e.sfx); if (e.sfx !== "crunch" || bumpCd <= 0) { api.sfx(e.sfx); if (e.sfx === "crunch") { bumpCd = 0.6; api.sfx("honk", 0.6); } } }
     if (e.toast) api.toast(e.toast);
+    if (e.sfx === "crunch" || e.prop || e.ped || e.shop !== undefined) cab?.hit(); // a knock with a fare aboard comes off the fare
     if (e.prop) town?.drawProp(e.prop);
     if (e.shop !== undefined && sandbox) town?.damageShop(e.shop, sandbox.shopLevel[e.shop]);
     if (e.shake) shake = Math.max(shake, e.shake);
@@ -442,6 +473,7 @@ function arrest(api: ChapterApi) {
     arrestShot = false;
     if (mine !== visit || !sandbox) return;
     if (driving) { fleet.leave(driving); driving = null; meterKey = ""; api.setMeter(null); }
+    endShift(api);
     sandbox.clearPolice();
     api.placePlayer(POLICE_DOOR[0], POLICE_DOOR[1], -Math.PI / 2);
     api.wanted(0, false);
@@ -453,5 +485,5 @@ function arrest(api: ChapterApi) {
 /** The junctions (LIT indices) with a traffic-light pole down: their lights are out. */
 const darkJunctions = () => new Set(SIGNALS.filter((s, k) => SIGNAL_PROPS[k]?.down).map((s) => s.j));
 const SIGNAL_PROPS = SIGNALS.map((s) => PROPS.find((p) => p.kind === "signal" && p.x === s.x && p.z === s.z));
-export const ch8State = () => ({ dark: darkJunctions(), fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting, trees: TREES, sims });
+export const ch8State = () => ({ cab, dark: darkJunctions(), fleet, driving, entering, applied, found, rules, cols: COLS, carIt, sandbox, arresting, trees: TREES, sims });
 if (import.meta.env?.DEV) (globalThis as unknown as { __ch8: typeof ch8State }).__ch8 = ch8State; // the dev console's view of the sandbox
