@@ -16,6 +16,7 @@ import { store } from "../store";
 import { audio } from "./audio";
 import { Soundscape } from "./ambience";
 import type { SfxName } from "./sfx";
+import { Stamina } from "./stamina";
 import type { Clip } from "../story/vlogs";
 
 /** An NPC is drawn only when on screen: its skinned meshes get a bounding sphere from their posed first frame, with room
@@ -68,6 +69,7 @@ export class Game {
   private ray = new THREE.Ray(); private head = new THREE.Vector3(); private camDir = new THREE.Vector3(); private hitP = new THREE.Vector3();
   private sound: Soundscape | null = null; private seqEndT = -1; // seqEndT: when the last sequence ended (a chained one starts at the same t: no second whoosh)
   private skippedGroup: string | null = null; private escHeld = 0; // a skipped trip: its later shots resolve at once; how long Esc has been held
+  private stamina = new Stamina(); private staminaKey = ""; private staminaHold = 0; private breathT = 0; // sprint stamina, on foot
   private wasRiding = false; private orbit = 0; private orbitPitch = 0; private lookIdle = 9;
   private wp: Waypoint | null = null; markersOn = true; // the "where to go" marker
   private map: Minimap | null = null; private ride: DriveView | null = null; // the corner map; the vehicle the player rides, if any
@@ -171,6 +173,18 @@ export class Game {
   private render() { this.r.render(this.scene, this.camera); }
 
   /** A story sound; never from a disposed game. */
+  /** Tired: bent over, hands toward the knees when standing (a lean while walking), breathing hard (a soft sound and a
+   *  heave); the stamina bar shows while it drains or refills and fades out once full. */
+  private tiredPose(dt: number, ride: boolean, speed: number) {
+    const s = this.stamina, root = this.pc.root, tired = s.tired && !ride;
+    root.rotation.order = "YXZ";
+    const lean = tired ? (speed < 0.3 ? 0.45 : 0.16) : 0;
+    root.rotation.x += (-lean - root.rotation.x) * (1 - Math.exp(-dt * 6));
+    if (tired) { root.position.y += Math.sin(this.t * 6.5) * 0.012; if ((this.breathT -= dt) <= 0) { this.breathT = 1.25; this.cue("breath"); } } else this.breathT = 0;
+    this.staminaHold = !ride && s.v < 0.999 ? 0.7 : this.staminaHold - dt;
+    const show = this.staminaHold > 0 ? { value: Math.round(s.v * 100), tired: s.tired } : null, key = show ? `${show.value}${show.tired}` : "";
+    if (key !== this.staminaKey) { this.staminaKey = key; store.set({ stamina: show }); }
+  }
   private cue(name: SfxName, gain?: number) { if (!this.disposed) this.sound?.cue(name, gain); }
   /** A dialogue line's sound: the yeti's hoo, a blip as a conversation opens, a tick per line after. */
   private lineCue(line: DialogueLine | null, first: boolean) { if (line) this.cue(line.who === "Yeti" ? "hoo" : first ? "blip" : "tick"); }
@@ -373,7 +387,9 @@ export class Game {
     const fw = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), rt = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const want = talking || ride ? new THREE.Vector3() : fw.multiplyScalar(inp.move.y).add(rt.multiplyScalar(inp.move.x));
     if (want.lengthSq() > 1) want.normalize();
-    this.vel.lerp(want.multiplyScalar(2.6 * (inp.run ? 2.7 : 1)), 1 - Math.exp(-dt * 10));
+    // Shift runs while there's stamina; empty, you're tired: a heavier, slower walk until it's back over 30 %
+    const running = this.stamina.step(dt, inp.run && !talking && !ride, want.lengthSq() > 0.01, this.chapter.staminaDrain ?? 1);
+    this.vel.lerp(want.multiplyScalar(2.6 * this.stamina.speed(running)), 1 - Math.exp(-dt * 10));
     const p = this.player.position, b = this.chapter.bounds;
     if (ride) { p.x = ride.seat.x; p.z = ride.seat.z; this.player.rotation.y = ride.yaw; this.vel.set(0, 0, 0); }
     else p.addScaledVector(this.vel, dt);
@@ -389,6 +405,7 @@ export class Game {
       this.player.rotation.y += d * (1 - Math.exp(-dt * 12));
     }
     this.pc.setMotion(speed); this.pc.update(dt);
+    this.tiredPose(dt, !!ride, speed);
     const sq = this.seq;
     this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     this.chapter.update?.(this.t, dt, p);

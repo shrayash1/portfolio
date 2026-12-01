@@ -57,6 +57,7 @@ let reached = new Set<string>(), introStarted = false, rising = false, campDone 
 
 export const chapterBreak: ChapterScene = {
   id: 5,
+  staminaDrain: 1.6, // base camp's thin air: a sprint is over in under 4 s
   time: "morning",
   ambience: AMB5,
   // a clear, crisp mountain morning (the valley is long: thin haze, so Api reads), and a sunrise from the east for the camp

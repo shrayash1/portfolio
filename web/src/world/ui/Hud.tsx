@@ -45,6 +45,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCa
       )}
       {s.thought && !s.dialogue && <div className="thought" role="status">{s.thought}</div>}
       {s.toast && !s.cinema && <div className="toast" role="status">{s.toast}</div>}
+      {s.stamina && !s.cinema && !s.driving && <div className={"stamina" + (s.stamina.tired ? " tired" : "")} role="meter" aria-label={s.stamina.tired ? "Stamina: out of breath" : "Stamina"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.stamina.value}><i style={{ width: `${s.stamina.value}%` }} /></div>}
       {s.gauge && s.driving && !s.cinema && <Gauges g={s.gauge} kmh={kmh} onUnit={() => setKmh((k) => !k)} />}
       {s.wanted && !s.cinema && <div className={"wanted" + (s.wanted.searching ? " searching" : "")} role="status" aria-label={`Wanted: ${s.wanted.stars} of 5 stars${s.wanted.searching ? ", they're searching" : ""}`}>{"★".repeat(s.wanted.stars)}<i>{"★".repeat(5 - s.wanted.stars)}</i></div>}
       {s.dialogue && (

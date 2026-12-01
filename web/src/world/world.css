@@ -341,3 +341,10 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 @keyframes car-crit { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .gauge-car.crit { animation: none; } }
 @media (hover: none) { .gauge-car { width: 44px; } .gauge-car small { font-size: 9px; } }
+
+/* sprint stamina: a slim bar over the player while it drains or refills (fades in; gone when full) */
+.stamina { position: fixed; left: 50%; bottom: calc(22vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 120px; height: 7px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; pointer-events: none; z-index: 3; animation: toast-in .25s ease-out; }
+.stamina i { display: block; height: 100%; background: linear-gradient(90deg, #5eead4, #a3e635); border-radius: inherit; transition: width .15s linear; }
+.stamina.tired i { background: linear-gradient(90deg, #ff6b4a, #ffb347); animation: stamina-pulse .8s ease-in-out infinite; }
+@keyframes stamina-pulse { 50% { opacity: .55; } }
+@media (hover: none) { .stamina { bottom: calc(30vh + env(safe-area-inset-bottom, 0px)); width: 96px; } }
