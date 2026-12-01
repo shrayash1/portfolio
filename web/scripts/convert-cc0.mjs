@@ -352,3 +352,19 @@ writeGlb("public/journey/nature/nature.glb", nature);
   for (const c of qcars) for (const ch of c.children) if (ch.geo && !ch.geo.userData.done) { const uv = ch.geo.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + 0.5) / palette.length); ch.geo.userData.done = true; }
   writeGlb("public/journey/cars/q-cars.glb", [...qcars, { name: "palette", extras: { palette: palette.map((h) => "#" + h.toString(16).padStart(6, "0")) } }]);
 }
+
+// ---------- the hills and snow set (nature/nature-hills.glb): pine, dead tree, fern, pebbles, a big rock ----------
+{
+  const TEX2 = { ...TEX, Leaves_Pine: "pine", Bark_DeadTree: "deadbark" };
+  const hills = [];
+  for (const [file, id] of [["Pine_5", "pine"], ["DeadTree_1", "deadtree"], ["Fern_1", "fern"], ["Pebble_Round_1", "pebble"], ["Rock_Medium_3", "boulder"]]) {
+    const parts = gltfParts(file), by = {};
+    for (const p of parts) (by[TEX2[p.mat] ?? p.mat] ??= []).push(p.geo);
+    const all = new THREE.Box3(); for (const p of parts) { p.geo.computeBoundingBox(); all.union(p.geo.boundingBox); }
+    const c = all.getCenter(new THREE.Vector3());
+    const children = Object.entries(by).map(([name, gs]) => { const g = merge(gs); g.translate(-c.x, -all.min.y, -c.z); g.userData.tiling = [...g.getAttribute("uv").array].some((v) => v < -0.001 || v > 1.001); return { name, geo: g }; });
+    console.log(id.padEnd(8), "size", all.getSize(new THREE.Vector3()).toArray().map((v) => v.toFixed(2)).join(" x "), Object.keys(by).join(","));
+    hills.push({ name: id, children });
+  }
+  writeGlb("public/journey/nature/nature-hills.glb", hills);
+}

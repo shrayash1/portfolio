@@ -90,6 +90,7 @@ export function natureMats(): Record<string, THREE.Material> {
   return natureCache = {
     bark: new THREE.MeshStandardMaterial({ map: tex("bark.jpg"), roughness: 0.9 }), leaves,
     bush, grass: card("grass.png"), plant: card("plant.png"), flowers: card("flowers.png"),
+    pine: card("pine.png"), deadbark: new THREE.MeshStandardMaterial({ map: tex("deadbark.jpg"), roughness: 0.95 }), // (the hills set)
     rock: new THREE.MeshStandardMaterial({ map: tex("rock.jpg"), roughness: 0.9 }), path: new THREE.MeshStandardMaterial({ map: tex("path.jpg"), roughness: 0.9 }),
   };
 }

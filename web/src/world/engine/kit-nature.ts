@@ -23,18 +23,38 @@ let ready: NatureSet | null = null;
 export const natureNow = () => ready;
 if (typeof fetch === "function" && typeof location !== "undefined" && /^https?:/.test(location.protocol)) void loadNature().then((s) => { ready = s; });
 
+/** The hills and snow set (pine, dead tree, fern, pebble, boulder: journey/nature/nature-hills.glb), cached like the first. */
+let hillsCached: Promise<NatureSet | null> | null = null;
+export function loadHills(read: Read = fetchRead): Promise<NatureSet | null> {
+  return (hillsCached ??= read("journey/nature/nature-hills.glb").then(parseGlb).then((root) => {
+    const out: NatureSet = {};
+    for (const b of root.children) { const sets: Record<string, THREE.BufferGeometry> = {}; for (const c of b.children) if ((c as THREE.Mesh).isMesh) sets[c.name.replace(/_\d+$/, "")] = floatGeo(c as THREE.Mesh); out[b.name] = sets; }
+    return out;
+  }).catch((e) => { console.warn("the hills set failed to load", e); hillsCached = null; return null; }));
+}
+let frost: Record<string, THREE.Material> | null = null;
+/** The same materials, frosted (snow country): every texture mixed well toward a cold white. */
+export function frostMats(): Record<string, THREE.Material> {
+  return (frost ??= Object.fromEntries(Object.entries(natureMats()).map(([k, m]) => {
+    const f = (m as THREE.MeshStandardMaterial).clone();
+    f.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.9, 0.97 ), 0.55 );"); };
+    f.customProgramCacheKey = () => "frost";
+    return [k, f];
+  })));
+}
+
 /** A placed piece: where, how big, which way, and (leaves) its colour. */
 export type Plant = { kind: string; x: number; y: number; z: number; s: number; ry: number; c?: number };
 export const GREENS = [0x5f8f34, 0x6f9a3a, 0x7fa244, 0x547f2e, 0x86a64c];
 
 /** All of `list`, instanced: one mesh per piece and texture (the trees cast shadows; the leaves take each one's colour). */
-export function placeNature(parent: THREE.Object3D, set: NatureSet, list: Plant[]): THREE.InstancedMesh[] {
-  const mats = natureMats(), out: THREE.InstancedMesh[] = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+export function placeNature(parent: THREE.Object3D, set: NatureSet, list: Plant[], frosted = false): THREE.InstancedMesh[] {
+  const mats = frosted ? frostMats() : natureMats(), out: THREE.InstancedMesh[] = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const kinds = new Map<string, Plant[]>(); for (const p of list) (kinds.get(p.kind) ?? kinds.set(p.kind, []).get(p.kind)!).push(p);
   for (const [kind, ps] of kinds) for (const [name, geo] of Object.entries(set[kind] ?? {})) {
     const m = new THREE.InstancedMesh(geo, mats[name] ?? mats.bark, ps.length);
     ps.forEach((p, i) => { m.setMatrixAt(i, m4.compose(v.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.ry), s.setScalar(p.s))); if (name === "leaves" || name === "bush") m.setColorAt(i, col.setHex(p.c ?? GREENS[i % GREENS.length])); });
-    m.castShadow = kind === "tree"; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${name}`; m.computeBoundingSphere();
+    m.castShadow = ["tree", "pine", "deadtree", "boulder"].includes(kind); m.receiveShadow = !m.castShadow; m.name = `nature-${kind}-${name}`; m.computeBoundingSphere();
     parent.add(m); out.push(m);
   }
   return out;
