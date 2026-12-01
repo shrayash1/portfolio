@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { loadNature } from "../engine/kit-nature";
 import type { ChapterScene } from "./types";
 import { AMB1 } from "./ambience";
 import { buildStreet, ROAD, WALK, CAFE_Z, TEA_Z, GATE_Z } from "./ch1-street";
@@ -19,18 +20,21 @@ export const chapter1: ChapterScene = {
   ambience: AMB1,
   colliders: [],
   async build(scene) {
+    dog = null;
+    const me = ++visit;
+    // the dog is scenery: if it fails to load, the street still plays (its load starts now, alongside the nature kit's)
+    const dogLoad = loadCreature("journey/animals/dog.glb", "journey/animals/dog-sleep.glb", 0.55)
+      .then((d) => { if (me !== visit) return; /* left and came back while it loaded */ d.root.position.set(...DOG); d.root.rotation.y = 2.2; scene.add(d.root); dog = d; })
+      .catch((e) => console.warn("street dog failed to load", e));
+    const nature = await loadNature(); // the CC0 nature kit's trees (the street's own if it fails)
+    if (me !== visit) return;
     takeSolids(); // (nothing left over from another chapter's build)
-    street = buildStreet(scene);
+    street = buildStreet(scene, nature);
     const solids = takeSolids();
     chapter1.colliders!.length = 0;
     chapter1.colliders!.push(...street.colliders, ...solids.boxes); // the houses and the school; the parked bikes, the tea counter
     posts = [...solids.posts, { x: DOG[0], z: DOG[2], r: 0.4 }];
-    dog = null;
-    const me = ++visit;
-    // the dog is scenery: if it fails to load, the street still plays
-    await loadCreature("journey/animals/dog.glb", "journey/animals/dog-sleep.glb", 0.55)
-      .then((d) => { if (me !== visit) return; /* left and came back while it loaded */ d.root.position.set(...DOG); d.root.rotation.y = 2.2; scene.add(d.root); dog = d; })
-      .catch((e) => console.warn("street dog failed to load", e));
+    await dogLoad;
   },
   setLamps(level) {
     if (!street) return;

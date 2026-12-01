@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost } from "../engine/build";
 import { fitFont } from "../engine/kit";
@@ -112,7 +113,8 @@ export function farCity(put: typeof rawPut, r2: () => number, skip: (x: number, 
   }
 }
 
-export function buildStreet(scene: THREE.Scene) {
+export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null) {
+  const plants: Plant[] = []; // the CC0 nature kit's trees and bushes (when it loaded), placed instanced at the end
   let live = true; // the houses past the end of the street still draw their rnd() numbers (so nearer ones stay as approved) but are not built
   const put: typeof rawPut = (...a) => { if (live) rawPut(...a); };
   const colliders: THREE.Box3[] = []; // cheap wall boxes for the camera
@@ -313,8 +315,9 @@ export function buildStreet(scene: THREE.Scene) {
   // trees
   // (out of the house rows: before the first house, and behind the rows where they rise over the roofs)
   for (const [x, z, s] of [[-7.5, 9.6, 1], [17.5, -22, 1.7], [-17.5, -52, 1.7], [-9, -78, 1], [16, -80, 1], [-16, -90, 1]]) {
-    put("bark", new THREE.CylinderGeometry(0.16, 0.24, 3.2, 8), x, 1.6 * s, z, 0, 0, 0, s, s, s);
-    for (let k = 0; k < 5; k++) put("leaf", new THREE.IcosahedronGeometry(1.3 + rnd() * 0.7, 1), x + (rnd() - 0.5) * 1.8 * s, (3.6 + rnd() * 1.6) * s, z + (rnd() - 0.5) * 1.8 * s, 0, 0, 0, s, s, s);
+    if (!nature) put("bark", new THREE.CylinderGeometry(0.16, 0.24, 3.2, 8), x, 1.6 * s, z, 0, 0, 0, s, s, s);
+    for (let k = 0; k < 5; k++) { const r = 1.3 + rnd() * 0.7, ox = (rnd() - 0.5) * 1.8 * s, oy = (3.6 + rnd() * 1.6) * s, oz = (rnd() - 0.5) * 1.8 * s; if (!nature) put("leaf", new THREE.IcosahedronGeometry(r, 1), x + ox, oy, z + oz, 0, 0, 0, s, s, s); } // (the same draws either way: the layout keeps its numbers)
+    if (nature) { plants.push({ kind: "tree", x, y: 0, z, s: 0.62 * s, ry: x * 1.7 + z }); for (const a of [0.6, 2.9]) plants.push({ kind: "bush", x: x + Math.cos(a) * 1.4 * s, y: 0, z: z + Math.sin(a) * 1.4 * s, s: 0.45 + 0.1 * s, ry: a * 3 }); }
     trees.push([x, z]); solidPost(x, z, 0.24 * s);
   }
 
@@ -452,5 +455,8 @@ export function buildStreet(scene: THREE.Scene) {
     solidBox(x - 0.45, z - 1.05, x + 0.45, z + 1.05, 1.15); // you can't walk through a parked bike
   }
 
+  // flowers by the café and the tea shop's steps (pots of marigolds and the like), on the sidewalk's outer edge
+  if (nature) for (const zc of [CAFE_Z, TEA_Z]) for (const s of [-1, 1]) for (const dz of [-1.4, 1.4]) plants.push({ kind: "flowers", x: s * (WALK - 0.5), y: 0.16, z: zc + dz, s: 0.32, ry: zc + dz });
+  if (nature) placeNature(scene, nature, plants);
   return { glass: mats.glass, bulb: mats.bulb, updateFlags, colliders, houses, doors, trees, poles: polesXZ, painted };
 }

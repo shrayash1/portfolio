@@ -78,15 +78,18 @@ export function natureMats(): Record<string, THREE.Material> {
   if (natureCache) return natureCache; // (one set of textures, shared by the plants and the kerb trees)
   const tex = (f: string) => { const t = new THREE.TextureLoader().load(`journey/nature/${f}`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const card = (f: string) => new THREE.MeshStandardMaterial({ map: tex(f), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 });
-  const leaves = card("leaves.png");
-  leaves.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-#ifdef USE_INSTANCING_COLOR
-  diffuseColor.rgb = vec3( dot( texture2D( map, vMapUv ).rgb, vec3( 0.3, 0.59, 0.11 ) ) ) * 2.9 * vColor;
-#endif`); };
-  leaves.customProgramCacheKey = () => "autumn-leaves";
+  const leaves = card("leaves.png"), bush = card("bush.png");
+  // the leaves and the bushes take each instance's colour on their shading (the bush texture is a red autumn one)
+  const tinted = (shade: string, key: string, m: THREE.MeshStandardMaterial) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+#if defined( USE_COLOR ) // (instance colours define USE_COLOR in the fragment shader)
+  vec3 leafTex = texture2D( map, vMapUv ).rgb;
+  diffuseColor.rgb = vec3( ${shade} ) * vColor;
+#endif`); }; m.customProgramCacheKey = () => key; };
+  tinted("dot( leafTex, vec3( 0.3, 0.59, 0.11 ) ) * 2.9", "tint-leaves", leaves);
+  tinted("max( leafTex.r, max( leafTex.g, leafTex.b ) ) * 3.6", "tint-bush", bush); // (its texture is red: its brightest channel is the shading)
   return natureCache = {
     bark: new THREE.MeshStandardMaterial({ map: tex("bark.jpg"), roughness: 0.9 }), leaves,
-    bush: card("bush.png"), grass: card("grass.png"), plant: card("plant.png"), flowers: card("flowers.png"),
+    bush, grass: card("grass.png"), plant: card("plant.png"), flowers: card("flowers.png"),
     rock: new THREE.MeshStandardMaterial({ map: tex("rock.jpg"), roughness: 0.9 }), path: new THREE.MeshStandardMaterial({ map: tex("path.jpg"), roughness: 0.9 }),
   };
 }

@@ -461,11 +461,11 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     for (const [kind, sets] of Object.entries(kits.nature)) {
       const list = plants[kind]; if (!list?.length || !sets) continue;
       for (const [set, geo] of Object.entries(sets)) {
-        const tinted = set === "leaves", bands = kind === "tree" ? [{ from: 0, to: () => SHADOW_TREES, every: 1, cast: true }, { from: SHADOW_TREES, to: () => NEAR_TREES, every: 1, cast: false }, { from: NEAR_TREES, to: (l: boolean) => (l ? NEAR_TREES : 90), every: 2, cast: false }] : [{ from: 0, to: () => (kind === "stone" || kind === "rock" ? 70 : 55), every: 1, cast: false }];
+        const tinted = set === "leaves" || set === "bush", bands = kind === "tree" ? [{ from: 0, to: () => SHADOW_TREES, every: 1, cast: true }, { from: SHADOW_TREES, to: () => NEAR_TREES, every: 1, cast: false }, { from: NEAR_TREES, to: (l: boolean) => (l ? NEAR_TREES : 90), every: 2, cast: false }] : [{ from: 0, to: () => (kind === "stone" || kind === "rock" ? 70 : 55), every: 1, cast: false }];
         for (const b of bands) {
           const m = new THREE.InstancedMesh(geo, nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
           m.castShadow = b.cast; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${set}${b.from ? `-${b.from}` : ""}`;
-          if (tinted) list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? 0x6f9a3a))); // the leaves' colour: the leaves only
+          if (tinted) list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? GREENS[i % GREENS.length]))); // the leaves' (and bushes') colour
           town.add(m); meshes.push({ m, list, tinted, from: b.from, to: b.to, every: b.every });
         }
       }
@@ -478,7 +478,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
         for (const [i, p] of list.entries()) {
           const d = Math.hypot(p.x - x, p.z - z); if (d < from || d > far || i % every) continue;
           m.setMatrixAt(n, m4.compose(v.set(p.x, groundY(p.x, p.z), p.z), q.setFromAxisAngle(up, p.ry), v2.setScalar(p.s)));
-          if (tinted && p.c !== undefined) m.setColorAt(n, col.setHex(p.c));
+          if (tinted) m.setColorAt(n, col.setHex(p.c ?? GREENS[i % GREENS.length]));
           n++;
         }
         m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
