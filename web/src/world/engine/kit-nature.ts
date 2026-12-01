@@ -32,6 +32,10 @@ export function loadHills(read: Read = fetchRead): Promise<NatureSet | null> {
     return out;
   }).catch((e) => { console.warn("the hills set failed to load", e); hillsCached = null; return null; }));
 }
+let hillsReady: NatureSet | null = null;
+/** The hills set if it has loaded (it starts with the page), else null. */
+export const hillsNow = () => hillsReady;
+if (typeof fetch === "function" && typeof location !== "undefined" && /^https?:/.test(location.protocol)) void loadHills().then((s) => { hillsReady = s; });
 let frost: Record<string, THREE.Material> | null = null;
 /** The same materials, frosted (snow country): every texture mixed well toward a cold white. */
 export function frostMats(): Record<string, THREE.Material> {

@@ -368,3 +368,25 @@ writeGlb("public/journey/nature/nature.glb", nature);
   }
   writeGlb("public/journey/nature/nature-hills.glb", hills);
 }
+
+// ---------- Quaternius's Medieval Village pieces, for Nepal (village/village.glb): 2 m wall modules (stone ground floor
+// with a door or a window, plaster upper floors), a dark wood floor tile (a flat roof), a wooden fence; one mesh per texture
+// (stone, plaster, wood, brick); assembled into teahouses and houses at run time. Textures in village/*.jpg.
+{
+  const QV = path.join(SRC, "quaternius-village"), MAT = { MI_UnevenBrick: "stone", MI_Plaster: "plaster", MI_WoodTrim: "wood", MI_WoodTrim_Wear: "wood", MI_Brick: "brick" };
+  const village = [];
+  for (const [file, id] of [["Wall_UnevenBrick_Straight", "stone-wall"], ["Wall_UnevenBrick_Door_Flat", "stone-door"], ["Wall_UnevenBrick_Window_Wide_Flat", "stone-window"], ["Wall_Plaster_Straight", "plaster-wall"], ["Wall_Plaster_Window_Wide_Flat", "plaster-window"], ["Floor_WoodDark", "roof"], ["Prop_WoodenFence_Single", "fence"]]) {
+    const json = JSON.parse(fs.readFileSync(path.join(QV, `${file}.gltf`))), bin = fs.readFileSync(path.join(QV, json.buffers[0].uri)), by = {};
+    const acc = (i) => { const a = json.accessors[i], v = json.bufferViews[a.bufferView], n = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array }[a.componentType], off = (v.byteOffset ?? 0) + (a.byteOffset ?? 0); return new T(bin.buffer.slice(bin.byteOffset + off, bin.byteOffset + off + a.count * n * T.BYTES_PER_ELEMENT)); };
+    for (const m of json.meshes) for (const pr of m.primitives) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(acc(pr.attributes.POSITION), 3)); g.setAttribute("normal", new THREE.BufferAttribute(acc(pr.attributes.NORMAL), 3)); g.setAttribute("uv", new THREE.BufferAttribute(acc(pr.attributes.TEXCOORD_0), 2));
+      g.setIndex(new THREE.BufferAttribute(Uint32Array.from(acc(pr.indices)), 1));
+      (by[MAT[json.materials[pr.material].name] ?? "wood"] ??= []).push(g);
+    }
+    const children = Object.entries(by).map(([name, gs]) => { const g = merge(gs); g.userData.tiling = true; return { name, geo: g }; });
+    console.log("village", id.padEnd(15), Object.keys(by).join(","));
+    village.push({ name: id, children });
+  }
+  writeGlb("public/journey/village/village.glb", village);
+}

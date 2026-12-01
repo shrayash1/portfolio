@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { wave } from "../engine/nature";
+import { natureNow, hillsNow, placeNature, type Plant } from "../engine/kit-nature";
+import { villageNow, buildVillage, houseBox, PAINTS, type House } from "../engine/kit-village";
 
 // The break: a small home study (the IELTS, at night), far off at x -400, and the trail to Api Base Camp, Darchula.
 // The valley runs north (-z): a teahouse and a mani wall at the start, stone steps switchbacking up through red
@@ -141,8 +143,22 @@ export const TEAHOUSE_BOX = solid(-9.9, 1.9, -4.5, 6.5, 3.2);
 export const CAIRN: [number, number] = [CAMP.x, CAMP.z - 7];
 export const TENTS: [number, number, number, number][] = [[-5.5, CAMP.z + 1.5, 0.3, 0xe8742a], [-3.2, CAMP.z + 4.2, -0.2, 0xe8c02a]];
 export const SIGN: [number, number] = [5.3, CAMP.z + 6.5];
+/** The trailhead hamlet (the Medieval Village kit, in Nepali colours): the teahouse (stone below, whitewash above, its door
+ *  to the trail), two old houses and a modern concrete one with a water tank, behind it on the slope. y: the lowest ground
+ *  under each footprint (they sit into the slope). */
+export const HAMLET: House[] = (() => {
+  const spots: Omit<House, "y">[] = [
+    { x: -7.2, z: 4.2, ry: Math.PI / 2, w: 2, d: 2, floors: 1, paint: PAINTS.whitewash },
+    { x: -16, z: 6, ry: Math.PI / 2, w: 2, d: 2, floors: 2, paint: PAINTS.ochre },
+    { x: -15.5, z: -5, ry: Math.PI / 2, w: 2, d: 1, floors: 2, paint: PAINTS.blue },
+    { x: -15, z: 16, ry: Math.PI / 2, w: 2, d: 2, floors: 3, paint: PAINTS.pink, modern: true },
+  ];
+  return spots.map((s) => { const [x0, z0, x1, z1] = houseBox({ ...s, y: 0 }); return { ...s, y: Math.min(terrain(x0, z0), terrain(x1, z0), terrain(x0, z1), terrain(x1, z1), terrain(s.x, s.z)) - 0.05 }; });
+})();
+const rnd2 = (r: () => number) => r();
 export const TRAIL_FURNITURE = [
   TEAHOUSE_BOX,
+  ...HAMLET.slice(1).map((h) => { const [x0, z0, x1, z1, hh] = houseBox(h); return solid(x0, z0, x1, z1, hh, h.y); }),
   solid(CAIRN[0] - 1.0, CAIRN[1] - 1.0, CAIRN[0] + 1.0, CAIRN[1] + 1.0, 1.8, campY),
   ...TENTS.map(([x, z]) => solid(x - 1.3, z - 1.3, x + 1.3, z + 1.3, 1.3, campY)),
   solid(SIGN[0] - 0.9, SIGN[1] - 0.2, SIGN[0] + 0.9, SIGN[1] + 0.2, 2, campY),
@@ -354,11 +370,30 @@ export function buildBreak(scene: THREE.Scene) {
   }
 
   // boulders: on the slopes and the scree, never on the trail
+  // (with the hills set: its boulders, frosted where the snow lies; ferns in the forest, pines above it, a few dead trees
+  // on the scree; the same random draws either way, so the rest keeps its numbers)
+  const hills = hillsNow(), rocks: Plant[] = [], snowy: Plant[] = [];
   for (let k = 0; k < 260; k++) {
     const x = (rnd() - 0.5) * 140, z = 10 - rnd() * 260;
     if (nearest(x, z, 4) || Math.abs(z - RIVER_Z) < 10 || Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.r + 2 || Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < TEAHOUSE.r) continue;
-    const r = 0.4 + rnd() ** 2 * 2.4, y = terrain(x, z);
-    c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(lerpHex(0x5a5652, 0x8c867e, rnd()), 0xe8eef4, snowAt(y + r, x, z) * 0.8), x, y + r * 0.25, z, rnd() * 3, rnd() * 3, 0, 1, 0.62 + rnd() * 0.3, 1);
+    const r = 0.4 + rnd() ** 2 * 2.4, y = terrain(x, z), col0 = lerpHex(lerpHex(0x5a5652, 0x8c867e, rnd()), 0xe8eef4, snowAt(y + r, x, z) * 0.8), rx = rnd() * 3, ry = rnd() * 3, sy = 0.62 + rnd() * 0.3;
+    if (hills) (snowAt(y + r, x, z) > 0.35 ? snowy : rocks).push({ kind: "boulder", x, y: y - r * 0.2, z, s: r * 0.55, ry: ry + rx });
+    else c("vc", new THREE.DodecahedronGeometry(r, 0), col0, x, y + r * 0.25, z, rx, ry, 0, 1, sy, 1);
+  }
+  if (hills) {
+    let sd = 41; const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; // (their own stream: the layout's numbers stay)
+    for (let k = 0; k < 900 && rocks.length + snowy.length < 360; k++) { // pines from the forest's top edge up to the snow, along the climb
+      const x = (rnd2(rr) - 0.5) * 110, z = -60 - rr() * 150; if (nearest(x, z, 3.5) || Math.abs(z - RIVER_Z) < 12 || Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.r + 3) continue;
+      const y = terrain(x, z), sn = snowAt(y, x, z); if (sn > 0.85 || rr() < 0.62) continue;
+      (sn > 0.3 ? snowy : rocks).push({ kind: "pine", x, y: y - 0.2, z, s: 0.55 + rr() * 0.35, ry: rr() * 6 });
+      if ((rocks.length + snowy.length) % 23 === 0) (sn > 0.3 ? snowy : rocks).push({ kind: "deadtree", x: x + 3, y: terrain(x + 3, z) - 0.2, z, s: 0.4 + rr() * 0.2, ry: rr() * 6 });
+    }
+    for (let k = 0; k < 400 && rocks.filter((p) => p.kind === "fern").length < 60; k++) { // ferns by the trail in the forest
+      const t = nearest((rr() - 0.5) * 60, 4 - rr() * 100, 9); if (!t || t.d < 1.6) continue;
+      const x = t.p.x + (rr() - 0.5) * 6, z = t.p.z + (rr() - 0.5) * 6; if (nearest(x, z, 1.4)) continue;
+      rocks.push({ kind: "fern", x, y: terrain(x, z) - 0.05, z, s: 0.35 + rr() * 0.2, ry: rr() * 6 });
+    }
+    placeNature(scene, hills, rocks); placeNature(scene, hills, snowy, true);
   }
 
   // the gorge: the milky glacial river, and rocks in the water
@@ -402,11 +437,13 @@ export function buildBreak(scene: THREE.Scene) {
   // the teahouse at the trailhead: stone walls, a blue tin roof, a bench; a mani wall beside the trail
   {
     const tx = -7.2, tz = 4.2;
-    c("vc", rbox(5.2, 2.6, 4.2, 0.08), 0x8a7f72, tx, 1.3, tz);
-    for (let k = 0; k < 40; k++) c("vc", BOX, lerpHex(0x6e6458, 0x9a8f80, rnd()), tx + 2.62, 0.3 + (k % 8) * 0.3, tz - 1.8 + Math.floor(k / 8) * 0.9 + (k % 2) * 0.3, 0, 0, 0, 0.04, 0.22, 0.55); // stones in the wall
-    for (const s of [-1, 1]) c("vc-metal", BOX, 0x2f6aa8, tx, 3.0, tz + s * 1.15, 0, s * 0.42, 0, 5.8, 0.06, 2.6); // the tin roof
-    c("vc", BOX, 0x4a3020, tx + 2.63, 1.0, tz - 0.6, 0, 0, 0, 0.05, 2.0, 0.9); // the door
-    c("vc", BOX, 0x1e2228, tx + 2.63, 1.6, tz + 1.1, 0, 0, 0, 0.05, 0.7, 0.9); // a window
+    const kitV = villageNow(); // the hamlet from the village kit (the teahouse among it); else the teahouse of its own
+    if (kitV) buildVillage(scene, kitV, HAMLET);
+    if (!kitV) c("vc", rbox(5.2, 2.6, 4.2, 0.08), 0x8a7f72, tx, 1.3, tz);
+    for (let k = 0; k < 40; k++) { const cc0 = lerpHex(0x6e6458, 0x9a8f80, rnd()); if (!kitV) c("vc", BOX, cc0, tx + 2.62, 0.3 + (k % 8) * 0.3, tz - 1.8 + Math.floor(k / 8) * 0.9 + (k % 2) * 0.3, 0, 0, 0, 0.04, 0.22, 0.55); } // stones in the wall
+    if (!kitV) for (const s of [-1, 1]) c("vc-metal", BOX, 0x2f6aa8, tx, 3.0, tz + s * 1.15, 0, s * 0.42, 0, 5.8, 0.06, 2.6); // the tin roof
+    if (!kitV) c("vc", BOX, 0x4a3020, tx + 2.63, 1.0, tz - 0.6, 0, 0, 0, 0.05, 2.0, 0.9); // the door
+    if (!kitV) c("vc", BOX, 0x1e2228, tx + 2.63, 1.6, tz + 1.1, 0, 0, 0, 0.05, 0.7, 0.9); // a window
     c("vc", rbox(0.4, 0.08, 2.0, 0.02), 0x7a5232, tx + 3.4, 0.45, tz + 0.4); for (const dz of [-0.8, 0.8]) c("vc", BOX, 0x5a3a22, tx + 3.4, 0.22, tz + 0.4 + dz, 0, 0, 0, 0.3, 0.44, 0.08); // a bench
     for (let k = 0; k < 9; k++) c("vc", new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), 0x7a5a3a, tx - 2.8, 0.1 + Math.floor(k / 3) * 0.14, tz - 1 + (k % 3) * 0.15, 0, 0, Math.PI / 2); // firewood
     for (let z = -2.4; z < 7; z += 0.42) c("vc", rbox(0.5, 0.75 + (rnd() - 0.5) * 0.1, 0.4, 0.04), lerpHex(0x7a756c, 0x9a958c, rnd()), 2.1, 0.37, z, (rnd() - 0.5) * 0.1); // the mani wall
