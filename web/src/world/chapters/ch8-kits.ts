@@ -79,7 +79,7 @@ export function natureMats(): Record<string, THREE.Material> {
   const leaves = card("leaves.png");
   leaves.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
 #ifdef USE_INSTANCING_COLOR
-  diffuseColor.rgb = vec3( dot( texture2D( map, vMapUv ).rgb, vec3( 0.3, 0.59, 0.11 ) ) ) * 2.4 * vColor;
+  diffuseColor.rgb = vec3( dot( texture2D( map, vMapUv ).rgb, vec3( 0.3, 0.59, 0.11 ) ) ) * 2.1 * vColor;
 #endif`); };
   leaves.customProgramCacheKey = () => "autumn-leaves";
   return {

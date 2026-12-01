@@ -12,8 +12,10 @@ export type Walker = { x: number; z: number; bx: number; bz: number; dx: number;
 // real paint: white, black, silver, grey, navy, dark red, blue, green, beige (common), and now and then yellow or orange
 const PAINT = [0xf0efea, 0x17181b, 0xb9bdc2, 0x6b6f75, 0x1f2c4d, 0x6e1a1f, 0x2f5f9e, 0x2f5d3a, 0xcdbd9a, 0xf0efea, 0x17181b, 0xb9bdc2, 0x6b6f75, 0x2f5f9e, 0xc9a646, 0xb8643a]; // (the yellow and orange muted: no candy colours)
 /** Vehicle.model: 0 car-1, 1 car-2, 2 the owner's truck, 3 (the police's slot), then Kenney's: 4 sedan, 5 sedan-sports,
- *  6 hatchback-sports, 7 suv, 8 suv-luxury, 9 taxi, 10 van, 11 delivery, 12 truck, 13 ambulance, 14 garbage-truck, 15 firetruck. */
-export const TRAFFIC_MODELS = [4, 7, 5, 10, 8, 4, 9, 6, 7, 12, 4, 11, 8, 10];
+ *  6 hatchback-sports, 7 suv, 8 suv-luxury, 9 taxi, 10 van, 11 delivery, 12 truck, 13 ambulance, 14 garbage-truck,
+ *  15 firetruck; then Quaternius's: 16 sedan, 17 compact, 18 sports, 19 sports coupe, 20 SUV, 21 taxi, 22 police.
+ *  The traffic is Quaternius's (closest to the brick downtown, side by side in a frame); Kenney's only for the specials. */
+export const TRAFFIC_MODELS = [16, 20, 17, 16, 18, 21, 20, 17, 16, 19, 20, 17, 16, 20];
 /** The rare specials (at most one in traffic): no lights or sirens on, just passing through. */
 export const SPECIAL_MODELS = [13, 14, 15];
 export const paintFor = (id: number) => PAINT[(id * 7 + 3) % PAINT.length];

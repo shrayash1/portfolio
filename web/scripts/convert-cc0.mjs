@@ -13,6 +13,7 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import path from "node:path";
 const THREE = await import("three");
+const { mergeVertices } = await import("three/examples/jsm/utils/BufferGeometryUtils.js");
 const { MeshoptEncoder, MeshoptSimplifier } = await import("meshoptimizer");
 await MeshoptSimplifier.ready;
 await MeshoptEncoder.ready;
@@ -153,7 +154,7 @@ const merge = (gs) => { // indexed geometries -> one
 };
 
 // ---------- the cars ----------
-const CARS = ["sedan", "sedan-sports", "hatchback-sports", "suv", "suv-luxury", "taxi", "van", "delivery", "truck", "ambulance", "garbage-truck", "firetruck", "police"];
+const CARS = ["ambulance", "garbage-truck", "firetruck"]; // only the specials: the traffic and the police are Quaternius's (below), the better fit next to the brick
 const PAINTED = new Set(["sedan", "sedan-sports", "hatchback-sports", "suv", "suv-luxury", "van", "delivery", "truck"]); // the rest keep their livery
 const carMap = readPng(path.join(kit("kenney_car-kit"), "Textures", "colormap.png"));
 // a sedan 4.2 m long, every car to the same scale; Kenney's toys are wide: 0.82 of that across (a sedan ~2 m; the wheels
@@ -281,3 +282,69 @@ for (const [file, id] of [["CommonTree_3", "tree"], ["Bush_Common", "bush"], ["G
   nature.push({ name: id, children });
 }
 writeGlb("public/journey/nature/nature.glb", nature);
+
+// ---------- Quaternius's cars (CarFBX: 7 cars, flat-coloured, CC0) ----------
+// cars/q-cars.glb: one node per car like Kenney's (body, one wheel on four hub nodes), in the game's frame (up +y, nose -z,
+// real size, wheels on y = 0); its flat colours become a palette texture's cells (uv), the palette in the scene's extras;
+// the paint (the body's colour material) marked per vertex ("paint" 1) like Kenney's.
+{
+  globalThis.self = globalThis; globalThis.window = globalThis;
+  globalThis.document ??= { createElementNS: () => ({ style: {}, addEventListener() {}, removeEventListener() {}, setAttribute() {} }), createElement: () => ({ style: {}, getContext: () => null }) };
+  const { FBXLoader } = await import("three/examples/jsm/loaders/FBXLoader.js");
+  const warn = console.warn; console.warn = () => {};
+  const QC = path.join(SRC, "CarFBX", "FBX"), palette = [], cell = (hex) => { let i = palette.indexOf(hex); if (i < 0) i = palette.push(hex) - 1; return i; };
+  const PAINT = { NormalCar1: "Blue", NormalCar2: null, SportsCar: "Orange", SportsCar2: null, SUV: null, Taxi: null, Cop: null }; // filled below from the body's first material when null and not a livery
+  const LIVERY = new Set(["Taxi", "Cop"]);
+  const raw = [];
+  for (const name of Object.keys(PAINT)) {
+    const b = fs.readFileSync(path.join(QC, `${name}.fbx`)), root = new FBXLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), ""); root.updateMatrixWorld(true);
+    const parts = [];
+    root.traverse((o) => { if (!o.isMesh) return; const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld); parts.push({ name: o.name, g, mats: [].concat(o.material) }); });
+    raw.push({ name, parts });
+  }
+  console.warn = warn;
+  const qcars = raw.map(({ name, parts }) => {
+    const body = parts.find((p) => p.name === name), wheelParts = parts.filter((p) => p !== body);
+    const paintMat = LIVERY.has(name) ? null : PAINT[name] ?? body.mats[0].name; // the body's colour
+    const geoOf = (p) => { // position, normal, uv (palette cell), paint
+      const g = p.g, n = g.getAttribute("position").count, uv = new Float32Array(n * 2), pt = new Float32Array(n);
+      const groups = g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }];
+      for (const gr of groups) { const m = p.mats[gr.materialIndex ?? 0], i0 = cell(m.color.getHex()), paint = m.name === paintMat || (paintMat === "Orange" && m.name === "DarkOrange") ? (m.name === "DarkOrange" ? 0.82 : 1) : 0; for (let i = gr.start; i < gr.start + gr.count; i++) { uv[i * 2] = i0; uv[i * 2 + 1] = 0.5; pt[i] = paint; } }
+      const o = new THREE.BufferGeometry(); o.setAttribute("position", g.getAttribute("position").clone()); o.setAttribute("normal", g.getAttribute("normal").clone()); o.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); o.setAttribute("paint", new THREE.BufferAttribute(pt, 1));
+      return o;
+    };
+    let bodyG = geoOf(body); const wheelGs = wheelParts.map(geoOf);
+    // the frame: length = the longest axis; up = where the wheels sit low; the nose = the front wheels' end
+    const box = (gs) => { const bb = new THREE.Box3(); for (const g of gs) { g.computeBoundingBox(); bb.union(g.boundingBox); } return bb; };
+    const all = box([bodyG, ...wheelGs]), size = all.getSize(new THREE.Vector3()).toArray(), mid = all.getCenter(new THREE.Vector3()).toArray(), wc = box(wheelGs).getCenter(new THREE.Vector3()).toArray();
+    const L = size.indexOf(Math.max(...size)), others = [0, 1, 2].filter((k) => k !== L), U = others.reduce((a, k) => (Math.abs(wc[k] - mid[k]) / size[k] > Math.abs(wc[a] - mid[a]) / size[a] ? k : a)), W = others.find((k) => k !== U);
+    const upSign = wc[U] < mid[U] ? 1 : -1, front = box(wheelGs.filter((_, i) => /Front/.test(wheelParts[i].name))).getCenter(new THREE.Vector3()).toArray(), noseSign = front[L] > mid[L] ? 1 : -1;
+    for (const s of [1, -1]) { const e = new Array(16).fill(0); e[15] = 1; e[U * 4 + 1] = upSign; e[L * 4 + 2] = -noseSign; e[W * 4] = s; const m = new THREE.Matrix4().fromArray(e); if (m.determinant() > 0) { [bodyG, ...wheelGs].forEach((g) => g.applyMatrix4(m)); break; } }
+    const bb = box([bodyG, ...wheelGs]), c = bb.getCenter(new THREE.Vector3()), k = 0.01; // centimetres -> metres
+    const fit = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-c.x, -bb.min.y, -c.z));
+    [bodyG, ...wheelGs].forEach((g) => g.applyMatrix4(fit));
+    // the back wheels come as one mesh: split by side
+    const wheels = [];
+    wheelGs.forEach((g, i) => {
+      const p = g.getAttribute("position"), tris = [[], []];
+      for (let t = 0; t < p.count; t += 3) tris[(p.getX(t) + p.getX(t + 1) + p.getX(t + 2)) / 3 < 0 ? 0 : 1].push(t);
+      for (const side of tris) if (side.length) {
+        const o = new THREE.BufferGeometry();
+        for (const nm of ["position", "normal", "uv", "paint"]) { const a = g.getAttribute(nm), arr = new Float32Array(side.length * 3 * a.itemSize); side.forEach((t, j) => { for (let v = 0; v < 3; v++) for (let q = 0; q < a.itemSize; q++) arr[(j * 3 + v) * a.itemSize + q] = a.array[(t + v) * a.itemSize + q]; }); o.setAttribute(nm, new THREE.BufferAttribute(arr, a.itemSize)); }
+        o.computeBoundingBox(); const hub = o.boundingBox.getCenter(new THREE.Vector3()); o.translate(-hub.x, -hub.y, -hub.z);
+        wheels.push({ g: o, hub });
+      }
+    });
+    const idx = (g) => { const n = g.getAttribute("position").count, o = mergeVertices(g); return o; };
+    const left = wheels.find((w) => w.hub.x < 0 && w.hub.z < 0) ?? wheels.find((w) => w.hub.x < 0), one = idx(left.g);
+    bodyG = idx(bodyG); bodyG.computeBoundingBox();
+    console.log(("q-" + name).padEnd(14), "paint", paintMat, "size", bodyG.boundingBox.getSize(new THREE.Vector3()).toArray().map((v) => v.toFixed(2)).join(" x "), "wheels", wheels.length, "verts", bodyG.getAttribute("position").count + one.getAttribute("position").count);
+    if (!LIVERY.has(name) && !bodyG.getAttribute("paint").array.some((v) => v > 0)) throw new Error(`${name}: no paint found`);
+    if (LIVERY.has(name)) bodyG.deleteAttribute("paint");
+    if (LIVERY.has(name)) one.deleteAttribute("paint"); else one.getAttribute("paint").array.fill(0);
+    return { name: "q-" + name, children: [{ name: "body", geo: bodyG }, ...wheels.map((w) => ({ name: `wheel-${w.hub.z < 0 ? "f" : "r"}${w.hub.x < 0 ? "l" : "r"}`, geo: one, at: w.hub.toArray(), turn: w.hub.x > 0 }))] };
+  });
+  // the palette: n cells across; each uv.x was a cell index: to its centre
+  for (const c of qcars) for (const ch of c.children) if (ch.geo && !ch.geo.userData.done) { const uv = ch.geo.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + 0.5) / palette.length); ch.geo.userData.done = true; }
+  writeGlb("public/journey/cars/q-cars.glb", [...qcars, { name: "palette", extras: { palette: palette.map((h) => "#" + h.toString(16).padStart(6, "0")) } }]);
+}

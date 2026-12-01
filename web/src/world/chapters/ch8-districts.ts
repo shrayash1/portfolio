@@ -132,7 +132,7 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   // plots: a sidewalk slab, a lawn inside it
   for (const p of PLOTS) {
     zone(p.d);
-    put("vc", tint(BOX, 0xb9b4aa), (p.x0 + p.x1) / 2, SLAB / 2, (p.z0 + p.z1) / 2, 0, 0, 0, p.x1 - p.x0, SLAB, p.z1 - p.z0);
+    put("walk", tint(BOX, 0xb9b4aa), (p.x0 + p.x1) / 2, SLAB / 2, (p.z0 + p.z1) / 2, 0, 0, 0, p.x1 - p.x0, SLAB, p.z1 - p.z0);
     put("ground", new THREE.PlaneGeometry(p.x1 - p.x0 - 6, p.z1 - p.z0 - 6), (p.x0 + p.x1) / 2, SLAB + 0.01, (p.z0 + p.z1) / 2, 0, -Math.PI / 2);
   }
   // beyond the arterial: a grass verge to the world's edge (the ground plane), a low wall of trees

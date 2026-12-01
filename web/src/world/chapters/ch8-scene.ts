@@ -6,7 +6,7 @@ import type { Vehicle } from "../engine/fleet";
 import { localThumb, VLOGS } from "../story/vlogs";
 import { newProp, DEBRIS_CAP, type Prop, type PropKind, type Bit } from "../engine/props";
 import type { CarState } from "../engine/car";
-import { splitWheels, CHARRED, KENNEY_CARS, type CarModel } from "./ch8-cars";
+import { splitWheels, CHARRED, KENNEY_CARS, Q_CARS, type CarModel } from "./ch8-cars";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits } from "./ch8-kits";
 import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
@@ -273,12 +273,16 @@ const boardTex = () => canvasTexture(1024, 360, (g) => {
   g.fillStyle = "#b3261e"; g.font = "600 24px 'Segoe Print', cursive"; g.fillText("Week 3 · UML + design patterns", 512, 320);
 });
 
+const groundTex = (f: string) => { const t = new THREE.TextureLoader().load(`journey/downtown/${f}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+/** The flashing bar's height: on the police car's roof (Quaternius's cruiser). */
+const BAR_Y = 1.52;
 /** How far the kit's facades stand out from a lot's line (m). */
 const RELIEF = 0.45;
 export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const mats: Record<string, THREE.Material> = {
     ...kitMats(),
-    road: new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.95 }),
+    road: kits.downtown ? new THREE.MeshStandardMaterial({ map: groundTex("asphalt"), color: 0xb4b4b4, roughness: 0.95 }) : new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.95 }),
+    walk: kits.downtown ? new THREE.MeshStandardMaterial({ map: groundTex("concrete"), color: 0xf2efe8, roughness: 0.9 }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
     ground: new THREE.MeshStandardMaterial({ color: 0x5f6d3c, roughness: 1 }),
     win: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.4, emissive: 0xffc27a, emissiveIntensity: 0 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffc070, emissiveIntensity: 0.4 }),
@@ -300,7 +304,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   zone = "far"; put("ground", new THREE.PlaneGeometry(900, 900), 0, -0.03, 0, 0, -Math.PI / 2);
   zone = "dt"; put("road", new THREE.PlaneGeometry(2 * EDGE, 2 * EDGE), 0, 0, 0, 0, -Math.PI / 2);
   // blocks (the sidewalk slab) and the outer sidewalk ring
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const b = block(i, j); put("vc", tint(BOX, 0xb9b4aa), (b.x0 + b.x1) / 2, SLAB / 2, (b.z0 + b.z1) / 2, 0, 0, 0, b.x1 - b.x0, SLAB, b.z1 - b.z0); }
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const b = block(i, j); put("walk", tint(BOX, 0xb9b4aa), (b.x0 + b.x1) / 2, SLAB / 2, (b.z0 + b.z1) / 2, 0, 0, 0, b.x1 - b.x0, SLAB, b.z1 - b.z0); }
   // the park and the campus lawn
   const park = inner(1, 1), campus = inner(1, 0);
   put("ground", new THREE.PlaneGeometry(park.x1 - park.x0, park.z1 - park.z0), 0, SLAB + 0.01, 0, 0, -Math.PI / 2);
@@ -414,6 +418,8 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const merged = mergeBuckets(new THREE.Group(), mats);
   // each district in its own group (culled apart): "key@district"
   const groups: Partial<Record<District | "far", THREE.Group>> = {};
+  // the ground to match the brick: the kit's asphalt and concrete, mapped from above (a tile every 6 m / 3 m)
+  for (const [k, m] of Object.entries(merged)) { const base = k.split("@")[0], tile = base === "road" ? 6 : base === "walk" ? 3 : 0; if (!tile) continue; const p = m.geometry.getAttribute("position"), uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / tile; uv[i * 2 + 1] = p.getZ(i) / tile; } m.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); m.castShadow = false; }
   if (Object.keys(dtGeo).length) { const dm = downtownMats(); Object.assign(mats, { "dt-glass": dm.glass }); for (const set of DOWNTOWN_SETS) if (dtGeo[set]) { const m = new THREE.Mesh(mergeGeometries(dtGeo[set])!, dm[set]); m.name = `strip-${set}`; m.castShadow = set !== "glass"; m.receiveShadow = true; merged[`strip-${set}@dt`] = m; } }
   for (const [k, m] of Object.entries(merged)) { const d = (k.split("@")[1] ?? "dt") as District | "far"; (groups[d] ??= Object.assign(new THREE.Group(), { name: d })).add(m); }
   for (const [d, g] of Object.entries(groups)) { town.add(g!); if (d !== "dt") g!.traverse((o) => { o.castShadow = false; }); } // only downtown (round the start) casts shadows: fewer shadow-pass draws
@@ -422,6 +428,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // stepping stones along the jogging path. One instanced mesh per piece and texture; only those near you are drawn.
   const drawPlants = (() => {
     if (!kits.nature) return () => {};
+    const col = new THREE.Color(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v2 = new THREE.Vector3();
     let sd = 5; const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     for (const h of HOUSES) { // the front lawn: a bush by each front corner, tufts and flowers by the walk
       const cx = (h.x0 + h.x1) / 2, cz = (h.z0 + h.z1) / 2, ry = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 }[h.front], fx = Math.sin(ry), fz = Math.cos(ry), lx = Math.cos(ry), lz = -Math.sin(ry), fd = (h.front === "n" || h.front === "s" ? h.z1 - h.z0 : h.x1 - h.x0) / 2;
@@ -435,25 +442,25 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 + rr() * 0.4; plant("rock", LAKE.x + Math.cos(a) * (LAKE.rx + 1.6), LAKE.z + Math.sin(a) * (LAKE.rz + 1.4), 0.35 + rr() * 0.3, rr() * 6); }
     for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2; for (const o of [-1.45, 1.45]) plant("stone", JOG.x + Math.cos(a) * (JOG.rx + o), JOG.z + Math.sin(a) * (JOG.rz + o * (JOG.rz / JOG.rx)), 0.55 + rr() * 0.2, rr() * 6); } // the path's edges
     for (let k = 0; k < 14; k++) { const a = rr() * Math.PI * 2, d = 8.6 + rr() * 0.8; plant(k % 3 ? "grass" : "bush", Math.cos(a) * d, Math.sin(a) * d, 0.55 + rr() * 0.2, rr() * 6); } // the little park downtown, round its edge
-    const nm = natureMats(), meshes: { m: THREE.InstancedMesh; list: Plant[]; far: number }[] = [];
+    const nm = natureMats(), meshes: { m: THREE.InstancedMesh; list: Plant[]; far: number; tinted: boolean }[] = [];
     for (const [kind, sets] of Object.entries(kits.nature)) {
       const list = plants[kind]; if (!list?.length || !sets) continue;
       for (const [set, geo] of Object.entries(sets)) {
         const m = new THREE.InstancedMesh(geo, nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
         m.castShadow = kind === "tree"; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${set}`;
-        if (kind === "tree") list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? 0xd9822b))); // (index = the list's: re-set below as the drawn ones change)
-        town.add(m); meshes.push({ m, list, far: kind === "tree" ? 125 : kind === "stone" || kind === "rock" ? 70 : 55 });
+        const tinted = set === "leaves"; if (tinted) list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? 0xd9822b))); // the autumn colour: the leaves only
+        town.add(m); meshes.push({ m, list, tinted, far: kind === "tree" ? 125 : kind === "stone" || kind === "rock" ? 70 : 55 });
       }
     }
     let lx = 1e9, lz = 1e9;
     return (x: number, z: number) => {
       if (Math.hypot(x - lx, z - lz) < 5) return; lx = x; lz = z;
-      for (const { m, list, far } of meshes) {
+      for (const { m, list, far, tinted } of meshes) {
         let n = 0;
         for (const p of list) {
           if (Math.hypot(p.x - x, p.z - z) > far) continue;
           m.setMatrixAt(n, m4.compose(v.set(p.x, groundY(p.x, p.z), p.z), q.setFromAxisAngle(up, p.ry), v2.setScalar(p.s)));
-          if (p.c !== undefined) m.setColorAt(n, col.setHex(p.c));
+          if (tinted && p.c !== undefined) m.setColorAt(n, col.setHex(p.c));
           n++;
         }
         m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -469,7 +476,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // the procedural car; setCarModels() swaps in the owner's models once loaded
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color(), zero = new THREE.Vector3(0, 0, 0);
   const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 }), proc = carGeometry();
-  const carMeshes = [CAR_CAP, CAR_CAP, 3, 10, ...KENNEY_CARS.map(() => CAR_CAP)].map((n) => { // + Kenney's (Vehicle.model 4..)
+  const carMeshes = [CAR_CAP, CAR_CAP, 3, 10, ...KENNEY_CARS.map(() => CAR_CAP), ...Q_CARS.map(() => CAR_CAP)].map((n) => { // + Kenney's (Vehicle.model 4..)
     const m = new THREE.InstancedMesh(proc, carMat, n);
     for (let i = 0; i < n; i++) m.setColorAt(i, col.setHex(0xffffff)); // the colour attribute exists from the first frame
     m.count = 0; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; town.add(m); return m; // (the blob under each car is its shadow: no shadow-pass draw per model)
@@ -625,7 +632,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       bars.count = Math.min(20, units.length * 2); bars.visible = bars.count > 0;
       units.slice(0, 10).forEach((b, k) => { for (const s of [0, 1]) {
         const [rx, rz] = [Math.cos(b.yaw), -Math.sin(b.yaw)], off = s ? 0.3 : -0.3;
-        bars.setMatrixAt(k * 2 + s, m4.compose(v.set(b.x + rx * off, groundY(b.x, b.z) * 0.6 + 1.78, b.z + rz * off), q.setFromAxisAngle(up, b.yaw), one));
+        bars.setMatrixAt(k * 2 + s, m4.compose(v.set(b.x + rx * off, groundY(b.x, b.z) * 0.6 + BAR_Y, b.z + rz * off), q.setFromAxisAngle(up, b.yaw), one));
         bars.setColorAt(k * 2 + s, col.setHex((Math.floor(t * 4) + s) % 2 ? 0xff2a2a : 0x2a5cff).multiplyScalar(2));
       } });
       bars.instanceMatrix.needsUpdate = true; if (bars.instanceColor) bars.instanceColor.needsUpdate = true;

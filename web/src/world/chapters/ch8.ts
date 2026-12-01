@@ -134,8 +134,8 @@ function walkActor(t01: number) {
 /** The fleet as it starts: your blue car at the kerb outside WUST, the parked cars, the traffic. */
 export function startFleet(): Fleet {
   const f = new Fleet(LOOPS, CAR_CAP);
-  f.park(PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw, 0x2a5a8c, 5); // yours: the sports sedan, in a deep blue
-  PARKED.forEach(([x, z, yaw], k) => f.park(x, z, yaw, undefined, k === 2 ? 12 : undefined)); // the third: a pickup outside the tech office
+  f.park(PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw, 0x2a5a8c, 18); // yours: the sports car, in a deep blue
+  PARKED.forEach(([x, z, yaw], k) => f.park(x, z, yaw, undefined, k === 2 ? 20 : undefined)); // the third: an SUV outside the tech office
   // the only police about when nobody's wanted: a cruiser parked at the station, one on patrol round it (no lights, no siren)
   const parkedCruiser = f.park(-70.6, -37, 0, 0xffffff, 0); parkedCruiser.police = true; parkedCruiser.driven = true;
   const patrol = f.addAi(LOOPS[LOOPS.length - 1], 20); patrol.police = true; patrol.model = 0;

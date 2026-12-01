@@ -29,7 +29,7 @@ export const PARAMS: Record<"car1" | "car2" | "truck" | "police", Params> = {
   truck: { ...base, accel: 6.2, vmax: 23.5, brake: 11, maxSteer: 0.5, wheelbase: 3.5, wheelR: 0.42, gears: [3.0, 1.9, 1.35, 1.05, 0.8], final: 3.6 },
   police: { ...base, accel: 8, vmax: 26.5, brake: 14 },
 };
-export const paramsFor = (model: number, police = false) => (police ? PARAMS.police : model === 2 || model >= 11 ? PARAMS.truck : model === 1 || model === 5 || model === 6 ? PARAMS.car2 : PARAMS.car1); // the vans and trucks heavy, the sports cars quick
+export const paramsFor = (model: number, police = false) => (police ? PARAMS.police : model === 2 || (model >= 11 && model <= 15) ? PARAMS.truck : model === 1 || model === 5 || model === 6 || model === 18 || model === 19 ? PARAMS.car2 : PARAMS.car1); // the vans and trucks heavy, the sports cars quick
 /** Grip by surface (it scales the acceleration, the braking and how fast a slide dies away). */
 export const GRIP: Record<string, number> = { road: 1.0, stone: 0.95, wood: 0.9, carpet: 0.9, grass: 0.7, scree: 0.75, gravel: 0.75, snow: 0.5, wet: 0.65 };
 
