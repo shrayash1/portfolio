@@ -401,7 +401,7 @@ export const chapter8: ChapterScene = {
         await api.sequence(enterShot(v.body)); // in, and the camera slides round behind
         if (mine !== visit) return;
         entering = false; driving = v; camYaw = v.body.yaw;
-        if (isTaxi(v) && !cab) { cab = new CabShift(FARE_SPOTS, rnd, [v.body.x, v.body.z]); api.toast("Cab shift on: a fare is waiting. Get out to clock off."); }
+        if (isTaxi(v) && !cab) { cab = new CabShift(FARE_SPOTS, rnd, [v.body.x, v.body.z]); api.toast("Cab shift on! A fare is waiting."); }
       })();
       return true;
     }

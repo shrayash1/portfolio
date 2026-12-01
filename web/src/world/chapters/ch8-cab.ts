@@ -34,7 +34,7 @@ export class CabShift {
     const from = pick((s) => { const d = Math.hypot(s[0] - at[0], s[1] - at[1]); return d > 35 && d < 110; });
     const to = pick((s) => Math.hypot(s[0] - from[0], s[1] - from[1]) > 120);
     const d = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    return { from, to, who: this.n++, base: PAY.base + (d / 100) * PAY.per100, limit: d / 8 + 20, t: 0, hits: 0 };
+    return { from, to, who: this.n++, base: PAY.base + (d / 100) * PAY.per100, limit: d / 6 + 30, t: 0, hits: 0 }; // (by road it is longer than as the crow flies)
   }
   /** Where the marker points: the fare waiting, or their drop-off. Null between fares. */
   target(): Spot | null { return this.state === "wait" ? null : this.state === "pickup" ? this.fare.from : this.fare.to; }
@@ -44,12 +44,12 @@ export class CabShift {
   hit() { if (this.state === "ride") this.fare.hits++; }
   step(dt: number, car: { x: number; z: number; speed: number }, wanted: boolean): CabEv[] {
     const out: CabEv[] = [], f = this.fare;
-    if (this.state === "wait") { if ((this.wait -= dt) <= 0) { this.fare = this.next([car.x, car.z]); this.state = "pickup"; out.push({ toast: "New fare waiting: see the marker." }); } return out; }
+    if (this.state === "wait") { if ((this.wait -= dt) <= 0) { this.fare = this.next([car.x, car.z]); this.state = "pickup"; out.push({ toast: "Next fare: see the marker." }); } return out; }
     const goal = this.state === "pickup" ? f.from : f.to, near = Math.hypot(goal[0] - car.x, goal[1] - car.z) < NEAR && Math.abs(car.speed) < STOP;
     this.hold = near ? this.hold + dt : 0;
     if (this.state === "ride") {
       f.t += dt;
-      if (wanted) { this.state = "wait"; this.wait = 6; out.push({ bailed: true, toast: BAIL }); return out; }
+      if (wanted) { this.state = "wait"; this.wait = 6; out.push({ bailed: true, toast: "Your fare bailed. No pay.", line: { who: "Passenger", text: BAIL } }); return out; }
     }
     if (this.hold < HOLD) return out;
     this.hold = 0;
@@ -57,14 +57,14 @@ export class CabShift {
     const pay = this.meter(), tip = f.hits === 0 && f.t < f.limit ? Math.round((pay * 0.15 + 1) * 100) / 100 : 0, total = Math.round((pay + tip) * 100) / 100;
     this.earnings = Math.round((this.earnings + total) * 100) / 100; this.fares++; this.bestTip = Math.max(this.bestTip, tip);
     this.state = "wait"; this.wait = 3;
-    out.push({ paid: total, line: { who: "Passenger", text: BYE[f.who % BYE.length] }, toast: `Fare paid: $${total.toFixed(2)}${tip ? ` (tip $${tip.toFixed(2)})` : ""}` });
+    out.push({ paid: total, line: { who: "Passenger", text: BYE[f.who % BYE.length] }, toast: `Paid $${total.toFixed(2)}${tip ? ` (tip $${tip.toFixed(2)})` : ""}` });
     return out;
   }
   /** The HUD meter: the fare, the time to spare, the shift's takings. value: the time left, 0-100. */
   hud(): { label: string; value: number } {
     const f = this.fare, left = Math.max(0, f.limit - f.t), mmss = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}`;
-    if (this.state === "ride") return { label: `Cab · Fare $${this.meter().toFixed(2)} · ${mmss} · Shift $${this.earnings.toFixed(2)}`, value: Math.round((left / f.limit) * 100) };
-    return { label: `Cab · ${this.state === "pickup" ? "Pick up the fare" : "Next fare soon"} · Shift $${this.earnings.toFixed(2)}`, value: 100 };
+    if (this.state === "ride") return { label: `Fare $${this.meter().toFixed(2)} · ${mmss}`, value: Math.round((left / f.limit) * 100) }; // (short: it fits a phone's HUD)
+    return { label: `Cab · Shift $${this.earnings.toFixed(2)}`, value: 100 };
   }
   /** The card when you clock off. */
   summary() { return { title: "Cab shift over", sub: `${this.fares} fare${this.fares === 1 ? "" : "s"} · $${this.earnings.toFixed(2)} earned${this.bestTip ? ` · best tip $${this.bestTip.toFixed(2)}` : ""}`, tag: "Odd job" }; }

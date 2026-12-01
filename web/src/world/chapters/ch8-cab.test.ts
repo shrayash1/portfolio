@@ -13,7 +13,7 @@ it("a fare: waiting at a kerb 35-110 m off; stop beside them and they get in (a 
   const inEv = drive(s, from, 1);
   expect(inEv.some((e) => e.boarded && HELLO.includes(e.line!.text))).toBe(true); expect(s.state).toBe("ride");
   const to = s.target()!; expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(120);
-  expect(s.hud().label).toMatch(/Cab · Fare \$\d+\.\d\d · \d:\d\d · Shift \$0\.00/);
+  expect(s.hud().label).toMatch(/^Fare \$\d+\.\d\d · \d:\d\d$/);
   const meter = s.meter(), paid = drive(s, to, 1).find((e) => e.paid !== undefined)!;
   expect(paid.paid).toBeGreaterThan(meter); expect(paid.toast).toMatch(/tip/); expect(BYE).toContain(paid.line!.text); // a tip
   expect(s.fares).toBe(1); expect(s.earnings).toBe(paid.paid);

@@ -264,14 +264,14 @@ describe("Ch.8 · Now · Maryland", () => {
     const taxi = ch8State().fleet.cars.find((v) => v.model === 21)!;
     chapter8.update?.(0, 0, at(taxi.body.x, taxi.body.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
     const s = ch8State().cab!, me = ch8State().driving!;
-    expect(me).toBe(taxi); expect(s.state).toBe("pickup"); expect(log.some((l) => l.includes("Cab shift on"))).toBe(true);
+    expect(me).toBe(taxi); expect(s.state).toBe("pickup"); expect(log.some((l) => l.includes("Cab shift on"))).toBe(true); // (get out of the cab to clock off)
     const [fx, fz] = s.target()!; expect(chapter8.markerTarget?.("roam")).toEqual([fx, SLAB, fz]);
     me.body.x = fx; me.body.z = fz; me.body.speed = 0;
     for (let k = 0; k < 10; k++) chapter8.drive?.(0.1, STILL, api);
     expect(s.state).toBe("ride"); expect(log.some((l) => l.startsWith("dialogue:"))).toBe(true);
     const [tx, tz] = s.target()!; me.body.x = tx; me.body.z = tz; me.body.speed = 0;
     for (let k = 0; k < 10; k++) chapter8.drive?.(0.1, STILL, api);
-    expect(s.fares).toBe(1); expect(log.some((l) => l.includes("Fare paid"))).toBe(true);
+    expect(s.fares).toBe(1); expect(log.some((l) => l.includes("toast:Paid $"))).toBe(true);
     chapter8.onInteract?.("car", api); await flush(); // out of the cab
     expect(ch8State().cab).toBeNull(); expect(log).toContain("moment:Cab shift over");
   });
