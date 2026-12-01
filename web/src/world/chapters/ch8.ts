@@ -10,6 +10,7 @@ import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-d
 import { TREES } from "./ch8-scene";
 import { Sandbox, newPed, type Ev } from "./ch8-sandbox";
 import { loadCarModels } from "./ch8-cars";
+import { loadKits } from "./ch8-kits";
 import { dressOfficer } from "./ch8-officer";
 import { PROP_R } from "../engine/props";
 import { fineFor } from "../engine/wanted";
@@ -133,8 +134,8 @@ function walkActor(t01: number) {
 /** The fleet as it starts: your blue car at the kerb outside WUST, the parked cars, the traffic. */
 export function startFleet(): Fleet {
   const f = new Fleet(LOOPS, CAR_CAP);
-  f.park(PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw, 0x2f7de1);
-  PARKED.forEach(([x, z, yaw], k) => f.park(x, z, yaw, undefined, k === 2 ? 2 : 0)); // the third: the special truck, outside the tech office
+  f.park(PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw, 0x2a5a8c, 5); // yours: the sports sedan, in a deep blue
+  PARKED.forEach(([x, z, yaw], k) => f.park(x, z, yaw, undefined, k === 2 ? 12 : undefined)); // the third: a pickup outside the tech office
   // the only police about when nobody's wanted: a cruiser parked at the station, one on patrol round it (no lights, no siren)
   const parkedCruiser = f.park(-70.6, -37, 0, 0xffffff, 0); parkedCruiser.police = true; parkedCruiser.driven = true;
   const patrol = f.addAi(LOOPS[LOOPS.length - 1], 20); patrol.police = true; patrol.model = 0;
@@ -186,7 +187,8 @@ export const chapter8: ChapterScene = {
     applied = new Set(); found = new Set(); actor = null; people = []; walkers = []; seed = 1;
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
-    town = buildTown(scene);
+    const kits = await loadKits(); if (mine !== visit) return; // the brick downtown and the houses (the town's own boxes if they fail)
+    town = buildTown(scene, kits);
     sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS; sandbox.peds = PED_PATHS.map((p, k) => newPed(p, (k * 0.37) % 1)); pedFigs = [];
     treeBoxes = TREES.map((t) => new THREE.Box3(new THREE.Vector3(t.x - t.r, 0, t.z - t.r), new THREE.Vector3(t.x + t.r, 3, t.z + t.r))); repaired = false; arresting = false; arrests = 0; officer = null; station = []; arrestShot = false;
     void loadCarModels().then((g) => { if (mine === visit) town?.setCarModels(g); }).catch(() => { /* the procedural cars stay */ });

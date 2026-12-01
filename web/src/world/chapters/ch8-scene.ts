@@ -6,8 +6,10 @@ import type { Vehicle } from "../engine/fleet";
 import { localThumb, VLOGS } from "../story/vlogs";
 import { newProp, DEBRIS_CAP, type Prop, type PropKind, type Bit } from "../engine/props";
 import type { CarState } from "../engine/car";
-import { splitWheels, CHARRED, type CarModel } from "./ch8-cars";
-import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
+import { splitWheels, CHARRED, KENNEY_CARS, type CarModel } from "./ch8-cars";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits } from "./ch8-kits";
+import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
 export { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, POLICE_DOOR };
 
 // Ch.8 · Maryland: a US downtown of 3 × 3 blocks on a street grid (right-hand traffic, two lanes and a parking strip each
@@ -30,7 +32,7 @@ export const SPAWN: [number, number] = [0, -27.6]; // on the sidewalk outside WU
 export const PLAYER_CAR = { x: 7, z: -20 - PARK, yaw: Math.PI / 2 }; // parked at the kerb, nose west (the westbound side)
 export const BUS_STOP = { x: 15, z: -27.9 };
 
-type Shop = { x0: number; x1: number; z0: number; z1: number; h: number; color: number; front: "n" | "s" | "e" | "w"; sign: string; signBg: string; signFg: string; awning: number };
+type Shop = { x0: number; x1: number; z0: number; z1: number; h: number; color: number; front: "n" | "s" | "e" | "w"; sign: string; signBg: string; signFg: string; awning: number; model?: DowntownModel };
 // the job hunt's places, then the ordinary shops (one per remaining quadrant)
 const Q = (i: number, j: number, qx: 0 | 1, qz: 0 | 1) => { const b = inner(i, j), mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2; return { x0: qx ? mx + 0.5 : b.x0, x1: qx ? b.x1 : mx - 0.5, z0: qz ? mz + 0.5 : b.z0, z1: qz ? b.z1 : mz - 0.5 }; };
 export const PLACES = {
@@ -98,8 +100,13 @@ export const SHOPS: Shop[] = (() => {
       list.push({ ...q, h: 5 + Math.floor(rnd() * 4) * 3, color: COLORS[Math.floor(rnd() * COLORS.length)], front, sign: name, signBg: bg, signFg: fg, awning: aw });
     }
   }
+  // each a Quaternius brick building fitted to its lot (its height follows): the tech office the tallest
+  list.forEach((s, k) => { s.model = k === 0 ? "large" : (["small", "medium", "large"] as const)[k % 3]; const al = s.front === "n" || s.front === "s"; s.h = +fit(DOWNTOWN_DIMS[s.model], al ? s.x1 - s.x0 : s.z1 - s.z0, al ? s.z1 - s.z0 : s.x1 - s.x0).h.toFixed(2); });
   return list;
 })();
+/** The commercial strip as a table: each building's model, centre, facing (ry: its front's direction) and collider box. A
+ *  different kit swaps in here (the model names and DOWNTOWN_DIMS). */
+export const STRIP = SHOPS.map((s) => ({ model: s.model!, x: (s.x0 + s.x1) / 2, z: (s.z0 + s.z1) / 2, ry: { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 }[s.front], box: [s.x0, s.z0, s.x1, s.z1, s.h] as const }));
 
 /** Static wall boxes for the body, the cars and the camera (the chapter adds the parked cars' boxes). */
 export const COLLIDERS: THREE.Box3[] = [
@@ -239,14 +246,20 @@ function decal(key: string, x: number, y: number, z: number, ry: number, w: numb
 
 /** The solid trees (a trunk the car and the body can't pass), as the town builds them (the small kerb trees are breakable props). */
 export const TREES: { x: number; z: number; r: number }[] = [];
+/** The nature kit's pieces to place (when it loaded): each instance's spot, size, turn and (trees) leaf colour. */
+type Plant = { x: number; z: number; s: number; ry: number; c?: number };
+let natureOn = false;
+const plants: Record<string, Plant[]> = {};
+const plant = (kind: string, x: number, z: number, s: number, ry: number, c?: number) => (plants[kind] ??= []).push({ x, z, s, ry, c });
 function autumnTree(x: number, z: number, s: number, rnd: () => number) {
   const h = (2.8 + rnd()) * s, y = SLAB;
   if (tracking && Math.max(Math.abs(x), Math.abs(z)) < BOUNDS.maxX) TREES.push({ x, z, r: 0.22 * s });
-  put("vc", tint(new THREE.CylinderGeometry(0.12 * s, 0.2 * s, h, 7), 0x4a3426), x, y + h / 2, z);
+  if (!natureOn) put("vc", tint(new THREE.CylinderGeometry(0.12 * s, 0.2 * s, h, 7), 0x4a3426), x, y + h / 2, z);
   const leaves = [0xd9822b, 0xc4501f, 0xe8b33a, 0xa83a22, 0xcf6a1c, 0x8f6a2a];
-  for (let k = 0; k < 5; k++) {
-    const a = (k / 5) * Math.PI * 2 + rnd(), o = k ? (0.6 + rnd() * 0.5) * s : 0, r = (k ? 0.9 + rnd() * 0.5 : 1.3) * s;
-    put("vc", tint(new THREE.IcosahedronGeometry(1, 1), leaves[Math.floor(rnd() * leaves.length)]), x + Math.sin(a) * o, y + h + (k ? 0.2 + rnd() * 0.7 : 0.7) * s, z + Math.cos(a) * o, rnd() * 6, 0, 0, r, r * 0.8, r);
+  for (let k = 0; k < 5; k++) { // (the same draws from rnd either way: the rest of the town comes out the same)
+    const a = (k / 5) * Math.PI * 2 + rnd(), o = k ? (0.6 + rnd() * 0.5) * s : 0, r = (k ? 0.9 + rnd() * 0.5 : 1.3) * s, c = leaves[Math.floor(rnd() * leaves.length)], yy = y + h + (k ? 0.2 + rnd() * 0.7 : 0.7) * s, ry = rnd() * 6;
+    if (!natureOn) put("vc", tint(new THREE.IcosahedronGeometry(1, 1), c), x + Math.sin(a) * o, yy, z + Math.cos(a) * o, ry, 0, 0, r, r * 0.8, r);
+    else if (!k) plant("tree", x, z, 0.58 * s * (h / s / 3.3), ry, c); // the kit's tree (9.4 m) to the old one's height
   }
 }
 
@@ -260,7 +273,9 @@ const boardTex = () => canvasTexture(1024, 360, (g) => {
   g.fillStyle = "#b3261e"; g.font = "600 24px 'Segoe Print', cursive"; g.fillText("Week 3 · UML + design patterns", 512, 320);
 });
 
-export function buildTown(scene: THREE.Scene) {
+/** How far the kit's facades stand out from a lot's line (m). */
+const RELIEF = 0.45;
+export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const mats: Record<string, THREE.Material> = {
     ...kitMats(),
     road: new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.95 }),
@@ -280,6 +295,7 @@ export function buildTown(scene: THREE.Scene) {
   // ---- the town ----
   const town = new THREE.Group(); scene.add(town);
   tracking = true; for (const k of Object.keys(counts)) delete counts[k]; TREES.length = 0;
+  natureOn = !!kits.nature; for (const k of Object.keys(plants)) delete plants[k];
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   zone = "far"; put("ground", new THREE.PlaneGeometry(900, 900), 0, -0.03, 0, 0, -Math.PI / 2);
   zone = "dt"; put("road", new THREE.PlaneGeometry(2 * EDGE, 2 * EDGE), 0, 0, 0, 0, -Math.PI / 2);
@@ -314,21 +330,30 @@ export function buildTown(scene: THREE.Scene) {
     const t = new THREE.Vector3(Math.cos(f.ry), 0, -Math.sin(f.ry)), pv = new THREE.Vector3(...pivot);
     return new THREE.Matrix4().makeTranslation(pv.x + after.x, pv.y + after.y, pv.z + after.z).multiply(new THREE.Matrix4().makeRotationAxis(t, angle)).multiply(new THREE.Matrix4().makeTranslation(-pv.x, -pv.y, -pv.z));
   };
-  for (const s of SHOPS) {
+  // the brick buildings (when the kit loaded): every building's pieces merged by texture set (4 draw calls in all)
+  const dtGeo: Record<string, THREE.BufferGeometry[]> = {}, xf = new THREE.Matrix4(), xq = new THREE.Quaternion(), xs = new THREE.Vector3(), xp = new THREE.Vector3();
+  for (const [k, s] of SHOPS.entries()) {
     const part: ShopParts = { glass: [], awning: [], sign: null, at: [0, 0] }; parts.push(part);
-    const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
-    put("vc", tint(BOX, s.color), cx, s.h / 2, cz, 0, 0, 0, s.x1 - s.x0, s.h, s.z1 - s.z0);
-    put("vc", tint(BOX, 0x4a4540), cx, s.h + 0.25, cz, 0, 0, 0, s.x1 - s.x0 + 0.3, 0.5, s.z1 - s.z0 + 0.3); // the cornice
+    const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2, kit = s.model && kits.downtown?.[s.model];
+    if (kit) {
+      const al = s.front === "n" || s.front === "s", sc = fit(DOWNTOWN_DIMS[s.model!], al ? s.x1 - s.x0 : s.z1 - s.z0, al ? s.z1 - s.z0 : s.x1 - s.x0);
+      xf.compose(xp.set(cx, SLAB, cz), xq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), STRIP[k].ry), xs.set(sc.sx, sc.sy, sc.sz));
+      for (const set of DOWNTOWN_SETS) if (kit[set]) (dtGeo[set] ??= []).push(kit[set]!.clone().applyMatrix4(xf));
+    } else {
+      put("vc", tint(BOX, s.color), cx, s.h / 2, cz, 0, 0, 0, s.x1 - s.x0, s.h, s.z1 - s.z0);
+      put("vc", tint(BOX, 0x4a4540), cx, s.h + 0.25, cz, 0, 0, 0, s.x1 - s.x0 + 0.3, 0.5, s.z1 - s.z0 + 0.3); // the cornice
+    }
+    const out0 = kit ? RELIEF : 0; // the kit's facades stand proud of the lot's line: the awnings and the sign hang off them
     const onStreet = (c: number) => ROADS.some((R) => Math.abs(Math.abs(c - R) - SIDE) < 0.1); // a face 3 m back from a kerb
     const sides = (["n", "s", "e", "w"] as const).filter((f) => onStreet({ n: s.z0, s: s.z1, e: s.x1, w: s.x0 }[f]));
     for (const side of sides) {
       const f = faceOf(s, side), len = f.len - 1;
-      const [gx, gz] = onFace(f, 0.04); part.glass.push(put("k-glass", tint(new THREE.PlaneGeometry(len, 2.4), 0x2c3a44), gx, SLAB + 1.6, gz, f.ry));
-      const [ax, az] = onFace(f, 0.6), [wx0, wz0] = onFace(f, 0.0);
+      const [gx, gz] = onFace(f, 0.04); if (!kit) part.glass.push(put("k-glass", tint(new THREE.PlaneGeometry(len, 2.4), 0x2c3a44), gx, SLAB + 1.6, gz, f.ry)); // (the kit has its own shop windows)
+      const [ax, az] = onFace(f, 0.6 + out0), [wx0, wz0] = onFace(f, out0);
       part.awning.push({ r: put("vc", tint(BOX, s.awning), ax, SLAB + 3.1, az, f.ry, 0, 0, len, 0.08, 1.2), m: tilt(f, [wx0, SLAB + 3.1, wz0], 1.15) }); // torn: it hangs off the wall
-      for (let y = 4.6; y < s.h - 0.8; y += 3.2) { const [wx, wz] = onFace(f, 0.03); put("win", tint(new THREE.PlaneGeometry(len - 0.6, 1.4), 0x3d4c5a), wx, y, wz, f.ry); }
+      if (!kit) for (let y = 4.6; y < s.h - 0.8; y += 3.2) { const [wx, wz] = onFace(f, 0.03); put("win", tint(new THREE.PlaneGeometry(len - 0.6, 1.4), 0x3d4c5a), wx, y, wz, f.ry); }
     }
-    const f = faceOf(s, s.front), w = Math.min(f.len - 1.5, 10.5), [sx, sz] = onFace(f, 0.06);
+    const f = faceOf(s, s.front), w = Math.min(f.len - 1.5, 10.5), [sx, sz] = onFace(f, 0.06 + out0);
     signAt.push({ k: signs.length, x: sx, y: SLAB + 3.75, z: sz, ry: f.ry, w, h: 0.9, shop: parts.length - 1 }); signs.push({ text: s.sign, bg: s.signBg, fg: s.signFg, aspect: w / 0.9 });
     const [ox, oz] = onFace(f, 1.2); part.at = [ox, oz];
     part.drop = tilt(f, [sx, SLAB + 3.3, sz], -1.35, new THREE.Vector3(Math.sin(f.ry) * 0.5, -(3.3 - 0.05), Math.cos(f.ry) * 0.5)); // dropped: face up on the sidewalk
@@ -375,7 +400,7 @@ export function buildTown(scene: THREE.Scene) {
   put("k-glass", tint(BOX, 0x9fb4c0), BUS_STOP.x, SLAB + 1.3, BUS_STOP.z - 0.75, 0, 0, 0, 4, 2.4, 0.05);
   put("vc", tint(BOX, 0x6b4a2a), BUS_STOP.x, SLAB + 0.45, BUS_STOP.z - 0.45, 0, 0, 0, 3, 0.08, 0.45);
   // the districts round downtown, then the far, low backdrop: hills and a hazy skyline
-  buildDistricts(put, (d) => { zone = d; }, (x, z, sc) => autumnTree(x, z, sc, rnd), rnd, (d, text, bg, fg, x, y, z, ry, w, h) => { signAt.push({ k: signs.length, x, y, z, ry, w, h, d }); signs.push({ text, bg, fg, aspect: w / h }); });
+  buildDistricts(put, (d) => { zone = d; }, (x, z, sc) => autumnTree(x, z, sc, rnd), rnd, (d, text, bg, fg, x, y, z, ry, w, h) => { signAt.push({ k: signs.length, x, y, z, ry, w, h, d }); signs.push({ text, bg, fg, aspect: w / h }); }, kits.houses);
   zone = "far";
   for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, r = 230 + (k % 3) * 40; put("far", tint(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0x6c7a5a), Math.cos(a) * r, -2, Math.sin(a) * r, 0, 0, 0, 70 + (k % 4) * 20, 18 + (k % 5) * 5, 50); }
   for (let k = 0; k < 14; k++) { const x = -120 + k * 18, h = 20 + ((k * 37) % 30); put("far", tint(BOX, 0x8a93a0), x, h / 2, -200 - (k % 3) * 12, 0, 0, 0, 12, h, 12); } // a hazy city to the north
@@ -389,8 +414,52 @@ export function buildTown(scene: THREE.Scene) {
   const merged = mergeBuckets(new THREE.Group(), mats);
   // each district in its own group (culled apart): "key@district"
   const groups: Partial<Record<District | "far", THREE.Group>> = {};
+  if (Object.keys(dtGeo).length) { const dm = downtownMats(); Object.assign(mats, { "dt-glass": dm.glass }); for (const set of DOWNTOWN_SETS) if (dtGeo[set]) { const m = new THREE.Mesh(mergeGeometries(dtGeo[set])!, dm[set]); m.name = `strip-${set}`; m.castShadow = set !== "glass"; m.receiveShadow = true; merged[`strip-${set}@dt`] = m; } }
   for (const [k, m] of Object.entries(merged)) { const d = (k.split("@")[1] ?? "dt") as District | "far"; (groups[d] ??= Object.assign(new THREE.Group(), { name: d })).add(m); }
   for (const [d, g] of Object.entries(groups)) { town.add(g!); if (d !== "dt") g!.traverse((o) => { o.castShadow = false; }); } // only downtown (round the start) casts shadows: fewer shadow-pass draws
+
+  // the nature kit: trees (placed with the town), bushes, grass and flowers on the lawns and the park, rocks by the lake,
+  // stepping stones along the jogging path. One instanced mesh per piece and texture; only those near you are drawn.
+  const drawPlants = (() => {
+    if (!kits.nature) return () => {};
+    let sd = 5; const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (const h of HOUSES) { // the front lawn: a bush by each front corner, tufts and flowers by the walk
+      const cx = (h.x0 + h.x1) / 2, cz = (h.z0 + h.z1) / 2, ry = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 }[h.front], fx = Math.sin(ry), fz = Math.cos(ry), lx = Math.cos(ry), lz = -Math.sin(ry), fd = (h.front === "n" || h.front === "s" ? h.z1 - h.z0 : h.x1 - h.x0) / 2;
+      for (const sd2 of [-1, 1]) plant("bush", cx + fx * (fd + 0.8) + lx * sd2 * 3.2, cz + fz * (fd + 0.8) + lz * sd2 * 3.2, 0.55 + rr() * 0.25, rr() * 6);
+      for (let k = 0; k < 3; k++) plant("grass", cx + fx * (fd + 1.5 + rr() * 2) + lx * (rr() - 0.5) * 7, cz + fz * (fd + 1.5 + rr() * 2) + lz * (rr() - 0.5) * 7, 0.6 + rr() * 0.4, rr() * 6);
+      plant("flowers", cx + fx * (fd + 1.2) - lx * 1.6, cz + fz * (fd + 1.2) - lz * 1.6, 0.45, rr() * 6);
+    }
+    const P = PARK_PLOT, onPath = (x: number, z: number) => { const e = ((x - JOG.x) / JOG.rx) ** 2 + ((z - JOG.z) / JOG.rz) ** 2; return e > 0.8 && e < 1.25; }, inLake = (x: number, z: number, m = 2) => ((x - LAKE.x) / (LAKE.rx + m)) ** 2 + ((z - LAKE.z) / (LAKE.rz + m)) ** 2 < 1;
+    const free = (x: number, z: number) => !onPath(x, z) && !inLake(x, z) && !(Math.abs(x - TENT.x) < 7 && Math.abs(z - TENT.z) < 6);
+    for (const [kind, n, s0] of [["grass", 70, 0.7], ["flowers", 26, 0.5], ["bush", 18, 0.7]] as const) for (let k = 0; k < n; k++) { const x = P.x0 + 3 + rr() * (P.x1 - P.x0 - 6), z = P.z0 + 3 + rr() * (P.z1 - P.z0 - 6); if (free(x, z)) plant(kind, x, z, s0 + rr() * 0.35, rr() * 6); }
+    for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 + rr() * 0.4; plant("rock", LAKE.x + Math.cos(a) * (LAKE.rx + 1.6), LAKE.z + Math.sin(a) * (LAKE.rz + 1.4), 0.35 + rr() * 0.3, rr() * 6); }
+    for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2; for (const o of [-1.45, 1.45]) plant("stone", JOG.x + Math.cos(a) * (JOG.rx + o), JOG.z + Math.sin(a) * (JOG.rz + o * (JOG.rz / JOG.rx)), 0.55 + rr() * 0.2, rr() * 6); } // the path's edges
+    for (let k = 0; k < 14; k++) { const a = rr() * Math.PI * 2, d = 8.6 + rr() * 0.8; plant(k % 3 ? "grass" : "bush", Math.cos(a) * d, Math.sin(a) * d, 0.55 + rr() * 0.2, rr() * 6); } // the little park downtown, round its edge
+    const nm = natureMats(), meshes: { m: THREE.InstancedMesh; list: Plant[]; far: number }[] = [];
+    for (const [kind, sets] of Object.entries(kits.nature)) {
+      const list = plants[kind]; if (!list?.length || !sets) continue;
+      for (const [set, geo] of Object.entries(sets)) {
+        const m = new THREE.InstancedMesh(geo, nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
+        m.castShadow = kind === "tree"; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${set}`;
+        if (kind === "tree") list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? 0xd9822b))); // (index = the list's: re-set below as the drawn ones change)
+        town.add(m); meshes.push({ m, list, far: kind === "tree" ? 125 : kind === "stone" || kind === "rock" ? 70 : 55 });
+      }
+    }
+    let lx = 1e9, lz = 1e9;
+    return (x: number, z: number) => {
+      if (Math.hypot(x - lx, z - lz) < 5) return; lx = x; lz = z;
+      for (const { m, list, far } of meshes) {
+        let n = 0;
+        for (const p of list) {
+          if (Math.hypot(p.x - x, p.z - z) > far) continue;
+          m.setMatrixAt(n, m4.compose(v.set(p.x, groundY(p.x, p.z), p.z), q.setFromAxisAngle(up, p.ry), v2.setScalar(p.s)));
+          if (p.c !== undefined) m.setColorAt(n, col.setHex(p.c));
+          n++;
+        }
+        m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
+    };
+  })();
 
   // the bus-stop ad: the vlog's thumbnail
   const ad = new THREE.TextureLoader().load(localThumb(VLOGS.nycCelebrities.id)); ad.colorSpace = THREE.SRGBColorSpace;
@@ -400,10 +469,10 @@ export function buildTown(scene: THREE.Scene) {
   // the procedural car; setCarModels() swaps in the owner's models once loaded
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color(), zero = new THREE.Vector3(0, 0, 0);
   const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 }), proc = carGeometry();
-  const carMeshes = [CAR_CAP, CAR_CAP, 3, 10].map((n) => {
+  const carMeshes = [CAR_CAP, CAR_CAP, 3, 10, ...KENNEY_CARS.map(() => CAR_CAP)].map((n) => { // + Kenney's (Vehicle.model 4..)
     const m = new THREE.InstancedMesh(proc, carMat, n);
     for (let i = 0; i < n; i++) m.setColorAt(i, col.setHex(0xffffff)); // the colour attribute exists from the first frame
-    m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; town.add(m); return m;
+    m.count = 0; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; town.add(m); return m; // (the blob under each car is its shadow: no shadow-pass draw per model)
   });
   const cars = carMeshes[0];
   // a soft dark patch under every car (the sun is low; without it a car seems to hover): one instanced mesh
@@ -413,7 +482,7 @@ export function buildTown(scene: THREE.Scene) {
   // the car you drive, apart: the body on its springs, four wheels that steer and spin (split off the model's geometry)
   const pcar = new THREE.Group(), pbody = new THREE.Group(), pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 });
   pcar.add(pbody); pcar.visible = false; town.add(pcar);
-  const models: (CarModel | null)[] = [null, null, null, null];
+  const models: (CarModel | null)[] = carMeshes.map(() => null);
   let pbodyInst: THREE.InstancedMesh | null = null;
   let pkey: unknown = null, pwheels: THREE.InstancedMesh | null = null, phubs: { hub: THREE.Vector3; front: boolean }[] = [], pbodyMat: THREE.MeshStandardMaterial = pmat, ptextured = false, playerId = -1;
   /** The car you drive as two draw calls: the body (on its springs) and one instanced mesh for its four wheels. */
@@ -502,7 +571,7 @@ export function buildTown(scene: THREE.Scene) {
     drawCars(list: Vehicle[]) {
       const n = carMeshes.map(() => 0);
       for (const veh of list) {
-        const mi = veh.police ? 3 : Math.min(2, veh.model ?? 0), m = carMeshes[mi];
+        const mi = veh.police ? 3 : Math.min(carMeshes.length - 1, veh.model ?? 0), m = carMeshes[mi];
         if (n[mi] >= m.instanceMatrix.count) continue;
         if (veh.id === playerId) continue; // drawn apart, with its springs and wheels
         const b = veh.body, i = n[mi]++;
@@ -520,7 +589,7 @@ export function buildTown(scene: THREE.Scene) {
     /** The car you drive (null: none): where it is, its body pitched, rolled and bounced, its wheels steered and spun. */
     drawPlayerCar(veh: Vehicle | null, s: { pitch: number; roll: number; heave: number; spin: number; steer: number } | null) {
       if (!veh || !s) { pcar.visible = false; playerId = -1; return; }
-      const mi = veh.police ? 3 : Math.min(2, veh.model ?? 0), key = models[mi] ?? carMeshes[mi].geometry;
+      const mi = veh.police ? 3 : Math.min(carMeshes.length - 1, veh.model ?? 0), key = models[mi] ?? carMeshes[mi].geometry;
       if (key !== pkey) { pkey = key; buildPlayer(mi); }
       playerId = veh.id; pcar.visible = true;
       col.setHex(veh.police || (ptextured && !models[mi]?.paintable) ? 0xffffff : veh.paint).lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
@@ -581,7 +650,7 @@ export function buildTown(scene: THREE.Scene) {
       if (pt.sign) xform(pt.sign.r, level >= 3 ? pt.sign.m : null);
     },
     /** Shows only the districts near (x, z). */
-    cull(x: number, z: number) { const near = new Set<string>(districtsInView(x, z)); for (const [d, g] of Object.entries(groups)) g!.visible = d === "far" || near.has(d); },
+    cull(x: number, z: number) { const near = new Set<string>(districtsInView(x, z)); for (const [d, g] of Object.entries(groups)) g!.visible = d === "far" || near.has(d); drawPlants(x, z); },
     /** The cabinets' colours (and their screens' glow, dimmer once found). */
     tintCabinets(colors: number[], found: boolean[]) {
       colors.forEach((c, k) => { cabs.setColorAt(k, new THREE.Color(c)); screens.setColorAt(k, new THREE.Color(c).lerp(new THREE.Color(0xffffff), found[k] ? 0.1 : 0.45).multiplyScalar(found[k] ? 0.6 : 1.6)); });
@@ -597,6 +666,7 @@ export function buildTown(scene: THREE.Scene) {
     },
     setLamps(level: number) {
       (mats.win as THREE.MeshStandardMaterial).emissiveIntensity = level * 0.7;
+      if (mats["dt-glass"]) (mats["dt-glass"] as THREE.MeshStandardMaterial).emissiveIntensity = level * 0.3; // the brick buildings' windows
       (mats.lamp as THREE.MeshStandardMaterial).emissiveIntensity = 0.4 + level * 2.6;
       (mats.signs as THREE.MeshStandardMaterial).emissiveIntensity = 0.12 + level * 0.6;
     },

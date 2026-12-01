@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { tint } from "../engine/build";
 import type { Line } from "../engine/police";
+import { HOUSE_DIMS, fit, type HouseModel, type Kits } from "./ch8-kits";
+const HOUSE_MODELS = Object.keys(HOUSE_DIMS) as HouseModel[];
 
 // Ch.8's world beyond downtown (about 3× the area): the downtown grid's streets run on out to an arterial loop, and
 // between them lie a residential grid of houses and lawns (north and east), a park with a lake and a jogging path
@@ -87,7 +89,7 @@ export const HIDEOUTS = [
 const special = (p: Rect) => [POLICE, GAS.canopy, HIDE_SITES.alley, HIDE_SITES.garage, HIDE_SITES.carwash, HIDE_SITES.garages].some((s) => s.x0 >= p.x0 - 1 && s.x1 <= p.x1 + 1 && s.z0 >= p.z0 - 1 && s.z1 <= p.z1 + 1) || p === PARK_PLOT;
 
 /** Houses: four per residential plot, set back behind a lawn and facing the nearer street. */
-export type House = Rect & { h: number; color: number; front: "n" | "s" | "e" | "w"; d: District };
+export type House = Rect & { h: number; color: number; front: "n" | "s" | "e" | "w"; d: District; model: HouseModel }; // h: to the roof's ridge
 export const HOUSES: House[] = (() => {
   const out: House[] = [], COLORS = [0xe8dcc2, 0xc9d6df, 0xd9c2a8, 0xf0e6d6, 0xb8c9a8, 0xd8b4a0, 0xa9b8c9];
   let n = 0;
@@ -98,7 +100,8 @@ export const HOUSES: House[] = (() => {
       const wide = p.x1 - p.x0 > p.z1 - p.z0, front = (wide ? (qz ? "s" : "n") : qx ? "e" : "w") as House["front"];
       const cx = qx ? (mx + p.x1) / 2 : (p.x0 + mx) / 2, cz = qz ? (mz + p.z1) / 2 : (p.z0 + mz) / 2;
       const off = { n: [0, 2], s: [0, -2], e: [-2, 0], w: [2, 0] }[front]; // back from the street: a front lawn
-      out.push({ x0: cx + off[0] - 4, x1: cx + off[0] + 4, z0: cz + off[1] - 3.5, z1: cz + off[1] + 3.5, h: 4.5 + (n % 3) * 0.8, color: COLORS[n++ % COLORS.length], front, d: p.d });
+      const model = HOUSE_MODELS[(n * 5) % HOUSE_MODELS.length], al = front === "n" || front === "s"; // a Kenney house fitted to the 8 × 7 m lot
+      out.push({ x0: cx + off[0] - 4, x1: cx + off[0] + 4, z0: cz + off[1] - 3.5, z1: cz + off[1] + 3.5, h: +fit(HOUSE_DIMS[model], al ? 8 : 7, al ? 7 : 8).h.toFixed(2), color: COLORS[n++ % COLORS.length], front, d: p.d, model });
     }
   }
   return out;
@@ -113,7 +116,7 @@ const BOX = new THREE.BoxGeometry(1, 1, 1);
 export type Put = (key: string, geo: THREE.BufferGeometry, x: number, y: number, z: number, ry?: number, rx?: number, rz?: number, sx?: number, sy?: number, sz?: number) => unknown;
 
 /** Everything outside downtown, into put() (whose key gets "@<district>" from the caller's zone). zone(d) switches it. */
-export function buildDistricts(put: Put, zone: (d: District | "far") => void, tree: (x: number, z: number, s: number) => void, rnd: () => number, signs: (d: District, text: string, bg: string, fg: string, x: number, y: number, z: number, ry: number, w: number, h: number) => void) {
+export function buildDistricts(put: Put, zone: (d: District | "far") => void, tree: (x: number, z: number, s: number) => void, rnd: () => number, signs: (d: District, text: string, bg: string, fg: string, x: number, y: number, z: number, ry: number, w: number, h: number) => void, houses: Kits["houses"] = null) {
   // the streets out and the arterial: asphalt strips, a dashed centre line
   for (const l of LINES) {
     const span: [number, number][] = [];
@@ -139,15 +142,16 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   for (const h of HOUSES) {
     zone(h.d);
     const cx = (h.x0 + h.x1) / 2, cz = (h.z0 + h.z1) / 2, w = h.x1 - h.x0, d = h.z1 - h.z0, ry = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 }[h.front];
-    put("vc", tint(BOX, h.color), cx, SLAB + h.h / 2, cz, 0, 0, 0, w, h.h, d);
-    const along = h.front === "n" || h.front === "s", gw = along ? w : d, gd = along ? d : w;
+    const along = h.front === "n" || h.front === "s", gw = along ? w : d, gd = along ? d : w, kit = houses?.[h.model];
+    const fx = Math.sin(ry), fz = Math.cos(ry), fd = (along ? d : w) / 2;
+    if (kit) { const sc = fit(HOUSE_DIMS[h.model], gw, gd); put("vc", kit, cx, SLAB, cz, ry, 0, 0, sc.sx, sc.sy, sc.sz); } else {
+    const wall = h.h - 2.4; put("vc", tint(BOX, h.color), cx, SLAB + wall / 2, cz, 0, 0, 0, w, wall, d);
     const roof = new THREE.Shape([new THREE.Vector2(-gw / 2 - 0.4, 0), new THREE.Vector2(gw / 2 + 0.4, 0), new THREE.Vector2(0, 2.4)]);
     const rg = new THREE.ExtrudeGeometry(roof, { depth: gd + 0.6, bevelEnabled: false }).translate(0, 0, -(gd + 0.6) / 2);
-    put("vc", tint(rg, 0x5a4a44), cx, SLAB + h.h, cz, along ? 0 : Math.PI / 2);
-    const fx = Math.sin(ry), fz = Math.cos(ry), fd = (along ? d : w) / 2;
+    put("vc", tint(rg, 0x5a4a44), cx, SLAB + wall, cz, along ? 0 : Math.PI / 2);
     put("vc", tint(BOX, 0x6b3a2a), cx + fx * (fd + 0.02), SLAB + 1.1, cz + fz * (fd + 0.02), ry, 0, 0, 1.1, 2.1, 0.06); // the door
     for (const s of [-1, 1]) put("win", tint(new THREE.PlaneGeometry(1.4, 1.1), 0x3d4c5a), cx + fx * (fd + 0.03) + Math.cos(ry) * s * 2.3, SLAB + 2.0, cz + fz * (fd + 0.03) - Math.sin(ry) * s * 2.3, ry);
-    put("vc", tint(BOX, 0x8a4a3a), cx - Math.cos(ry) * gw * 0.3, SLAB + h.h + 2.0, cz + Math.sin(ry) * gw * 0.3, 0, 0, 0, 0.6, 1.6, 0.6); // a chimney
+    put("vc", tint(BOX, 0x8a4a3a), cx - Math.cos(ry) * gw * 0.3, SLAB + wall + 2.0, cz + Math.sin(ry) * gw * 0.3, 0, 0, 0, 0.6, 1.6, 0.6); } // a chimney
     put("vc", tint(BOX, 0x9a958c), cx + fx * (fd + 1.6) + Math.cos(ry) * 2.6, SLAB + 0.02, cz + fz * (fd + 1.6) - Math.sin(ry) * 2.6, ry, 0, 0, 2.6, 0.04, 3.2); // the driveway
     if (rnd() < 0.7) tree(cx + fx * (fd + 2.2) - Math.cos(ry) * 2.8, cz + fz * (fd + 2.2) + Math.sin(ry) * 2.8, 0.9 + rnd() * 0.3);
   }
@@ -205,7 +209,7 @@ export const DISTRICT_COLLIDERS: THREE.Box3[] = (() => {
   const B = (x0: number, z0: number, x1: number, z1: number, h: number) => new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, h, z1));
   const C = GAS.canopy, ccx = (C.x0 + C.x1) / 2, ccz = (C.z0 + C.z1) / 2;
   return [
-    ...HOUSES.map((h) => B(h.x0, h.z0, h.x1, h.z1, h.h + 2)),
+    ...HOUSES.map((h) => B(h.x0, h.z0, h.x1, h.z1, h.h)),
     B(POLICE.x0, POLICE.z0, POLICE.x1, POLICE.z1, POLICE.h), B(GAS.shop.x0, GAS.shop.z0, GAS.shop.x1, GAS.shop.z1, GAS.shop.h),
     ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => B(ccx + sx * 6 - 0.25, ccz + sz * 6 - 0.25, ccx + sx * 6 + 0.25, ccz + sz * 6 + 0.25, 4.6))),
     ...[-3, 3].map((z) => B(ccx - 0.4, ccz + z - 0.3, ccx + 0.4, ccz + z + 0.3, 1.6)),

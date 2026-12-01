@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { floatGeo, parseGlb, type Read } from "./ch8-kits";
 
 // The owner's car models (journey/cars/, made by web/scripts/convert-cars.mjs from the FBX files): car-1 and car-2 (an
 // unbranded low-poly pack, UV-mapped to its colour atlas car-texture-1/2.png) for the traffic, the parked cars and the
@@ -76,20 +77,69 @@ export function paintable(m: CarModel | null, ref: [number, number, number]): Ca
   return { ...m, paintable: true };
 }
 
-/** car-1, car-2, the truck and the police car (car-1's shape in a black and white livery); null for any that fails. */
-export async function loadCarModels(): Promise<(CarModel | null)[]> {
+/** Kenney's cars (Car Kit, CC0; journey/cars/kenney-cars.glb by web/scripts/convert-cc0.mjs), in Vehicle.model order from 4. */
+export const KENNEY_CARS = ["sedan", "sedan-sports", "hatchback-sports", "suv", "suv-luxury", "taxi", "van", "delivery", "truck", "ambulance", "garbage-truck", "firetruck"];
+/** One Kenney car from its node: the body, the wheels on their hubs (the right pair turned round in the file), the instanced
+ *  geometry (all of it in place). Pure (given the node). */
+export function kenneyParts(node: THREE.Object3D): Omit<CarModel, "material" | "textured"> | null {
+  node.updateMatrixWorld(true);
+  let body: THREE.BufferGeometry | null = null; const wheels: CarModel["wheels"] = [], placed: THREE.BufferGeometry[] = [];
+  for (const o of node.children) {
+    const m = o as THREE.Mesh; if (!m.isMesh) continue;
+    if (/^body/.test(m.name)) { body = floatGeo(m); placed.push(body); }
+    else if (/^wheel-/.test(m.name)) { wheels.push({ geo: floatGeo(m, new THREE.Matrix4().makeScale(m.scale.x, m.scale.y, m.scale.z)), hub: m.position.clone(), front: /^wheel-f/.test(m.name) }); placed.push(floatGeo(m)); }
+  }
+  if (!body || wheels.length !== 4) return null;
+  if ((body as THREE.BufferGeometry).getAttribute("paint")) for (const g of [...placed.slice(1), ...wheels.map((w) => w.geo)]) g.setAttribute("paint", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count), 1)); // the wheels: no paint
+  const instanced = mergeGeometries(placed)!; instanced.computeBoundingSphere();
+  return { instanced, body, wheels };
+}
+async function loadKenneyCars(read?: Read): Promise<(CarModel | null)[]> {
+  const root = await (read ? read("journey/cars/kenney-cars.glb").then(parseGlb) : loader.loadAsync("journey/cars/kenney-cars.glb").then((g) => g.scene)).catch((e) => { console.warn("the Kenney cars failed to load", e); return null; });
+  if (!root) return [];
+  const tex = typeof document === "undefined" ? null : new THREE.TextureLoader().load("journey/cars/kenney-colormap.png");
+  if (tex) { tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; }
+  // matte, stylised-realistic: a little metal in the paint, no gloss
+  return ["police", ...KENNEY_CARS].map((name) => {
+    const node = root.getObjectByName(name), p = node && kenneyParts(node); if (!p) return null;
+    const m: CarModel = { ...p, material: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.25 }), textured: true };
+    return p.body.getAttribute("paint") ? kenneyPaint(m) : m;
+  });
+}
+
+/** A Kenney car takes each instance's colour on its body paint: the vertices the converter marked (their "paint" is the
+ *  panel's shade, 0 elsewhere); a burnt-out shell (CHARRED) goes dark all over. */
+function kenneyPaint(m: CarModel): CarModel {
+  const mat = m.material as THREE.MeshStandardMaterial;
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = "attribute float paint;\nvarying float vPaint;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaint = paint;");
+    sh.fragmentShader = "varying float vPaint;\n" + sh.fragmentShader.replace("#include <color_fragment>", `
+#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+  diffuseColor.rgb = mix( diffuseColor.rgb, vColor * vPaint, step( 0.001, vPaint ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.12 + vColor, 1.0 - step( 0.005, max( vColor.r, max( vColor.g, vColor.b ) ) ) );
+#endif`);
+  };
+  mat.customProgramCacheKey = () => "kenney-paint";
+  return { ...m, paintable: true };
+}
+
+/** car-1, car-2, the truck, the police car, then Kenney's cars (Vehicle.model 4..); null for any that fails (Kenney's fall
+ *  back on car-1). read: tests pass their own file reader. */
+export async function loadCarModels(read?: Read): Promise<(CarModel | null)[]> {
   const load = (f: string) => loader.loadAsync(`journey/cars/${f}.glb`).then((g) => g.scene).catch((e) => { console.warn(`car model ${f} failed to load`, e); return null; });
   // car-1's atlas glazes its windows orange: they become dark glass (so only the paint takes a colour)
   const glaze = (t: THREE.Texture) => { const img = t.image as HTMLImageElement | undefined, cv = typeof document !== "undefined" ? document.createElement("canvas") : null, g = cv?.getContext("2d"); if (!img || !cv || !g) return; cv.width = img.width; cv.height = img.height; g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height); for (let i = 0; i < d.data.length; i += 4) { if (d.data[i] === 255 && d.data[i + 1] === 101 && d.data[i + 2] === 50) { d.data[i] = 34; d.data[i + 1] = 44; d.data[i + 2] = 54; } } g.putImageData(d, 0, 0); t.image = cv; t.needsUpdate = true; };
   const atlas = (n: number) => { const t = new THREE.TextureLoader().load(`journey/cars/car-texture-${n}.png`, n === 1 ? glaze : undefined); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; }; // a palette atlas: nearest keeps its colours clean
-  const [a, b, t] = await Promise.all([load("car-1"), load("car-2"), load("cybertruck")]);
+  const [a, b, t, kenney] = await Promise.all([load("car-1"), load("car-2"), load("cybertruck"), loadKenneyCars(read)]);
   const textured = (r: THREE.Object3D | null, n: number): CarModel | null => { const p = r && partsOf(r, ["position", "normal", "uv"]); return p ? { ...p, material: new THREE.MeshStandardMaterial({ map: atlas(n), roughness: 0.5, metalness: 0.2 }), textured: true } : null; };
   const pa = a && partsOf(a, ["position", "normal"]), pt = t && partsOf(t, ["position", "normal", "color"]);
   const colours = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.3 });
+  const car1 = paintable(textured(a, 1), [70, 86, 85]);
   return [
-    paintable(textured(a, 1), [70, 86, 85]), textured(b, 2), // car-1: the traffic (its paint takes each car's colour); car-2 is a police cruiser (a light bar on the roof): police only
+    car1, textured(b, 2), // car-1 (its paint takes each car's colour); car-2 is a police cruiser (a light bar on the roof)
     pt ? { ...pt, material: colours, textured: false } : null,
-    textured(b, 2) ?? (pa ? { ...pa, instanced: bandColours(pa.instanced, true), body: bandColours(pa.body, true), material: colours, textured: false } : null), // police: car-2 as it comes (white, black, its light bar)
+    kenney[0] ?? textured(b, 2) ?? (pa ? { ...pa, instanced: bandColours(pa.instanced, true), body: bandColours(pa.body, true), material: colours, textured: false } : null), // police: Kenney's (white and black, unmarked), else car-2
+    ...KENNEY_CARS.map((_, k) => kenney[k + 1] ?? car1),
   ];
 }
 

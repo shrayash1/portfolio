@@ -27,7 +27,7 @@ it("draw calls: each district merges apart and stays small; the world-wide insta
   expect(per.north).toBeLessThanOrEqual(9); expect(per.east).toBeLessThanOrEqual(9); // residential
   expect(per.south).toBeLessThanOrEqual(9); // the park
   expect(per.west).toBeLessThanOrEqual(10); // the gas and police stations
-  expect(shared).toBeLessThanOrEqual(24); // cars by model, props by kind, debris, light bars, bulbs, cabinets, posters
+  expect(shared).toBeLessThanOrEqual(32); // cars by model (Kenney: ~10 kinds parked round town; the frame test counts what is in view), props by kind, debris, light bars, bulbs, cabinets, posters
   expect(all).toBeLessThanOrEqual(110); // + sky and figures: under ~150 even with every district in view
   expect(t.lecture.visible).toBe(false);
   expect(() => { t.updateLights(0); t.updateLights(13); t.setLamps(1); t.damageShop(0, 3); t.damageShop(0, 0); t.cull(0, 0); t.drawDebris([]); t.drawBars([], 0); }).not.toThrow();
