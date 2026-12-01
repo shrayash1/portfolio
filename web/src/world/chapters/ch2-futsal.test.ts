@@ -13,3 +13,9 @@ it("the kick-about: walking into the ball pushes it along, running at it toward 
   const still = ball(); ballStep(still, 1 / 60, CENTRE[0] + 0.3, CENTRE[1], 0, 0); // standing next to it: no kick
   expect(still.vx).toBe(0); expect(px).toBe(CENTRE[0]);
 });
+
+it("the goal's frame and nets stand on the court", async () => {
+  const { COURT } = await import("./ch2-grounds");
+  const { GOAL_Z } = await import("./ch2-futsal");
+  expect(GOAL_Z - 0.9).toBeGreaterThan(COURT.z0);
+});

@@ -30,7 +30,7 @@ export const WUST_DOOR: [number, number] = [0, -35];
 export const COLUMNS = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].map((x) => [x, -32.6] as [number, number]);
 export const SPAWN: [number, number] = [0, -27.6]; // on the sidewalk outside WUST
 export const PLAYER_CAR = { x: 7, z: -20 - PARK, yaw: Math.PI / 2 }; // parked at the kerb, nose west (the westbound side)
-export const BUS_STOP = { x: 15, z: -27.9 };
+export const BUS_STOP = { x: 8.5, z: -27.9 }; // on the sidewalk (the block ends at x 14, the cross street beyond), clear of the corner signal at 12.7
 
 type Shop = { x0: number; x1: number; z0: number; z1: number; h: number; color: number; front: "n" | "s" | "e" | "w"; sign: string; signBg: string; signFg: string; awning: number; model?: DowntownModel };
 // the job hunt's places, then the ordinary shops (one per remaining quadrant)
@@ -306,7 +306,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // ---- the lecture room, in its own group (shown only in the opening) ----
   const lecture = new THREE.Group(); lecture.visible = false; scene.add(lecture);
   room(CLASS, { wall: 0xe6dfd0, floor: 0x7a6a58 });
-  for (const x of DESK_X) for (const z of DESK_Z) { desk(x, z); chair(x, z + 0.75, Math.PI); }
+  for (const x of DESK_X) for (const z of DESK_Z) { desk(x, z); chair(x, z + 0.75); } // facing the board (-z), the back behind the sitter, as in every chapter
   put("k-in", tint(BOX, 0x8a6a48), CLASS.x - 3.5, 0.5, CLASS.z - 3.6, 0, 0, 0, 1.2, 1.0, 0.6); // the lectern
   put("k-in-metal", tint(BOX, 0x9aa0a8), BOARD[0], BOARD[1], BOARD[2] - 0.01, 0, 0, 0, 4.4, 1.7, 0.04); // the board's frame
   mergeBuckets(lecture, mats);

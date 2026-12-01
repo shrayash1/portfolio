@@ -89,3 +89,8 @@ it("the car you drive has its four wheels on the road (under its body), and smok
   expect(puff, "a soft round smoke puff").not.toBeNull();
   expect(t.debris.visible).toBe(false); // no boxes for smoke
 });
+
+it("the bus shelter stands on the sidewalk, not in the street", async () => {
+  const { BUS_STOP } = await import("./ch8-scene");
+  for (const dx of [-2.1, 0, 2.1]) for (const dz of [-0.95, 0, 0.8]) expect(isRoad(BUS_STOP.x + dx, BUS_STOP.z + dz)).toBe(false);
+});

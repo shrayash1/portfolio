@@ -32,12 +32,25 @@ export function ballStep(b: Ball, dt: number, px: number, pz: number, pvx: numbe
 }
 
 export function makeFutsal(scene: THREE.Scene, Y: number) {
+  // a box goal: posts and crossbar on the line, a frame DEPTH behind it, nets on the back, sides and top (all over the court)
   const frame = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.5 }), parts: THREE.BufferGeometry[] = [];
-  for (const x of [-GOAL_W / 2, GOAL_W / 2]) parts.push(new THREE.CylinderGeometry(0.04, 0.04, GOAL_H, 8).translate(HOOP_X + x, Y + GOAL_H / 2, GOAL_Z));
-  parts.push(new THREE.CylinderGeometry(0.04, 0.04, GOAL_W, 8).rotateZ(Math.PI / 2).translate(HOOP_X, Y + GOAL_H, GOAL_Z));
-  for (const x of [-GOAL_W / 2, GOAL_W / 2]) parts.push(new THREE.CylinderGeometry(0.025, 0.025, 1.2, 6).rotateX(-0.95).translate(HOOP_X + x, Y + GOAL_H * 0.55, GOAL_Z - 0.4)); // the back stays
+  const DEPTH = 0.9, bz = GOAL_Z - DEPTH, hw = GOAL_W / 2;
+  const bar = (len: number) => new THREE.CylinderGeometry(0.04, 0.04, len, 8);
+  for (const x of [-hw, hw]) {
+    parts.push(bar(GOAL_H).translate(HOOP_X + x, Y + GOAL_H / 2, GOAL_Z)); // the posts
+    parts.push(bar(GOAL_H).scale(0.6, 1, 0.6).translate(HOOP_X + x, Y + GOAL_H / 2, bz)); // the back posts
+    parts.push(bar(DEPTH).scale(0.6, 1, 0.6).rotateX(Math.PI / 2).translate(HOOP_X + x, Y + GOAL_H, GOAL_Z - DEPTH / 2)); // top sides
+    parts.push(bar(DEPTH).scale(0.6, 1, 0.6).rotateX(Math.PI / 2).translate(HOOP_X + x, Y + 0.03, GOAL_Z - DEPTH / 2)); // ground sides
+  }
+  parts.push(bar(GOAL_W).rotateZ(Math.PI / 2).translate(HOOP_X, Y + GOAL_H, GOAL_Z)); // the crossbar
+  for (const y of [GOAL_H, 0.03]) parts.push(bar(GOAL_W).scale(0.6, 1, 0.6).rotateZ(Math.PI / 2).translate(HOOP_X, Y + y, bz)); // the back bars
   const goal = new THREE.Mesh(mergeAll(parts), frame); goal.castShadow = true; scene.add(goal);
-  const net = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, 2.3, 12, 8).rotateX(-0.95).translate(HOOP_X, Y + GOAL_H * 0.55, GOAL_Z - 0.62), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.35 }));
+  const nets = [
+    new THREE.PlaneGeometry(GOAL_W, GOAL_H, 12, 8).translate(HOOP_X, Y + GOAL_H / 2, bz), // back
+    new THREE.PlaneGeometry(GOAL_W, DEPTH, 12, 4).rotateX(Math.PI / 2).translate(HOOP_X, Y + GOAL_H, GOAL_Z - DEPTH / 2), // top
+    ...[-hw, hw].map((x) => new THREE.PlaneGeometry(DEPTH, GOAL_H, 4, 8).rotateY(Math.PI / 2).translate(HOOP_X + x, Y + GOAL_H / 2, GOAL_Z - DEPTH / 2)), // sides
+  ];
+  const net = new THREE.Mesh(mergeAll(nets), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.35 }));
   scene.add(net);
   const ballMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(R, 1), new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.55, flatShading: true }));
   ballMesh.castShadow = true; scene.add(ballMesh);
@@ -51,7 +64,7 @@ export function makeFutsal(scene: THREE.Scene, Y: number) {
       if (reset > 0) { if ((reset -= dt) <= 0) Object.assign(ball, { x: CENTRE[0], z: CENTRE[1], vx: 0, vz: 0, y: R, vy: 0 }); }
       const scored = reset <= 0 && ballStep(ball, Math.min(dt, 0.05), p.x, p.z, pv[0], pv[1]) === "goal";
       if (scored) { reset = 1.5; ball.vx *= 0.2; ball.vz = -0.5; }
-      if (reset > 0 && ball.z < GOAL_Z - 0.9) ball.vz = 0; // in the net
+      if (reset > 0 && ball.z < GOAL_Z - 0.75) ball.vz = 0; // in the net (the back net is 0.9 behind the line)
       if (reset > 0) { ball.x += ball.vx * dt; ball.z += ball.vz * dt; }
       ballMesh.position.set(ball.x, Y + ball.y, ball.z);
       ballMesh.rotation.x -= (ball.vz * dt) / R; ballMesh.rotation.z += (ball.vx * dt) / R; // rolling
