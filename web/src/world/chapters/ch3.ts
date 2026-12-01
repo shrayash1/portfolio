@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { natureNow } from "../engine/kit-nature";
+import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildStudio, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, HERO_X, BOARD_X, TABLE, DOOR_Z, BILLBOARD, BILLBOARD_IMG, KERB_E, FRONT_E, Y } from "./ch3-scene";
@@ -52,7 +54,7 @@ export const chapter3: ChapterScene = {
   async build(scene) {
     const me = ++visit, mine: THREE.Object3D[] = [], myChars: Character[] = [];
     done = new Set(); shipping = false; thought = null; walkers = mine; chars = myChars;
-    studio = buildStudio(scene);
+    kitTreesOn(natureNow()); studio = buildStudio(scene); kitTreesFlush(scene); // the CC0 nature kit's trees, if in
     // two passers-by on the street, seen only from the rise; one that fails to load is left out
     await Promise.all(WALKERS.map((w, k) =>
       loadNpc(w.url)
