@@ -88,7 +88,7 @@ export function retarget(target: THREE.Object3D, source: THREE.Object3D, clips: 
       for (const t of bones) {
         // how far this bone turned from its rest pose in the clip, in world space
         const delta = S(INV[t.name])!.getWorldQuaternion(Q()).multiply(restS.get(t)!);
-        const k = DAMP[INV[t.name]];
+        const k = clip.name.startsWith("tired") ? undefined : DAMP[INV[t.name]]; /* (the tired clips bend over on purpose: all of it) */
         if (k !== undefined) delta.slerp(IDENT, 1 - k); // keep only part of the clip's slouch on the torso
         const tw = delta.multiply(restT.get(t)!);
         t.quaternion.copy(t.parent!.getWorldQuaternion(Q()).invert().multiply(tw)); t.updateMatrixWorld(true);

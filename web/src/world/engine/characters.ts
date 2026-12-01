@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { tiredClips } from "./tired";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -6,24 +7,26 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { Era } from "../story/types";
 import { retarget } from "./retarget";
 
-export type Motion = "idle" | "walk" | "jog" | "talk";
+export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk";
 export interface Character {
   root: THREE.Group;
   setMotion(speed: number): void;
   play(name: Motion): void;
   update(dt: number): void;
   motion?(): Motion | "loop"; // the clip playing now ("loop": its own looping clip, e.g. sitting)
+  setTired?(on: boolean): void; // out of breath: standing, the tired loop; walking, the slumped walk (the next setMotion picks them)
   feet?(): [number, number] | null; // the left/right foot bones' heights above the root, as the mixer last posed them (footsteps)
 }
 
 const NAMES: Motion[] = ["idle", "walk", "jog", "talk"];
+const ALL: Motion[] = [...NAMES, "tired", "tiredWalk"]; // the four loaded clips, then the two made in code (engine/tired.ts)
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // all models and clips are meshopt-compressed
 
 // the four Mesh2Motion clips, loaded once
 let clipsP: Promise<{ scene: THREE.Object3D; clips: THREE.AnimationClip[] }> | null = null;
 const loadClips = () =>
   (clipsP ??= Promise.all(NAMES.map((n) => loader.loadAsync(`journey/${n}.glb`)))
-    .then((g) => ({ scene: g[0].scene, clips: g.map((x) => x.animations[0]) }))
+    .then((g) => { const clips = g.map((x) => x.animations[0]); return { scene: g[0].scene, clips: [...clips, ...tiredClips(g[0].scene, clips[0], clips[1])] }; }) // + the two tired clips, keyframed on the same rig
     .catch((e) => { clipsP = null; throw e; }));
 
 // a model plus its four clips (indexed like NAMES), cached by URL
@@ -63,7 +66,8 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   model.rotation.y = Math.PI; // the rig faces +z; the player group faces -z
   const root = new THREE.Group(); root.add(model);
   const mixer = new THREE.AnimationMixer(model);
-  const actions = Object.fromEntries(NAMES.map((n, i) => [n, mixer.clipAction(clips[i])])) as Record<Motion, THREE.AnimationAction>;
+  const actions = Object.fromEntries(ALL.map((n, i) => [n, clips[i] ? mixer.clipAction(clips[i]) : null]).filter(([, a]) => a)) as Record<Motion, THREE.AnimationAction>;
+  let tired = false;
   let current = loop ? mixer.clipAction(loop) : actions.idle; current.play();
   const play = (name: Motion) => {
     const next = actions[name];
@@ -77,11 +81,13 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   const heightOf = (b: THREE.Object3D) => { b.updateWorldMatrix(true, false); return wp.setFromMatrixPosition(b.matrixWorld).y - root.matrixWorld.elements[13]; };
   return {
     root, play,
-    motion: () => (NAMES.find((n) => actions[n] === current) ?? "loop"),
+    motion: () => (ALL.find((n) => actions[n] === current) ?? "loop"),
+    setTired(on) { tired = on && !!actions.tired; },
     feet: () => (footL && footR ? [heightOf(footL), heightOf(footR)] : null),
     setMotion(speed) {
-      play(speed < 0.25 ? "idle" : speed < 3 ? "walk" : "jog");
+      play(speed < 0.25 ? (tired ? "tired" : "idle") : speed < 3 ? (tired ? "tiredWalk" : "walk") : "jog");
       if (current === actions.walk) current.timeScale = speed / 1.8;
+      if (current === actions.tiredWalk) current.timeScale = (speed / 1.8) * 0.85; // a heavier cadence
       if (current === actions.jog) current.timeScale = Math.max(1, speed / 4.5);
     },
     update: (dt) => mixer.update(dt),
@@ -127,7 +133,7 @@ export async function loadAvatarActor(era: Era, clipUrl: string): Promise<Charac
   // every clip retargeted to the copy itself: retargeted tracks address bones by uuid, so the player's own clips would not
   // move the copy's bones (it would stay frozen in the last pose it had: seated)
   const all = retarget(copy, scene, [...clips, loop]);
-  return build(copy, all.slice(0, NAMES.length), all[NAMES.length]);
+  return build(copy, all.slice(0, ALL.length), all[ALL.length]);
 }
 
 // an animal (or any model) looping one clip made for its own rig, e.g. the Mesh2Motion dog asleep

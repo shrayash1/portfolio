@@ -178,9 +178,9 @@ export class Game {
   private tiredPose(dt: number, ride: boolean, speed: number) {
     const s = this.stamina, root = this.pc.root, tired = s.tired && !ride;
     root.rotation.order = "YXZ";
-    const lean = tired ? (speed < 0.3 ? 0.45 : 0.16) : 0;
-    root.rotation.x += (-lean - root.rotation.x) * (1 - Math.exp(-dt * 6));
-    if (tired) { root.position.y += Math.sin(this.t * 6.5) * 0.012; if ((this.breathT -= dt) <= 0) { this.breathT = 1.25; this.cue("breath"); } } else this.breathT = 0;
+    if (this.pc.setTired) this.pc.setTired(tired); // the keyframed tired clips (bent over, heaving; a slumped walk)
+    else { const lean = tired ? (speed < 0.3 ? 0.45 : 0.16) : 0; root.rotation.x += (-lean - root.rotation.x) * (1 - Math.exp(-dt * 6)); } // (the stand-in figure: a lean)
+    if (tired) { if ((this.breathT -= dt) <= 0) { this.breathT = 1.2; this.cue("breath"); } } else this.breathT = 0; // a breath with each heave
     this.staminaHold = !ride && s.v < 0.999 ? 0.7 : this.staminaHold - dt;
     const show = this.staminaHold > 0 ? { value: Math.round(s.v * 100), tired: s.tired } : null, key = show ? `${show.value}${show.tired}` : "";
     if (key !== this.staminaKey) { this.staminaKey = key; store.set({ stamina: show }); }
