@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildVillage, villageNow, type House, type VillageSet } from "../engine/kit-village";
 import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost } from "../engine/build";
@@ -113,7 +114,8 @@ export function farCity(put: typeof rawPut, r2: () => number, skip: (x: number, 
   }
 }
 
-export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null) {
+export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null, village: VillageSet | null = villageNow()) {
+  const kitHouses: House[] = []; // the painted houses: Quaternius's village kit (stone and plaster modules, dark-wood windows, shutters, doors), in Kathmandu colours
   const plants: Plant[] = []; // the CC0 nature kit's trees and bushes (when it loaded), placed instanced at the end
   let live = true; // the houses past the end of the street still draw their rnd() numbers (so nearer ones stay as approved) but are not built
   const put: typeof rawPut = (...a) => { if (live) rawPut(...a); };
@@ -159,8 +161,12 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null)
       live = cz > END;
       const box = new THREE.Box3(new THREE.Vector3(Math.min(cx - d / 2, cx + d / 2), 0, cz - w / 2), new THREE.Vector3(Math.max(cx - d / 2, cx + d / 2), h + 1, cz + w / 2));
       if (live) { colliders.push(box); houses.push(box); }
-      const body = pick(["brickA", "brickB", "brickC", "brickA", "plaster"]);
+      const body = pick(village ? ["brickA", "brickB", "plaster", "brickC", "plaster"] : ["brickA", "brickB", "brickC", "brickA", "plaster"]);
       const brick = body !== "plaster", paint = brick ? 0 : dpick([0xe9dcc0, 0xbcd3dd, 0xe2a58a, 0xc6d8b8, 0xe8c87a, 0xd9c4a3]); // plaster houses get painted fronts
+      if (!brick && village) { // a kit house: its front on the building line, facing the street
+        if (live) { kitHouses.push({ x: side * (WALK + 4), y: 0, z: cz, ry: side < 0 ? Math.PI / 2 : -Math.PI / 2, w: Math.max(2, Math.round(w / 2)), d: 4, floors, paint, modern: rnd() < 0.5, tin: rnd() < 0.3 ? dpick([0x3a5a8a, 0x8a3a2a, 0x6b6f75]) : undefined }); painted++; doors.push([side * WALK, cz, 0.16]); }
+        z -= w + (rnd() < 0.15 ? 2.5 : 0); continue;
+      }
       if (brick) put(body, rbox(d, h, w - 0.08, 0.1), cx, h / 2, cz);
       else { v(rbox(d, h, w - 0.08, 0.1), paint, cx, h / 2, cz); if (live) painted++; }
       const face = side * WALK; // street-facing wall plane
@@ -249,6 +255,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null)
     }
     live = true;
   }
+  if (village && kitHouses.length) buildVillage(scene, village, kitHouses);
 
   // the stupa at the end of the street
   for (let i = 0; i < 3; i++) put("white", rbox(26 - i * 5, 1.1, 26 - i * 5, 0.15), STX, 0.55 + i * 1.1, SZ);

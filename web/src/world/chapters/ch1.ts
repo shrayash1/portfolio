@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { memories } from "../story/memories";
 import { loadNature } from "../engine/kit-nature";
+import { loadVillage } from "../engine/kit-village";
 import type { ChapterScene } from "./types";
 import { AMB1 } from "./ambience";
 import { buildStreet, ROAD, WALK, CAFE_Z, TEA_Z, GATE_Z } from "./ch1-street";
@@ -41,10 +42,10 @@ export const chapter1: ChapterScene = {
     const dogLoad = loadCreature("journey/animals/dog.glb", "journey/animals/dog-sleep.glb", 0.55)
       .then((d) => { if (me !== visit) return; /* left and came back while it loaded */ d.root.position.set(...DOG); d.root.rotation.y = 2.2; scene.add(d.root); dog = d; })
       .catch((e) => console.warn("street dog failed to load", e));
-    const nature = await loadNature(); // the CC0 nature kit's trees (the street's own if it fails)
+    const [nature, village] = await Promise.all([loadNature(), loadVillage()]); // the CC0 kits: nature's trees, the village's houses (the street's own if they fail)
     if (me !== visit) return;
     takeSolids(); // (nothing left over from another chapter's build)
-    street = buildStreet(scene, nature);
+    street = buildStreet(scene, nature, village);
     const solids = takeSolids();
     chapter1.colliders!.length = 0;
     chapter1.colliders!.push(...street.colliders, ...solids.boxes); // the houses and the school; the parked bikes, the tea counter
