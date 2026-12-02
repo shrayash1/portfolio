@@ -114,6 +114,9 @@ export function houseFront(h: House): { x: number; z: number; ry: number } {
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 /** The gas station's yard, east of the canopy between the street and the pumps (Kenney industrial; the streets at z = ±20 keep their lanes): k the piece, its spot, turn, scale (kit units -> m) and lift; hw/hd: half sizes of its collider, h its height. */
+/** Two dumpsters in the alley lane (the roads kit's; a collider each): spot, turn. */
+export const DUMPSTERS: { x: number; z: number; ry: number }[] = [{ x: -2.1, z: -80, ry: 0 }, { x: 2.1, z: -88, ry: Math.PI }];
+export const DUMPSTER_SCALE = 6, DUMPSTER_HALF = [0.85, 1.1] as const;
 export const YARD: { k: PropModel; x: number; z: number; ry: number; s: number; up?: number; hw: number; hd: number; h: number }[] = [
   { k: "water-tower", x: -72.5, z: 9, ry: 0, s: 4.5, hw: 1.9, hd: 1.9, h: 9.6 },
   { k: "tank-large", x: -72.5, z: -3, ry: 0.3, s: 3, hw: 2.4, hd: 2.5, h: 2.9 },
@@ -225,6 +228,7 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   zone("south"); // the underpass: two walls and a deck under the path
   const U = H.underpass; for (const z of [U.z0, U.z1]) box(0x9a958c, U.x0, U.x1, SLAB, 3.2, z - 0.35, z + 0.35);
   box(0x8a857c, U.x0 - 0.5, U.x1 + 0.5, 3.2, 3.7, U.z0 - 0.5, U.z1 + 0.5);
+  if (props?.dumpster) for (const d of DUMPSTERS) put("vc", props.dumpster, d.x, SLAB, d.z, d.ry, 0, 0, DUMPSTER_SCALE, DUMPSTER_SCALE, DUMPSTER_SCALE);
   if (props) for (const c of CLUTTER) if (props[c.k]) put("vc", props[c.k]!, c.x, SLAB, c.z, c.ry, 0, 0, c.s, c.s, c.s); // cones and crates round the hideouts
 }
 
@@ -242,6 +246,7 @@ export const DISTRICT_COLLIDERS: THREE.Box3[] = (() => {
     ...(() => { const G = HIDE_SITES.garage, out: THREE.Box3[] = [B(G.x0, G.z0, G.x1, G.z0 + 0.3, 1.1)]; for (let x = G.x0 + 1; x <= G.x1 - 1; x += 7.6) for (const z of [G.z0 + 1, G.z1 - 1]) out.push(B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 3.3)); return out; })(),
     ...(() => { const R = HIDE_SITES.garages, out: THREE.Box3[] = [B(R.x1 - 0.4, R.z0, R.x1, R.z1, 3.2)]; for (let k = 0; k <= 4; k++) { const z = R.z0 + (k * (R.z1 - R.z0)) / 4; out.push(B(R.x0 + 6, z - 0.15, R.x1, z + 0.15, 3.2)); } return out; })(),
     ...[HIDE_SITES.carwash.x0, HIDE_SITES.carwash.x1].map((x) => B(x - 0.3, HIDE_SITES.carwash.z0, x + 0.3, HIDE_SITES.carwash.z1, 3.8)),
+    ...DUMPSTERS.map((d) => B(d.x - DUMPSTER_HALF[0], d.z - DUMPSTER_HALF[1], d.x + DUMPSTER_HALF[0], d.z + DUMPSTER_HALF[1], 1.3)),
     ...YARD.filter((y) => y.h > 0).map((y) => B(y.x - y.hw, y.z - y.hd, y.x + y.hw, y.z + y.hd, y.h)),
     ...[HIDE_SITES.underpass.z0, HIDE_SITES.underpass.z1].map((z) => B(HIDE_SITES.underpass.x0, z - 0.35, HIDE_SITES.underpass.x1, z + 0.35, 3.2)),
   ];

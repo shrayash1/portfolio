@@ -8,7 +8,7 @@ import { newProp, DEBRIS_CAP, type Prop, type PropKind, type Bit } from "../engi
 import type { CarState } from "../engine/car";
 import { splitWheels, CHARRED, KENNEY_CARS, Q_CARS, type CarModel } from "./ch8-cars";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits } from "./ch8-kits";
+import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits, type PropModel } from "./ch8-kits";
 import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
 export { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY, TENT, POLICE_DOOR };
 
@@ -144,13 +144,13 @@ export const SIGNALS = LIT.flatMap(([jx, jz], j) => ([[1, 0], [-1, 0], [0, 1], [
 }));
 export const PROPS: Prop[] = (() => {
   const out: Prop[] = [], add = (k: PropKind, x: number, z: number, ry = 0) => out.push(newProp(k, x, z, ry));
-  KERB.filter((p) => p.k === 2).forEach((p) => add("lamp", p.x, p.z));
+  KERB.filter((p) => p.k === 2).forEach((p) => { const R = ROADS.reduce((a, r) => (Math.abs(r - p.x) < Math.abs(a - p.x) ? r : a), ROADS[0]), onX = Math.abs(R - p.x) < 8, T = onX ? ROADS.reduce((a, r) => (Math.abs(r - p.x) < Math.abs(a - p.x) ? r : a), ROADS[0]) - p.x : ROADS.reduce((a, r) => (Math.abs(r - p.z) < Math.abs(a - p.z) ? r : a), ROADS[0]) - p.z; add("lamp", p.x, p.z, onX ? Math.atan2(-Math.sign(T), 0) : Math.atan2(0, -Math.sign(T))); }); // (its arm over the road)
   KERB.filter((p) => p.k === 0).forEach((p) => add("sapling", p.x, p.z, p.x * 7 + p.z)); // the young kerb trees: they go over if hit
   KERB.filter((p) => p.k === 1).forEach((p, i) => add(i % 2 ? "meter" : "trash", p.x, p.z));
   KERB.filter((p) => p.k === 3).forEach((p, i) => { if (i % 2 === 0) add("meter", p.x, p.z); });
   for (const [x, z, ry] of LIMIT_SIGNS) add("sign", x, z, ry);
   for (const s of SIGNALS) add("signal", s.x, s.z, s.ry); // (PROPS order: the signals' props are found by position, below)
-  for (const s of [-1, 1]) for (const a of [-80, -40, 0, 40, 80]) { add("sign", a + 10, s * (ART - 8.6), s > 0 ? Math.PI : 0); add("lamp", a - 10, s * (ART - 7.6)); add("lamp", s * (ART - 7.6), a - 10); }
+  for (const s of [-1, 1]) for (const a of [-80, -40, 0, 40, 80]) { add("sign", a + 10, s * (ART - 8.6), s > 0 ? Math.PI : 0); add("lamp", a - 10, s * (ART - 7.6), Math.atan2(0, -s)); add("lamp", s * (ART - 7.6), a - 10, Math.atan2(-s, 0)); }
   for (const [jx, jz] of LIT) { const x = jx + 8.2 * (jx >= 0 ? -1 : 1), z = jz + 8.2 * (jz >= 0 ? -1 : 1); if (clearOf(x, z, 2)) add("hydrant", x, z); }
   const [cfx, cfz] = APPLY.cafe; for (const [dx, dz] of [[1.2, 0.6], [1.2, -0.6], [0.0, 0.5]]) add("chair", cfx + dx, cfz + dz, Math.PI / 2);
   for (const [x, z] of [[-9, 8], [9, -8], [-8.5, -9], [8.5, 9]]) add("bench", x, z, Math.atan2(x, z));
@@ -424,7 +424,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   for (const [x, z] of [[-9, -40], [9, -40], [-9, -44], [9, -44]]) autumnTree(x * 1.05, z + 9.5, 1.2, rnd); // the campus lawn
   // traffic lights: a pole at the far right corner for each way in, the head facing the traffic coming (bulbs: instanced)
   // (the poles and heads are breakable props, "signal"; their bulbs are instanced below)
-  const heads = SIGNALS.map((s) => ({ x: s.x - s.dx * 0.4, z: s.z - s.dz * 0.4, axis: s.axis, dx: s.dx, dz: s.dz, j: s.j, prop: PROPS.find((p) => p.kind === "signal" && p.x === s.x && p.z === s.z)! }));
+  const heads = SIGNALS.map((s) => ({ x: s.x - s.dx * 0.46, z: s.z - s.dz * 0.46, axis: s.axis, dx: s.dx, dz: s.dz, j: s.j, prop: PROPS.find((p) => p.kind === "signal" && p.x === s.x && p.z === s.z)! }));
   // the bus stop (its ad shows the NYC vlog)
   put("vc-metal", tint(BOX, 0x2b2f35), BUS_STOP.x, SLAB + 2.55, BUS_STOP.z, 0, 0, 0, 4.2, 0.1, 1.6);
   put("k-glass", tint(BOX, 0x9fb4c0), BUS_STOP.x, SLAB + 1.3, BUS_STOP.z - 0.75, 0, 0, 0, 4, 2.4, 0.05);
@@ -548,6 +548,14 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const kitTree = kits.nature?.tree, nmat = kitTree ? natureMats() : null;
   if (kitTree?.bark && kitTree.leaves) { PG.sapling = kitTree.bark.clone().scale(0.32, 0.32, 0.32); PG.saplingLeaves = kitTree.leaves.clone().scale(0.32, 0.32, 0.32); }
   if (kits.props?.fence) PG.fence = fenceRun(kits.props.fence); // the houses' picket fences: Kenney's, (still the same breakable prop)
+  // Kenney's street furniture (the roads kit's lamp, traffic light and sign post; the furniture kit's bench and bin), at street size,
+  // the same breakable props: the lamp's glow, the signs' faces and the signals' bulbs stay ours (they follow the day and the signal logic)
+  const KP = kits.props, kg = (n: PropModel, sx: number, sy = sx, sz = sx, ry = 0) => KP![n]!.clone().rotateY(ry).scale(sx, sy, sz);
+  if (KP?.["light-curved"]) { PG.lamp = kg("light-curved", 5, 6.4, 5); PG.lampHead = new THREE.BoxGeometry(0.24, 0.04, 0.46).translate(0, 4.13, -0.75); }
+  if (KP?.["traffic-light"]) PG.signal = kg("traffic-light", 9.1, 9.1, 9.1, -Math.PI / 2); // (its head toward local -z, its three lamps where our bulbs sit)
+  if (KP?.["road-sign-empty"]) PG.sign = mergeGeoms([kg("road-sign-empty", 3, 5, 3).toNonIndexed(), tint(new THREE.BoxGeometry(0.66, 0.8, 0.02), 0x8e949c).translate(0, 2.25, 0.03)]);
+  if (KP?.bench) PG.bench = kg("bench", 3.2, 2, 2.4);
+  if (KP?.trashcan) PG.trash = kg("trashcan", 2.1);
   for (const k of Object.keys(PG)) {
     const base = k === "lampHead" ? "lamp" : k === "signFace" ? "sign" : k === "saplingLeaves" ? "sapling" : k, n = byKind[base]?.length ?? 0;
     if (!n) continue;

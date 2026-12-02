@@ -45,10 +45,10 @@ function meshes(file) {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(acc(p.attributes.POSITION).arr, 3));
       g.setAttribute("normal", new THREE.BufferAttribute(acc(p.attributes.NORMAL).arr, 3));
-      g.setAttribute("uv", new THREE.BufferAttribute(acc(p.attributes.TEXCOORD_0).arr, 2));
+      g.setAttribute("uv", new THREE.BufferAttribute(p.attributes.TEXCOORD_0 === undefined ? new Float32Array(acc(p.attributes.POSITION).arr.length / 3 * 2) : acc(p.attributes.TEXCOORD_0).arr, 2));
       g.setIndex(new THREE.BufferAttribute(Uint32Array.from(acc(p.indices).arr), 1));
       g.applyMatrix4(w);
-      out.push({ name: n.name, top: top ?? n.name, geo: g });
+      out.push({ name: n.name, top: top ?? n.name, geo: g, flat: p.material !== undefined && !json.materials[p.material].pbrMetallicRoughness?.baseColorTexture ? (json.materials[p.material].pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1]) : null });
     }
     for (const c of n.children ?? []) walk(c, w, top ?? n.name);
   };
@@ -161,24 +161,32 @@ const merge = (gs) => { // indexed geometries -> one
 //   node scripts/convert-cc0.mjs "<.claude/design/cc0-src>" props   (this kit only)
 {
   const lin0 = (c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  const PROPS = [
+  const PROPS = [ // [kit folder, pieces, pieces kept as shading only, models folder (default "GLB format"), {piece: rename}]
     ["kenney_city-kit-suburban_20", ["fence", "fence-low", "planter", "path-short", "path-stones-short", "path-stones-long", "driveway-short", "driveway-long"], []],
     ["kenney_city-kit-commercial_2.1", ["detail-awning", "detail-awning-wide", "detail-overhang", "detail-overhang-wide", "detail-parasol-a", "detail-parasol-b"], ["detail-awning", "detail-awning-wide", "detail-overhang", "detail-overhang-wide"]],
     ["kenney_car-kit", ["cone", "cone-flat", "box"], []],
     ["kenney_city-kit-industrial_2.0", ["detail-tank", "detail-tank-large", "shipping-container-a", "shipping-container-b", "shipping-container-c", "water-tower", "chimney-small", "chimney-medium", "chimney-large"], []],
+    // street furniture: the roads kit (colour atlas) and the furniture kit (flat material colours)
+    ["kenney_city-kit-roads", ["light-square", "light-curved", "traffic-light", "road-sign-stop", "road-sign-warning", "road-sign-street", "road-sign-empty", "dumpster", "electricity-pole", "electricity-wires"], []],
+    ["kenney_furniture-kit", ["bench", "trashcan"], [], "GLTF format"],
   ];
   const pout = [], pdims = {};
-  for (const [k, list, grey] of PROPS) {
-    const img = readPng(path.join(kit(k), "Textures", "colormap.png"));
+  for (const [k, list, grey, sub] of PROPS) {
+    const mdir = path.join(SRC, k, "Models"), dir = path.join(mdir, sub ?? "GLB format"), tp = [path.join(dir, "Textures", "colormap.png"), path.join(mdir, "Textures", "colormap.png")].find((f) => fs.existsSync(f)), img = tp ? readPng(tp) : null;
     for (const name of list) {
-      const g = merge(meshes(path.join(kit(k), `${name}.glb`)).map((m) => m.geo)), uv = g.getAttribute("uv"), col = new Float32Array(uv.count * 3);
-      for (let i = 0; i < uv.count; i++) {
-        const c = texel(img, uv.getX(i), uv.getY(i)).map(lin0), l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-        if (grey.includes(name)) col.set([l, l, l], i * 3); else col.set(c.map((v) => (v + (l - v) * 0.45) * 0.9), i * 3);
+      const ms = meshes(path.join(dir, `${name}.glb`)), cols = [];
+      for (const m of ms) {
+        const uv = m.geo.getAttribute("uv"), col = new Float32Array(uv.count * 3);
+        for (let i = 0; i < uv.count; i++) {
+          const c = m.flat ? m.flat.slice(0, 3) : texel(img, uv.getX(i), uv.getY(i)).map(lin0), l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+          if (grey.includes(name)) col.set([l, l, l], i * 3); else col.set(m.flat ? c.map((v) => v * 0.5) : c.map((v) => (v + (l - v) * 0.45) * 0.9), i * 3);
+        }
+        cols.push(col);
       }
+      const g = merge(ms.map((m) => m.geo)), col = new Float32Array(cols.reduce((a, c) => a + c.length, 0)); let o = 0; for (const c of cols) { col.set(c, o); o += c.length; }
       if (grey.includes(name)) { let mx = 1e-6; for (const v of col) mx = Math.max(mx, v); for (let i = 0; i < col.length; i++) col[i] /= mx; }
       g.deleteAttribute("uv"); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      g.computeBoundingBox(); const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3()); g.translate(-c.x, -bb.min.y, -c.z);
+      g.computeBoundingBox(); const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3()); if (/^(light-|traffic-|road-sign-|electricity-)/.test(name)) g.translate(0, -bb.min.y, 0); else g.translate(-c.x, -bb.min.y, -c.z); // (the poles keep their own origin: the pole's foot)
       const id = name.replace(/^detail-/, "").replace(/^shipping-/, "");
       pdims[id] = bb.getSize(new THREE.Vector3()).toArray().map((v) => +v.toFixed(3));
       pout.push({ name: id, geo: g });
