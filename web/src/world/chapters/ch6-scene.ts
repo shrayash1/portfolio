@@ -3,6 +3,7 @@ import { natureNow, placeNature } from "../engine/kit-nature";
 import { kitPotsOn, kitPotsTake } from "../engine/kit";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { furnish } from "../engine/kit-interior";
 import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 
 // DarkMatter Production, Baneshwor: a modern studio around a floor-to-ceiling LED wall (north). Desks in two blocks
@@ -36,6 +37,7 @@ export const OFFICE_FURNITURE = [
   solid(2.85, ROW_A - 0.375, IX1, ROW_A + 1.01, 1.3), solid(2.85, ROW_B - 0.375, IX1, IZ1, 1.3),
   solid(IX0, -4.4, IX0 + 0.45, -2.4, 1.9), // the shelf
   solid(IX1 - 1.5, IZ0, IX1, IZ0 + 1.7, 1.2), // the plant corner
+  solid(IX1 - 1.1, -3.4, IX1, -1.2, 0.9), // the lounge couch
   BENCH_BOX,
 ];
 
@@ -119,6 +121,7 @@ export function buildStudio(scene: THREE.Scene) {
   c("k-in", rbox(0.2, 0.28, 0.2, 0.03), 0xf2c230, DESK_X[1] + 0.5, 0.9, ROW_A + 0.05); // desk toys: a yellow cube, a mug
   c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), 0xe8603a, DESK_X[2] - 0.45, 0.8, ROW_A + 0.1);
 
+  furnish("couch", IX1 - 0.55, -2.3, Math.PI / 2); furnish("floorlamp", IX1 - 0.3, -3.6); furnish("plant2", IX1 - 0.35, -0.9); furnish("rug", IX1 - 1.6, -2.3, Math.PI / 2); // the lounge corner by the east wall (the CC0 interior, if in)
   // the shelf on the west wall (books, a figure, the triangle), the plant corner (the square)
   {
     const sx = IX0 + 0.22;
