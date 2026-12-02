@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, carve, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
-import { counterRun } from "../engine/kit-interior";
+import { counterRun, furnish } from "../engine/kit-interior";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
@@ -37,6 +37,7 @@ export const OFFICE_FURNITURE = [
   solid(TABLE[0] - 0.9, TABLE[1] - 0.45, TABLE[0] + 0.9, TABLE[1] + 0.45, 0.85),
   solid(IX0, -6.9, IX0 + 1.0, -5.0, 2.1), // the two server racks
   solid(IX0, 4.6, IX0 + 0.7, IZ1, 1.0), // the coffee counter
+  solid(-9.9, IZ0, -8.1, IZ0 + 0.55, 1.6), solid(-4.2, IZ0, -2.6, IZ0 + 0.55, 1.6), // the shelves
   ...PLANTS.map(([x, z]) => solid(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 1.0)),
 ];
 
@@ -341,6 +342,7 @@ export function buildStudio(scene: THREE.Scene) {
   for (let k = 0; k < 4; k++) c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), [0xf4efe6, 0xc0392b, 0x2a55a8, 0xf4efe6][k], IX0 + 0.3, 0.985, IZ1 - 0.95 - k * 0.12);
   c("k-in", rbox(0.3, 0.32, 0.26, 0.02), 0xbfc4ca, IX0 + 0.28, 1.1, IZ1 - 1.55); // the kettle stand
   for (const [x, z, s] of PLANTS) plant(x, z, s);
+  furnish("bookshelf", -9.0, IZ0 + 0.25, Math.PI); furnish("tallshelf", -3.4, IZ0 + 0.25, Math.PI); furnish("floorlamp", IX0 + 0.3, -4.4); // the north wall's shelves and a reading lamp by the racks (the CC0 interior, if in)
 
   // signs and the games wall
   poster(scene, -2.9, 2.35, IZ0 + 0.02, 0, 2.2, 0.55, canvasTexture(512, 128, nameSign("#103a44", "#e9fbff", "Games · Apps · Maitidevi")), 0.55, true);
