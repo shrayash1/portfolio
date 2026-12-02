@@ -52,7 +52,7 @@ export function buildLounge(scene: THREE.Scene) {
   poster(g, LOUNGE.x, 1.9, Z0 + 0.03, 0, LOUNGE.w - 1.2, 3.0, tex(2048, 280, apron), 0.55, true);
   for (let k = 0; k <= 8; k++) c("k-in-metal", BOX, 0x3a3d44, X0 + 0.6 + k * ((LOUNGE.w - 1.2) / 8), 1.9, Z0 + 0.06, 0, 0, 0, 0.08, 3.0, 0.06);
   // the window seats: a row of linked chairs facing the glass
-  for (let x = SEAT_ROW.x0; x <= SEAT_ROW.x1 + 0.01; x += 0.7) { c("k-in", BOX, 0x2a55a8, x, 0.45, SEAT_ROW.z, 0, 0, 0, 0.6, 0.08, 0.55); c("k-in", BOX, 0x2a55a8, x, 0.8, SEAT_ROW.z + 0.26, 0, 0, 0, 0.6, 0.6, 0.06); }
+  for (let x = SEAT_ROW.x0; x <= SEAT_ROW.x1 + 0.01; x += 0.7) { if (interiorNow() && furnish("chair", x, SEAT_ROW.z, 0, LY, 1)) continue; /* the kit's chairs, else the boxes */ c("k-in", BOX, 0x2a55a8, x, 0.45, SEAT_ROW.z, 0, 0, 0, 0.6, 0.08, 0.55); c("k-in", BOX, 0x2a55a8, x, 0.8, SEAT_ROW.z + 0.26, 0, 0, 0, 0.6, 0.6, 0.06); }
   c("k-in-metal", BOX, 0x8e949c, (SEAT_ROW.x0 + SEAT_ROW.x1) / 2, 0.22, SEAT_ROW.z, 0, 0, 0, SEAT_ROW.x1 - SEAT_ROW.x0 + 0.6, 0.05, 0.1);
   solidBox(SEAT_ROW.x0 - 0.35, SEAT_ROW.z - 0.3, SEAT_ROW.x1 + 0.35, SEAT_ROW.z + 0.32, 1.0);
   // duty free: shelves along the east wall, a counter, goods in bright packs; its sign
