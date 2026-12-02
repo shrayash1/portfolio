@@ -8,7 +8,7 @@ import { put } from "./build";
 
 export type Piece = "bed" | "bunk" | "bedking" | "couch" | "armchair" | "couchL" | "chair" | "stool" | "table" | "bookshelf" | "shelf" | "tallshelf"
   | "nightstand" | "drawer" | "fridge" | "oven" | "sink" | "counter" | "cabinet" | "plant1" | "plant2" | "plant3"
-  | "floorlamp" | "desklamp" | "ceilinglamp" | "carpet" | "rug" | "bin" | "curtains";
+  | "kdesk" | "kscreen" | "kkeyboard" | "kmouse" | "kchair" | "floorlamp" | "desklamp" | "ceilinglamp" | "carpet" | "rug" | "bin" | "curtains";
 export type InteriorSet = Record<string, { body: THREE.BufferGeometry; glow?: THREE.BufferGeometry; size: THREE.Vector3 }>;
 
 const SHADE = new THREE.Color(0xfff1dc); // a lit lampshade: kit.ts's warm glow

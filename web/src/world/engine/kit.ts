@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Plant } from "./kit-nature";
 import { put, rbox, tint } from "./build";
+import { furnish, interiorNow } from "./kit-interior";
 
 // Interior kit: rooms and furniture drawn into the shared put() buckets, vertex-coloured, so a furnished room merges
 // into about six meshes. Inside: "k-in" (matte), "k-in-metal", "k-floor", "k-screen", "k-glow" (lamps and window
@@ -61,6 +62,8 @@ export function carve(boxes: THREE.Box3[], holes: THREE.Box3[]): THREE.Box3[] {
   return holes.reduce((bs, h) => bs.flatMap((b) => cut(b, h)), boxes);
 }
 
+/** Where the Kenney screen stands (its glass just behind the glow plane at z = -0.181). */
+const SCREEN_Z = -0.27;
 const BOX = new THREE.BoxGeometry(1, 1, 1), DARK = 0x1d2026, FABRIC = 0x2c4566, METAL = 0x8e949c;
 
 /** Draws the room (walls in the inside colour, floor, skirting, ceiling lamps) and returns its colliders. shell() dresses the outside.
@@ -121,6 +124,7 @@ function frame(x: number, z: number, ry: number) {
 
 /** A lab desk, its user sitting on the +z side facing -z (before ry). */
 export function desk(x: number, z: number, ry = 0) {
+  if (furnish("kdesk", x, z, ry)) return; // (Kenney's furniture kit once it has loaded)
   const p = frame(x, z, ry);
   p("k-in", tint(rbox(1.5, 0.05, 0.75, 0.02), 0xb08a5e), 0, 0.735, 0);
   for (const [lx, lz] of [[-0.7, -0.32], [0.7, -0.32], [-0.7, 0.32], [0.7, 0.32]]) p("k-in-metal", tint(BOX, METAL), lx, 0.36, lz, 0.04, 0.72, 0.04);
@@ -130,7 +134,13 @@ export function desk(x: number, z: number, ry = 0) {
 
 /** A monitor + keyboard for a desk at (x, z, ry); the screen faces the user (+z). Skip `screen` for a hero screen drawn separately. */
 export function monitor(x: number, z: number, ry = 0, screen = true) {
-  const p = frame(x, z, ry);
+  const p = frame(x, z, ry), set = interiorNow();
+  if (set?.kscreen) { // Kenney's screen, keyboard and mouse; our glow plane stays over the glass (it turns colour in Ch.6, and the hero screen is drawn on it)
+    const cs = Math.cos(ry), sn = Math.sin(ry), at = (name: string, lx: number, lz: number) => put("k-in", set[name].body, x + lx * cs + lz * sn, 0.76, z - lx * sn + lz * cs, ry);
+    at("kscreen", 0, SCREEN_Z); at("kkeyboard", 0, 0.1); at("kmouse", 0.34, 0.12);
+    if (screen) p("k-screen", new THREE.PlaneGeometry(0.57, 0.33), 0, 1.03, -0.181); // (the old glow plane's spot: the hero screens are drawn there too)
+    return;
+  }
   p("k-in", tint(rbox(0.62, 0.38, 0.035, 0.012), DARK), 0, 1.03, -0.2);
   p("k-in", tint(BOX, DARK), 0, 0.83, -0.22, 0.05, 0.16, 0.03);
   p("k-in", tint(BOX, DARK), 0, 0.768, -0.22, 0.22, 0.015, 0.16);
@@ -141,6 +151,7 @@ export function monitor(x: number, z: number, ry = 0, screen = true) {
 
 /** An office chair at (x, z); its sitter faces -z (before ry). */
 export function chair(x: number, z: number, ry = 0) {
+  if (furnish("kchair", x, z, ry + Math.PI)) return; // (the kit chair's front is +z: turned round, the sitter faces -z)
   const p = frame(x, z, ry);
   p("k-in", tint(rbox(0.46, 0.07, 0.46, 0.03), FABRIC), 0, 0.47, 0);
   p("k-in", tint(rbox(0.44, 0.5, 0.06, 0.03), FABRIC), 0, 0.82, 0.23, 1, 1, 1, 0, -0.1);

@@ -256,6 +256,17 @@ const merge = (gs) => { // indexed geometries -> one
     console.log("interior", id.padEnd(12), size.toArray().map((v) => v.toFixed(2)).join(" x "), "tris", children.reduce((a, ch) => a + ch.geo.index.count / 3, 0), front === "back" ? (turn ? "turned" : "as is") : "");
     interior.push({ name: id, children });
   }
+  // Kenney's furniture kit (CC0): the offices' desk, screen, keyboard, mouse and desk chair, in the kit's own front (+z; kit.ts turns the
+  // chair round), metres: the kit's size x a per-piece scale (x, y, z), footprint centred, on y = 0; flat material colours -> vertex colours
+  const KF = path.join(SRC, "kenney_furniture-kit", "Models", "GLTF format");
+  for (const [id, file, [sx, sy, sz]] of [["kdesk", "desk", [2.05, 2, 1.9]], ["kscreen", "computerScreen", [1.6, 1.6, 1.6]], ["kkeyboard", "computerKeyboard", [1.6, 1.6, 1.6]], ["kmouse", "computerMouse", [1.6, 1.6, 1.6]], ["kchair", "chairDesk", [1.64, 1.56, 1.77]]]) {
+    const ms = meshes(path.join(KF, `${file}.glb`)), g = merge(ms.map((m) => m.geo)), col = new Float32Array(g.getAttribute("position").count * 3); let o = 0;
+    for (const m of ms) { const n = m.geo.getAttribute("position").count, /* the chair's red seat becomes office navy, like kit.ts's own */ red = m.flat && m.flat[0] > 0.8 && m.flat[1] < 0.5, c = red ? [0.03, 0.065, 0.13] : (m.flat ?? [0.6, 0.6, 0.6]).slice(0, 3).map((v) => v * 0.85); for (let i = 0; i < n; i++) col.set(c, (o + i) * 3); o += n; }
+    g.deleteAttribute("uv"); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.scale(sx, sy, sz);
+    g.computeBoundingBox(); const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3()); g.translate(-c.x, -bb.min.y, -c.z);
+    console.log("interior", id.padEnd(12), bb.getSize(new THREE.Vector3()).toArray().map((v) => v.toFixed(2)).join(" x "), "tris", g.index.count / 3);
+    interior.push({ name: id, children: [{ name: "body", geo: g }] });
+  }
   console.warn = warn;
   fs.mkdirSync("public/journey/interior", { recursive: true });
   writeGlb("public/journey/interior/interior.glb", interior);
