@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { Course, Jump, JOG_PTS, RACE_PTS, RAMP } from "./ch8-play";
+import { Course, Jump, JOG_PTS, RACE_PTS, RAMP, raceTrack } from "./ch8-play";
+import { isRoad } from "./ch8-districts";
 import { chapter8, thingsToDo, ch8State } from "./ch8";
 import type { ChapterApi } from "./types";
 
@@ -32,4 +33,15 @@ it("the park's things: hoops (the free throws), the jog trial toggles, the ducks
   chapter8.onInteract!("ducks", api); expect(ch8State().played.fed).toBe(1);
   const todo = thingsToDo().map((d) => d.label).join(" | ");
   for (const w of ["Shoot hoops", "Jog round the lake", "Feed the ducks", "Street race", "Stunt ramp"]) expect(todo).toContain(w);
+});
+
+it("the race's arrows: every one on the road, ~8 m apart, and the track runs through all the rings in order", () => {
+  const tr = raceTrack(RACE_PTS);
+  expect(tr.length).toBeGreaterThan(40);
+  for (const a of tr) expect(isRoad(a.x, a.z)).toBe(true);
+  for (let i = 1; i < tr.length; i++) expect(Math.hypot(tr[i].x - tr[i - 1].x, tr[i].z - tr[i - 1].z)).toBeLessThanOrEqual(8.01);
+  const legs = tr.map((a) => a.leg).filter((l, i, o) => i === 0 || l !== o[i - 1]);
+  expect(legs).toEqual([1, 2, 3, 4, 0]); // the rings in the order Course wants them
+  RACE_PTS.forEach(([x, z], k) => expect(tr.some((a) => Math.hypot(a.x - x, a.z - z) < 4.01 && (a.leg === k || a.leg === (k + 1) % RACE_PTS.length))).toBe(true));
+  expect(raceTrack([[-60, -60], [20, 20]]).every((a) => isRoad(a.x, a.z))).toBe(true); // a bend turns at the junction
 });
