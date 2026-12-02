@@ -193,7 +193,7 @@ export function startFleet(): Fleet {
 /** The colliders now: the static walls and every parked car (not the traffic, not the one you drive). */
 export function syncColliders() {
   COLS.length = STATIC_N;
-  for (const v of fleet.cars) if (!v.ai && !v.driven) COLS.push(carBox(v.body.x, v.body.z, v.body.yaw));
+  for (const v of fleet.cars) if (!v.ai && !v.driven) COLS.push(carBox(v.body.x, v.body.z, v.body.yaw, v.model));
 }
 /** A released driver: one of the two walkers steps out and heads for the sidewalk; gone after a few seconds. */
 function release(w: Walker) {

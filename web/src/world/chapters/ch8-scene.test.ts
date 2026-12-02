@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { buildTown, COLLIDERS, APPLY, CABINETS, SPAWN, BOUNDS, LIT, JUNCTIONS, groundY, SLAB, PARKED, PLAYER_CAR, LOOPS, carBox } from "./ch8-scene";
+import { buildTown, COLLIDERS, APPLY, CABINETS, SPAWN, BOUNDS, LIT, JUNCTIONS, groundY, SLAB, PARKED, PLAYER_CAR, LOOPS, carBox, RH } from "./ch8-scene";
 import { startFleet } from "./ch8";
 import { light } from "../engine/traffic";
 import { districtsInView, isRoad, ART } from "./ch8-districts";
@@ -98,4 +98,18 @@ it("the bus shelter stands on the sidewalk, not in the street", async () => {
 it("no speed-limit sign or street furniture (lamps, signal poles, signs, hydrants, benches, bins) stands on the road", () => {
   const bad = PROPS.filter((p) => ["lamp", "signal", "sign", "hydrant", "bench", "trash"].includes(p.kind) && isRoad(p.x, p.z)).map((p) => `${p.kind}@${p.x},${p.z}`);
   expect(bad).toEqual([]);
+});
+
+it("parked cars keep a 0.3 m gap from each other, a building, and sit in the kerb lane (the garbage truck is never parked)", () => {
+  const all: [number, number, number][] = [[PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw], ...PARKED, [-70.6, -37, 0]];
+  const grow = (b: ReturnType<typeof carBox>) => b.clone().expandByVector(new THREE.Vector3(0.15, 0, 0.15));
+  all.forEach(([x, z, yaw], i) => {
+    all.slice(i + 1).forEach(([x2, z2, yaw2]) => expect(grow(carBox(x, z, yaw)).intersectsBox(grow(carBox(x2, z2, yaw2))), `${x},${z} vs ${x2},${z2}`).toBe(false));
+    expect(COLLIDERS.some((b) => grow(carBox(x, z, yaw)).intersectsBox(b)), `${x},${z} vs a building`).toBe(false);
+  });
+  const f = startFleet(); expect(f.cars.filter((v) => !v.ai).every((v) => ![13, 14, 15].includes(v.model))).toBe(true); // no special truck in a parked slot
+  for (const [x, z, yaw] of [[PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw], ...PARKED]) { // kerb lane: the car's outer side within 0.3 m of the kerb, parallel to the road
+    const alongX = Math.abs(Math.sin(yaw)) > 0.5, off = (r: number) => Math.abs((alongX ? z : x) - r), R = [-60, -20, 20, 60].reduce((a, r) => (off(r) < off(a) ? r : a)), gap = Math.abs(RH - (off(R) + 0.95));
+    expect(gap, `kerb gap at ${x},${z}`).toBeLessThan(0.3);
+  }
 });
