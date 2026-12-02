@@ -60,7 +60,7 @@ console.log("landmarks", Object.fromEntries(Object.entries(L).map(([a, v]) => [a
 // UVs: the body and the fin from the side (u along, v up: the texture's top half), the wings from above (its bottom half)
 const uv = new Float32Array(p.count * 2), col = new Float32Array(p.count * 3);
 for (let i = 0; i < p.count; i++) {
-  const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wing = prt.getX(i) === 2 || (Math.abs(nrm.getY(i)) > 0.75 && Math.abs(z) > L.frad * 1.4 && y < L.ftop);
+  const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wing = prt.getX(i) === 2 || (Math.abs(nrm.getY(i)) > 0.75 && Math.abs(z) > L.frad * 1.2); // (the tailplanes too: from above)
   uv[i * 2] = (x - L.x0) / (L.x1 - L.x0);
   uv[i * 2 + 1] = wing ? 0.5 * (z + L.z1) / (2 * L.z1) : 0.5 + 0.5 * (y / L.y1);
   // dark: the cockpit glass; an engine's intake (a face looking forward, off the fuselage, below the wing)

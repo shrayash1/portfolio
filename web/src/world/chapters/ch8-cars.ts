@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { floatGeo, parseGlb, type Read } from "./ch8-kits";
+import { qualityNow } from "../engine/renderer";
 
 // The owner's car models (journey/cars/, made by web/scripts/convert-cars.mjs from the FBX files): car-1 and car-2 (an
 // unbranded low-poly pack, UV-mapped to its colour atlas car-texture-1/2.png) for the traffic, the parked cars and the
@@ -110,8 +111,43 @@ async function loadCarSet(file: string, names: string[], read?: Read): Promise<(
   return names.map((name) => {
     const node = root.getObjectByName(name), p = node && kenneyParts(node); if (!p) return null;
     const m: CarModel = { ...p, material: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.25 }), textured: true };
-    return p.body.getAttribute("paint") ? kenneyPaint(m) : m;
+    return p.body.getAttribute("part") ? kenneyReal(m, !!p.body.getAttribute("paint")) : p.body.getAttribute("paint") ? kenneyPaint(m) : m;
   });
+}
+
+/** Kenney's cars made real by their materials (one material, one draw call: each vertex's part sets its look): the paint
+ *  takes the instance's colour, muted, with a clearcoat on High; the glass dark, tinted and glossy; the tyres black rubber,
+ *  the rims and chrome metal; the head and tail lamps lit; the trim matte black. The sky's environment lights it all. */
+function kenneyReal(m: CarModel, paintable: boolean): CarModel {
+  const P = { map: (m.material as THREE.MeshStandardMaterial).map, roughness: 0.5, metalness: 0.1 };
+  const mat = qualityNow === "high" ? new THREE.MeshPhysicalMaterial({ ...P, clearcoat: 1, clearcoatRoughness: 0.12 }) : new THREE.MeshStandardMaterial(P);
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = "attribute float part;\nattribute float paint;\nvarying float vPart;\nvarying float vPaint;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = part; vPaint = paint;");
+    const is = (k: number) => `(abs(vPart - ${k}.0) < 0.5)`;
+    sh.fragmentShader = "varying float vPart;\nvarying float vPaint;\n" + sh.fragmentShader
+      .replace("#include <color_fragment>", `#include <color_fragment>
+#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+  ${paintable ? "if (vPaint > 0.001) diffuseColor.rgb = vColor * vPaint * 0.85;" : ""}
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.12 + vColor, 1.0 - step( 0.005, max( vColor.r, max( vColor.g, vColor.b ) ) ) );
+#endif
+  if ${is(2)} diffuseColor.rgb = vec3(0.012, 0.016, 0.02);
+  if ${is(3)} diffuseColor.rgb = vec3(0.022);
+  if ${is(4)} diffuseColor.rgb = vec3(0.3, 0.31, 0.33);
+  if ${is(7)} diffuseColor.rgb = vec3(0.03);`)
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+  if ${is(1)} roughnessFactor = 0.32; if ${is(2)} roughnessFactor = 0.14; if ${is(3)} roughnessFactor = 0.92; if ${is(4)} roughnessFactor = 0.25; if ${is(7)} roughnessFactor = 0.7;`)
+      .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
+  if ${is(1)} metalnessFactor = 0.35; if ${is(2)} metalnessFactor = 0.25; if ${is(3)} metalnessFactor = 0.0; if ${is(4)} metalnessFactor = 0.95; if ${is(7)} metalnessFactor = 0.05;`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+  if ${is(5)} totalEmissiveRadiance += vec3(1.6, 1.55, 1.35);
+  if ${is(6)} totalEmissiveRadiance += vec3(1.4, 0.06, 0.04);`)
+      .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
+#ifdef USE_CLEARCOAT
+  material.clearcoat *= ${is(1)} ? 1.0 : 0.0;
+#endif`);
+  };
+  mat.customProgramCacheKey = () => `kenney-real-${qualityNow}-${paintable}`;
+  return { ...m, material: mat, paintable };
 }
 
 /** A Kenney car takes each instance's colour on its body paint: the vertices the converter marked (their "paint" is the
@@ -145,7 +181,7 @@ export async function loadCarModels(read?: Read): Promise<(CarModel | null)[]> {
   return [
     car1, textured(b, 2), // car-1 (its paint takes each car's colour); car-2 is a police cruiser (a light bar on the roof)
     pt ? { ...pt, material: colours, textured: false } : null,
-    qc[6] ?? kenney[0] ?? textured(b, 2) ?? (pa ? { ...pa, instanced: bandColours(pa.instanced, true), body: bandColours(pa.body, true), material: colours, textured: false } : null), // police: Kenney's (white and black, unmarked), else car-2
+    kenney[0] ?? qc[6] ?? textured(b, 2) ?? (pa ? { ...pa, instanced: bandColours(pa.instanced, true), body: bandColours(pa.body, true), material: colours, textured: false } : null), // police: Kenney's (white and black, unmarked), else car-2
     ...KENNEY_CARS.map((_, k) => kenney[k + 1] ?? car1),
     ...Q_CARS.map((_, k) => qc[k] ?? car1),
   ];

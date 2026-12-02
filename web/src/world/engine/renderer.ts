@@ -8,6 +8,8 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 export type Quality = "high" | "lite";
 
 export const defaultQuality = (touch: boolean): Quality => (touch ? "lite" : "high");
+/** The quality the renderer runs at now (for materials picked at load: a car's clearcoat only on High). */
+export let qualityNow: Quality = "high";
 
 const NO_WEBGL =
   "3D graphics are turned off in this browser. Turn on hardware acceleration: Chrome or Edge → Settings → System → \u201cUse graphics acceleration when available\u201d, then restart the browser. Or open this link in a normal Chrome, Edge or Safari window. You can test 3D support at get.webgl.org.";
@@ -49,7 +51,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   canvasHost.appendChild(r.domElement);
 
   const composer = new EffectComposer(r);
-  let quality: Quality = defaultQuality(matchMedia("(hover: none)").matches);
+  let quality: Quality = defaultQuality(matchMedia("(hover: none)").matches); qualityNow = quality;
   let materialsDirty = false;
   let built: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
   let aoOn = true, aoPass: { enabled: boolean } | null = null;
@@ -91,7 +93,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
 
   function setQuality(q: Quality) {
     if (q !== quality) materialsDirty = true;
-    quality = q;
+    quality = q; qualityNow = q;
     r.shadowMap.enabled = q === "high";
     resize();
   }

@@ -125,6 +125,7 @@ function writeGlb(file, nodes) {
       attrs.TEXCOORD_0 = json.accessors.length - 1;
     }
     if (g.getAttribute("paint")) attrs._PAINT = attr(remapped(g.getAttribute("paint").array, 1), 1, 10); // the body paint's shade (0: not paint)
+    if (g.getAttribute("part")) attrs._PART = attr(remapped(g.getAttribute("part").array, 1), 1, 10); // a car's part (paint, glass, rubber, metal, lights, trim) for its materials
     if (g.getAttribute("color")) { // colours: 8-bit RGBA
       const cr = remapped(g.getAttribute("color").array, 3), count = cr.length / 3, c4 = new Uint8Array(count * 4);
       for (let i = 0; i < count; i++) c4.set([...[0, 1, 2].map((k) => Math.min(255, Math.round(cr[i * 3 + k] * 255))), 255], i * 4);
@@ -218,7 +219,7 @@ const merge = (gs) => { // indexed geometries -> one
 }
 
 // ---------- the cars ----------
-const CARS = ["ambulance", "garbage-truck", "firetruck"]; // only the specials: the traffic and the police are Quaternius's (below), the better fit next to the brick
+const CARS = ["police", "sedan", "sedan-sports", "hatchback-sports", "suv", "suv-luxury", "taxi", "van", "delivery", "truck", "ambulance", "garbage-truck", "firetruck"]; // the whole kit: traffic, police, the specials
 const PAINTED = new Set(["sedan", "sedan-sports", "hatchback-sports", "suv", "suv-luxury", "van", "delivery", "truck"]); // the rest keep their livery
 const carMap = readPng(path.join(kit("kenney_car-kit"), "Textures", "colormap.png"));
 // a sedan 4.2 m long, every car to the same scale; Kenney's toys are wide: 0.82 of that across (a sedan ~2 m; the wheels
@@ -244,12 +245,37 @@ const cars = CARS.map((name) => {
   const ws = ms.filter((m) => /^wheel/.test(m.top)).map((m) => { m.geo.computeBoundingBox(); const hub = m.geo.boundingBox.getCenter(new THREE.Vector3()); m.geo.translate(-hub.x, -hub.y, -hub.z); return { geo: m.geo, hub }; });
   const one = ws.find((w) => w.hub.x < 0).geo;
   const wheels = ws.map((w) => ({ name: `wheel-${w.hub.z < 0 ? "f" : "r"}${w.hub.x < 0 ? "l" : "r"}`, geo: one, at: w.hub.toArray(), turn: w.hub.x > 0 }));
+  // each vertex's part, from its texel (the paint already known): 1 paint, 2 glass, 3 rubber, 4 metal, 5 headlight, 6 tail light, 7 trim
+  const partOf = (g, wheel) => {
+    g.computeBoundingBox(); const rimR = (g.boundingBox.max.y - g.boundingBox.min.y) * 0.5 * 0.42; const zEnd = Math.max(-g.boundingBox.min.z, g.boundingBox.max.z) - 0.35; // lamps sit on the very nose and tail
+    const uvw = g.getAttribute("uv"), pp = g.getAttribute("position"), ps = g.getAttribute("paint"), out = new Float32Array(uvw.count), n = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < uvw.count; i++) {
+      const [r, gg, b] = texel(carMap, uvw.getX(i), uvw.getY(i)), mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), L = 0.2126 * r + 0.7152 * gg + 0.0722 * b, S = (mx - mn) / Math.max(1, mx);
+      const hue = mx === mn ? 0 : (mx === r ? (gg - b) / (mx - mn) : mx === gg ? 2 + (b - r) / (mx - mn) : 4 + (r - gg) / (mx - mn)) * 60, h = (hue + 360) % 360;
+      let k;
+      if (wheel) k = Math.hypot(pp.getY(i), pp.getZ(i)) > rimR ? 3 : 4; // the outer ring: the tyre; inside it the rim
+      else if (ps && ps.getX(i) > 0) k = 1;
+      else if (L < 45) k = 3;
+      else if (S > 0.8 && h > 35 && h < 55 && L > 170 && Math.abs(pp.getZ(i)) > zEnd) k = pp.getZ(i) < 0 ? 5 : 6; // amber: the indicators
+      else if (L > 200 && S < 0.3 && Math.abs(pp.getZ(i)) > zEnd) k = pp.getZ(i) < 0 ? 5 : 6; // white lamps: the front ones lit; at the back, reversing lights (tail)
+      else if (S > 0.45 && (h < 20 || h > 340) && pp.getZ(i) > zEnd) k = 6; // red at the back: the tail lights
+      else if ((S > 0.1 && h > 200 && h < 260 && L < 170) || (L > 200 && S > 0.12 && h > 195 && h < 215)) k = 2; // the windows: slate, or pale sky blue
+      else if (L > 200 && S < 0.3) k = 1; // white panels (a livery): painted
+      else if (S < 0.12 && L > 120) k = 4; // light grey: chrome, bumpers' metal
+      else if (S < 0.15) k = 7; // dark grey plastics
+      else k = 1; // a livery's colour (taxi, police, specials): painted
+      out[i] = k; n[k]++;
+    }
+    g.setAttribute("part", new THREE.BufferAttribute(out, 1)); return n;
+  };
+  const counts = partOf(body, false); for (const w of ws) partOf(w.geo, true);
   body.computeBoundingBox(); const s = body.boundingBox.getSize(new THREE.Vector3());
-  console.log(name.padEnd(18), "paint", paint.join(","), "size", s.toArray().map((v) => v.toFixed(2)).join(" x "), "wheels", wheels.map((w) => w.name).join(","));
+  console.log(name.padEnd(18), "parts", counts.join("/"), "paint", paint.join(","), "size", s.toArray().map((v) => v.toFixed(2)).join(" x "), "wheels", wheels.map((w) => w.name).join(","));
   return { name, extras: PAINTED.has(name) ? { paint } : {}, children: [{ name: "body", geo: body }, ...wheels] };
 });
 writeGlb("public/journey/cars/kenney-cars.glb", cars);
 fs.copyFileSync(path.join(kit("kenney_car-kit"), "Textures", "colormap.png"), "public/journey/cars/kenney-colormap.png");
+if (process.argv[3] === "cars") process.exit(0); // (node scripts/convert-cc0.mjs <src> cars: the cars only)
 
 // ---------- the buildings ----------
 const lin = (c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;

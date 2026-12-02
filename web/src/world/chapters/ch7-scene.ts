@@ -132,8 +132,8 @@ export function squareJet(geo: THREE.BufferGeometry): THREE.BufferGeometry {
 /** The jet's landmarks (convert-jumbo.mjs): its extents, the fuselage's top and belly at the middle, where the fin rises. */
 export type JetMarks = { x0: number; x1: number; y1: number; z1: number; ftop: number; fbot: number; finX: number; frad: number };
 /** Our own paint for the jumbo, drawn here (1024 px): the top half is the side view (the body and the fin), the bottom half
- *  the top view (the wings). A white fuselage with faint panel lines, a window row, door outlines and a thin burgundy
- *  cheatline over a grey belly; a deep burgundy fin; darker grey wings with flap lines. No name, emblem or livery. */
+ *  the top view (the wings and tailplanes, plain). A white fuselage with faint panel lines, a window row, door outlines and a thin burgundy
+ *  cheatline over a grey belly; a deep burgundy fin; plain darker grey wings. No name, emblem or livery. */
 export function jetTexture(L: JetMarks): THREE.Texture | null {
   if (typeof document === "undefined") return null;
   const cv = document.createElement("canvas"); cv.width = cv.height = 1024; const g = cv.getContext("2d"); if (!g) return null;
@@ -147,11 +147,9 @@ export function jetTexture(L: JetMarks): THREE.Texture | null {
   g.strokeStyle = "rgba(40,44,52,.35)"; g.lineWidth = 1.5;
   for (const x of [L.x1 - 4.2, L.x1 - 13, -2, -9.5, L.finX + 1.5]) g.strokeRect(X(x), Y(L.fbot + h * 0.82), 0.9 * px, h * 0.48 * py); // the doors
   g.fillStyle = "#2a3140"; for (let x = L.x1 - 5.4; x > L.finX + 1; x -= 0.62) if (![L.x1 - 4.2, L.x1 - 13, -2, -9.5].some((d) => x > d - 0.4 && x < d + 1.2)) g.fillRect(X(x), Y(L.fbot + h * 0.66), 0.24 * px, 0.32 * py); // the window row
-  g.fillStyle = BURG; g.beginPath(); g.moveTo(0, 0); g.lineTo(X(L.finX + 2.5), 0); g.lineTo(X(L.finX + 2.5), Y(L.ftop + 0.1)); g.lineTo(0, Y(L.ftop - 0.6)); g.closePath(); g.fill(); // the fin (and the tail cone's top)
+  g.fillStyle = BURG; g.fillRect(0, 0, X(L.finX + 2.5), Y(L.fbot + h * 0.72)); // the whole fin (and the tail cone's top)
   // the top: the wings, darker grey, the flaps along their trailing edges, a panel line or two
   g.fillStyle = "#9aa0a8"; g.fillRect(0, 512, 1024, 512);
-  g.strokeStyle = "rgba(30,34,40,.35)"; g.lineWidth = 2; for (const x of [-7.5, -5.5, -3.5]) { g.beginPath(); g.moveTo(X(x), 512); g.lineTo(X(x), 1024); g.stroke(); }
-  g.lineWidth = 1; for (let z = -L.z1; z < L.z1; z += 3) { g.beginPath(); g.moveTo(X(-9), Z(z)); g.lineTo(X(-2), Z(z)); g.stroke(); }
   g.fillStyle = "#c3c7cc"; g.fillRect(0, Z(L.frad), 1024, Z(-L.frad) - Z(L.frad)); // (the fuselage's top, if seen from above: lighter)
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }

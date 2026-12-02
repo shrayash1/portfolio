@@ -5,7 +5,7 @@ import type { CarModel } from "./ch8-cars";
 // down its bonnet is up, on the hook it's shut and a short strap runs from your rear bumper to its nose. Boxes stand in
 // until the car models load. Nose -z, like every car.
 
-export const TOW_MODEL = 17; // Vehicle.model: q-NormalCar2 (car-1, car-2, the truck, police, Kenney's 12, then Quaternius's)
+export const TOW_MODEL = 6; // Vehicle.model: Kenney's hatchback (car-1, car-2, the truck, police, then Kenney's from 4)
 const DUST = 0x9a8f78, HALF = 2.2; // the faded paint; half a car's length
 
 export function makeTowRig(scene: THREE.Scene) {

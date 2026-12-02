@@ -30,7 +30,7 @@ export const NO_KITS: Kits = { nature: null, downtown: null, houses: null };
 export function floatGeo(m: THREE.Mesh, matrix?: THREE.Matrix4): THREE.BufferGeometry {
   if (!matrix) { m.updateMatrix(); matrix = m.matrix; } // (a freshly parsed node's matrix isn't composed yet)
   const g = new THREE.BufferGeometry(), src = m.geometry;
-  for (const [n, k, from] of [["position", 3, "position"], ["normal", 3, "normal"], ["uv", 2, "uv"], ["color", 3, "color"], ["paint", 1, "_paint"]] as const) {
+  for (const [n, k, from] of [["position", 3, "position"], ["normal", 3, "normal"], ["uv", 2, "uv"], ["color", 3, "color"], ["paint", 1, "_paint"], ["part", 1, "_part"]] as const) {
     const a = src.getAttribute(from); if (!a) continue;
     const arr = new Float32Array(a.count * k);
     for (let i = 0; i < a.count; i++) { arr[i * k] = a.getX(i); if (k > 1) arr[i * k + 1] = a.getY(i); if (k === 3) arr[i * k + 2] = a.getZ(i); }

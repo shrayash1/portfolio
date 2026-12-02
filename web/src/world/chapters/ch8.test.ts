@@ -261,7 +261,7 @@ describe("Ch.8 · Now · Maryland", () => {
 
   it("the cab job: take the cab at the taxi stand and a shift starts (the marker on the fare); a fare rides and pays; getting out clocks off with a summary card", async () => {
     const { api, log } = fakeApi();
-    const taxi = ch8State().fleet.cars.find((v) => v.model === 21)!;
+    const taxi = ch8State().fleet.cars.find((v) => v.model === 9)!;
     chapter8.update?.(0, 0, at(taxi.body.x, taxi.body.z - 2.4)); chapter8.onInteract?.("car", api); await flush();
     const s = ch8State().cab!, me = ch8State().driving!;
     expect(me).toBe(taxi); expect(s.state).toBe("pickup"); expect(log.some((l) => l.includes("Cab shift on"))).toBe(true); // (get out of the cab to clock off)
