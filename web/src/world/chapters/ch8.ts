@@ -190,10 +190,10 @@ export function startFleet(): Fleet {
   for (const [l, s] of AI_START) f.addAi(LOOPS[l], LOOPS[l].len * s);
   return f;
 }
-/** The colliders now: the static walls and every parked car (not the traffic, not the one you drive). */
+/** The colliders now: the static walls and every car on the road, parked or moving (not the one you drive): the walker can't enter a car's box. */
 export function syncColliders() {
   COLS.length = STATIC_N;
-  for (const v of fleet.cars) if (!v.ai && !v.driven) COLS.push(carBox(v.body.x, v.body.z, v.body.yaw, v.model));
+  for (const v of fleet.cars) if (v !== driving) COLS.push(carBox(v.body.x, v.body.z, v.body.yaw, v.model));
 }
 /** A released driver: one of the two walkers steps out and heads for the sidewalk; gone after a few seconds. */
 function release(w: Walker) {
@@ -217,6 +217,7 @@ function exitCar(api: ChapterApi) {
   const v = driving!, c = v.body;
   if (Math.abs(c.speed) > 3) { api.toast("Slow down to get out"); return; }
   syncColliders();
+  COLS.push(carBox(c.x, c.z, c.yaw, v.model)); // the car you leave is a wall too, so the spot is outside its box
   const spot = exitSpot(c, COLS, BOUNDS, fleet.cars.map((o) => o.body));
   if (!spot) { api.toast("No room to get out here"); return; }
   fleet.leave(v); driving = null; meterKey = ""; api.sfx("crunch", 0.15); api.gauge(null); sims.delete(v.id); // the door
@@ -522,7 +523,7 @@ export const chapter8: ChapterScene = {
 /** The sandbox's events, as sounds, toasts, redraws, a camera shake, an arrest. */
 /** Your car went up: you're thrown clear beside the shell, unhurt. */
 function blownOut(api: ChapterApi) {
-  const v = driving!, c = v.body, spot = exitSpot(c, COLS, BOUNDS, fleet.cars.map((o) => o.body)) ?? [c.x + 3, c.z];
+  const v = driving!, c = v.body, spot = (COLS.push(carBox(c.x, c.z, c.yaw, v.model)), exitSpot(c, COLS, BOUNDS, fleet.cars.map((o) => o.body))) ?? [c.x + 3, c.z];
   fleet.leave(v); driving = null; meterKey = ""; sims.delete(v.id);
   api.placePlayer(spot[0], spot[1], c.yaw); api.setMeter(null); api.gauge(null);
   api.toast("Boom! Out without a scratch."); endShift(api);

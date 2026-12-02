@@ -82,7 +82,7 @@ export const PARKED: [number, number, number][] = [
 ];
 export const CAR_CAP = 44; // cars drawn at most (one instanced mesh)
 const LONG = new Set([13, 14, 15]); // ambulance, garbage truck, firetruck: longer and wider than a car (never parked in a PARKED slot, which fits a car)
-export const carBox = (x: number, z: number, yaw: number, model = 4) => { const al = Math.abs(Math.sin(yaw)) > 0.5, l = LONG.has(model) ? 3.4 : 2.2, w = LONG.has(model) ? 1.35 : 0.95, hx = al ? l : w, hz = al ? w : l; return new THREE.Box3(new THREE.Vector3(x - hx, 0, z - hz), new THREE.Vector3(x + hx, 1.5, z + hz)); }; // a parked car, roughly (it is axis-aligned at the kerb)
+export const carBox = (x: number, z: number, yaw: number, model = 4) => { const al = Math.abs(Math.sin(yaw)) > 0.5, l = LONG.has(model) ? 3.4 : 2.2, w = LONG.has(model) ? 1.35 : 1.0, sn = Math.abs(Math.sin(yaw)), cs = Math.abs(Math.cos(yaw)), hx = al && sn > 0.99 ? l : sn * l + cs * w, hz = al && sn > 0.99 ? w : cs * l + sn * w; return new THREE.Box3(new THREE.Vector3(x - hx, 0, z - hz), new THREE.Vector3(x + hx, 1.5, z + hz)); }; // a parked car, roughly (it is axis-aligned at the kerb)
 
 const B = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new THREE.Box3(new THREE.Vector3(Math.min(x0, x1), y0, Math.min(z0, z1)), new THREE.Vector3(Math.max(x0, x1), y1, Math.max(z0, z1)));
 /** Every building in town (the job hunt's places, then the shops), with its sign. */

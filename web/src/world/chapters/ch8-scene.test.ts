@@ -113,3 +113,17 @@ it("parked cars keep a 0.3 m gap from each other, a building, and sit in the ker
     expect(gap, `kerb gap at ${x},${z}`).toBeLessThan(0.3);
   }
 });
+
+it("walker vs cars: the exit spot after Get out, and a player beside any car (parked or moving), is outside every vehicle box", async () => {
+  const { exitSpot } = await import("../engine/fleet");
+  const f = startFleet(), R = 0.55, boxes = f.cars.map((v) => carBox(v.body.x, v.body.z, v.body.yaw, v.model));
+  const inBox = (b: THREE.Box3, x: number, z: number) => x > b.min.x - R && x < b.max.x + R && z > b.min.z - R && z < b.max.z + R;
+  expect(f.cars.some((v) => v.ai)).toBe(true); // moving traffic is among them
+  for (const v of f.cars) {
+    const own = carBox(v.body.x, v.body.z, v.body.yaw, v.model);
+    const spot = exitSpot(v.body, [...COLLIDERS, own, ...boxes], BOUNDS, f.cars.map((o) => o.body));
+    if (spot) expect(boxes.some((b) => inBox(b, spot[0], spot[1])), `exit from car ${v.id}`).toBe(false);
+    // the car's body circles (r 1.0 at +-1.1 along its heading) lie inside its own box
+    for (const s of [-1.1, 1.1]) { const x = v.body.x - Math.sin(v.body.yaw) * s, z = v.body.z - Math.cos(v.body.yaw) * s; expect(x > own.min.x && x < own.max.x && z > own.min.z && z < own.max.z).toBe(true); }
+  }
+});
