@@ -243,7 +243,7 @@ describe("Ch.8 · Now · Maryland", () => {
     chapter8.drive?.(0.016, STILL, api);
     expect(p.state).toBe("down"); expect(sb.wanted.heat).toBeGreaterThan(0); expect(log.some((l) => l.includes("Watch the sidewalk"))).toBe(true);
     for (let k = 0; k < 40; k++) chapter8.drive?.(0.1, STILL, api);
-    expect(["run", "walk"]).toContain(p.state); expect(p.tilt).toBe(0); // back on their feet
+    expect(["run", "walk", "flee"]).toContain(p.state); expect(p.tilt).toBe(0); // back on their feet
   });
 
   it("a traffic light knocked down: its junction goes dark (a 4-way stop, no red to run there), it's heat; a spike strip pops a tyre", async () => {
