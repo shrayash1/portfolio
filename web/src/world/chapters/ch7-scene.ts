@@ -129,6 +129,33 @@ export function squareJet(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   return geo;
 }
 
+/** The jet's landmarks (convert-jumbo.mjs): its extents, the fuselage's top and belly at the middle, where the fin rises. */
+export type JetMarks = { x0: number; x1: number; y1: number; z1: number; ftop: number; fbot: number; finX: number; frad: number };
+/** Our own paint for the jumbo, drawn here (1024 px): the top half is the side view (the body and the fin), the bottom half
+ *  the top view (the wings). A white fuselage with faint panel lines, a window row, door outlines and a thin burgundy
+ *  cheatline over a grey belly; a deep burgundy fin; darker grey wings with flap lines. No name, emblem or livery. */
+export function jetTexture(L: JetMarks): THREE.Texture | null {
+  if (typeof document === "undefined") return null;
+  const cv = document.createElement("canvas"); cv.width = cv.height = 1024; const g = cv.getContext("2d"); if (!g) return null;
+  const X = (x: number) => ((x - L.x0) / (L.x1 - L.x0)) * 1024, Y = (y: number) => 512 - (y / L.y1) * 512, Z = (z: number) => 1024 - ((z + L.z1) / (2 * L.z1)) * 512;
+  const px = 1024 / (L.x1 - L.x0), py = 512 / L.y1, h = L.ftop - L.fbot, BURG = "#5c0632";
+  // the side: white, the grey belly, the cheatline, panel lines, doors, windows; the fin
+  g.fillStyle = "#f1f0ec"; g.fillRect(0, 0, 1024, 512);
+  g.fillStyle = "#b8bcc1"; g.fillRect(0, Y(L.fbot + h * 0.3), 1024, 512 - Y(L.fbot + h * 0.3));
+  g.fillStyle = BURG; g.fillRect(0, Y(L.fbot + h * 0.4), 1024, Math.max(2, 0.14 * py));
+  g.strokeStyle = "rgba(40,44,52,.10)"; g.lineWidth = 1; for (let x = L.x0; x < L.x1; x += 2.2) { g.beginPath(); g.moveTo(X(x), Y(L.ftop + 0.5)); g.lineTo(X(x), Y(L.fbot)); g.stroke(); }
+  g.strokeStyle = "rgba(40,44,52,.35)"; g.lineWidth = 1.5;
+  for (const x of [L.x1 - 4.2, L.x1 - 13, -2, -9.5, L.finX + 1.5]) g.strokeRect(X(x), Y(L.fbot + h * 0.82), 0.9 * px, h * 0.48 * py); // the doors
+  g.fillStyle = "#2a3140"; for (let x = L.x1 - 5.4; x > L.finX + 1; x -= 0.62) if (![L.x1 - 4.2, L.x1 - 13, -2, -9.5].some((d) => x > d - 0.4 && x < d + 1.2)) g.fillRect(X(x), Y(L.fbot + h * 0.66), 0.24 * px, 0.32 * py); // the window row
+  g.fillStyle = BURG; g.beginPath(); g.moveTo(0, 0); g.lineTo(X(L.finX + 2.5), 0); g.lineTo(X(L.finX + 2.5), Y(L.ftop + 0.1)); g.lineTo(0, Y(L.ftop - 0.6)); g.closePath(); g.fill(); // the fin (and the tail cone's top)
+  // the top: the wings, darker grey, the flaps along their trailing edges, a panel line or two
+  g.fillStyle = "#9aa0a8"; g.fillRect(0, 512, 1024, 512);
+  g.strokeStyle = "rgba(30,34,40,.35)"; g.lineWidth = 2; for (const x of [-7.5, -5.5, -3.5]) { g.beginPath(); g.moveTo(X(x), 512); g.lineTo(X(x), 1024); g.stroke(); }
+  g.lineWidth = 1; for (let z = -L.z1; z < L.z1; z += 3) { g.beginPath(); g.moveTo(X(-9), Z(z)); g.lineTo(X(-2), Z(z)); g.stroke(); }
+  g.fillStyle = "#c3c7cc"; g.fillRect(0, Z(L.frad), 1024, Z(-L.frad) - Z(L.frad)); // (the fuselage's top, if seen from above: lighter)
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
 export function airliner(): THREE.BufferGeometry {
   const W = 0xf2f2f0, G = 0xc9ccd0, T = 0x1f4e8c, R = 0xc8342a, D = 0x1b1d24;
   const parts = [
@@ -335,8 +362,9 @@ export function buildSets(scene: THREE.Scene) {
   const plane = new THREE.Mesh(airliner(), mats.vc); plane.castShadow = true; plane.name = "the-plane"; plane.visible = false;
   // the jumbo jet (journey/plane/jumbo.glb, web/scripts/convert-jumbo.mjs): the same frame, our own plain paint; this
   // procedural airliner until it loads (and if it fails)
-  if (typeof fetch === "function") new GLTFLoader().loadAsync("journey/plane/jumbo.glb").then((g) => { const m = g.scene.getObjectByName("jumbo") as THREE.Mesh | undefined; if (m) { plane.geometry.dispose(); plane.geometry = squareJet(m.geometry);
-    plane.material = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xb4b8be, roughness: 0.55, metalness: 0.12 }); /* its own satin paint: the shared one blew its white out under the bloom */ tips.forEach((t) => t.removeFromParent()); /* (the procedural plane's wingtip lights: the jet's winglets don't sit where they did) */ } }).catch((e) => console.warn("the jumbo jet failed to load: the plane of its own", e));
+  if (typeof fetch === "function") new GLTFLoader().loadAsync("journey/plane/jumbo.glb").then((g) => { const m = g.scene.getObjectByName("jumbo") as THREE.Mesh | undefined; if (m) { plane.geometry.dispose(); plane.geometry = m.geometry; // (already in the airliner's frame: the converter finds the fuselage's line)
+    const L = m.userData.landmarks as JetMarks | undefined, map = L ? jetTexture(L) : null;
+    plane.material = new THREE.MeshStandardMaterial({ map, vertexColors: true, color: 0xeceae6, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.7 }); /* satin: the white held under the bloom */ tips.forEach((t) => t.removeFromParent()); /* (the procedural plane's wingtip lights: the jet's winglets don't sit where they did) */ } }).catch((e) => console.warn("the jumbo jet failed to load: the plane of its own", e));
   const tips = [0xff3030, 0x30ff60].map((col, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); m.position.set(-3.2, 2.3, (k ? 1 : -1) * 17); plane.add(m); return m; });
   scene.add(plane);
   return {
