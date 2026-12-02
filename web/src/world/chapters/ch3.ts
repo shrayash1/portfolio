@@ -46,7 +46,7 @@ export const OUTSIDE: SequenceSpec = {
 const last = <T,>(a: T[]) => a[a.length - 1];
 export const HOLD: SequenceSpec = { duration: 3, ambience: AMB_DUSK, points: [last(OUTSIDE.points), last(OUTSIDE.points)], look: [last(OUTSIDE.look), last(OUTSIDE.look)] };
 
-const CAB3: [number, number, number] = [-3.4, -6.55, 0]; // the arcade cabinet: by the north wall, facing the room
+const CAB3: [number, number, number] = [-10.55, -2.4, Math.PI / 2]; // the arcade cabinet: on the clear west wall between the lamp and the plant, facing the room (+x)
 
 const MEM = memories(3, [
   { id: "sketch", at: [-8.4, Y, -6.4], name: "A level sketch", thought: "The first level I drew for a real game. Far too many coins." },
@@ -92,7 +92,7 @@ export const chapter3: ChapterScene = {
   ],
   interactables: [
     ...MEM.interactables,
-    { id: "play-football", label: "Play 2 Player Football (one of yours)", position: [CAB3[0], Y, CAB3[1] + 0.95], radius: 1.2 },
+    { id: "play-football", label: "Play 2 Player Football (one of yours)", position: [CAB3[0] + 0.95, Y, CAB3[1]], radius: 1.2 },
     { id: "lead", label: "Talk to the lead developer", position: [LEAD[0], Y, LEAD[1]], radius: 1.8, dialogue: [{ who: "Lead", text: "Welcome to Neo Digital. Your desk's by the window. Coffee's wherever you find it." }] },
     { id: "whiteboard", label: "Sketch the levels on the whiteboard", position: [BOARD_X, Y, IZ0 + 1.3], radius: 1.6, completes: "design", dialogue: [{ who: "You", text: "Levels on paper first. Always." }] },
     { id: "unity", label: "Sit at your desk and open Unity", position: [HERO_X, Y, ROW_A + 1.3], radius: 1.4, completes: "build", dialogue: [{ who: "You", text: "Unity open, chiya on the left. Let's build." }] },

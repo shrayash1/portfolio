@@ -289,7 +289,7 @@ function drawPitch(c: CanvasRenderingContext2D, m: pitch.Match) {
     c.fillStyle = "#34964f"; for (let x = 0; x < w; x += 40) c.fillRect(x, 0, 20, h); // mown stripes
     c.strokeStyle = "rgba(255,255,255,.8)"; c.lineWidth = 2; c.strokeRect(2, 2, w - 4, h - 4);
     c.beginPath(); c.moveTo(w / 2, 2); c.lineTo(w / 2, h - 2); c.stroke(); c.beginPath(); c.arc(w / 2, h / 2, 22, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = "#f4f4f0"; c.fillRect(0, pitch.GOAL_Y0, 4, pitch.GOAL_Y1 - pitch.GOAL_Y0); c.fillRect(w - 4, pitch.GOAL_Y0, 4, pitch.GOAL_Y1 - pitch.GOAL_Y0); // the goals
+    c.fillStyle = "#f4f4f0"; c.fillRect(0, pitch.GOAL_Y0, 4, pitch.GOAL_Y1 - pitch.GOAL_Y0); c.fillRect(w - 4, pitch.GOAL_R0, 4, pitch.GOAL_R1 - pitch.GOAL_R0); // the goals
     for (const [p, col] of [[m.me, "#2a55a8"], [m.cpu, "#c0392b"]] as const) { c.fillStyle = col; c.beginPath(); c.arc(p.x, p.y, pitch.PR, 0, Math.PI * 2); c.fill(); c.fillStyle = "#fff6e6"; c.fillRect(p.x - 2, p.y - 2, 4, 4); }
   } else {
     c.fillStyle = "#3a3d44"; c.fillRect(0, 0, w, h); // the office floor
