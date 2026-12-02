@@ -1,7 +1,7 @@
 // The wanted level, as pure state (tested): breaking the rules builds heat, heat is shown as 1-5 stars; out of police
 // sight long enough (a search), the stars clear; a unit that stops you, or an officer at your side, is an arrest.
 
-export const HEAT = { offence: 20, repeat: 10, crash: 8, prop: 6, public: 20, police: 80, pedestrian: 70 } as const; // one star at 20: a public thing smashed (lamp, signal, sign, hydrant, meter, bench), a few crashes or small things, any hit on the police; a person knocked over: 2 stars at once, a second: 3; offence/repeat: the 3rd traffic offence in 30 s, then each more
+export const HEAT = { offence: 20, repeat: 10, crash: 8, prop: 6, public: 20, police: 80, pedestrian: 70 } as const; // one star at 20: a public thing smashed (lamp, signal, sign, hydrant, meter, bench), a few crashes or small things, any hit on the police; a person knocked over: one more star each, adding up (see add); offence/repeat: the 3rd traffic offence in 30 s, then each more
 export type HeatKind = keyof typeof HEAT;
 export const STAR_AT = [20, 60, 140, 250, 400]; // heat for 1..5 stars
 export const starsFor = (heat: number) => STAR_AT.filter((h) => heat >= h).length;
@@ -11,7 +11,12 @@ export const HIDE_TIME = 3; // s unseen in a hideout: the stars clear, whatever 
 
 export class Wanted {
   heat = 0; stars = 0; unseen = 0; hidden = 0;
-  add(kind: HeatKind) { this.heat += HEAT[kind]; this.stars = Math.max(this.stars, starsFor(this.heat)); this.unseen = 0; }
+  add(kind: HeatKind) {
+    if (kind === "pedestrian") { // each person knocked over: one more star, adding up (owner)
+      this.stars = Math.min(5, this.stars + 1); this.heat = Math.max(this.heat, STAR_AT[this.stars - 1]);
+    } else { this.heat += HEAT[kind]; this.stars = Math.max(this.stars, starsFor(this.heat)); }
+    this.unseen = 0;
+  }
   /** True while police are looking for you (the stars blink). */
   get searching() { return this.stars > 0 && this.unseen > 1; }
   /** seen: a cop has you in their cone, in clear view; hiding: you're in a hideout. Returns "escaped" on the frame the stars clear. */
