@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { put, tint, mergeBuckets, solidBox, takeSolids } from "../engine/build";
 import { room, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { furnish, interiorNow } from "../engine/kit-interior";
+import { prop } from "../engine/kit-props";
 
 // Ch.7's departure lounge at Tribhuvan, between the goodbyes at the curb and the take-off: a stop you can explore (or
 // board straight away). Duty free to browse, window seats with the apron outside, and a luggage trolley to race round
@@ -12,7 +13,8 @@ const X0 = LOUNGE.x - LOUNGE.w / 2, X1 = LOUNGE.x + LOUNGE.w / 2, Z0 = LOUNGE.z 
 export const LY = 0.025;
 export const LOUNGE_BOUNDS = { minX: X0 + 0.4, maxX: X1 - 0.4, minZ: Z0 + 0.6, maxZ: Z1 - 0.4 };
 export const LOUNGE_SPAWN: [number, number] = [-60, 43];
-export const SEAT_ROW = { x0: -67, x1: -57, z: Z0 + 2.2 }; // the window seats, facing the glass (north)
+export const SEAT_ROW = { x0: -67, x1: -56.5, z: Z0 + 2.2 }; // the window seats, facing the glass (north)
+export const SEAT_AT: [number, number] = [-61, SEAT_ROW.z]; // yours: the ninth chair (x0 + 8 x 0.75)
 export const DUTY_FREE: [number, number] = [X1 - 2.2, 40]; // where you browse (in front of the shelves on the east wall)
 export const GATE: [number, number] = [LOUNGE.x - 7, Z1 - 1.0]; // gate 3's door, on the south wall
 export const TROLLEY_AT: [number, number] = [-68.5, 44.2]; // parked by the west wall
@@ -52,7 +54,7 @@ export function buildLounge(scene: THREE.Scene) {
   poster(g, LOUNGE.x, 1.9, Z0 + 0.03, 0, LOUNGE.w - 1.2, 3.0, tex(2048, 280, apron), 0.55, true);
   for (let k = 0; k <= 8; k++) c("k-in-metal", BOX, 0x3a3d44, X0 + 0.6 + k * ((LOUNGE.w - 1.2) / 8), 1.9, Z0 + 0.06, 0, 0, 0, 0.08, 3.0, 0.06);
   // the window seats: a row of linked chairs facing the glass
-  for (let x = SEAT_ROW.x0; x <= SEAT_ROW.x1 + 0.01; x += 0.7) { if (interiorNow() && furnish("chair", x, SEAT_ROW.z, 0, LY, 1)) continue; /* the kit's chairs, else the boxes */ c("k-in", BOX, 0x2a55a8, x, 0.45, SEAT_ROW.z, 0, 0, 0, 0.6, 0.08, 0.55); c("k-in", BOX, 0x2a55a8, x, 0.8, SEAT_ROW.z + 0.26, 0, 0, 0, 0.6, 0.6, 0.06); }
+  for (let k = 0; k < 14; k++) { const x = SEAT_ROW.x0 + k * 0.75; if (prop("k-in", "loungeChair", x, SEAT_ROW.z, Math.PI, LY, 1.45)) continue; /* Kenney's lounge chairs (front +z: turned to the glass), else the boxes */ c("k-in", BOX, 0x2a55a8, x, 0.45, SEAT_ROW.z, 0, 0, 0, 0.6, 0.08, 0.55); c("k-in", BOX, 0x2a55a8, x, 0.8, SEAT_ROW.z + 0.26, 0, 0, 0, 0.6, 0.6, 0.06); }
   c("k-in-metal", BOX, 0x8e949c, (SEAT_ROW.x0 + SEAT_ROW.x1) / 2, 0.22, SEAT_ROW.z, 0, 0, 0, SEAT_ROW.x1 - SEAT_ROW.x0 + 0.6, 0.05, 0.1);
   solidBox(SEAT_ROW.x0 - 0.35, SEAT_ROW.z - 0.3, SEAT_ROW.x1 + 0.35, SEAT_ROW.z + 0.32, 1.0);
   // duty free: shelves along the east wall, a counter, goods in bright packs; its sign

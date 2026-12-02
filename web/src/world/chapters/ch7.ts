@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { memories } from "../story/memories";
-import { buildLounge, newRace, raceStep, LOUNGE_BOUNDS, LOUNGE_SPAWN, SEAT_ROW, DUTY_FREE, DUTY_ITEMS, GATE, WINDOW_VIEW, LY, type Race } from "./ch7-lounge";
+import { buildLounge, newRace, raceStep, LOUNGE_BOUNDS, LOUNGE_SPAWN, SEAT_ROW, SEAT_AT, DUTY_FREE, DUTY_ITEMS, GATE, WINDOW_VIEW, LY, type Race } from "./ch7-lounge";
 import { natureNow } from "../engine/kit-nature";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
@@ -11,7 +11,7 @@ import { buildHall, buildSets, HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WI
 import { buildStudio, yetiCoat, YETI_END, Y as SY } from "./ch6-scene";
 import { YETI } from "./ch6";
 import { roomBoxes } from "../engine/kit";
-import { loadNpc, type Character } from "../engine/characters";
+import { loadNpc, loadAvatarActor, type Character } from "../engine/characters";
 import { VLOGS, CLIPS } from "../story/vlogs";
 import { audio } from "../engine/audio";
 import { play } from "../engine/sfx";
@@ -124,7 +124,7 @@ const AMB7: AmbienceSpec = {
 
 let visit = 0, busy = false;
 // ---- the departure lounge (ch7-lounge): duty free, the window seats, the trolley race, gate 3 ----
-let lounge: ReturnType<typeof buildLounge> | null = null, boarding: (() => void) | null = null, seated = false, browsed = 0;
+let sitter: Character | null = null, lounge: ReturnType<typeof buildLounge> | null = null, boarding: (() => void) | null = null, seated = false, browsed = 0;
 let pushing = false, race: Race = newRace(), tYaw = 0; const lastP = new THREE.Vector3(), HALL_BOUNDS = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
 const LOUNGE_IDS = ["duty-free", "window-seat", "trolley", "board"] as const;
 function loungeOpen(on: boolean) { // the lounge's prompts on (in reach) or off
@@ -142,7 +142,7 @@ async function enterLounge(api: ChapterApi) {
   api.toast(""); api.thought(""); api.setObjective?.("Board at gate 3", "Duty free · window seats · trolley race"); // the hall's token pill and lines don't follow you here
   await api.moment(DEPARTURES);
   await new Promise<void>((res) => { boarding = res; });
-  boarding = null; seated = false; pushing = false; loungeOpen(false); lounge.group.visible = false;
+  boarding = null; seated = false; if (sitter) sitter.root.visible = false; pushing = false; loungeOpen(false); lounge.group.visible = false;
   chapter7.colliders!.splice(chapter7.colliders!.length - lounge.colliders.length); Object.assign(chapter7.bounds, HALL_BOUNDS);
 }
 const MEM = memories(7, [
@@ -158,7 +158,7 @@ export const chapter7: ChapterScene = {
   colliders: [...roomBoxes(HALL), ...HALL_FURNITURE],
   async build(scene) {
     chapter7.colliders!.length = 0; chapter7.colliders!.push(...roomBoxes(HALL), ...HALL_FURNITURE); Object.assign(chapter7.bounds, HALL_B); // (as built: not the lounge's, if you left from there)
-    MEM.build(scene); lounge = null; boarding = null; seated = false; pushing = false; browsed = 0; race = newRace();
+    MEM.build(scene); lounge = null; sitter = null; boarding = null; seated = false; pushing = false; browsed = 0; race = newRace();
     const mine = ++visit;
     busy = false; flowApi = null; lit = null; sceneRef = scene; cast = []; officer = null; interviewing = false;
     wait = { api: null, t: 0, shown: -1, called: false };
@@ -187,6 +187,7 @@ export const chapter7: ChapterScene = {
         .then((c) => { if (mine !== visit) return; c.root.position.set(...pos); c.root.rotation.y = ry; if (!clip) c.play(motion); parent.add(c.root); myCast.push({ c, set }); })
         .catch((e) => console.warn("a goodbye guest failed to load", e));
     await Promise.all([
+      loadAvatarActor("college", CLIP("sitting-idle")).then((c) => { if (mine !== visit || !lounge) return; c.root.visible = false; c.root.position.set(SEAT_AT[0], LY, SEAT_AT[1] + 0.12); lounge.group.add(c.root); sitter = c; }).catch((e) => console.warn("the lounge seat actor failed to load", e)), // you, seated at the window
       // your officer at window 2, behind the glass, facing you (the chapter drives his talk / idle during the quiz)
       loadNpc(NPC("male-32")).then((c) => {
         if (mine !== visit) return;
@@ -233,7 +234,7 @@ export const chapter7: ChapterScene = {
   drive(dt, _ctl, api) { // (not a vehicle: the frame hook with the api) the trolley rolls in front of you; the race times it
     if (!lounge || !boarding) return null;
     const p = lastP, t = lounge.trolley;
-    if (seated && Math.hypot(p.x - -61, p.z - (SEAT_ROW.z + 1.0)) > 1.8) { seated = false; Object.assign(it_("window-seat"), { label: "Sit by the window" }); }
+    if (seated) { sitter?.update(dt); return { seat: new THREE.Vector3(SEAT_AT[0], LY, SEAT_AT[1]), yaw: 0, cam: WINDOW_VIEW.pos.clone(), look: WINDOW_VIEW.look.clone(), speed: 0, sit: true }; } // held on the chair (no vehicle HUD)
     if (!pushing) return null;
     const ev = raceStep(race, dt, t.position.x, t.position.z);
     if (ev === "start") api.toast("Go! Round the cones");
@@ -258,7 +259,12 @@ export const chapter7: ChapterScene = {
     if (MEM.handle(id, api)) return true;
     if (id === "board") { if (pushing) { pushing = false; } boarding?.(); return true; }
     if (id === "duty-free") { const [name, line] = DUTY_ITEMS[browsed % DUTY_ITEMS.length]; browsed++; api.toast(`Duty free · ${name}`); api.thought(line); return true; }
-    if (id === "window-seat") { seated = !seated; if (seated) { api.thought("The jet at its stand, the hills behind. In a few hours, all of this will be the other side of the world."); Object.assign(it_("window-seat"), { label: "Get up" }); } else Object.assign(it_("window-seat"), { label: "Sit by the window" }); return true; }
+    if (id === "window-seat") { // sit: your avatar takes the chair (the sitting-idle clip, facing the glass) and the player is held there; get up: back in front of it
+      seated = !seated; pushing = false; if (sitter) sitter.root.visible = seated;
+      if (seated) { api.thought("The jet at its stand, the hills behind. In a few hours, all of this will be the other side of the world."); Object.assign(it_("window-seat"), { label: "Get up" }); }
+      else { api.placePlayer(SEAT_AT[0], SEAT_AT[1] + 1.0, 0); Object.assign(it_("window-seat"), { label: "Sit by the window" }); }
+      return true;
+    }
     if (id === "trolley") {
       pushing = !pushing; Object.assign(it_("trolley"), { label: pushing ? "Let go of the trolley" : "Push the luggage trolley (race the cones)" });
       if (pushing) { race = newRace(); api.toast("Round the five cones in order, from the first by the seats · E to let go"); } else if (race.best) api.toast(`Best lap ${race.best.toFixed(1)} s`);

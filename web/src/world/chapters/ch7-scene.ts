@@ -5,6 +5,9 @@ import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, chair, plant, poster, windowLight, canvasTexture, fitFont, kitMats, type RoomSpec } from "../engine/kit";
 import { heightfield, broadleaf, wave } from "../engine/nature";
 import { farCity } from "./ch1-street";
+import { buildVillage, villageNow, PAINTS } from "../engine/kit-village";
+import { HOUSE_DIMS, type HouseModel } from "./ch8-kits";
+import { prop, house, propsNow, kenneyCar } from "../engine/kit-props";
 import { kanchH } from "./ch2-trip";
 
 // Ch.7 "Take-off": the consular section's waiting hall (playable), and three off-map goodbye sets, each shown only during
@@ -215,6 +218,7 @@ function skyDome(cx: number, cz: number, r: number, stops: [number, number][]) {
 }
 
 /** The goodbye sets, each its own hidden group (the studio is Ch.6's, built by the chapter), and the plane. */
+const HOUSES = Object.keys(HOUSE_DIMS) as HouseModel[];
 export function buildSets(scene: THREE.Scene) {
   let seed = 71;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -239,33 +243,40 @@ export function buildSets(scene: THREE.Scene) {
     const { x: hx, z: hz } = HOME;
     c("flat", BOX, 0x6f6b66, hx, 0.02, hz, 0, 0, 0, 60, 0.04, 40); // the lane and the yard
     c("flat", BOX, 0x8f8a80, hx, 0.03, hz + 6, 0, 0, 0, 14, 0.04, 6);
-    for (const s of [-1, 1]) { // the compound wall, the gate pillars
-      c("vc", BOX, 0x9a4632, hx + s * 5.2, 0.8, hz + 3.6, 0, 0, 0, 6.4, 1.6, 0.25);
-      c("vc", BOX, 0xd8d3ca, hx + s * 5.2, 1.65, hz + 3.6, 0, 0, 0, 6.5, 0.1, 0.32);
+    const KP = !!propsNow(), VS = villageNow(); // the kits, when in: Kenney's fence, planters, box, taxi; the village kit's houses (else the boxes below)
+    for (const s of [-1, 1]) { // the compound wall (Kenney's fence), the gate pillars (code-made: no kit piece is a gate post)
+      if (KP) for (let k = 0; k < 3; k++) prop("vc", "fence", hx + s * (3.25 + k * 1.9), hz + 3.6, 0, 0, 4);
+      else { c("vc", BOX, 0x9a4632, hx + s * 5.2, 0.8, hz + 3.6, 0, 0, 0, 6.4, 1.6, 0.25); c("vc", BOX, 0xd8d3ca, hx + s * 5.2, 1.65, hz + 3.6, 0, 0, 0, 6.5, 0.1, 0.32); }
       c("vc", rbox(0.6, 2.2, 0.6, 0.04), 0x9a4632, hx + s * 1.7, 1.1, hz + 3.6); c("vc", rbox(0.75, 0.18, 0.75, 0.03), 0xd8d3ca, hx + s * 1.7, 2.28, hz + 3.6);
     }
-    const fz = hz + 9.5; // the house: three storeys of brick with white bands, carved wooden windows, a marigold garland
-    c("vc", BOX, 0x9a4632, hx, 4.8, fz + 4, 0, 0, 0, 10, 9.6, 8);
-    for (let f = 0; f < 3; f++) {
-      c("vc", BOX, 0xece6da, hx, f * 3.2 + 3.15, fz - 0.03, 0, 0, 0, 10.2, 0.22, 0.12);
-      for (const x of f === 0 ? [-3.2, 3.2] : [-3.2, 0, 3.2]) {
-        c("vc", BOX, 0x4a2e1c, hx + x, f * 3.2 + 1.6, fz - 0.04, 0, 0, 0, 1.3, 1.5, 0.1);
-        c("vc", BOX, 0x22262e, hx + x, f * 3.2 + 1.6, fz - 0.08, 0, 0, 0, 1.0, 1.2, 0.02);
-        for (const dx of [-0.25, 0.25]) c("vc", BOX, 0x5e3a22, hx + x + dx, f * 3.2 + 1.6, fz - 0.1, 0, 0, 0, 0.05, 1.2, 0.03);
-        c("vc", BOX, 0x5e3a22, hx + x, f * 3.2 + 2.45, fz - 0.12, 0, 0, 0, 1.5, 0.18, 0.12);
+    const fz = hz + 9.5; // the house, its front (door) toward -z: three storeys, stone below, whitewash above; the neighbours modern (painted, a water tank)
+    if (VS) buildVillage(groups.home, VS, [
+      { x: hx, y: 0, z: fz + 4, ry: Math.PI, w: 5, d: 4, floors: 3, paint: PAINTS.whitewash },
+      { x: hx - 9.5, y: 0, z: fz + 3, ry: Math.PI, w: 4, d: 3, floors: 2, paint: PAINTS.blue, modern: true },
+      { x: hx + 9.5, y: 0, z: fz + 3, ry: Math.PI, w: 4, d: 3, floors: 3, paint: PAINTS.pink, modern: true },
+    ]);
+    else {
+      c("vc", BOX, 0x9a4632, hx, 4.8, fz + 4, 0, 0, 0, 10, 9.6, 8);
+      for (let f = 0; f < 3; f++) {
+        c("vc", BOX, 0xece6da, hx, f * 3.2 + 3.15, fz - 0.03, 0, 0, 0, 10.2, 0.22, 0.12);
+        for (const x of f === 0 ? [-3.2, 3.2] : [-3.2, 0, 3.2]) {
+          c("vc", BOX, 0x4a2e1c, hx + x, f * 3.2 + 1.6, fz - 0.04, 0, 0, 0, 1.3, 1.5, 0.1);
+          c("vc", BOX, 0x22262e, hx + x, f * 3.2 + 1.6, fz - 0.08, 0, 0, 0, 1.0, 1.2, 0.02);
+          for (const dx of [-0.25, 0.25]) c("vc", BOX, 0x5e3a22, hx + x + dx, f * 3.2 + 1.6, fz - 0.1, 0, 0, 0, 0.05, 1.2, 0.03);
+          c("vc", BOX, 0x5e3a22, hx + x, f * 3.2 + 2.45, fz - 0.12, 0, 0, 0, 1.5, 0.18, 0.12);
+        }
       }
+      c("vc", BOX, 0x5e3a22, hx, 1.15, fz - 0.05, 0, 0, 0, 1.3, 2.3, 0.12); // the door
+      c("vc", BOX, 0xece6da, hx, 9.75, fz + 4, 0, 0, 0, 10.2, 0.3, 8.2); c("vc", CYL(0.6, 1.3, 12), 0x1b1b22, hx + 3, 10.6, fz + 6);
+      for (const s of [-1, 1]) c("vc", BOX, s > 0 ? 0xc9d3c8 : 0xd8c3a5, hx + s * 11, 4, fz + 4, 0, 0, 0, 10, 8 + s, 8);
     }
-    c("vc", BOX, 0x5e3a22, hx, 1.15, fz - 0.05, 0, 0, 0, 1.3, 2.3, 0.12); // the door
-    for (let i = 0; i <= 16; i++) { const u = i / 16; c("vc", new THREE.IcosahedronGeometry(0.07, 0), i % 2 ? 0xf28c1a : 0xf2c230, hx - 0.75 + 1.5 * u, 2.25 - 0.35 * 4 * u * (1 - u), fz - 0.15); }
-    for (const s of [-1, 1]) { c("vc", CYL(0.25, 0.4, 12), 0x9a4e34, hx + s * 1.1, 0.2, fz - 0.6); c("vc", new THREE.IcosahedronGeometry(0.3, 1), 0x3f6b34, hx + s * 1.1, 0.55, fz - 0.6); }
-    c("vc", BOX, 0xece6da, hx, 9.75, fz + 4, 0, 0, 0, 10.2, 0.3, 8.2); c("vc", CYL(0.6, 1.3, 12), 0x1b1b22, hx + 3, 10.6, fz + 6);
+    for (let i = 0; i <= 16; i++) { const u = i / 16; c("vc", new THREE.IcosahedronGeometry(0.07, 0), i % 2 ? 0xf28c1a : 0xf2c230, hx - 0.75 + 1.5 * u, 2.25 - 0.35 * 4 * u * (1 - u), fz - 0.15); } // the marigold garland
+    for (const s of [-1, 1]) if (!prop("vc", "planter", hx + s * 1.1, fz - 0.7, 0, 0, 2.2)) { c("vc", CYL(0.25, 0.4, 12), 0x9a4e34, hx + s * 1.1, 0.2, fz - 0.6); c("vc", new THREE.IcosahedronGeometry(0.3, 1), 0x3f6b34, hx + s * 1.1, 0.55, fz - 0.6); }
     flags(hx - 5, 10.4, fz + 1, hx + 5, 10.4, fz + 1, 24, 0.32); // prayer flags off the roof terrace
-    for (const s of [-1, 1]) c("vc", BOX, s > 0 ? 0xc9d3c8 : 0xd8c3a5, hx + s * 11, 4, fz + 4, 0, 0, 0, 10, 8 + s, 8); // the neighbours
-    const tx = hx - 6, tz = hz - 1.5; // the taxi
-    c("vc", rbox(4.2, 0.8, 1.75, 0.15), 0xf2f2f0, tx, 0.75, tz); c("vc", rbox(2.4, 0.65, 1.6, 0.15), 0xf2f2f0, tx - 0.2, 1.45, tz);
-    c("vc", BOX, 0x22303a, tx - 0.2, 1.48, tz, 0, 0, 0, 2.42, 0.45, 1.62);
-    for (const [dx, dz] of [[1.3, 0.85], [-1.3, 0.85], [1.3, -0.85], [-1.3, -0.85]]) c("vc", CYL(0.32, 0.22, 14), 0x1b1b22, tx + dx, 0.32, tz + dz, 0, Math.PI / 2);
-    c("vc", rbox(0.55, 0.75, 0.3, 0.05), 0x1f4e8c, hx - 2.6, 0.42, hz + 1.2); c("vc", BOX, 0x2b2f35, hx - 2.6, 0.95, hz + 1.2, 0, 0, 0, 0.3, 0.3, 0.04); // the suitcase
+    const tx = hx - 6, tz = hz - 1.5; // the taxi (Kenney's, loaded in; the one the hall's goodbye cast stands by)
+    if (KP) { kenneyCar("taxi").then((car) => { car.position.set(tx, 0, tz); car.rotation.y = Math.PI / 2; groups.home.add(car); }).catch((e) => console.warn("the taxi failed to load", e)); }
+    else { c("vc", rbox(4.2, 0.8, 1.75, 0.15), 0xf2f2f0, tx, 0.75, tz); c("vc", rbox(2.4, 0.65, 1.6, 0.15), 0xf2f2f0, tx - 0.2, 1.45, tz); c("vc", BOX, 0x22303a, tx - 0.2, 1.48, tz, 0, 0, 0, 2.42, 0.45, 1.62); for (const [dx, dz] of [[1.3, 0.85], [-1.3, 0.85], [1.3, -0.85], [-1.3, -0.85]]) c("vc", CYL(0.32, 0.22, 14), 0x1b1b22, tx + dx, 0.32, tz + dz, 0, Math.PI / 2); }
+    if (!prop("vc", "box", hx - 2.6, hz + 1.2, 0.3, 0, 0.8)) { c("vc", rbox(0.55, 0.75, 0.3, 0.05), 0x1f4e8c, hx - 2.6, 0.42, hz + 1.2); c("vc", BOX, 0x2b2f35, hx - 2.6, 0.95, hz + 1.2, 0, 0, 0, 0.3, 0.3, 0.04); } // the suitcase: Kenney's box (the car kit's), else boxes
     for (const [x, z, s] of [[-9, 6, 1], [9.5, 5, 0.9]]) broadleaf("vc", hx + x, 0, hz + z, s, rnd);
   }
   merge(groups.home);
@@ -288,7 +299,7 @@ export function buildSets(scene: THREE.Scene) {
     c("vc", BOX, 0xece6da, CURB.x, 3.9, tz - 2, 0, 0, 0, 34, 0.25, 4); // the canopy over the curb
     for (let x = -15; x <= 15; x += 6) c("vc", CYL(0.18, 3.8, 12), 0xece6da, CURB.x + x, 1.9, tz - 3.8);
     c("flat", BOX, 0x8f8a80, CURB.x, 0.06, tz - 3, 0, 0, 0, 40, 0.12, 8); // the pavement
-    for (const s of [-1, 1]) { c("vc", rbox(0.5, 0.7, 0.3, 0.05), s > 0 ? 0x2b2f35 : 0x1f4e8c, CURB.x + 1.2 * s, 0.47, CURB.z - 0.6); }
+    for (const s of [-1, 1]) if (!prop("vc", "box", CURB.x + 1.2 * s, CURB.z - 0.6, 0.4 * s, 0.12, s > 0 ? 0.7 : 0.85)) c("vc", rbox(0.5, 0.7, 0.3, 0.05), s > 0 ? 0x2b2f35 : 0x1f4e8c, CURB.x + 1.2 * s, 0.47, CURB.z - 0.6);
     c("vc", CYL(2.5, 26, 16), 0xece6da, CURB.x + 110, 13, tz + 30); c("k-glass", CYL(4, 3.2, 16), 0x2a3b4c, CURB.x + 110, 27.6, tz + 30); c("vc", CYL(4.4, 0.6, 16), 0xece6da, CURB.x + 110, 29.5, tz + 30);
     // prayer flags strung over a little hill past the runway's end: the plane climbs out over them
     c("far", new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x5f7f44, FLAGS.x, -1, FLAGS.z, 0, 0, 0, 40, 9, 30);
@@ -347,6 +358,7 @@ export function buildSets(scene: THREE.Scene) {
     for (let k = -4; k <= 4; k++) { c("flat", BOX, 0x55575c, ux + k * 260, 0.05, uz + 520, 0, 0, 0, 12, 0.05, 900); c("flat", BOX, 0x55575c, ux, 0.05, uz + 200 + Math.abs(k) * 90, 0, 0, 0, 2200, 0.05, 10); }
     for (let i = 0; i < 160; i++) { // a suburb past the airfield: houses, pale walls, dark roofs
       const x = ux + (rnd() - 0.5) * 1800, z = uz + 260 + rnd() * 600, w = 10 + rnd() * 6, d = 8 + rnd() * 5;
+      if (house("vc", HOUSES[i % HOUSES.length], x, z, 0, w, d)) continue; // Kenney's suburban houses, else the boxes
       c("vc", BOX, [0xe9e4da, 0xd8d0c0, 0xc9d3c8, 0xd9c2a8][i % 4], x, 3, z, 0, 0, 0, w, 6, d);
       c("vc", BOX, [0x3a3d44, 0x5a4034, 0x4a5058][i % 3], x, 6.3, z, 0, 0, 0, w + 0.6, 0.6, d + 0.6);
     }

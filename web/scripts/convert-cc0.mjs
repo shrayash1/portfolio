@@ -168,7 +168,7 @@ const merge = (gs) => { // indexed geometries -> one
     ["kenney_city-kit-industrial_2.0", ["detail-tank", "detail-tank-large", "shipping-container-a", "shipping-container-b", "shipping-container-c", "water-tower", "chimney-small", "chimney-medium", "chimney-large"], []],
     // street furniture: the roads kit (colour atlas) and the furniture kit (flat material colours)
     ["kenney_city-kit-roads", ["light-square", "light-curved", "traffic-light", "road-sign-stop", "road-sign-warning", "road-sign-street", "road-sign-empty", "dumpster", "electricity-pole", "electricity-wires"], []],
-    ["kenney_furniture-kit", ["bench", "trashcan"], [], "GLTF format"],
+    ["kenney_furniture-kit", ["bench", "trashcan", "benchCushion", "loungeChair", "chairModernCushion"], [], "GLTF format"],
   ];
   const pout = [], pdims = {};
   for (const [k, list, grey, sub] of PROPS) {

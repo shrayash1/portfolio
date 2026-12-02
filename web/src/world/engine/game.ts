@@ -385,7 +385,7 @@ export class Game {
     // a vehicle (Ch.8's car): the chapter steps it; while it returns a view the player rides it, hidden, and the camera chases it
     const still = busy || !!this.dialogue;
     const ride = this.chapter.drive?.(dt, still ? STILL : { throttle: inp.move.y, steer: inp.move.x, brake: inp.brake, horn: inp.horn, cam: inp.cam, shiftUp: inp.shiftUp, shiftDown: inp.shiftDown, manual: inp.manual, touch: TOUCH() }, this.api) ?? null;
-    if (!!ride !== !!this.ride) store.set({ driving: !!ride, scooter: !!ride?.scooter, ...(ride ? {} : { gauge: null }) });
+    if (!!ride !== !!this.ride) store.set({ driving: !!ride && !ride.sit, scooter: !!ride?.scooter, ...(ride ? {} : { gauge: null }) });
     const fov = ride?.fov ?? 58; // wider at speed in a car
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 4); this.camera.updateProjectionMatrix(); }
     this.ride = ride;
@@ -418,7 +418,7 @@ export class Game {
     this.pc.setMotion(speed); this.pc.update(dt);
     this.tiredPose(dt, !!ride, speed);
     const sq = this.seq;
-    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
+    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride && !ride.sit ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     this.chapter.update?.(this.t, dt, p);
     // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless
     // a cutscene (its own clip), a card or a mini game has the screen

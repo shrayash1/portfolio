@@ -45,7 +45,7 @@ export interface ChapterApi {
 /** A vehicle's controls this frame (all zero while a cutscene, card or dialogue holds the screen). */
 export type DriveInput = { throttle: number; steer: number; brake: boolean; horn: boolean; cam?: boolean; shiftUp?: boolean; shiftDown?: boolean; manual?: boolean; touch?: boolean }; // touch: a phone (more steering assist)
 /** While the player rides: where they sit (hidden), the way the car faces, the chase camera, the speed (the engine's pitch). */
-export type DriveView = { seat: THREE.Vector3; yaw: number; cam: THREE.Vector3; look: THREE.Vector3; speed: number; fov?: number; rpm?: number; load?: number; screech?: number; snap?: boolean; scooter?: boolean }; // scooter: a two-wheeler (its own help line: no handbrake, camera or gearbox) // fov: wider at speed; rpm/load: the engine's sound; screech 0..1: tyres; snap: the camera sits exactly there (the hood cam)
+export type DriveView = { seat: THREE.Vector3; yaw: number; cam: THREE.Vector3; look: THREE.Vector3; speed: number; fov?: number; rpm?: number; load?: number; screech?: number; snap?: boolean; scooter?: boolean; sit?: boolean }; // scooter: a two-wheeler (its own help line: no handbrake, camera or gearbox) // fov: wider at speed; rpm/load: the engine's sound; screech 0..1: tyres; snap: the camera sits exactly there (the hood cam)
 
 export interface ChapterScene {
   id: number;

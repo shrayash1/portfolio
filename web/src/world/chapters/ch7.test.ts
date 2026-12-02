@@ -20,7 +20,7 @@ vi.mock("./ch7-lounge", async (orig) => ({
   ...(await orig<typeof import("./ch7-lounge")>()),
   buildLounge: (scene: THREE.Scene) => { const group = new THREE.Group(), trolley = new THREE.Group(); group.add(trolley); scene.add(group); group.visible = false; return { group, colliders: [new THREE.Box3()], trolley }; },
 }));
-vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
+vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))), loadAvatarActor: vi.fn(() => Promise.reject(new Error("404"))) }));
 
 import { chapter7, quizPhase, TOKEN, STEP, WAIT_THOUGHTS, GOODBYES, DM_GOODBYE, HOME_GOODBYE, AIRPORT, WHEELS_UP, HIMALAYAS, OCEAN_NIGHT, LANDING, APPROVED, TAKEOFF_CARD } from "./ch7";
 import { HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, BOARD, INTERVIEW } from "./ch7-scene";
