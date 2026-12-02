@@ -445,7 +445,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     for (const h of HOUSES) { // the front lawn: a bush by each front corner, tufts and flowers by the walk
       const cx = (h.x0 + h.x1) / 2, cz = (h.z0 + h.z1) / 2, ry = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 }[h.front], fx = Math.sin(ry), fz = Math.cos(ry), lx = Math.cos(ry), lz = -Math.sin(ry), fd = (h.front === "n" || h.front === "s" ? h.z1 - h.z0 : h.x1 - h.x0) / 2;
       for (const sd2 of [-1, 1]) plant("bush", cx + fx * (fd + 0.8) + lx * sd2 * 3.2, cz + fz * (fd + 0.8) + lz * sd2 * 3.2, 0.55 + rr() * 0.25, rr() * 6);
-      for (let k = 0; k < 3; k++) plant("grass", cx + fx * (fd + 1.5 + rr() * 2) + lx * (rr() - 0.5) * 7, cz + fz * (fd + 1.5 + rr() * 2) + lz * (rr() - 0.5) * 7, 0.6 + rr() * 0.4, rr() * 6);
+      for (let k = 0; k < 3; k++) { const out = fd + 1.5 + rr() * 2, side = (k % 2 ? 1 : -1) * (2.2 + rr() * 1.4); plant("grass", cx + fx * out + lx * side, cz + fz * out + lz * side, 0.6 + rr() * 0.4, rr() * 6); } // on the lawn either side of the front walk, never on it
       plant("flowers", cx + fx * (fd + 1.2) - lx * 1.6, cz + fz * (fd + 1.2) - lz * 1.6, 0.45, rr() * 6);
     }
     const P = PARK_PLOT, onPath = (x: number, z: number) => { const e = ((x - JOG.x) / JOG.rx) ** 2 + ((z - JOG.z) / JOG.rz) ** 2; return e > 0.8 && e < 1.25; }, inLake = (x: number, z: number, m = 2) => ((x - LAKE.x) / (LAKE.rx + m)) ** 2 + ((z - LAKE.z) / (LAKE.rz + m)) ** 2 < 1;
