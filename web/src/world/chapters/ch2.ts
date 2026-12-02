@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { natureNow } from "../engine/kit-nature";
+import { natureNow, placeNature, type Plant } from "../engine/kit-nature";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import { VLOGS, CLIPS, localThumb } from "../story/vlogs";
 import { buildTrip, TRIP_KEYS, TRIP_RAILS, TRIP_PEOPLE, TRIP_AIR, type TripKey } from "./ch2-trip";
@@ -150,6 +150,16 @@ function placeRider(g: THREE.Group, t01: number, k: number) {
   g.rotation.y = Math.atan2(-t.x, -t.z);
 }
 
+/** The campus's planting (kit pieces): flower beds along the compound walls and by the paths, shrubs at the corners, rocks. */
+const CAMPUS_PLANTS: Plant[] = (() => {
+  const out: Plant[] = [];
+  for (let z = 10; z <= 19; z += 1.5) out.push({ kind: "flowers", x: 13.6, y: Y, z, s: 0.38, ry: z }); // the east wall, north of the expo
+  for (let z = 35; z <= 42; z += 1.75) out.push({ kind: z % 3.5 < 1 ? "bush" : "flowers", x: 13.4, y: Y, z, s: z % 3.5 < 1 ? 0.55 : 0.38, ry: z });
+  for (let x = -1; x <= 12; x += 1.6) out.push({ kind: "flowers", x, y: Y, z: WALL_S - 0.7, s: 0.36, ry: x }); // the south wall
+  for (const [x, z] of [[2.2, 19.5], [-2.2, 19.5], [13.2, 9.2], [-1.6, 43]] as const) out.push({ kind: "bush", x, y: Y, z, s: 0.6, ry: x + z });
+  for (const [x, z, sc] of [[1.2, 41.5, 0.5], [12.6, 20.2, 0.4], [-2.4, 20.6, 0.35]] as const) out.push({ kind: "rock", x, y: Y, z, s: sc, ry: x });
+  return out;
+})();
 let campus: ReturnType<typeof buildCampus> | null = null;
 let futsal: ReturnType<typeof makeFutsal> | null = null, goals = 0; const me2 = new THREE.Vector3(); // the court's kick-about; where you stand
 let staticsWas: boolean[] = [];
@@ -179,6 +189,7 @@ export const chapter2: ChapterScene = {
     found = new Set(loadFinds(2));
     takeSolids(); // (nothing left over from another build)
     kitTreesOn(natureSet); campus = buildCampus(scene); kitTreesFlush(scene);
+    if (natureSet) placeNature(scene, natureSet, CAMPUS_PLANTS); // the lawns' flower beds, shrubs and a few rocks (the CC0 nature kit)
     futsal = makeFutsal(scene, Y); goals = 0;
     campus.setFound?.([...found]);
     const solids = takeSolids(); // the parked bikes, the bench; the trunks and poles
