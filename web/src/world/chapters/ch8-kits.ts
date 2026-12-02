@@ -22,8 +22,11 @@ export function fit(dims: readonly number[], len: number, depth: number) {
 
 export const NATURE = ["tree", "bush", "grass", "flowers", "rock", "stone"] as const;
 export type NaturePiece = (typeof NATURE)[number];
-export type Kits = { nature: Partial<Record<NaturePiece, Record<string, THREE.BufferGeometry>>> | null; downtown: Partial<Record<DowntownModel, Partial<Record<(typeof DOWNTOWN_SETS)[number], THREE.BufferGeometry>>>> | null; houses: Partial<Record<HouseModel, THREE.BufferGeometry>> | null };
-export const NO_KITS: Kits = { nature: null, downtown: null, houses: null };
+export type Kits = { nature: Partial<Record<NaturePiece, Record<string, THREE.BufferGeometry>>> | null; downtown: Partial<Record<DowntownModel, Partial<Record<(typeof DOWNTOWN_SETS)[number], THREE.BufferGeometry>>>> | null; houses: Partial<Record<HouseModel, THREE.BufferGeometry>> | null; props: Partial<Record<PropModel, THREE.BufferGeometry>> | null };
+/** Kenney's street props (props/props.glb, vertex-coloured, centred on their footprint on y = 0, in the kit's own units): [x, y, z] sizes. */
+export const PROP_DIMS = { fence: [0.475, 0.27, 0.075], "fence-low": [1.275, 0.17, 0.837], planter: [0.4, 0.177, 0.3], "path-short": [0.2, 0.01, 0.2], "path-stones-short": [0.14, 0.01, 0.2], "path-stones-long": [0.14, 0.01, 0.4], "driveway-short": [0.36, 0.01, 0.2], "driveway-long": [0.36, 0.01, 0.4], awning: [0.4, 0.4, 0.148], "awning-wide": [0.8, 0.4, 0.148], overhang: [0.5, 0.4, 0.2], "overhang-wide": [1, 0.4, 0.2], "parasol-a": [0.346, 0.45, 0.4], "parasol-b": [0.346, 0.45, 0.4], cone: [0.476, 0.595, 0.476], "cone-flat": [0.476, 0.281, 0.476], box: [0.715, 0.715, 0.715], tank: [0.848, 0.415, 0.515], "tank-large": [1.508, 0.962, 1.648], "container-a": [0.373, 0.348, 0.823], "container-b": [0.373, 0.348, 0.823], "container-c": [0.373, 0.348, 0.823], "water-tower": [0.852, 2.142, 0.832], "chimney-small": [0.3, 0.75, 0.3], "chimney-medium": [0.45, 1.925, 0.45], "chimney-large": [1.08, 1.7, 1.08] } as const;
+export type PropModel = keyof typeof PROP_DIMS;
+export const NO_KITS: Kits = { nature: null, downtown: null, houses: null, props: null };
 
 /** A mesh's geometry as plain float attributes (the files store 16-bit positions, 8-bit normals and colours), in its node's
  *  frame (the node's scale undoes the positions' quantisation). Colours come out as RGB. */
@@ -50,12 +53,13 @@ export const parseGlb = (buf: ArrayBuffer) => new Promise<THREE.Group>((ok, no) 
 /** Both kits; a kit that fails to load is null (the town keeps its own boxes there). */
 export async function loadKits(read: Read = fetchRead): Promise<Kits> {
   const load = (f: string) => read(f).then(parseGlb).catch((e) => { console.warn(`kit ${f} failed to load`, e); return null; });
-  const [dt, hs, nt] = await Promise.all([load("journey/downtown/downtown.glb"), load("journey/kenney-buildings.glb"), load("journey/nature/nature.glb")]);
-  const out: Kits = { nature: null, downtown: null, houses: null };
+  const [dt, hs, nt, pr] = await Promise.all([load("journey/downtown/downtown.glb"), load("journey/kenney-buildings.glb"), load("journey/nature/nature.glb"), load("journey/props/props.glb")]);
+  const out: Kits = { nature: null, downtown: null, houses: null, props: null };
   const sets = (b: THREE.Object3D) => { const o: Record<string, THREE.BufferGeometry> = {}; for (const c of b.children) if ((c as THREE.Mesh).isMesh) o[c.name.replace(/_\d+$/, "")] = floatGeo(c as THREE.Mesh); return o; }; // (the loader numbers repeated names: brick_1)
   if (nt) { out.nature = {}; for (const b of nt.children) out.nature[b.name as NaturePiece] = sets(b); }
   if (dt) { out.downtown = {}; for (const b of dt.children) { const sets: Record<string, THREE.BufferGeometry> = {}; for (const c of b.children) if ((c as THREE.Mesh).isMesh) sets[c.name.replace(/_\d+$/, "")] = floatGeo(c as THREE.Mesh); /* (the loader numbers repeated names: brick_1) */ out.downtown[b.name as DowntownModel] = sets; } }
   if (hs) { out.houses = {}; for (const c of hs.children) if ((c as THREE.Mesh).isMesh) { const g = floatGeo(c as THREE.Mesh); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 2), 2)); out.houses[c.name as HouseModel] = g; } } // (a uv like the town's other vertex-coloured pieces: they merge)
+  if (pr) { out.props = {}; for (const c of pr.children) if ((c as THREE.Mesh).isMesh) { const g = floatGeo(c as THREE.Mesh); g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 2), 2)); out.props[c.name as PropModel] = g; } } // (vertex-coloured like the houses, so they merge with the town's meshes)
   return out;
 }
 

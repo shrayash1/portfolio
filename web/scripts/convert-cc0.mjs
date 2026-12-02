@@ -154,6 +154,42 @@ const merge = (gs) => { // indexed geometries -> one
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(Uint32Array.from(idx), 1)); return g;
 };
 
+// ---------- Kenney's street props (props/props.glb): fences, walks, planters, awnings, parasols, cones, tanks, containers ----------
+// one mesh per piece in Kenney's own units, centred on its footprint, on y = 0; the atlas baked into vertex colours (linear,
+// muted like the buildings: they merge into the town's vertex-coloured meshes). The awnings and overhangs keep only their
+// shading (grey, 1 = the brightest): the town tints them in each shop's colour.
+//   node scripts/convert-cc0.mjs "<.claude/design/cc0-src>" props   (this kit only)
+{
+  const lin0 = (c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  const PROPS = [
+    ["kenney_city-kit-suburban_20", ["fence", "fence-low", "planter", "path-short", "path-stones-short", "path-stones-long", "driveway-short", "driveway-long"], []],
+    ["kenney_city-kit-commercial_2.1", ["detail-awning", "detail-awning-wide", "detail-overhang", "detail-overhang-wide", "detail-parasol-a", "detail-parasol-b"], ["detail-awning", "detail-awning-wide", "detail-overhang", "detail-overhang-wide"]],
+    ["kenney_car-kit", ["cone", "cone-flat", "box"], []],
+    ["kenney_city-kit-industrial_2.0", ["detail-tank", "detail-tank-large", "shipping-container-a", "shipping-container-b", "shipping-container-c", "water-tower", "chimney-small", "chimney-medium", "chimney-large"], []],
+  ];
+  const pout = [], pdims = {};
+  for (const [k, list, grey] of PROPS) {
+    const img = readPng(path.join(kit(k), "Textures", "colormap.png"));
+    for (const name of list) {
+      const g = merge(meshes(path.join(kit(k), `${name}.glb`)).map((m) => m.geo)), uv = g.getAttribute("uv"), col = new Float32Array(uv.count * 3);
+      for (let i = 0; i < uv.count; i++) {
+        const c = texel(img, uv.getX(i), uv.getY(i)).map(lin0), l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        if (grey.includes(name)) col.set([l, l, l], i * 3); else col.set(c.map((v) => (v + (l - v) * 0.45) * 0.9), i * 3);
+      }
+      if (grey.includes(name)) { let mx = 1e-6; for (const v of col) mx = Math.max(mx, v); for (let i = 0; i < col.length; i++) col[i] /= mx; }
+      g.deleteAttribute("uv"); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      g.computeBoundingBox(); const bb = g.boundingBox, c = bb.getCenter(new THREE.Vector3()); g.translate(-c.x, -bb.min.y, -c.z);
+      const id = name.replace(/^detail-/, "").replace(/^shipping-/, "");
+      pdims[id] = bb.getSize(new THREE.Vector3()).toArray().map((v) => +v.toFixed(3));
+      pout.push({ name: id, geo: g });
+    }
+  }
+  fs.mkdirSync("public/journey/props", { recursive: true });
+  writeGlb("public/journey/props/props.glb", pout);
+  console.log("props dims", JSON.stringify(pdims), "tris", pout.reduce((a, o) => a + o.geo.index.count / 3, 0));
+  if (process.argv[3] === "props") process.exit(0);
+}
+
 // ---------- Quaternius's house interior (Interiror FBX, flat-coloured, CC0): interior/interior.glb ----------
 // one node per piece (bed, couch, fridge, ...), its flat colours baked into vertex colours (linear): a "body" mesh, and a
 // "glow" mesh for a lamp's shade (unlit in the game); metres, footprint centred, on y = 0 (a ceiling lamp hangs from

@@ -294,6 +294,18 @@ const quality = { lite: false };
 const BAR_Y = 1.52;
 /** How far the kit's facades stand out from a lot's line (m). */
 const RELIEF = 0.45;
+/** A shop's awning run: Kenney's wide awning repeated along `len` m (stretched to fit whole pieces, 1.2 m out), shaded in the shop's colour. */
+function awningRun(geo: THREE.BufferGeometry, len: number, color: number): THREE.BufferGeometry {
+  const n = Math.max(1, Math.round(len / 4)), w = len / n, c = new THREE.Color(color), parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < n; i++) {
+    const g = geo.clone().applyMatrix4(new THREE.Matrix4().makeScale(w / 0.8, 1.5, 8).setPosition(-len / 2 + (i + 0.5) * w, 0, 0)), col = g.getAttribute("color");
+    for (let k = 0; k < col.count; k++) col.setXYZ(k, col.getX(k) * c.r, col.getY(k) * c.g, col.getZ(k) * c.b);
+    parts.push(g);
+  }
+  return mergeGeometries(parts);
+}
+/** Kenney's fence module at 4x: 1.9 m long and ~1.1 m high, the old picket box fence's footprint, its origin on the ground. */
+const fenceRun = (geo: THREE.BufferGeometry) => geo.clone().scale(4, 4, 4);
 export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const mats: Record<string, THREE.Material> = {
     ...kitMats(),
@@ -353,6 +365,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // the brick buildings (when the kit loaded): every building's pieces merged by texture set (4 draw calls in all)
   const nearMetal: { geo: THREE.BufferGeometry; x: number; z: number }[] = []; // each building's metal window grids (most of its triangles): drawn only near you, on High
   const dtGeo: Record<string, THREE.BufferGeometry[]> = {}, xf = new THREE.Matrix4(), xq = new THREE.Quaternion(), xs = new THREE.Vector3(), xp = new THREE.Vector3();
+  const kp = kits.props;
   for (const [k, s] of SHOPS.entries()) {
     const part: ShopParts = { glass: [], awning: [], sign: null, at: [0, 0] }; parts.push(part);
     const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2, kit = s.model && kits.downtown?.[s.model];
@@ -371,7 +384,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       const f = faceOf(s, side), len = f.len - 1;
       const [gx, gz] = onFace(f, 0.04); if (!kit) part.glass.push(put("k-glass", tint(new THREE.PlaneGeometry(len, 2.4), 0x2c3a44), gx, SLAB + 1.6, gz, f.ry)); // (the kit has its own shop windows)
       const [ax, az] = onFace(f, 0.6 + out0), [wx0, wz0] = onFace(f, out0);
-      part.awning.push({ r: put("vc", tint(BOX, s.awning), ax, SLAB + 3.1, az, f.ry, 0, 0, len, 0.08, 1.2), m: tilt(f, [wx0, SLAB + 3.1, wz0], 1.15) }); // torn: it hangs off the wall
+      part.awning.push({ r: kp?.["awning-wide"] ? put("vc", awningRun(kp["awning-wide"], len, s.awning), ax, SLAB + 2.7, az, f.ry) : put("vc", tint(BOX, s.awning), ax, SLAB + 3.1, az, f.ry, 0, 0, len, 0.08, 1.2), m: tilt(f, [wx0, SLAB + 3.1, wz0], 1.15) }); // torn: it hangs off the wall
       if (!kit) for (let y = 4.6; y < s.h - 0.8; y += 3.2) { const [wx, wz] = onFace(f, 0.03); put("win", tint(new THREE.PlaneGeometry(len - 0.6, 1.4), 0x3d4c5a), wx, y, wz, f.ry); }
     }
     const f = faceOf(s, s.front), w = Math.min(f.len - 1.5, 10.5), [sx, sz] = onFace(f, 0.06 + out0);
@@ -403,6 +416,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const [cfx, cfz] = APPLY.cafe;
   put("vc-metal", tint(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), 0x2b2f35), cfx + 0.6, SLAB + 0.37, cfz); put("vc", tint(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 16), 0x2b2f35), cfx + 0.6, SLAB + 0.76, cfz);
   put("vc", tint(BOX, 0xc0c4c8), cfx + 0.6, SLAB + 0.79, cfz, 0, 0, 0, 0.34, 0.02, 0.24); put("k-glow", tint(BOX, 0x9fc4ff), cfx + 0.6, SLAB + 0.9, cfz - 0.11, 0, -0.25, 0, 0.34, 0.22, 0.01);
+  if (kp?.["parasol-a"]) put("vc", kp["parasol-a"], cfx + 0.6, SLAB, cfz, 0, 0, 0, 5, 5, 5); // a parasol over it
   // sidewalk trees (the lamps are breakable props, instanced below)
   for (let k = 0; k < 30; k++) { const x = -9.5 + rnd() * 19, z = -9.5 + rnd() * 19; if ((Math.abs(x) < 3 && Math.abs(z) < 3) || Math.abs(z + 7) < 2.4) continue; autumnTree(x, z, 1 + rnd() * 0.4, rnd); } // the little park downtown (the market row kept clear: a car can get in at it)
   for (const [x, z] of [[-9, -40], [9, -40], [-9, -44], [9, -44]]) autumnTree(x * 1.05, z + 9.5, 1.2, rnd); // the campus lawn
@@ -414,7 +428,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   put("k-glass", tint(BOX, 0x9fb4c0), BUS_STOP.x, SLAB + 1.3, BUS_STOP.z - 0.75, 0, 0, 0, 4, 2.4, 0.05);
   put("vc", tint(BOX, 0x6b4a2a), BUS_STOP.x, SLAB + 0.45, BUS_STOP.z - 0.45, 0, 0, 0, 3, 0.08, 0.45);
   // the districts round downtown, then the far, low backdrop: hills and a hazy skyline
-  buildDistricts(put, (d) => { zone = d; }, (x, z, sc) => autumnTree(x, z, sc, rnd), rnd, (d, text, bg, fg, x, y, z, ry, w, h) => { signAt.push({ k: signs.length, x, y, z, ry, w, h, d }); signs.push({ text, bg, fg, aspect: w / h }); }, kits.houses);
+  buildDistricts(put, (d) => { zone = d; }, (x, z, sc) => autumnTree(x, z, sc, rnd), rnd, (d, text, bg, fg, x, y, z, ry, w, h) => { signAt.push({ k: signs.length, x, y, z, ry, w, h, d }); signs.push({ text, bg, fg, aspect: w / h }); }, kits.houses, kits.props);
   zone = "far";
   for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, r = 230 + (k % 3) * 40; put("far", tint(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0x6c7a5a), Math.cos(a) * r, -2, Math.sin(a) * r, 0, 0, 0, 70 + (k % 4) * 20, 18 + (k % 5) * 5, 50); }
   for (let k = 0; k < 14; k++) { const x = -120 + k * 18, h = 20 + ((k * 37) % 30); put("far", tint(BOX, 0x8a93a0), x, h / 2, -200 - (k % 3) * 12, 0, 0, 0, 12, h, 12); } // a hazy city to the north
@@ -531,6 +545,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // the young kerb trees (they go over if hit): the nature kit's tree, small and green, when it loaded
   const kitTree = kits.nature?.tree, nmat = kitTree ? natureMats() : null;
   if (kitTree?.bark && kitTree.leaves) { PG.sapling = kitTree.bark.clone().scale(0.32, 0.32, 0.32); PG.saplingLeaves = kitTree.leaves.clone().scale(0.32, 0.32, 0.32); }
+  if (kits.props?.fence) PG.fence = fenceRun(kits.props.fence); // the houses' picket fences: Kenney's, (still the same breakable prop)
   for (const k of Object.keys(PG)) {
     const base = k === "lampHead" ? "lamp" : k === "signFace" ? "sign" : k === "saplingLeaves" ? "sapling" : k, n = byKind[base]?.length ?? 0;
     if (!n) continue;

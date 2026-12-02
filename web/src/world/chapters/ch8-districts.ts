@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { tint } from "../engine/build";
 import type { Line } from "../engine/police";
-import { HOUSE_DIMS, fit, type HouseModel, type Kits } from "./ch8-kits";
+import { HOUSE_DIMS, fit, type HouseModel, type Kits, type PropModel } from "./ch8-kits";
 const HOUSE_MODELS = Object.keys(HOUSE_DIMS) as HouseModel[];
 
 // Ch.8's world beyond downtown (about 3× the area): the downtown grid's streets run on out to an arterial loop, and
@@ -113,10 +113,26 @@ export function houseFront(h: House): { x: number; z: number; ry: number } {
 }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
+/** The gas station's yard (Kenney industrial): k the piece, its spot, turn, scale (kit units -> m) and lift; hw/hd: half sizes of its collider, h its height. */
+export const YARD: { k: PropModel; x: number; z: number; ry: number; s: number; up?: number; hw: number; hd: number; h: number }[] = [
+  { k: "water-tower", x: -92, z: 20, ry: 0, s: 4.5, hw: 1.9, hd: 1.9, h: 9.6 },
+  { k: "tank-large", x: -83, z: 21, ry: 0.3, s: 3, hw: 2.4, hd: 2.5, h: 2.9 },
+  { k: "container-a", x: -97, z: 29, ry: 0, s: 5, hw: 1, hd: 2.1, h: 1.75 },
+  { k: "container-b", x: -94.6, z: 29, ry: 0, s: 5, hw: 1, hd: 2.1, h: 1.75 },
+  { k: "container-c", x: -95.8, z: 29, ry: 0, s: 5, up: 1.74, hw: 1, hd: 2.1, h: 0 }, // on top of the other two (no collider of its own)
+  { k: "tank", x: -85, z: 29, ry: Math.PI / 2, s: 4, hw: 1.3, hd: 1.7, h: 1.7 },
+  { k: "chimney-medium", x: -78, z: 14, ry: 0, s: 3, hw: 0.7, hd: 0.7, h: 5.8 },
+];
+/** Cones, a cone-flat and crates round the hideouts' mouths (decoration: small, on the verges). */
+const CLUTTER: { k: PropModel; x: number; z: number; ry: number; s: number }[] = [
+  { k: "cone", x: -5.6, z: -66.5, ry: 0, s: 1.6 }, { k: "cone", x: 5.6, z: -66.5, ry: 0, s: 1.6 }, { k: "cone-flat", x: 5.9, z: -97.2, ry: 0.6, s: 1.6 }, { k: "box", x: -5.8, z: -97.6, ry: 0.3, s: 1.4 },
+  { k: "cone", x: -85, z: 30.5, ry: 0, s: 1.6 }, { k: "cone", x: -78.5, z: 30.5, ry: 0, s: 1.6 }, { k: "box", x: -92.8, z: 49.5, ry: 0.4, s: 1.4 }, { k: "box", x: -91.2, z: 49.8, ry: 1.1, s: 1.1 },
+  { k: "cone", x: -42.6, z: 86.5, ry: 0, s: 1.6 }, { k: "cone", x: -25.6, z: 86.5, ry: 0, s: 1.6 }, { k: "cone-flat", x: 68.5, z: -38, ry: 2, s: 1.6 }, { k: "box", x: 69, z: -44, ry: 0.7, s: 1.4 },
+];
 export type Put = (key: string, geo: THREE.BufferGeometry, x: number, y: number, z: number, ry?: number, rx?: number, rz?: number, sx?: number, sy?: number, sz?: number) => unknown;
 
 /** Everything outside downtown, into put() (whose key gets "@<district>" from the caller's zone). zone(d) switches it. */
-export function buildDistricts(put: Put, zone: (d: District | "far") => void, tree: (x: number, z: number, s: number) => void, rnd: () => number, signs: (d: District, text: string, bg: string, fg: string, x: number, y: number, z: number, ry: number, w: number, h: number) => void, houses: Kits["houses"] = null) {
+export function buildDistricts(put: Put, zone: (d: District | "far") => void, tree: (x: number, z: number, s: number) => void, rnd: () => number, signs: (d: District, text: string, bg: string, fg: string, x: number, y: number, z: number, ry: number, w: number, h: number) => void, houses: Kits["houses"] = null, props: Kits["props"] = null) {
   // the streets out and the arterial: asphalt strips, a dashed centre line
   for (const l of LINES) {
     const span: [number, number][] = [];
@@ -152,7 +168,12 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
     put("vc", tint(BOX, 0x6b3a2a), cx + fx * (fd + 0.02), SLAB + 1.1, cz + fz * (fd + 0.02), ry, 0, 0, 1.1, 2.1, 0.06); // the door
     for (const s of [-1, 1]) put("win", tint(new THREE.PlaneGeometry(1.4, 1.1), 0x3d4c5a), cx + fx * (fd + 0.03) + Math.cos(ry) * s * 2.3, SLAB + 2.0, cz + fz * (fd + 0.03) - Math.sin(ry) * s * 2.3, ry);
     put("vc", tint(BOX, 0x8a4a3a), cx - Math.cos(ry) * gw * 0.3, SLAB + wall + 2.0, cz + Math.sin(ry) * gw * 0.3, 0, 0, 0, 0.6, 1.6, 0.6); } // a chimney
-    put("vc", tint(BOX, 0x9a958c), cx + fx * (fd + 1.6) + Math.cos(ry) * 2.6, SLAB + 0.02, cz + fz * (fd + 1.6) - Math.sin(ry) * 2.6, ry, 0, 0, 2.6, 0.04, 3.2); // the driveway
+    const dx = cx + fx * (fd + 1.6) + Math.cos(ry) * 2.6, dz = cz + fz * (fd + 1.6) - Math.sin(ry) * 2.6;
+    if (props?.["driveway-long"]) { // Kenney's driveway, a stepping-stone walk to the door and a planter by it (flat or small: no colliders)
+      put("vc", props["driveway-long"], dx, SLAB, dz, ry, 0, 0, 2.6 / 0.36, 4, 3.2 / 0.4);
+      if (props["path-stones-long"]) put("vc", props["path-stones-long"], cx + fx * (fd + 1.6), SLAB, cz + fz * (fd + 1.6), ry, 0, 0, 8, 4, 8);
+      if (props.planter) put("vc", props.planter, cx + fx * (fd + 0.5) - Math.cos(ry) * 2.8, SLAB, cz + fz * (fd + 0.5) + Math.sin(ry) * 2.8, ry, 0, 0, 3, 3, 3);
+    } else put("vc", tint(BOX, 0x9a958c), dx, SLAB + 0.02, dz, ry, 0, 0, 2.6, 0.04, 3.2); // the driveway
     if (rnd() < 0.7) tree(cx + fx * (fd + 2.2) - Math.cos(ry) * 2.8, cz + fz * (fd + 2.2) + Math.sin(ry) * 2.8, 0.9 + rnd() * 0.3);
   }
   // the park: the lake, the jogging path round it, trees, the career fair's tent
@@ -184,6 +205,8 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   put("vc", tint(BOX, 0xe6dccb), (S.x0 + S.x1) / 2, SLAB + S.h / 2, (S.z0 + S.z1) / 2, 0, 0, 0, S.x1 - S.x0, S.h, S.z1 - S.z0);
   put("k-glass", tint(new THREE.PlaneGeometry(S.z1 - S.z0 - 2, 2.2), 0x2c3a44), S.x1 + 0.04, SLAB + 1.3, (S.z0 + S.z1) / 2, Math.PI / 2);
   signs("west", "FUEL · Snacks · Coffee", "#c0262d", "#ffffff", ccx, SLAB + 4.6, C.z1 + 0.32, 0, 9, 0.55);
+  // the yard behind the gas station: a water tower, tanks, a stack of containers, a chimney (Kenney's industrial kit; see YARD for the colliders)
+  if (props) for (const y of YARD) if (props[y.k]) put("vc", props[y.k]!, y.x, SLAB + (y.up ?? 0), y.z, y.ry, 0, 0, y.s, y.s, y.s);
   // the hideouts
   const H = HIDE_SITES, box = (c: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => put("vc", tint(BOX, c), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0, 0, x1 - x0, y1 - y0, z1 - z0);
   zone("north"); // the alley: two brick walls, fire escapes, a dumpster
@@ -202,6 +225,7 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   zone("south"); // the underpass: two walls and a deck under the path
   const U = H.underpass; for (const z of [U.z0, U.z1]) box(0x9a958c, U.x0, U.x1, SLAB, 3.2, z - 0.35, z + 0.35);
   box(0x8a857c, U.x0 - 0.5, U.x1 + 0.5, 3.2, 3.7, U.z0 - 0.5, U.z1 + 0.5);
+  if (props) for (const c of CLUTTER) if (props[c.k]) put("vc", props[c.k]!, c.x, SLAB, c.z, c.ry, 0, 0, c.s, c.s, c.s); // cones and crates round the hideouts
 }
 
 /** Wall boxes outside downtown: houses, the station, the gas shop and canopy posts. */
@@ -218,6 +242,7 @@ export const DISTRICT_COLLIDERS: THREE.Box3[] = (() => {
     ...(() => { const G = HIDE_SITES.garage, out: THREE.Box3[] = [B(G.x0, G.z0, G.x1, G.z0 + 0.3, 1.1)]; for (let x = G.x0 + 1; x <= G.x1 - 1; x += 7.6) for (const z of [G.z0 + 1, G.z1 - 1]) out.push(B(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 3.3)); return out; })(),
     ...(() => { const R = HIDE_SITES.garages, out: THREE.Box3[] = [B(R.x1 - 0.4, R.z0, R.x1, R.z1, 3.2)]; for (let k = 0; k <= 4; k++) { const z = R.z0 + (k * (R.z1 - R.z0)) / 4; out.push(B(R.x0 + 6, z - 0.15, R.x1, z + 0.15, 3.2)); } return out; })(),
     ...[HIDE_SITES.carwash.x0, HIDE_SITES.carwash.x1].map((x) => B(x - 0.3, HIDE_SITES.carwash.z0, x + 0.3, HIDE_SITES.carwash.z1, 3.8)),
+    ...YARD.filter((y) => y.h > 0).map((y) => B(y.x - y.hw, y.z - y.hd, y.x + y.hw, y.z + y.hd, y.h)),
     ...[HIDE_SITES.underpass.z0, HIDE_SITES.underpass.z1].map((z) => B(HIDE_SITES.underpass.x0, z - 0.35, HIDE_SITES.underpass.x1, z + 0.35, 3.2)),
   ];
 })();
