@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
-import { room, carve, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
+import { room, carve, desk, monitor, heroScreen, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
@@ -277,8 +277,7 @@ export function buildStudio(scene: THREE.Scene) {
   c("k-in", BOX, 0x3a6ea8, DESK_X[1] + 0.45, 0.77, ROW_A + 0.05, 0.3, 0, 0, 0.21, 0.015, 0.29); // a sketchbook
   c("k-in", BOX, 0xe8e4da, DESK_X[0] - 0.4, 0.8, ROW_B, 0, 0, 0, 0.09, 0.09, 0.09); // a mug of pens
   const unity = canvasTexture(512, 296, unityScreen);
-  const hero = new THREE.Mesh(new THREE.PlaneGeometry(0.57, 0.33), new THREE.MeshBasicMaterial({ map: unity, color: new THREE.Color(1.35, 1.35, 1.35), toneMapped: false }));
-  hero.position.set(HERO_X, 1.03, ROW_A - 0.181); scene.add(hero);
+  const hero = heroScreen(new THREE.MeshBasicMaterial({ map: unity, color: new THREE.Color(1.35, 1.35, 1.35), toneMapped: false }), HERO_X, ROW_A); scene.add(hero);
 
   // the whiteboard with the level sketches
   c("k-in-metal", rbox(3.5, 1.5, 0.04, 0.015), 0xb9bec6, BOARD_X, 1.6, IZ0 + 0.02);

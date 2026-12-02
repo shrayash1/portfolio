@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint, solidBox, solidPost } from "../engine/build";
-import { room, shell, desk, monitor, chair, plant, windowLight, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
+import { room, shell, desk, monitor, heroScreen, chair, plant, windowLight, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, roadCut, grassRock, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 import { buildGrounds, WALL_S } from "./ch2-grounds";
@@ -142,8 +142,7 @@ export function buildCampus(scene: THREE.Scene) {
       g.fillStyle = "#e8407e"; g.fillRect(190, 88, 18, 24);
       g.fillStyle = "#ffffff"; g.font = "700 14px 'Courier New', monospace"; g.fillText("SCORE 0001", 10, 20);
     });
-    const hero = new THREE.Mesh(new THREE.PlaneGeometry(0.57, 0.33), new THREE.MeshBasicMaterial({ map: game, color: new THREE.Color(1.5, 1.5, 1.5), toneMapped: false }));
-    hero.position.set(HERO_X, 1.03, ROW_A - 0.181); scene.add(hero);
+    const hero = heroScreen(new THREE.MeshBasicMaterial({ map: game, color: new THREE.Color(1.5, 1.5, 1.5), toneMapped: false }), HERO_X, ROW_A); scene.add(hero);
     const glow = new THREE.PointLight(0x9fd8ff, 1.4, 3, 2); glow.position.set(HERO_X, 1.1, ROW_A + 0.2);
     // warm room light under the ceiling panels (the roof shades the room from the sun)
     const warm = [-2.5, 2.5].map((dx) => { const l = new THREE.PointLight(0xffd2a0, 8, 10, 1.6); l.position.set(LAB.x + dx, LAB.h - 0.4, LAB.z); return l; });

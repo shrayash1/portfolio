@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, tint, solidPost } from "../engine/build";
-import { desk, monitor, chair, canvasTexture, fitFont } from "../engine/kit";
+import { glassCentre, desk, monitor, chair, canvasTexture, fitFont } from "../engine/kit";
 import { localThumb, VLOGS } from "../story/vlogs";
 
 // NCIT beyond the lawn: the NEXT expo tent, the basketball court, the canteen, the library corner, the notice board and
@@ -196,11 +196,11 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
   // local → world for a stall: (lx, lz) turned by ry about y, then moved to (x, z) (the kit's frame: local +z is the user side)
   const at = (s: { x: number; z: number; ry: number }, lx: number, lz: number): [number, number] => [s.x + lx * Math.cos(s.ry) + lz * Math.sin(s.ry), s.z - lx * Math.sin(s.ry) + lz * Math.cos(s.ry)];
   const quads: THREE.BufferGeometry[] = [], glows: THREE.BufferGeometry[] = [];
-  const quad = (r: R, x: number, y: number, z: number, ry: number, w: number, h: number, glow = false) => {
+  const quad = (r: R, x: number, y: number, z: number, ry: number, w: number, h: number, glow = false, tilt = 0) => {
     const g = new THREE.PlaneGeometry(w, h), uv = g.getAttribute("uv");
     const u0 = (r[0] + 2) / AW, u1 = (r[0] + r[2] - 2) / AW, vt = 1 - (r[1] + 2) / AH, vb = 1 - (r[1] + r[3] - 2) / AH; // 2 px in: no bleed
     for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), vb + uv.getY(i) * (vt - vb));
-    g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), V(1, 1, 1)));
+    g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, ry, 0, "YXZ")), V(1, 1, 1)));
     (glow ? glows : quads).push(g);
   };
   const wood = 0x7a5232, metal = 0x9ea4ac, plaster = 0xd8d3ca, blue = 0x1f4e8c;
@@ -244,7 +244,7 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
       const [qx, qz] = at(s, 0, -0.975); quad(R_STALL[i], qx, 1.75, qz, s.ry, 1.6, 1.1);
       for (let k = 0; k < 3; k++) { const [fx, fz] = at(s, -0.55 + k * 0.08, 0.15); c("vc", BOX, [0xfbfaf4, 0xffd447, 0x9fd8ff][k], fx, 0.762, fz, s.ry + 0.1 * (k - 1), 0, 0, 0.15, 0.004, 0.21); } // flyers
     });
-    { const [dx, dz] = at(MY_STALL, 0, -0.179); quad(R_DEMO, dx, 1.03, dz, MY_STALL.ry, 0.57, 0.33, true); } // your demo, glowing
+    { const { y, lz } = glassCentre(), [dx, dz] = at(MY_STALL, 0, lz); quad(R_DEMO, dx, y, dz, MY_STALL.ry, 0.608, 0.374, true, -0.14); } // your demo, glowing
     // the big screen on a truss, with speakers either side
     for (const x of [6.2, 10.2]) c("vc-metal", BOX, 0x3a3d42, x, 1.6, SCREEN[2] + 0.06, 0, 0, 0, 0.12, 3.2, 0.12);
     c("vc-metal", BOX, 0x3a3d42, SCREEN[0], 3.25, SCREEN[2] + 0.06, 0, 0, 0, 4.2, 0.12, 0.12);

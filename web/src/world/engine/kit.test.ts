@@ -88,3 +88,20 @@ describe("poster backs (signs seen from behind)", () => {
     expect(poster(new THREE.Scene(), 0, 1, 0, 0, 1, 1, tex).children).toHaveLength(0); // wall signs: no panel
   });
 });
+
+it("monitor/hero screen plane sits on the Kenney screen's glass for any desk rotation", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { loadInterior } = await import("./kit-interior"), { heroScreen } = await import("./kit");
+  const set = (await loadInterior(async (u) => { const b = readFileSync(new URL("../../../public/" + u, import.meta.url)), ab = new ArrayBuffer(b.length); new Uint8Array(ab).set(b); return ab; }))!;
+  const local = new THREE.Box3().setFromBufferAttribute(set.kscreen.body.getAttribute("position") as THREE.BufferAttribute);
+  for (const ry of [0, Math.PI / 2]) {
+    const m = heroScreen(new THREE.MeshBasicMaterial(), 5, 7, ry);
+    // the same screen as monitor() places it: origin (x, 0.76, z) + local (0, -0.27) turned ry, rotated ry
+    const q = new THREE.Matrix4().compose(new THREE.Vector3(5 + -0.27 * Math.sin(ry), 0.76, 7 + -0.27 * Math.cos(ry)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(1, 1, 1));
+    const box = local.clone().applyMatrix4(q).expandByScalar(0.01);
+    expect(box.containsPoint(m.position), `ry ${ry}`).toBe(true);
+    // facing: the plane's normal points the sitter's way (+z at ry 0, i.e. (sin ry, cos ry))
+    const n = new THREE.Vector3(0, 0, 1).applyEuler(m.rotation);
+    expect(n.x * Math.sin(ry) + n.z * Math.cos(ry)).toBeGreaterThan(0.98);
+  }
+});

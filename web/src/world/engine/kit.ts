@@ -62,8 +62,11 @@ export function carve(boxes: THREE.Box3[], holes: THREE.Box3[]): THREE.Box3[] {
   return holes.reduce((bs, h) => bs.flatMap((b) => cut(b, h)), boxes);
 }
 
-/** Where the Kenney screen stands (its glass just behind the glow plane at z = -0.181). */
-const SCREEN_Z = -0.27;
+/** Where the Kenney screen stands, and its glass (measured from the kit: a 0.608 x 0.374 pane, centre 0.274 up the model,
+ *  leaning back 0.14 rad, facing +z like the sitter's view). Our glow/hero plane is laid on it, 4 mm proud. */
+const SCREEN_Z = -0.27, GLASS = { w: 0.608, h: 0.374, cy: 0.274, tilt: 0.14, lift: 0.004 };
+/** The glow plane's centre in the desk's local frame (y absolute, lz along the desk's z). */
+export const glassCentre = () => ({ y: 0.76 + GLASS.cy + GLASS.lift * Math.cos(GLASS.tilt), lz: SCREEN_Z + GLASS.lift * Math.cos(GLASS.tilt) });
 const BOX = new THREE.BoxGeometry(1, 1, 1), DARK = 0x1d2026, FABRIC = 0x2c4566, METAL = 0x8e949c;
 
 /** Draws the room (walls in the inside colour, floor, skirting, ceiling lamps) and returns its colliders. shell() dresses the outside.
@@ -132,13 +135,25 @@ export function desk(x: number, z: number, ry = 0) {
   p("k-in", tint(BOX, DARK), 0.5, 0.22, -0.05, 0.2, 0.42, 0.45); // tower under the desk
 }
 
+/** A hero screen (own material) laid where monitor()'s glow plane goes: on the Kenney glass, or the old spot if the kit isn't in. */
+export function heroScreen(mat: THREE.Material, x: number, z: number, ry = 0) {
+  const kit = !!interiorNow()?.kscreen, { y, lz } = glassCentre();
+  const m = new THREE.Mesh(kit ? new THREE.PlaneGeometry(GLASS.w, GLASS.h) : new THREE.PlaneGeometry(0.57, 0.33), mat);
+  const cs = Math.cos(ry), sn = Math.sin(ry), l = kit ? lz : -0.181;
+  m.position.set(x + l * sn, kit ? y : 1.03, z + l * cs); m.rotation.set(kit ? -GLASS.tilt : 0, ry, 0, "YXZ");
+  return m;
+}
+
 /** A monitor + keyboard for a desk at (x, z, ry); the screen faces the user (+z). Skip `screen` for a hero screen drawn separately. */
 export function monitor(x: number, z: number, ry = 0, screen = true) {
   const p = frame(x, z, ry), set = interiorNow();
   if (set?.kscreen) { // Kenney's screen, keyboard and mouse; our glow plane stays over the glass (it turns colour in Ch.6, and the hero screen is drawn on it)
     const cs = Math.cos(ry), sn = Math.sin(ry), at = (name: string, lx: number, lz: number) => put("k-in", set[name].body, x + lx * cs + lz * sn, 0.76, z - lx * sn + lz * cs, ry);
     at("kscreen", 0, SCREEN_Z); at("kkeyboard", 0, 0.1); at("kmouse", 0.34, 0.12);
-    if (screen) p("k-screen", new THREE.PlaneGeometry(0.57, 0.33), 0, 1.03, -0.181); // (the old glow plane's spot: the hero screens are drawn there too)
+    if (screen) { // exactly on the glass: same size, centre and lean (tilt baked into the geometry, as put() tilts in world axes)
+      const { y, lz } = glassCentre();
+      p("k-screen", new THREE.PlaneGeometry(GLASS.w, GLASS.h).rotateX(-GLASS.tilt), 0, y, lz);
+    }
     return;
   }
   p("k-in", tint(rbox(0.62, 0.38, 0.035, 0.012), DARK), 0, 1.03, -0.2);
