@@ -23,7 +23,7 @@ import { fineFor } from "../engine/wanted";
 import { collideCar, boundCar, forward, type CarState } from "../engine/car";
 import { stepVehicle, newSim, paramsFor, gearLabel, GRIP, type Sim } from "../engine/vehicle";
 import { Fleet, exitSpot, driverDoor, type Vehicle, type Walker } from "../engine/fleet";
-import { ranRed, Rules, LIMIT_MPH } from "../engine/traffic";
+import { ranRed, Rules } from "../engine/traffic";
 import { pushOut } from "../engine/camera";
 import { loadNpc, loadAvatarActor, type Character } from "../engine/characters";
 import { VLOGS, localThumb } from "../story/vlogs";
@@ -362,8 +362,10 @@ export const chapter8: ChapterScene = {
       meterKey = "";
     }
     if (ctl.horn) api.sfx("honk");
-    // (no traffic tickets: red lights and speeding are forgiven (owner); the police come only for damage: crashes, smashed
-    // things, people knocked over, police rammed: engine/wanted.ts HEAT)
+    for (const e of rules.step(dt, { speed: c.speed, red: ranRed(prev, c, LIT, now, darkJunctions()) })) { // forgiving: only repeat offences count
+      sandbox?.wanted.add(e.kind);
+      if (e.kind === "offence") api.toast(e.what === "red" ? "Ran too many reds, police!" : "Too much speeding, police!");
+    }
     stepDrivePlay(dt, api);
     // the meter: only for a cab shift or a race (the speed is on the gauges)
     const m = cab ? cab.hud() : race.running ? { label: `Race ${fmt(race.t)} · ring ${race.next}/${RACE_PTS.length - 1}`, value: Math.round((race.next / (RACE_PTS.length - 1)) * 100) } : null;

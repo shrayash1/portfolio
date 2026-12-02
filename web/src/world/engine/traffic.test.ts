@@ -49,21 +49,20 @@ it("running a red: entering a junction box while that direction is red; not on g
   expect(ranRed({ x: -3, z: 2.5 }, { x: -2, z: 2.5 }, J, 13)).toBe(false); // already inside
 });
 
-it("rules: red lights and speeding are tickets (speeding once per spell), each 60 s clean earns a star", () => {
+it("rules: forgiving: one or two red lights / speeding spells are ignored, the 3rd within 30 s is an offence, each more a repeat; spread out (31 s apart) never counts", () => {
   const r = new Rules(), mps = (mph: number) => mph / MPH;
-  expect(r.step(0.1, { speed: mps(20), red: true })).toEqual(["red"]);
-  expect(r.tickets).toBe(1);
-  let ev: string[] = [];
-  for (let k = 0; k < 120; k++) ev = ev.concat(r.step(1 / 30, { speed: mps(40), red: false }));
-  expect(ev).toEqual(["speed"]); expect(r.tickets).toBe(2); // one ticket for the spell, not one per frame
-  r.step(0.1, { speed: mps(LIMIT_MPH - 2), red: false }); // slowed down: it can catch you again
+  expect(r.step(0.1, { speed: mps(20), red: true })).toEqual([]);
+  let ev: unknown[] = [];
+  for (let k = 0; k < 120; k++) ev = ev.concat(r.step(1 / 30, { speed: mps(40), red: false })); // one spell of speeding: the 2nd offence, still free
+  expect(ev).toEqual([]);
+  expect(r.step(0.1, { speed: 5, red: true })).toEqual([{ kind: "offence", what: "red" }]);
+  expect(r.step(0.1, { speed: 5, red: true })).toEqual([{ kind: "repeat", what: "red" }]);
+  r.step(0.1, { speed: mps(LIMIT_MPH - 2), red: false }); // slowed down: speeding can count again
   ev = []; for (let k = 0; k < 60; k++) ev = ev.concat(r.step(1 / 30, { speed: mps(40), red: false }));
-  expect(ev).toEqual(["speed"]);
-  const g = new Rules(); ev = [];
-  for (let k = 0; k < 125 * 10; k++) ev = ev.concat(g.step(0.1, { speed: mps(20), red: false }));
-  expect(ev).toEqual(["star", "star"]); expect(g.stars).toBe(2);
-  g.step(0.1, { speed: 5, red: true }); expect(g.stars).toBe(0); // a ticket ends the streak
-  const parked = new Rules(); for (let k = 0; k < 700; k++) parked.step(0.1, { speed: 0, red: false }); expect(parked.stars).toBe(0); // only driving counts
+  expect(ev).toEqual([{ kind: "repeat", what: "speed" }]);
+  const slow = new Rules(); let n = 0;
+  for (let k = 0; k < 6; k++) { n += slow.step(0.1, { speed: 5, red: true }).length; for (let t = 0; t < 31; t++) slow.step(1, { speed: 0, red: false }); }
+  expect(n).toBe(0);
 });
 
 it("a junction whose lights are knocked down is a 4-way stop: cars stop at the line, wait, then cross; nobody runs a red there", async () => {

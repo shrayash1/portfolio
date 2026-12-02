@@ -94,3 +94,8 @@ it("the bus shelter stands on the sidewalk, not in the street", async () => {
   const { BUS_STOP } = await import("./ch8-scene");
   for (const dx of [-2.1, 0, 2.1]) for (const dz of [-0.95, 0, 0.8]) expect(isRoad(BUS_STOP.x + dx, BUS_STOP.z + dz)).toBe(false);
 });
+
+it("no speed-limit sign or street furniture (lamps, signal poles, signs, hydrants, benches, bins) stands on the road", () => {
+  const bad = PROPS.filter((p) => ["lamp", "signal", "sign", "hydrant", "bench", "trash"].includes(p.kind) && isRoad(p.x, p.z)).map((p) => `${p.kind}@${p.x},${p.z}`);
+  expect(bad).toEqual([]);
+});

@@ -22,6 +22,8 @@ export const RESET_AFTER = 60, OFFSCREEN = 45; // s; m (ponytail: "off-screen" i
 const PROP_COLOR: Record<PropKind, number> = { lamp: 0x2a2d33, sign: 0x9aa0a8, hydrant: 0xc8302a, mailbox: 0x2f4a6e, trash: 0x2f5d3a, bench: 0x8a5a34, fence: 0xf4f1ea, chair: 0x2b2f35, meter: 0x6a7078, sapling: 0xcf6a1c, stall: 0x8a5a34, tent: 0xd8692a, signal: 0x22262b };
 
 export type Unit = { v: Vehicle; d: Driver; role: number; wp: [number, number]; repath: number; idle: number };
+/** Street furniture the town owns: smashing one is a star's worth of heat on its own. */
+const PUBLIC: ReadonlySet<string> = new Set(["lamp", "signal", "sign", "hydrant", "meter", "bench"]);
 export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: boolean; shop?: number; prop?: Prop; shake?: number; exploded?: Vehicle; ped?: Ped };
 
 /** A pedestrian on a sidewalk path: walking up and down it; knocked down by a car (a tumble, no harm shown), up again, then running off. */
@@ -104,7 +106,7 @@ export class Sandbox {
     for (const p of this.props) {
       const r = carHitsProp(c, p);
       if (r !== "break") continue;
-      car.damage += 0.02; this.heat("prop");
+      car.damage += 0.02; this.heat(PUBLIC.has(p.kind) ? "public" : "prop");
       this.debris.spawn(p.kind === "hydrant" ? 4 : 7, p.x, 0.6, p.z, fx * Math.abs(c.speed) * 0.6, fz * Math.abs(c.speed) * 0.6, PROP_COLOR[p.kind], this.rnd);
       out.push({ sfx: p.kind === "hydrant" ? "spray" : "crunch", prop: p });
     }

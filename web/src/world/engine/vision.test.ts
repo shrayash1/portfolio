@@ -30,7 +30,7 @@ it("the fan stops at the wall straight ahead and runs the full 35 m where it's c
 });
 
 it("the search: out of every cone for 8 s (+4 per star) clears the stars; seen again restarts it; a hideout clears them in 3 s; a car swap drops one", () => {
-  const w = new Wanted(); w.add("red"); expect(w.stars).toBe(1);
+  const w = new Wanted(); w.add("offence"); expect(w.stars).toBe(1);
   let out = null, t = 0; for (; t < 20 && !out; t += 0.1) out = w.step(0.1, false);
   expect(out).toBe("escaped"); expect(t).toBeCloseTo(escapeTime(1), 0);
   const h = new Wanted(); for (let k = 0; k < 6; k++) h.add("police"); expect(h.stars).toBe(5);

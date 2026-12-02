@@ -14,6 +14,12 @@ it("heat → stars: forgiving: one crash or smash is no star, a few are 1, a per
   expect(starsFor(1e6)).toBe(5);
 });
 
+it("public things (lamp, signal, sign, hydrant, meter, bench) are a star on their own; repeat traffic offences add up", () => {
+  const a = new Wanted(); a.add("public"); expect(a.stars).toBe(1);
+  const b = new Wanted(); b.add("prop"); expect(b.stars).toBe(0);
+  const c = new Wanted(); c.add("offence"); expect(c.stars).toBe(1); for (let k = 0; k < 4; k++) c.add("repeat"); expect(c.stars).toBe(2);
+});
+
 it("out of sight the stars blink (a search) and clear after 15-25 s; being seen restarts it; small heat fades with no stars", () => {
   expect(escapeTime(1)).toBe(8); expect(escapeTime(2)).toBe(12); expect(escapeTime(5)).toBe(24);
   const w = new Wanted(); w.add("pedestrian"); w.add("pedestrian"); // 2 stars

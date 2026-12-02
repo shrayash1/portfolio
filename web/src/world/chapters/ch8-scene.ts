@@ -18,7 +18,7 @@ export { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groun
 
 export const JUNCTIONS: [number, number][] = ROADS.flatMap((x) => ROADS.map((z) => [x, z] as [number, number]));
 export const LIT = JUNCTIONS.filter(([x, z]) => !(Math.abs(x) === 60 && Math.abs(z) === 60)); // the corners just turn
-export const LIMIT_SIGNS: [number, number, number][] = [[-7.5, -26.5, 0], [26.5, 7.5, Math.PI / 2], [-26.5, -7.5, -Math.PI / 2], [7.5, 26.5, Math.PI], [-40, -62.5, 0], [40, 62.5, Math.PI]]; // x, z, facing
+export const LIMIT_SIGNS: [number, number, number][] = [[-7.5, -26.5, 0], [26.5, 7.5, Math.PI / 2], [-26.5, -7.5, -Math.PI / 2], [7.5, 26.5, Math.PI], [-40, -66.7, 0], [40, 66.7, Math.PI]]; // x, z, facing
 
 /** A block's slab (inside the streets): cell i (x), j (z), 0..2. */
 export const block = (i: number, j: number) => ({ x0: ROADS[i] + RH, x1: ROADS[i + 1] - RH, z0: ROADS[j] + RH, z1: ROADS[j + 1] - RH });

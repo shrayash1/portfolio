@@ -1,5 +1,5 @@
 // Town traffic as pure maths (tested): the lights' cycle, lane loops, AI cars that keep their distance and stop at red,
-// and the rules (red lights, speeding, a clean-driving streak). Right-hand traffic; a loop only turns right, so no car
+// and the rules (red lights and speeding: repeat offences only). Right-hand traffic; a loop only turns right, so no car
 // ever crosses oncoming traffic.
 import { CAR, MPH, type CarState } from "./car";
 
@@ -103,21 +103,23 @@ export function ranRed(prev: { x: number; z: number }, cur: { x: number; z: numb
   return false;
 }
 
-export const LIMIT_MPH = 25, SPEEDING_MPH = 31, SPEEDING_FOR = 1.2, CLEAN_FOR = 60;
-export type RuleEvent = "red" | "speed" | "star";
-/** The town's rules: a red light or speeding (over 31 mph for over a second; again only after slowing to the limit) is a
- *  ticket and ends the streak; each 60 s of driving with no ticket earns a star. */
+export const LIMIT_MPH = 25, SPEEDING_MPH = 31, SPEEDING_FOR = 1.2, OFFENCE_WINDOW = 30, OFFENCES_FREE = 2;
+export type RuleEvent = { kind: "offence" | "repeat"; what: "red" | "speed" };
+/** The town's rules, forgiving: a red light or speeding (over 31 mph for over a second; again only after slowing to the
+ *  limit) is ignored, but the 3rd within 30 s is an "offence" (one star's heat) and each more a "repeat". No tickets. */
 export class Rules {
-  tickets = 0; stars = 0; clean = 0;
-  private over = 0; private armed = true;
+  private at: number[] = []; private t = 0; private over = 0; private armed = true;
   step(dt: number, f: { speed: number; red: boolean }): RuleEvent[] {
-    const out: RuleEvent[] = [], mph = Math.abs(f.speed) * MPH;
-    if (f.red) out.push("red");
+    this.t += dt;
+    const out: RuleEvent[] = [], mph = Math.abs(f.speed) * MPH, what: ("red" | "speed")[] = [];
+    if (f.red) what.push("red");
     if (mph <= LIMIT_MPH) this.armed = true;
     this.over = mph > SPEEDING_MPH ? this.over + dt : 0;
-    if (this.over >= SPEEDING_FOR && this.armed) { this.armed = false; out.push("speed"); }
-    if (out.length) { this.tickets += out.length; this.clean = 0; this.stars = 0; return out; }
-    if (mph > 2 && (this.clean += dt) >= CLEAN_FOR) { this.clean = 0; this.stars++; out.push("star"); }
+    if (this.over >= SPEEDING_FOR && this.armed) { this.armed = false; what.push("speed"); }
+    for (const w of what) {
+      this.at = this.at.filter((x) => this.t - x < OFFENCE_WINDOW); this.at.push(this.t);
+      if (this.at.length > OFFENCES_FREE) out.push({ kind: this.at.length === OFFENCES_FREE + 1 ? "offence" : "repeat", what: w });
+    }
     return out;
   }
 }
