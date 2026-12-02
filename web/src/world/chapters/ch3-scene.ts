@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint } from "../engine/build";
 import { room, carve, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
-import { counterRun, furnish } from "../engine/kit-interior";
+import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
@@ -342,7 +342,13 @@ export function buildStudio(scene: THREE.Scene) {
   for (let k = 0; k < 4; k++) c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), [0xf4efe6, 0xc0392b, 0x2a55a8, 0xf4efe6][k], IX0 + 0.3, 0.985, IZ1 - 0.95 - k * 0.12);
   c("k-in", rbox(0.3, 0.32, 0.26, 0.02), 0xbfc4ca, IX0 + 0.28, 1.1, IZ1 - 1.55); // the kettle stand
   for (const [x, z, s] of PLANTS) plant(x, z, s);
-  furnish("bookshelf", -9.0, IZ0 + 0.25, Math.PI); furnish("tallshelf", -3.4, IZ0 + 0.25, Math.PI); furnish("floorlamp", IX0 + 0.3, -4.4); // the north wall's shelves and a reading lamp by the racks (the CC0 interior, if in)
+  furnish("bookshelf", -9.0, IZ0 + 0.25, Math.PI); furnish("bookshelf", -3.4, IZ0 + 0.25, Math.PI); furnish("floorlamp", IX0 + 0.3, -4.4); // the north wall's shelves and a reading lamp by the racks (the CC0 interior, if in)
+  if (interiorNow()) { let bs = 11; const br = () => (bs = (bs * 16807) % 2147483647) / 2147483647; // books on both shelves (the kit's shelf is a bare frame; its own seed, the layout's rnd() untouched)
+    for (const cx of [-9.0, -3.4]) for (const [k, sy] of [0.333, 0.646, 0.96, 1.274].entries()) for (let x = cx - 0.5 + (k % 2) * 0.1; x < cx + 0.42; ) {
+      const t = 0.03 + br() * 0.03, h = 0.2 + br() * 0.08; c("k-in", BOX, [0xc0392b, 0x2a55a8, 0xf2c230, 0x2f9e44, 0xe8e0d0, 0x6a3a7a][Math.floor(br() * 6)], x + t / 2, sy + h / 2, IZ0 + 0.25, 0, 0, 0, t, h, 0.24);
+      x += t + (br() < 0.12 ? 0.12 : 0.004);
+    }
+  }
 
   // signs and the games wall
   poster(scene, -2.9, 2.35, IZ0 + 0.02, 0, 2.2, 0.55, canvasTexture(512, 128, nameSign("#103a44", "#e9fbff", "Games · Apps · Maitidevi")), 0.55, true);
