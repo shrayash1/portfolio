@@ -113,15 +113,15 @@ export function houseFront(h: House): { x: number; z: number; ry: number } {
 }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
-/** The gas station's yard (Kenney industrial): k the piece, its spot, turn, scale (kit units -> m) and lift; hw/hd: half sizes of its collider, h its height. */
+/** The gas station's yard, east of the canopy between the street and the pumps (Kenney industrial; the streets at z = ±20 keep their lanes): k the piece, its spot, turn, scale (kit units -> m) and lift; hw/hd: half sizes of its collider, h its height. */
 export const YARD: { k: PropModel; x: number; z: number; ry: number; s: number; up?: number; hw: number; hd: number; h: number }[] = [
-  { k: "water-tower", x: -92, z: 20, ry: 0, s: 4.5, hw: 1.9, hd: 1.9, h: 9.6 },
-  { k: "tank-large", x: -83, z: 21, ry: 0.3, s: 3, hw: 2.4, hd: 2.5, h: 2.9 },
+  { k: "water-tower", x: -72.5, z: 9, ry: 0, s: 4.5, hw: 1.9, hd: 1.9, h: 9.6 },
+  { k: "tank-large", x: -72.5, z: -3, ry: 0.3, s: 3, hw: 2.4, hd: 2.5, h: 2.9 },
   { k: "container-a", x: -97, z: 29, ry: 0, s: 5, hw: 1, hd: 2.1, h: 1.75 },
   { k: "container-b", x: -94.6, z: 29, ry: 0, s: 5, hw: 1, hd: 2.1, h: 1.75 },
   { k: "container-c", x: -95.8, z: 29, ry: 0, s: 5, up: 1.74, hw: 1, hd: 2.1, h: 0 }, // on top of the other two (no collider of its own)
   { k: "tank", x: -85, z: 29, ry: Math.PI / 2, s: 4, hw: 1.3, hd: 1.7, h: 1.7 },
-  { k: "chimney-medium", x: -78, z: 14, ry: 0, s: 3, hw: 0.7, hd: 0.7, h: 5.8 },
+  { k: "chimney-medium", x: -72.5, z: 3.5, ry: 0, s: 3, hw: 0.7, hd: 0.7, h: 5.8 },
 ];
 /** Cones, a cone-flat and crates round the hideouts' mouths (decoration: small, on the verges). */
 const CLUTTER: { k: PropModel; x: number; z: number; ry: number; s: number }[] = [

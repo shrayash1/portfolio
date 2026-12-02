@@ -239,9 +239,11 @@ function signAtlas(signs: Sign[]) {
 export type Range = { key: string; start: number; count: number };
 let zone: District | "far" = "dt", tracking = false;
 const counts: Record<string, number> = {};
+/** Flat ground pieces and road markings (tiny, never broken) share one always-drawn mesh across districts: fewer draw calls than one each. */
+const ALWAYS = new Set(["road", "walk", "ground", "flat"]);
 /** put() into "key@<zone>" while the town builds (each district merges apart), returning the piece's vertex range. */
 function put(key: string, geo: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1): Range {
-  const k = tracking ? `${key}@${zone}` : key, n = geo.index ? geo.index.count : geo.getAttribute("position").count, start = counts[k] ?? 0;
+  const k = tracking ? `${key}@${ALWAYS.has(key) ? "far" : zone}` : key, n = geo.index ? geo.index.count : geo.getAttribute("position").count, start = counts[k] ?? 0;
   counts[k] = start + n;
   rawPut(k, geo, x, y, z, ry, rx, rz, sx, sy, sz);
   return { key: k, start, count: n };
@@ -446,7 +448,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   for (const [k, m] of Object.entries(merged)) { const base = k.split("@")[0], tile = base === "road" ? 6 : base === "walk" ? 3 : 0; if (!tile) continue; const p = m.geometry.getAttribute("position"), uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / tile; uv[i * 2 + 1] = p.getZ(i) / tile; } m.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); m.castShadow = false; }
   const metalMeshes: { m: THREE.Mesh; x: number; z: number }[] = [];
   if (Object.keys(dtGeo).length) { const dm = downtownMats(); for (const [k, b] of nearMetal.entries()) { const m = new THREE.Mesh(b.geo, dm.metal); m.name = `strip-metal-${k}`; m.receiveShadow = true; m.visible = false; merged[`strip-metal-${k}@dt`] = m; metalMeshes.push({ m, x: b.x, z: b.z }); } Object.assign(mats, { "dt-glass": dm.glass }); for (const set of DOWNTOWN_SETS) if (dtGeo[set]) { const m = new THREE.Mesh(mergeGeometries(dtGeo[set])!, dm[set]); m.name = `strip-${set}`; m.castShadow = set === "brick"; /* the brick carries the shadow; the trim (cornices, frames: most of the triangles) and the glass stay out of the shadow pass */ m.receiveShadow = true; merged[`strip-${set}@dt`] = m; } }
-  for (const [k, m] of Object.entries(merged)) { const d = (k.split("@")[1] ?? "dt") as District | "far"; (groups[d] ??= Object.assign(new THREE.Group(), { name: d })).add(m); }
+  for (const [k, m] of Object.entries(merged)) { m.name ||= k; const d = (k.split("@")[1] ?? "dt") as District | "far"; (groups[d] ??= Object.assign(new THREE.Group(), { name: d })).add(m); }
   const gnd = merged["ground@far"]; if (gnd) gnd.onBeforeRender = (rr) => { quality.lite = !rr.shadowMap.enabled; }; // (Lite turns the shadow map off)
   for (const [d, g] of Object.entries(groups)) { town.add(g!); if (d !== "dt") g!.traverse((o) => { o.castShadow = false; }); } // only downtown (round the start) casts shadows: fewer shadow-pass draws
 

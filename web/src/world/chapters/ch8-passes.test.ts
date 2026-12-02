@@ -31,7 +31,7 @@ function inView(m: THREE.Mesh, f: THREE.Frustum) {
 }
 const frustumOf = (cam: THREE.Camera) => { cam.updateMatrixWorld(); (cam as THREE.PerspectiveCamera).updateProjectionMatrix?.(); return new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); };
 
-it("one frame on the main street after the intro stays under ~150 draw calls, all passes counted", async () => {
+it("one frame on the main street after the intro stays under ~140 draw calls, all passes counted", async () => {
   const scene = new THREE.Scene();
   await chapter8.build(scene);
   const api = new Proxy({}, { get: () => () => Promise.resolve() }) as unknown as ChapterApi;
@@ -58,5 +58,5 @@ it("one frame on the main street after the intro stays under ~150 draw calls, al
   console.info("ch8 frame draw calls", { main, shadow, ao, sky, people, post, total });
   expect(chapter8.ao).toBe(false);
   const names = new Set<string>(); scene.traverse((o) => names.add(o.name)); expect(names.has("strip-brick") && names.has("nature-tree-leaves")).toBe(true); // (the kits did load)
-  expect(total).toBeLessThanOrEqual(150);
+  expect(total).toBeLessThanOrEqual(140);
 });
