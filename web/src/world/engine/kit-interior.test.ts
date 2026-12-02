@@ -7,7 +7,7 @@ const read = async (u: string) => { const b = readFileSync(new URL("../../../pub
 
 it("the interior set: every piece vertex-coloured, real size, on the floor, a couch's back on +z (its front -z)", async () => {
   const set = (await loadInterior(read))!;
-  expect(Object.keys(set).length).toBe(34);
+  expect(Object.keys(set).length).toBe(35);
   for (const [name, p] of Object.entries(set)) {
     for (const a of ["position", "normal", "color", "uv"]) expect(p.body.getAttribute(a), `${name} ${a}`).toBeTruthy();
     const bb = new THREE.Box3().setFromBufferAttribute(p.body.getAttribute("position") as THREE.BufferAttribute);

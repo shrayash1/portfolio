@@ -4,6 +4,7 @@ import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost } from "../engine/build";
 import { fitFont } from "../engine/kit";
+import { furnishPlain } from "../engine/kit-interior";
 
 // Kathmandu street at golden hour, ported from the approved look test (seed 7, same layout)
 export const ROAD = 3.2; // road half-width
@@ -294,8 +295,10 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   const poles: THREE.Vector3[] = [];
   for (let z = 2; z > -62; z -= 22) for (const s of [-1, 1]) {
     const x = s * (ROAD + 0.6), zz = z + (s > 0 ? -11 : 0);
-    put("concrete", new THREE.CylinderGeometry(0.11, 0.16, 9, 8), x, 4.5, zz);
-    put("concrete", BOX, x, 8.4, zz, 0, 0, 0, 1.6, 0.12, 0.12);
+    if (!(live && furnishPlain("concrete", "epole", x, zz))) { // Kenney's electricity pole in the concrete material (crossarm at 8.4 m), or the old pole
+      put("concrete", new THREE.CylinderGeometry(0.11, 0.16, 9, 8), x, 4.5, zz);
+      put("concrete", BOX, x, 8.4, zz, 0, 0, 0, 1.6, 0.12, 0.12);
+    }
     poles.push(new THREE.Vector3(x, 8.4, zz)); polesXZ.push([x, zz]); solidPost(x, zz, 0.16);
   }
   function catenary(a: THREE.Vector3, b: THREE.Vector3, sag: number, r = 0.018) {

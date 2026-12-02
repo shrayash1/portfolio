@@ -8,7 +8,7 @@ import { put } from "./build";
 
 export type Piece = "bed" | "bunk" | "bedking" | "couch" | "armchair" | "couchL" | "chair" | "stool" | "table" | "bookshelf" | "shelf" | "tallshelf"
   | "nightstand" | "drawer" | "fridge" | "oven" | "sink" | "counter" | "cabinet" | "plant1" | "plant2" | "plant3"
-  | "kdesk" | "kscreen" | "kkeyboard" | "kmouse" | "kchair" | "floorlamp" | "desklamp" | "ceilinglamp" | "carpet" | "rug" | "bin" | "curtains";
+  | "kdesk" | "kscreen" | "kkeyboard" | "kmouse" | "kchair" | "epole" | "floorlamp" | "desklamp" | "ceilinglamp" | "carpet" | "rug" | "bin" | "curtains";
 export type InteriorSet = Record<string, { body: THREE.BufferGeometry; glow?: THREE.BufferGeometry; size: THREE.Vector3 }>;
 
 const SHADE = new THREE.Color(0xfff1dc); // a lit lampshade: kit.ts's warm glow
@@ -42,6 +42,15 @@ export function furnish(name: Piece, x: number, z: number, ry = 0, y = 0, s = 1)
   const p = ready?.[name]; if (!p) return false;
   put("k-in", p.body, x, y, z, ry, 0, 0, s, s, s);
   if (p.glow) put("k-glow", p.glow, x, y, z, ry, 0, 0, s, s, s);
+  return true;
+}
+
+/** A piece into one of the chapter's own buckets (key), without its colours: that bucket's material colours it (Ch.1's concrete). */
+const plain = new Map<string, THREE.BufferGeometry>();
+export function furnishPlain(key: string, name: Piece, x: number, z: number, ry = 0, y = 0): boolean {
+  const p = ready?.[name]; if (!p) return false;
+  let g = plain.get(name); if (!g) { g = p.body.clone(); g.deleteAttribute("color"); plain.set(name, g); }
+  put(key, g, x, y, z, ry);
   return true;
 }
 

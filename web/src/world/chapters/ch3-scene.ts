@@ -494,8 +494,10 @@ export function buildStudio(scene: THREE.Scene) {
     const poles: [number, number[]][] = [[2.25, [-29, -11, 7, 25, 43]], [9.75, [-38, -20, 12, 30, 48]]];
     poles.forEach(([x, zs], s) => zs.forEach((z) => {
       const toward = s ? -1 : 1; // the lamp arm leans over the road
-      c("vc", new THREE.CylinderGeometry(0.11, 0.16, 9, 8), 0x8f8b84, x, 4.5 + 0.15, z);
-      c("vc", BOX, 0x8f8b84, x, 8.4, z, 0, 0, 0, 1.6, 0.12, 0.12); // crossarm
+      if (!furnish("epole", x, z, 0, 0.15)) { // Kenney's electricity pole (its crossarm at 8.4 m, where the wires hang), or the old concrete pole
+        c("vc", new THREE.CylinderGeometry(0.11, 0.16, 9, 8), 0x8f8b84, x, 4.5 + 0.15, z);
+        c("vc", BOX, 0x8f8b84, x, 8.4, z, 0, 0, 0, 1.6, 0.12, 0.12); // crossarm
+      }
       c("vc-metal", BOX, 0x3a3d42, x + toward * 0.7, 6.9, z, 0, 0, toward * -0.12, 1.4, 0.07, 0.07);
       put("lamp", new THREE.SphereGeometry(0.17, 12, 8), x + toward * 1.35, 6.72, z, 0, 0, 0, 1.2, 0.6, 1);
       c("vc", new THREE.CylinderGeometry(0.14, 0.14, 0.5, 10), 0x5a5e64, x - toward * 0.18, 6.2, z); // a transformer can
