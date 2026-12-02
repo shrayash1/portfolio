@@ -73,7 +73,10 @@ const BOX = new THREE.BoxGeometry(1, 1, 1), DARK = 0x1d2026, FABRIC = 0x2c4566, 
  *  `holes` are window openings cut through the drawn walls only (see carve). */
 export function room(r: RoomSpec, o: { wall?: number; floor?: number; holes?: THREE.Box3[] } = {}): THREE.Box3[] {
   const boxes = roomBoxes(r), s = new THREE.Vector3(), c = new THREE.Vector3(), wall = o.wall ?? 0xd6cab4;
-  for (const b of carve(boxes, o.holes ?? [])) { b.getSize(s); b.getCenter(c); put("k-in", tint(BOX, wall), c.x, c.y, c.z, 0, 0, 0, s.x, s.y, s.z); }
+  for (const b0 of carve(boxes, o.holes ?? [])) {
+    const b = b0.clone(); if (b.min.y < 1e-6) b.min.y = -0.05; // walls sink 5 cm below the floor: no sunlit sliver under them (the drawn copies only; colliders stay as they are)
+    b.getSize(s); b.getCenter(c); put("k-in", tint(BOX, wall), c.x, c.y, c.z, 0, 0, 0, s.x, s.y, s.z); }
+  for (const [side, dx] of [["w", -r.w / 2 + 0.015], ["e", r.w / 2 - 0.015]] as [Side, number][]) if (r.door.side !== side) put("k-in", tint(BOX, 0x6b5a48), r.x + dx, 0.06, r.z, 0, 0, 0, 0.03, 0.12, r.d); // skirting, east and west too
   put("k-floor", tint(new THREE.PlaneGeometry(r.w, r.d), o.floor ?? 0x5c6066), r.x, 0.021, r.z, 0, -Math.PI / 2);
   for (const dz of [-r.d / 2 + 0.015, r.d / 2 - 0.015]) put("k-in", tint(BOX, 0x6b5a48), r.x, 0.06, r.z + dz, 0, 0, 0, r.w, 0.12, 0.03); // skirting
   // two rows of ceiling light panels, each in a metal trim
