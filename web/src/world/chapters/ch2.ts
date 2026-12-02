@@ -8,7 +8,7 @@ import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildCampus, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y, WALL_S, CAMPUS_FURNITURE, SCREEN, MY_STALL, HOOP_X, NOTICE, FINDS } from "./ch2-scene";
 import { loadFinds, addFind } from "../story/finds";
-import { takeSolids, pushOutPosts, type Post } from "../engine/build";
+import { takeSolids, pushOutPosts, solidPost, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
 import { motorbikeGeometry, bikeMaterial } from "./ch1-street";
 import { makeFutsal, SPOT as PEN_SPOT, GOAL_Z } from "./ch2-futsal";
@@ -189,7 +189,7 @@ export const chapter2: ChapterScene = {
     found = new Set(loadFinds(2));
     takeSolids(); // (nothing left over from another build)
     kitTreesOn(natureSet); campus = buildCampus(scene); kitTreesFlush(scene);
-    if (natureSet) placeNature(scene, natureSet, CAMPUS_PLANTS); // the lawns' flower beds, shrubs and a few rocks (the CC0 nature kit)
+    if (natureSet) { placeNature(scene, natureSet, CAMPUS_PLANTS); for (const p of CAMPUS_PLANTS) if (p.kind === "rock") solidPost(p.x, p.z, 2.2 * p.s); } // rocks are solid; the lawns' flower beds, shrubs and a few rocks (the CC0 nature kit)
     futsal = makeFutsal(scene, Y); goals = 0;
     campus.setFound?.([...found]);
     const solids = takeSolids(); // the parked bikes, the bench; the trunks and poles

@@ -3,11 +3,12 @@ import { Wanted, Arrest, starsFor, escapeTime, unitsFor, roadblocksFor, HEAT, fi
 import { roadGraph, shortestPath, nearestNode, waypoint, driveTo, spawnNode, roadblockAt, pursuitTarget, type Line } from "./police";
 import { newCar, stepCar } from "./car";
 
-it("heat → stars: a red light is 1 star, a few more offences 2, hitting a police car is big", () => {
-  expect(starsFor(0)).toBe(0); expect(starsFor(HEAT.red)).toBe(1);
+it("heat → stars: forgiving: one crash or smash is no star, a few are 1, a person knocked over is 1, more 2, hitting a police car is big", () => {
+  expect(starsFor(0)).toBe(0);
   const w = new Wanted();
-  w.add("red"); expect(w.stars).toBe(1);
-  w.add("speed"); w.add("crash"); expect(w.stars).toBe(2);
+  w.add("crash"); w.add("prop"); expect(w.stars).toBe(0);
+  w.add("crash"); expect(w.stars).toBe(1);
+  w.add("pedestrian"); w.add("pedestrian"); expect(w.stars).toBe(2);
   w.add("police"); expect(w.stars).toBe(3);
   for (let k = 0; k < 6; k++) w.add("police"); expect(w.stars).toBe(5);
   expect(starsFor(1e6)).toBe(5);
@@ -15,7 +16,7 @@ it("heat → stars: a red light is 1 star, a few more offences 2, hitting a poli
 
 it("out of sight the stars blink (a search) and clear after 15-25 s; being seen restarts it; small heat fades with no stars", () => {
   expect(escapeTime(1)).toBe(8); expect(escapeTime(2)).toBe(12); expect(escapeTime(5)).toBe(24);
-  const w = new Wanted(); w.add("red"); w.add("speed"); w.add("crash"); // 2 stars
+  const w = new Wanted(); w.add("pedestrian"); w.add("pedestrian"); // 2 stars
   for (let t = 0; t < 10; t += 0.1) w.step(0.1, false);
   expect(w.searching).toBe(true); expect(w.stars).toBe(2);
   w.step(0.1, true); expect(w.searching).toBe(false); // spotted: the search starts over

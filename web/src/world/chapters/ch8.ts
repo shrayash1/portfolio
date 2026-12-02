@@ -362,15 +362,13 @@ export const chapter8: ChapterScene = {
       meterKey = "";
     }
     if (ctl.horn) api.sfx("honk");
-    for (const e of rules.step(dt, { speed: c.speed, red: ranRed(prev, c, LIT, now, darkJunctions()) })) {
-      if (e !== "star") sandbox?.wanted.add(e === "red" ? "red" : "speed");
-      api.toast(e === "red" ? `Ticket! Red light · Tickets: ${rules.tickets}` : e === "speed" ? `Ticket! Speeding · Tickets: ${rules.tickets}` : `Good driver ${"★".repeat(rules.stars)}`);
-    }
+    // (no traffic tickets: red lights and speeding are forgiven (owner); the police come only for damage: crashes, smashed
+    // things, people knocked over, police rammed: engine/wanted.ts HEAT)
     stepDrivePlay(dt, api);
-    // the meter: tickets and the clean-driving streak (the speed is on the gauges)
-    const clean = Math.round((rules.clean / 60) * 100), label = `Limit ${LIMIT_MPH} mph · Tickets ${rules.tickets}${rules.stars ? " · " + "★".repeat(rules.stars) : ""}`;
-    const m = cab ? cab.hud() : race.running ? { label: `Race ${fmt(race.t)} · ring ${race.next}/${RACE_PTS.length - 1}`, value: Math.round((race.next / (RACE_PTS.length - 1)) * 100) } : { label, value: clean }; // on a cab shift: the fare meter, the time to spare, the takings
-    if (m.label + m.value !== meterKey) { meterKey = m.label + m.value; api.setMeter(m); }
+    // the meter: only for a cab shift or a race (the speed is on the gauges)
+    const m = cab ? cab.hud() : race.running ? { label: `Race ${fmt(race.t)} · ring ${race.next}/${RACE_PTS.length - 1}`, value: Math.round((race.next / (RACE_PTS.length - 1)) * 100) } : null;
+    const key = m ? m.label + m.value : "none";
+    if (key !== meterKey) { meterKey = key; api.setMeter(m); }
     api.gauge({ speed: c.speed, rpm: sim.rpm, redline: p.redline, gear: gearLabel(sim, c.speed), health: Math.round(Math.max(0, 1 - driving.damage) * 100) / 100 });
     // the cameras: a chase cam that trails further and widens with speed (C: the hood cam); a bump shakes it
     const au = Math.abs(c.speed);
