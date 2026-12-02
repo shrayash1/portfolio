@@ -332,7 +332,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .worldmap-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .worldmap-legend i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
 .worldmap-legend i.you { background: #fff6e6; clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); border-radius: 0; }
-.worldmap-legend i.ring { border: 2px solid #ffb347; }
+.worldmap-legend svg.chip { width: 20px; height: 20px; margin-right: 6px; vertical-align: -5px; }
 .worldmap-keys { margin: 0; font-size: 12px; opacity: .7; }
 .worldmap-todo { display: grid; gap: 4px; font-size: 13px; } /* the free-roam list under the map */
 .worldmap-todo b { font: 700 16px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }

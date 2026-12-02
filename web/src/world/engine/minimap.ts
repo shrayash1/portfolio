@@ -1,15 +1,37 @@
 // A small round map in the corner: the chapter's streets (drawn once), dots for the places that matter, the player's
 // arrow. North-up, the whole area at once (no panning). A plain 2D canvas, redrawn ten times a second.
 
+/** Our own simple glyphs on a 24 x 24 grid (filled, even-odd), drawn white on a colour chip: map dots and the legend share them. */
+export const ICONS = {
+  job: "M3 7h18v12H3z M9 4h6v3h-1.5V5.5h-3V7H9z", arcade: "M12 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6z M11 8h2v6h-2z M4 14h16v6H4z",
+  hideout: "M12 6C7 6 3 12 3 12s4 6 9 6 9-6 9-6-4-6-9-6zm0 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6z M5 3.5L6.5 2l14 18-1.5 1.5z",
+  police: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z", person: "M12 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z M5 21c0-5 3-8 7-8s7 3 7 8z",
+  bag: "M5 8h14l1 13H4z M9 8V7a3 3 0 0 1 6 0v1h-1.5V7a1.5 1.5 0 0 0-3 0v1z", wrench: "M20 6l-3.5 3.5-2.5-.5-.5-2.5L17 3a5 5 0 0 0-6.5 6.3L3.5 16.3a2 2 0 0 0 2.8 2.8l7-7A5 5 0 0 0 20 6z",
+  flag: "M5 3h2v18H5z M7 4h12l-3 4.5 3 4.5H7z", car: "M4 13l2-5h12l2 5v5h-3v-2H7v2H4z", cup: "M4 7h13v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z M17 9h2a2 2 0 0 1 0 5h-2v-1.5h2a.5.5 0 0 0 0-2h-2z",
+  fuel: "M5 3h9v17H5z M7 5h5v4H7z M16 9l3 3v6a1 1 0 0 0 2 0v-7l-3-3z", polaroid: "M4 3h16v18H4z M6.5 5.5h11v10h-11z",
+  ball: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M11.3 3h1.4v18h-1.4z M3 11.3h18v1.4H3z", chequered: "M5 3h2v18H5z M7 4h4v3H7z M15 4h4v3h-4z M11 7h4v3h-4z M7 10h4v3H7z M15 10h4v3h-4z",
+  ramp: "M3 19l18-9v9z", star: "M12 3l2.7 6 6.3.6-4.8 4.2 1.5 6.2L12 16.8 6.3 20l1.5-6.2L3 9.6 9.3 9z",
+} as const;
+export type IconKey = keyof typeof ICONS;
+const paths: Partial<Record<IconKey, Path2D>> = {};
+
+/** A colour chip with its white glyph, centred at (cx, cy), radius r (canvas px). Drawn upright whatever the map does. */
+export function drawIcon(g: CanvasRenderingContext2D, icon: IconKey | undefined, cx: number, cy: number, r: number, color: string) {
+  g.fillStyle = color; g.strokeStyle = "#1a1410"; g.lineWidth = Math.max(1, r * 0.18); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); g.stroke();
+  if (!icon || typeof Path2D === "undefined") return;
+  const k = (r * 1.45) / 24; // the glyph fills ~72% of the chip
+  g.save(); g.translate(cx - 12 * k, cy - 12 * k); g.scale(k, k); g.fillStyle = "#fff"; g.fill((paths[icon] ??= new Path2D(ICONS[icon])), "evenodd"); g.restore();
+}
+
 export interface MinimapSpec {
   extent: number; // half size of the square shown (m), centred on (0, 0)
   roads: { x0: number; z0: number; x1: number; z1: number; w: number }[]; // street strips (axis-aligned rectangles by corners, w unused when the rect has area)
   blocks?: { x0: number; z0: number; x1: number; z1: number; color: string }[]; // filled areas (parks, campus)
-  dots(): { x: number; z: number; color: string }[]; // live: what is still to find
+  dots(): { x: number; z: number; color: string; icon?: IconKey }[]; // live: what is still to find
   view?: number; // half size of the window shown round the player (m): a zoomed view of a bigger world; default the whole extent
   badge?(): { text: string; blink: boolean } | null; // a line over the map (the wanted stars; blinking while they search)
   landmarks?: { x: number; z: number; label: string }[]; // named places, on the full map
-  legend?: { label: string; color: string }[]; // what the dots mean, on the full map
+  legend?: { label: string; color: string; icon?: IconKey }[]; // what the dots mean, on the full map
   cones?(): { pts: [number, number][]; seeing: boolean }[]; // the police's view cones (fans of points), while wanted
   todo?(): { label: string; done?: string }[]; // the full map's "Things to do" (a free-roam world): each with its tally so far
 }
@@ -72,7 +94,7 @@ export class Minimap {
     const bs = s * this.zoom, [wx, wy] = toMap(x, z, this.spec.extent, bs), ox = this.zoom > 1 ? s / 2 - wx : 0, oy = this.zoom > 1 ? s / 2 - wy : 0;
     g.drawImage(this.base, ox, oy);
     if (this.spec.cones) drawCones(g, this.spec.cones(), (cx, cz) => { const [mx, my] = toMap(cx, cz, this.spec.extent, bs); return [mx + ox, my + oy]; });
-    for (const d of this.spec.dots()) { const [px, py] = toMap(d.x, d.z, this.spec.extent, bs); g.fillStyle = d.color; g.beginPath(); g.arc(px + ox, py + oy, s * 0.03, 0, Math.PI * 2); g.fill(); }
+    for (const d of this.spec.dots()) { const [px, py] = toMap(d.x, d.z, this.spec.extent, bs); drawIcon(g, d.icon, px + ox, py + oy, s * 0.058, d.color); }
     const b = this.spec.badge?.();
     if (b && (!b.blink || Math.floor(performance.now() / 400) % 2)) { g.fillStyle = "#ffd23f"; g.font = `700 ${Math.round(s * 0.11)}px Arial`; g.textAlign = "center"; g.fillText(b.text, s / 2, s * 0.2); }
     const [px, py] = [wx + ox, wy + oy];

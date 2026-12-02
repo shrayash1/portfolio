@@ -34,3 +34,9 @@ it("follows the screen: past the phone breakpoint (a resize, a turned phone) it 
   expect(m.el.style.width).toBe("116px"); expect(m.canvas.width).toBe(116 * (devicePixelRatio || 1));
   vi.unstubAllGlobals();
 });
+
+it("drawIcon: a colour chip first, then the glyph (skipped without an icon)", async () => {
+  const { drawIcon } = await import("./minimap");
+  const calls: string[] = [], g = new Proxy({}, { get: (_t, k) => (..._a: unknown[]) => { calls.push(String(k)); }, set: () => true }) as unknown as CanvasRenderingContext2D;
+  drawIcon(g, undefined, 10, 10, 8, "#fff"); expect(calls).toContain("arc"); expect(calls).not.toContain("scale");
+});
