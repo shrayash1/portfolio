@@ -169,7 +169,8 @@ export function monitor(x: number, z: number, ry = 0, screen = true) {
 
 /** An office chair at (x, z); its sitter faces -z (before ry). */
 export function chair(x: number, z: number, ry = 0) {
-  if (furnish("kchair", x, z, ry + Math.PI)) return; // (the kit chair's front is +z: turned round, the sitter faces -z)
+  const back = 0.2; // the kit chair's thick back: set back behind the sitter (local +z), or it cuts through their torso
+  if (furnish("kchair", x + Math.sin(ry) * back, z + Math.cos(ry) * back, ry + Math.PI)) return; // (the kit chair's front is +z: turned round, the sitter faces -z)
   const p = frame(x, z, ry);
   p("k-in", tint(rbox(0.46, 0.07, 0.46, 0.03), FABRIC), 0, 0.47, 0);
   p("k-in", tint(rbox(0.44, 0.5, 0.06, 0.03), FABRIC), 0, 0.82, 0.23, 1, 1, 1, 0, -0.1);
