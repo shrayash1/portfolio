@@ -127,10 +127,10 @@ export const YARD: { k: PropModel; x: number; z: number; ry: number; s: number; 
   { k: "chimney-medium", x: -72.5, z: 3.5, ry: 0, s: 3, hw: 0.7, hd: 0.7, h: 5.8 },
 ];
 /** Cones, a cone-flat and crates round the hideouts' mouths (decoration: small, on the verges). */
-const CLUTTER: { k: PropModel; x: number; z: number; ry: number; s: number }[] = [
-  { k: "cone", x: -5.6, z: -66.5, ry: 0, s: 1.6 }, { k: "cone", x: 5.6, z: -66.5, ry: 0, s: 1.6 }, { k: "cone-flat", x: 5.9, z: -97.2, ry: 0.6, s: 1.6 }, { k: "box", x: -5.8, z: -97.6, ry: 0.3, s: 1.4 },
-  { k: "cone", x: -85, z: 30.5, ry: 0, s: 1.6 }, { k: "cone", x: -78.5, z: 30.5, ry: 0, s: 1.6 }, { k: "box", x: -92.8, z: 49.5, ry: 0.4, s: 1.4 }, { k: "box", x: -91.2, z: 49.8, ry: 1.1, s: 1.1 },
-  { k: "cone", x: -42.6, z: 86.5, ry: 0, s: 1.6 }, { k: "cone", x: -25.6, z: 86.5, ry: 0, s: 1.6 }, { k: "cone-flat", x: 68.5, z: -38, ry: 2, s: 1.6 }, { k: "box", x: 69, z: -44, ry: 0.7, s: 1.4 },
+const CLUTTER: { k: PropModel; x: number; z: number; ry: number; s: number; up?: number }[] = [
+  { k: "cone", x: -5.6, z: -66.5, ry: 0, s: 1.1 }, { k: "cone", x: 5.6, z: -66.5, ry: 0, s: 1.1 }, { k: "cone-flat", x: 5.9, z: -97.2, ry: 0.6, s: 1.1 }, { k: "box", x: -5.8, z: -97.6, ry: 0.3, s: 0.85 },
+  { k: "cone", x: -85, z: 30.5, ry: 0, s: 1.1 }, { k: "cone", x: -78.5, z: 30.5, ry: 0, s: 1.1 }, { k: "box", x: -92.8, z: 49.5, ry: 0.4, s: 0.85 }, { k: "box", x: -92.8, z: 49.5, ry: 1.0, s: 0.7, up: 0.61 }, { k: "box", x: -91.2, z: 49.8, ry: 1.1, s: 0.7 },
+  { k: "cone", x: -42.6, z: 86.5, ry: 0, s: 1.1 }, { k: "cone", x: -25.6, z: 86.5, ry: 0, s: 1.1 }, { k: "cone-flat", x: 68.5, z: -38, ry: 2, s: 1.1 }, { k: "box", x: 69, z: -44, ry: 0.7, s: 0.85 },
 ];
 export type Put = (key: string, geo: THREE.BufferGeometry, x: number, y: number, z: number, ry?: number, rx?: number, rz?: number, sx?: number, sy?: number, sz?: number) => unknown;
 
@@ -225,11 +225,15 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   zone("west"); // the car wash: a blue and white tunnel
   const W = H.carwash; for (const x of [W.x0, W.x1]) box(0xe8f0f6, x - 0.3, x + 0.3, SLAB, 3.8, W.z0, W.z1);
   box(0x2a6ab0, W.x0 - 0.4, W.x1 + 0.4, 3.8, 4.3, W.z0, W.z1); signs("west", "CAR WASH", "#2a6ab0", "#ffffff", (W.x0 + W.x1) / 2, 4.05, W.z1 + 0.42, 0, 6, 0.5);
+  // Kenney's commercial awnings (wide, 4 m a piece) shade the open bays: a run over each tunnel mouth, the lock-ups' open front
+  const awn = (x: number, z: number, ry: number, len: number, top: number) => { if (!props?.["awning-wide"]) return; const n = Math.round(len / 4), w = len / n; for (let i = 0; i < n; i++) { const o = (i + 0.5) * w - len / 2; put("vc", props["awning-wide"], x + Math.cos(ry) * o, top - 1.6, z - Math.sin(ry) * o, ry, 0, 0, w / 0.8, 4, 8); } };
+  const wcx = (W.x0 + W.x1) / 2, wl = W.x1 - W.x0; awn(wcx, W.z1 + 0.1, 0, wl, 3.8); awn(wcx, W.z0 - 0.1, Math.PI, wl, 3.8);
+  awn(R.x0 + 6, (R.z0 + R.z1) / 2, -Math.PI / 2, R.z1 - R.z0, 3.2);
   zone("south"); // the underpass: two walls and a deck under the path
   const U = H.underpass; for (const z of [U.z0, U.z1]) box(0x9a958c, U.x0, U.x1, SLAB, 3.2, z - 0.35, z + 0.35);
   box(0x8a857c, U.x0 - 0.5, U.x1 + 0.5, 3.2, 3.7, U.z0 - 0.5, U.z1 + 0.5);
   if (props?.dumpster) for (const d of DUMPSTERS) put("vc", props.dumpster, d.x, SLAB, d.z, d.ry, 0, 0, DUMPSTER_SCALE, DUMPSTER_SCALE, DUMPSTER_SCALE);
-  if (props) for (const c of CLUTTER) if (props[c.k]) put("vc", props[c.k]!, c.x, SLAB, c.z, c.ry, 0, 0, c.s, c.s, c.s); // cones and crates round the hideouts
+  if (props) for (const c of CLUTTER) if (props[c.k]) put("vc", props[c.k]!, c.x, SLAB + (c.up ?? 0), c.z, c.ry, 0, 0, c.s, c.s, c.s); // cones and crates round the hideouts
 }
 
 /** Wall boxes outside downtown: houses, the station, the gas shop and canopy posts. */
