@@ -349,7 +349,10 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 }
 .tbtn.mapbtn { display: none; position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(226px + env(safe-area-inset-top, 0px)); min-width: 56px; min-height: 44px; border-radius: 12px; font-size: 15px; pointer-events: auto; z-index: 2; }
 @media (hover: none) { .tbtn.mapbtn { display: block; } .worldmap-keys { display: none; } }
-.tbtn.fullbtn { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; border-radius: 12px; font-size: 20px; pointer-events: auto; z-index: 2; }
+/* full screen: the top-right corner (the objective panel steps left of it); on touch it sits left of the pause button */
+.tbtn.fullbtn { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; border-radius: 12px; font-size: 20px; pointer-events: auto; z-index: 2; }
+@media (hover: hover) and (min-width: 641px) and (min-height: 501px) { .objective { right: calc(max(16px, env(safe-area-inset-right, 0px)) + 52px); } }
+@media (hover: none), (max-width: 640px) { .tbtn.fullbtn { right: calc(max(14px, env(safe-area-inset-right, 0px)) + 52px); } }
 .hud.cinema .tbtn.fullbtn { display: none; }
 
 /* Ch.8: the car's condition beside the gauges (green, amber, red and pulsing when critical) */

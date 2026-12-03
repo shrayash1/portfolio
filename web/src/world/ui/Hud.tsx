@@ -64,7 +64,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCa
           <span className="keys"><b>W/S</b> gas and brake · <b>A/D</b> steer · <b>Space</b> handbrake · <b>H</b> horn · <b>C</b> camera · <b>M</b> manual (<b>R</b>/<b>Q</b> shift) · <b>Tab</b> map · <b>E</b> get out</span>
           <span className="touch"><b>Left thumb</b> to drive · <b>Brake</b> and <b>Horn</b> on the right</span>
         </> : <>
-          <span className="keys"><b>WASD</b> or arrows to walk · <b>Shift</b> run · <b>drag</b> to look · <b>E</b> interact{s.hasMap && <> · <b>M</b> map</>} · <b>Esc</b> pause</span>
+          <span className="keys"><b>WASD</b> or arrows to walk · <b>Shift</b> run · <b>mouse</b> to look · <b>E</b> interact{s.hasMap && <> · <b>M</b> map</>} · <b>Esc</b> pause</span>
           <span className="touch"><b>Left thumb</b> to walk · <b>right thumb</b> drag to look</span>
         </>}
       </div>
