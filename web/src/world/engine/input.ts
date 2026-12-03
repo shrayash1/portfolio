@@ -8,6 +8,7 @@ export function stickVector(dx: number, dy: number, radius = 50) {
 
 /** The stick pushed this far (of its radius) runs. */
 export const RUN_STICK = 0.85;
+export const HOVER_LOOK = 0.6; // a mouse moved with no button turns the camera this much per px (a drag turns it 1 per px)
 
 const FWD = ["w", "arrowup"], BACK = ["s", "arrowdown"], RIGHT = ["d", "arrowright"], LEFT = ["a", "arrowleft"];
 
@@ -41,7 +42,7 @@ export function createInput(el: HTMLElement) {
     else if (e.pointerId === look.id) {
       lookDX += e.clientX - look.x; lookDY += e.clientY - look.y;
       look.x = e.clientX; look.y = e.clientY;
-    }
+    } else if (e.pointerType === "mouse" && look.id < 0) lookDX += e.movementX * HOVER_LOOK; // a mouse moved over the game turns the camera with no click
   };
   const onUp = (e: PointerEvent) => {
     if (e.pointerId === joy.id) Object.assign(joy, { id: -1, x: 0, y: 0 });

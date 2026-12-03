@@ -285,7 +285,7 @@ export const chapter8: ChapterScene = {
     fleet.step(LIT, t, dt, driving || !player ? [] : [player], dark);
     if ((respawnT -= dt) <= 0) { respawnT = 1; fleet.respawn(N_AI, me, rnd); }
     syncColliders();
-    { const sm = driving ? sims.get(driving.id) ?? null : null; town?.drawPlayerCar(driving, sm && jump.y > 0 ? { ...sm, heave: sm.heave + jump.y, pitch: sm.pitch - jump.vy * 0.03 } : sm); } play?.update(t, dt, race.running ? race.next : null, !!driving, me); // (off the ramp: up in the air) // before drawCars: it leaves this one out
+    { const sm = driving ? sims.get(driving.id) ?? null : null; town?.drawPlayerCar(driving, sm && jump.y > 0 ? { ...sm, lift: jump.y, tilt: -jump.vy * 0.03 } : sm); } play?.update(t, dt, race.running ? race.next : null, !!driving, me); // (off the ramp: up in the air) // before drawCars: it leaves this one out
     town?.drawCars(fleet.cars); town?.updateLights(t, dark); if (sandbox) town?.drawSpikes?.(sandbox.spikes); town?.cull(me.x, me.z);
     if (sandbox) { town?.drawCones(sandbox.fans, t); town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);

@@ -162,7 +162,6 @@ export const PROPS: Prop[] = (() => {
   for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.3, x = JOG.x + Math.cos(a) * (JOG.rx + 2), z = JOG.z + Math.sin(a) * (JOG.rz + 2); if (z < PARK_PLOT.z1 - 3.5 && z > PARK_PLOT.z0 + 3.5) add("bench", x, z, Math.atan2(x - JOG.x, z - JOG.z)); }
   for (const [x, z] of [[-20, 72], [-4, 95], [40, 95], [-50, 90]]) add("trash", x, z);
   for (const x of [-6, -2, 2, 6]) add("stall", x, -7, 0); // a little food market in the downtown park
-  for (const [x, z, r] of [[37, 71.5, 0.4], [42.5, 73, -0.3], [47, 77, 0.9]]) add("tent", x, z, r); // campers by the lake
   return out;
 })();
 
@@ -468,6 +467,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     const P = PARK_PLOT, onPath = (x: number, z: number) => { const e = ((x - JOG.x) / JOG.rx) ** 2 + ((z - JOG.z) / JOG.rz) ** 2; return e > 0.8 && e < 1.25; }, inLake = (x: number, z: number, m = 2) => ((x - LAKE.x) / (LAKE.rx + m)) ** 2 + ((z - LAKE.z) / (LAKE.rz + m)) ** 2 < 1;
     const free = (x: number, z: number) => !onPath(x, z) && !inLake(x, z) && !(Math.abs(x - TENT.x) < 7 && Math.abs(z - TENT.z) < 6);
     for (const [kind, n, s0] of [["grass", 70, 0.7], ["flowers", 26, 0.5], ["bush", 18, 0.7]] as const) for (let k = 0; k < n; k++) { const x = P.x0 + 3 + rr() * (P.x1 - P.x0 - 6), z = P.z0 + 3 + rr() * (P.z1 - P.z0 - 6); if (free(x, z)) plant(kind, x, z, s0 + rr() * 0.35, rr() * 6); }
+    for (const [x, z] of [[37, 71.5], [42.5, 73], [47, 77]]) { plant("bush", x + 1.2, z - 0.8, 0.8 + rr() * 0.2, rr() * 6); plant("flowers", x - 0.9, z + 0.9, 0.5, rr() * 6); } // the lakeside lawn where the campers' tents were: bushes and flowers from the nature kit
     for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 + rr() * 0.4; plant("rock", LAKE.x + Math.cos(a) * (LAKE.rx + 1.6), LAKE.z + Math.sin(a) * (LAKE.rz + 1.4), 0.35 + rr() * 0.3, rr() * 6); }
     for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2; const nx = Math.cos(a) / JOG.rx, nz = Math.sin(a) / JOG.rz, nl = Math.hypot(nx, nz); for (const o of [-1.9, 1.9]) plant("stone", JOG.x + Math.cos(a) * JOG.rx + (nx / nl) * o, JOG.z + Math.sin(a) * JOG.rz + (nz / nl) * o, 0.55 + rr() * 0.2, rr() * 6); } // the path's edges (out along the ellipse's normal)
     for (let k = 0; k < 14; k++) { const a = rr() * Math.PI * 2, d = 8.6 + rr() * 0.8; plant(k % 3 ? "grass" : "bush", Math.cos(a) * d, Math.sin(a) * d, 0.55 + rr() * 0.2, rr() * 6); } // the little park downtown, round its edge
@@ -645,14 +645,14 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       carMeshes.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); // an empty mesh is no draw call
     },
     /** The car you drive (null: none): where it is, its body pitched, rolled and bounced, its wheels steered and spun. */
-    drawPlayerCar(veh: Vehicle | null, s: { pitch: number; roll: number; heave: number; spin: number; steer: number } | null) {
+    drawPlayerCar(veh: Vehicle | null, s: { pitch: number; roll: number; heave: number; spin: number; steer: number; lift?: number; tilt?: number } | null) {
       if (!veh || !s) { pcar.visible = false; playerId = -1; return; }
       const mi = veh.police ? 3 : Math.min(carMeshes.length - 1, veh.model ?? 0), key = models[mi] ?? carMeshes[mi].geometry;
       if (key !== pkey) { pkey = key; buildPlayer(mi); }
       playerId = veh.id; pcar.visible = true;
       col.setHex(veh.police || (ptextured && !models[mi]?.paintable) ? 0xffffff : veh.paint).lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
       pbodyInst?.setColorAt(0, col); if (pbodyInst?.instanceColor) pbodyInst.instanceColor.needsUpdate = true;
-      const b = veh.body; pcar.position.set(b.x, groundY(b.x, b.z) * 0.6, b.z); pcar.rotation.y = b.yaw;
+      const b = veh.body; pcar.position.set(b.x, groundY(b.x, b.z) * 0.6 + (s.lift ?? 0), b.z); pcar.rotation.set(-(s.tilt ?? 0), b.yaw, 0, "YXZ"); // lift/tilt: off a ramp the whole car flies, wheels too
       pbody.position.y = s.heave; pbody.rotation.set(-s.pitch, 0, -s.roll); // nose down under braking, leaning out of a turn
       // the wheels: the right-hand pair turned round (so they mirror the left), spun by the road, the front pair steered
       phubs.forEach((h, i) => { const right = h.hub.x > 0; wq.setFromEuler(we.set(right ? s.spin : -s.spin, (h.front ? s.steer : 0) + (right ? Math.PI : 0), 0, "YXZ")); pwheels?.setMatrixAt(i, m4.compose(h.hub, wq, one)); });

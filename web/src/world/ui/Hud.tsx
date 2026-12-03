@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { stickVector } from "../engine/input";
+import { toggleFull } from "../engine/fullscreen";
 import { store } from "../store";
 import { Meter } from "./Meter";
 import type { ChapterInfo } from "../story/types";
@@ -68,6 +69,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCa
         </>}
       </div>
       <button type="button" className="tbtn pausebtn" aria-label="Pause" onClick={onPause}>II</button>
+      <button type="button" className="tbtn fullbtn" aria-label="Full screen" title="Full screen" onClick={toggleFull}>⛶</button>
       <div className="ring" aria-hidden="true"><i ref={knob} /></div>
       {!s.dialogue && <span className="lookhint">Drag to look</span>}
       {s.hasMap && !s.cinema && !s.dialogue && <button type="button" className="tbtn mapbtn" onClick={onMap}>Map</button>}

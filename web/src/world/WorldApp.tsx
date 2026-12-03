@@ -3,6 +3,7 @@ import "./world.css";
 import { Game } from "./engine/game";
 import { defaultQuality } from "./engine/renderer";
 import { audio, loadSoundPrefs, saveSoundPrefs } from "./engine/audio";
+import { setFull } from "./engine/fullscreen";
 import { chapter1 } from "./chapters/ch1";
 import { chapter2 } from "./chapters/ch2";
 import { chapter3 } from "./chapters/ch3";
@@ -72,7 +73,7 @@ export function WorldApp() {
     };
   }, [screen, chapterId]);
 
-  const play = (id: number) => { setChapterId(id); setScreen("play"); };
+  const play = (id: number) => { setFull(true); setChapterId(id); setScreen("play"); }; // every way into a chapter is a click: full screen then
   // the real vlog over a moment card: the game holds still and goes quiet (no pause menu), then carries on
   const vlogHooks = useMemo(() => vlogHooksFor(() => game.current, () => pausedRef.current, (on) => audio.duck(on)), []);
   const resume = () => { setPaused(false); game.current?.resume(); };
