@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { buildFilm, drawFilm } from "./draw";
 import { CH8_FILM } from "./ch8";
+import { CH1_FILM } from "./ch1"; import { CH2_FILM } from "./ch2"; import { CH3_FILM } from "./ch3"; import { CH4_FILM } from "./ch4"; import { CH5_FILM } from "./ch5"; import { CH6_FILM } from "./ch6"; import { CH7_FILM } from "./ch7";
 import { wantsFilm, FILMS, loadFilmPref, saveFilmPref } from "./gate";
 import FilmIntro from "../FilmIntro";
 
@@ -13,8 +14,9 @@ it("gate: lite or touch devices never get a film; capable ones do, only where on
   expect(wantsFilm(8, true, false)).toBe(false); // lite / touch
   expect(wantsFilm(8, true, true)).toBe(true);
   expect(wantsFilm(8, false, true)).toBe(false);
-  expect(wantsFilm(3, true, true)).toBe(false);
-  expect(Object.keys(FILMS)).toEqual(["8"]);
+  expect(wantsFilm(3, true, true)).toBe(true);
+  expect(wantsFilm(9, true, true)).toBe(false);
+  expect(Object.keys(FILMS)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
 });
 
 it("setting persists, default on", () => {
@@ -43,4 +45,17 @@ it("skip works: Esc, tap and the button each call onDone", async () => {
   await act(async () => { host.querySelector("button")!.click(); }); expect(done).toHaveBeenCalledTimes(2);
   await act(async () => { host.querySelector(".film")!.dispatchEvent(new Event("pointerdown", { bubbles: true })); }); expect(done).toHaveBeenCalledTimes(3);
   await act(async () => { root.unmount(); });
+});
+
+it("every chapter 1-8 has a film with title text that draws headless", async () => {
+  const all = [CH1_FILM, CH2_FILM, CH3_FILM, CH4_FILM, CH5_FILM, CH6_FILM, CH7_FILM, CH8_FILM];
+  expect(await Promise.all(Object.values(FILMS).map((f) => f()))).toEqual(all);
+  for (const spec of all) {
+    expect(spec.title.length).toBeGreaterThan(0); expect(spec.duration).toBeGreaterThanOrEqual(8); expect(spec.duration).toBeLessThanOrEqual(12);
+    const film = buildFilm(spec, 320, 180, (w, h) => ({ width: w, height: h, getContext: () => mockCtx().ctx }));
+    const { ctx, calls } = mockCtx();
+    for (const t of [0, 2, 5, spec.duration]) drawFilm(ctx, film, t);
+    expect(calls.filter((c) => c === "fillText").length).toBe(3 * 4); // kicker, title, subtitle per frame
+  }
+  expect(new Set(all.map((s) => s.palette.sky[2])).size).toBe(all.length); // each chapter has its own palette
 });

@@ -2,7 +2,10 @@ import { isCapable } from "../../engine/capable";
 import type { FilmSpec } from "./types";
 
 /** Chapters that have a film intro: loaded on demand, so phones/Lite never download the film code. */
-export const FILMS: Record<number, () => Promise<FilmSpec>> = { 8: () => import("./ch8").then((m) => m.CH8_FILM) };
+export const FILMS: Record<number, () => Promise<FilmSpec>> = {
+  1: () => import("./ch1").then((m) => m.CH1_FILM), 2: () => import("./ch2").then((m) => m.CH2_FILM), 3: () => import("./ch3").then((m) => m.CH3_FILM), 4: () => import("./ch4").then((m) => m.CH4_FILM),
+  5: () => import("./ch5").then((m) => m.CH5_FILM), 6: () => import("./ch6").then((m) => m.CH6_FILM), 7: () => import("./ch7").then((m) => m.CH7_FILM), 8: () => import("./ch8").then((m) => m.CH8_FILM),
+};
 
 const KEY = "journey.film";
 export const loadFilmPref = (): boolean => { try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } };
