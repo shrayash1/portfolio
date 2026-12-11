@@ -167,7 +167,7 @@ const FIGHTERS: Fighter[] = [];
 let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false, pedFigs: Character[] = [];
 /** The pedestrians' sidewalks (x0, z0, x1, z1): up and down a block each. */
 export const PED_PATHS: [number, number, number, number][] = [[-14, -27.6, 12, -27.6], [27.6, 26, 27.6, 54], [-14, 12.4, 14, 12.4], [26, -12.4, 54, -12.4], [-27.6, -54, -27.6, -26], [-54, 27.6, -26, 27.6]];
-const PED_CAST = ["male-05", "female-09", "male-15", "female-08", "male-06", "male-32"];
+const PED_CAST = ["male-32", "female-09", "male-15", "female-31", "male-06", "male-32"]; // ids hash: ped 0 is feisty; 0 and 3 are the adults added so someone can fight back
 let sims = new Map<number, Sim>(), hood = false, lastShift = 0, lastGround = 0, manual = false; // each car's sim state; the hood cam; the manual gearbox
 let applied = new Set<Job>(), found = new Set<number>();
 let actor: Character | null = null, people: Character[] = [], walkers: { c: Character; w: Walker | null; t: number }[] = [];
