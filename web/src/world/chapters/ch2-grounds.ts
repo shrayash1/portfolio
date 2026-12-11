@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, tint, solidPost, seeded } from "../engine/build";
 import { glassCentre, desk, monitor, chair, canvasTexture, fitFont } from "../engine/kit";
+import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
 import { localThumb, VLOGS } from "../story/vlogs";
 
 // NCIT beyond the lawn: the NEXT expo tent, the basketball court, the canteen, the library corner, the notice board and
@@ -41,6 +42,7 @@ export const CAMPUS_FURNITURE: THREE.Box3[] = [
   B(CANTEEN.x0, 0, CANTEEN.z0, CANTEEN.x1, ROOF_Y, CANTEEN.z0 + TW), B(CANTEEN.x0, 0, CANTEEN.z1 - TW, CANTEEN.x1, ROOF_Y, CANTEEN.z1),
   B(CANTEEN.x0, ROOF_Y - 0.05, CANTEEN.z0 - 0.15, CANTEEN.x1 + 0.2, ROOF_Y + 0.3, CANTEEN.z1 + 0.15),
   B(-13.15, 0, 4.8, -12.45, 1.05, 10.0),
+  B(-14.55, 0, 10.25, -13.77, 2.0, 11.1), // the fridge
   ...[5.4, 9.4].map((z) => B(-11.1, 0, z - 0.95, -9.5, 0.8, z + 0.95)),
   // the library: side walls and roof, the wall shelves, the low shelf, the reading table and stools, the librarian's desk
   B(LIBRARY.x0, 0, LIBRARY.z0, LIBRARY.x1, ROOF_Y, LIBRARY.z0 + TW), B(LIBRARY.x0, 0, LIBRARY.z1 - TW, LIBRARY.x1, ROOF_Y, LIBRARY.z1),
@@ -49,6 +51,7 @@ export const CAMPUS_FURNITURE: THREE.Box3[] = [
   B(-13.9, 0, LIBRARY.z0 + TW, -10.4, 1.6, 13.95),
   B(-12.85, 0, 13.95, -10.75, 0.8, 16.55), // (from the low shelf: no body-thin gap between them)
   B(-13.65, 0, 17.2, -12.15, 1.3, LIBRARY.z1 - TW),
+  B(-11.6, 0, 18.1, -10.4, 2.2, LIBRARY.z1 - TW), // the kit bookshelf on the south wall
   // the expo: each stall (desk + poster board), the big screen on its truss, the tent poles
   ...STALLS.map((s) => (s.ry > 0 ? B(3.85, 0, s.z - 0.85, 5.4, 2.4, s.z + 0.85) : B(11.0, 0, s.z - 0.85, 12.55, 2.4, s.z + 0.85))),
   B(5.3, 0, SCREEN[2] - 0.45, 11.1, 3.3, SCREEN[2] + 0.2), // with its speakers
@@ -297,7 +300,9 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
   shed(CANTEEN, R_CANTEEN, 2.4);
   {
     // the counter, the kettle on its stove, samosas, jars and steel glasses; the menu on the wall behind the dai
-    c("vc", rbox(0.7, 0.95, 5.2, 0.03), 0xc9bfae, -12.8, 0.475, 7.4);
+    // the kit's kitchen units (cabinets, drawers, sink, oven) under the worktop; no kit piece is a steel serving counter, so the top slab stays code-made
+    if (!counterRun(-12.8, 4.8, ["cabinet", "counter", "counter", "sink", "counter", "counter", "oven", "counter", "cabinet"], -Math.PI / 2)) c("vc", rbox(0.7, 0.95, 5.2, 0.03), 0xc9bfae, -12.8, 0.475, 7.4);
+    furnish("fridge", -14.15, 10.65, -Math.PI / 2); furnish("plant2", -14.2, 3.95); furnish("plant1", -8.95, 3.95); furnish("bin", -9.0, 10.95); furnish("bin", -14.3, 4.45); // the dai's fridge, plants and bins (the CC0 interior, if in)
     c("vc", rbox(0.8, 0.06, 5.3, 0.02), 0x4b3b2e, -12.8, 0.98, 7.4);
     c("vc", BOX, 0x2b2f35, -12.8, 1.05, 5.4, 0, 0, 0, 0.42, 0.08, 0.36);
     c("vc-metal", new THREE.CylinderGeometry(0.13, 0.16, 0.28, 16), 0xc9ccd0, -12.8, 1.23, 5.4);
@@ -311,13 +316,15 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
     quad(R_MENU, CANTEEN.x0 + 0.02, 2.05, 7.4, Math.PI / 2, 1.2, 0.8);
     // two tables with benches
     for (const z of [5.4, 9.4]) {
-      c("vc", rbox(1.6, 0.05, 0.8, 0.02), 0x8a6a46, -10.3, 0.76, z);
-      for (const [dx, dz] of [[-0.7, -0.32], [0.7, -0.32], [-0.7, 0.32], [0.7, 0.32]]) c("vc-metal", BOX, metal, -10.3 + dx, 0.37, z + dz, 0, 0, 0, 0.04, 0.74, 0.04);
+      if (!furnish("kdesk", -10.3, z)) { // the kit table, else the code-made one
+        c("vc", rbox(1.6, 0.05, 0.8, 0.02), 0x8a6a46, -10.3, 0.76, z);
+        for (const [dx, dz] of [[-0.7, -0.32], [0.7, -0.32], [-0.7, 0.32], [0.7, 0.32]]) c("vc-metal", BOX, metal, -10.3 + dx, 0.37, z + dz, 0, 0, 0, 0.04, 0.74, 0.04);
+      }
       for (const s of [-1, 1]) {
         c("vc", rbox(1.6, 0.05, 0.32, 0.02), wood, -10.3, 0.45, z + s * 0.75);
         for (const dx of [-0.65, 0.65]) c("vc-metal", BOX, metal, -10.3 + dx, 0.21, z + s * 0.75, 0, 0, 0, 0.04, 0.42, 0.28);
       }
-      for (let k = 0; k < 2; k++) c("vc-metal", new THREE.CylinderGeometry(0.03, 0.025, 0.08, 10), 0xd5d8dc, -10.6 + k * 0.5, 0.825, z + 0.1 * (k ? 1 : -1)); // chiya glasses
+      for (let k = 0; k < 2; k++) c("vc-metal", new THREE.CylinderGeometry(0.03, 0.025, 0.08, 10), 0xd5d8dc, -10.6 + k * 0.5, 0.815, z + 0.1 * (k ? 1 : -1)); // chiya glasses
     }
   }
   shed(LIBRARY, R_LIB, 1.9);
@@ -340,9 +347,21 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
     };
     shelf(-14.35, 14.75, Math.PI / 2, 2.3, 2.3); shelf(-14.35, 17.25, Math.PI / 2, 2.3, 2.3); // facing +x
     shelf(-12.15, 13.55, 0, 3.4, 1.6); // facing +z
-    c("vc", rbox(1.9, 0.05, 0.9, 0.02), 0x8a6a46, -11.8, 0.76, 15.4);
-    for (const [dx, dz] of [[-0.85, -0.38], [0.85, -0.38], [-0.85, 0.38], [0.85, 0.38]]) c("vc", BOX, 0x6b4a2e, -11.8 + dx, 0.37, 15.4 + dz, 0, 0, 0, 0.05, 0.74, 0.05);
-    for (const [x, z] of [[-12.4, 14.5], [-11.2, 14.5], [-12.4, 16.3], [-11.2, 16.3]]) { c("vc", CYL(0.17, 0.05, 14), wood, x, 0.45, z); c("vc-metal", CYL(0.025, 0.43), metal, x, 0.215, z); }
+    if (!furnish("kdesk", -11.85, 15.4)) { // the kit table, else the code-made one
+      c("vc", rbox(1.9, 0.05, 0.9, 0.02), 0x8a6a46, -11.8, 0.76, 15.4);
+      for (const [dx, dz] of [[-0.85, -0.38], [0.85, -0.38], [-0.85, 0.38], [0.85, 0.38]]) c("vc", BOX, 0x6b4a2e, -11.8 + dx, 0.37, 15.4 + dz, 0, 0, 0, 0.05, 0.74, 0.05);
+    }
+    for (const [x, z] of [[-12.4, 14.5], [-11.2, 14.5], [-12.4, 16.3], [-11.2, 16.3]]) { // the kit chairs, else stools
+      if (!interiorNow()) { c("vc", CYL(0.17, 0.05, 14), wood, x, 0.45, z); c("vc-metal", CYL(0.025, 0.43), metal, x, 0.215, z); }
+      else chair(x, z < 15.4 ? z + 0.1 : z - 0.1, z < 15.4 ? Math.PI : 0);
+    }
+    furnish("desklamp", -11.2, 15.1, 0.3, 0.77); furnish("plant2", -9.8, 13.75); furnish("floorlamp", -9.85, 18.3); // a lamp on the table, a plant and a reading lamp (the CC0 interior, if in)
+    if (furnish("bookshelf", -11.0, LIBRARY.z1 - TW - 0.19, 0)) { const br = seeded(17); // the south wall's shelf, its books from their own seed (the layout's rnd() untouched)
+      for (const [k, sy] of [0.333, 0.646, 0.96, 1.274, 1.588].entries()) for (let x = -11.5 + (k % 2) * 0.1; x < -10.58; ) {
+        const t = 0.03 + br() * 0.03, h = 0.2 + br() * 0.08; c("vc", BOX, BOOKS[Math.floor(br() * 8)], x + t / 2, sy + h / 2, LIBRARY.z1 - TW - 0.19, 0, 0, 0, t, h, 0.24);
+        x += t + (br() < 0.12 ? 0.12 : 0.004);
+      }
+    }
     // the notebook where your first game idea lives (and a pencil), an open book, a pile
     c("vc", BOX, 0x2a4f8a, -11.2, 0.795, 15.72, 0.2, 0, 0, 0.21, 0.02, 0.15);
     c("vc", CYL(0.004, 0.16, 6), 0xe0a526, -11.05, 0.81, 15.6, 0.9, 0, Math.PI / 2);
