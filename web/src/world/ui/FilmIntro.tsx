@@ -1,11 +1,13 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { buildFilm, drawFilm } from "./film/draw";
+import { closingSpec } from "./film/closing";
 import type { FilmSpec } from "./film/types";
 
 const offscreen = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 
 /** A short code-made film title sequence (capable devices only; lazy-loaded). Esc, a tap or Skip ends it; onDone fires once. */
-export default function FilmIntro({ spec, onDone }: { spec: FilmSpec; onDone: () => void }) {
+export default function FilmIntro({ spec: base, closing, onDone }: { spec: FilmSpec; closing?: number; onDone: () => void }) { // closing = chapter number: the chapter-end version of the same scene
+  const spec = useMemo(() => (closing ? closingSpec(base, closing) : base), [base, closing]);
   const cv = useRef<HTMLCanvasElement>(null);
   const done = useRef(onDone); done.current = onDone;
   useEffect(() => {
@@ -23,9 +25,9 @@ export default function FilmIntro({ spec, onDone }: { spec: FilmSpec; onDone: ()
     return () => { over = true; cancelAnimationFrame(raf); removeEventListener("keydown", k); };
   }, [spec]);
   return (
-    <div className="film" role="dialog" aria-label={`${spec.title} intro`} onPointerDown={() => done.current()}>
+    <div className={closing ? "film outro" : "film"} role="dialog" aria-label={`${spec.title} ${closing ? "outro" : "intro"}`} onPointerDown={() => done.current()}>
       <canvas ref={cv} />
-      <button type="button" className="btn skiptrip" onPointerDown={(e) => e.stopPropagation()} onClick={() => done.current()}>Skip intro</button>
+      <button type="button" className="btn skiptrip" onPointerDown={(e) => e.stopPropagation()} onClick={() => done.current()}>{closing ? "Skip" : "Skip intro"}</button>
       <span className="skiphint">Esc or tap to skip</span>
     </div>
   );

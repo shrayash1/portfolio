@@ -43,6 +43,7 @@ export function WorldApp() {
   const [settings, setSettings] = useState<Settings>(() => { const quality = initialQuality(); return { quality, look: lookFor(quality), time: "auto", subtitles: true, ...loadSoundPrefs(), film: loadFilmPref() }; });
   const [film, setFilm] = useState<FilmSpec | null>(null); // the film playing now (the game starts when it ends)
   const filmGate = useRef<(() => void) | null>(null); const filmWanted = useRef(false);
+  const [closing, setClosing] = useState<"off" | "wait" | "play" | "done">("off"); // chapter-end film (capable devices): plays before the end card
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const pauseRef = useRef<() => void>(() => {});
@@ -83,6 +84,15 @@ export function WorldApp() {
     };
   }, [screen, chapterId]);
 
+  const wantsOutro = wantsFilm(chapterId, settings.film !== false);
+  useEffect(() => {
+    if (screen !== "play" || !ui.complete) { setClosing("off"); return; }
+    if (!wantsOutro) return;
+    let alive = true; setClosing("wait");
+    FILMS[chapterId]().then((s) => { if (alive) { setFilm(s); setClosing("play"); } }, () => alive && setClosing("done"));
+    return () => { alive = false; };
+  }, [screen, ui.complete, chapterId]); // eslint-disable-line react-hooks/exhaustive-deps -- the setting is read once, when the chapter ends
+
   const play = (id: number) => { filmWanted.current = wantsFilm(id, live.current.film !== false); setFull(true); setChapterId(id); setScreen("play"); }; // every way into a chapter is a click: full screen then
   // the real vlog over a moment card: the game holds still and goes quiet (no pause menu), then carries on
   const vlogHooks = useMemo(() => vlogHooksFor(() => game.current, () => pausedRef.current, (on) => audio.duck(on)), []);
@@ -115,11 +125,12 @@ export function WorldApp() {
       )}
       {screen === "play" && !failed && !ui.loading && ui.map && game.current && <WorldMap view={game.current.mapView()} onClose={() => game.current?.closeMap()} />}
       {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} onSkipGroup={() => game.current?.skipGroup()} />}
-      {screen === "play" && film && <Suspense fallback={null}><FilmIntro spec={film} onDone={() => filmGate.current?.()} /></Suspense>}
+      {screen === "play" && film && closing !== "play" && <Suspense fallback={null}><FilmIntro spec={film} onDone={() => filmGate.current?.()} /></Suspense>}
+      {screen === "play" && film && closing === "play" && <Suspense fallback={null}><FilmIntro spec={film} closing={chapterId} onDone={() => { setFilm(null); setClosing("done"); }} /></Suspense>}
       {screen === "play" && !failed && !ui.loading && <ClipPip clip={ui.clip} hidden={paused} />}
       {screen === "play" && !failed && !ui.loading && <Moment onContinue={() => game.current?.continueMoment()} vlogHooks={vlogHooks} />}
       {screen === "play" && !failed && !ui.loading && ui.miniGame && <MiniGame kind={ui.miniKind} paused={paused} onWin={() => game.current?.miniGameWon()} onQuit={() => game.current?.endMiniGame()} />}
-      {screen === "play" && ui.complete && !paused && (
+      {screen === "play" && ui.complete && !paused && (!wantsOutro || closing === "done") && (
         <main className="screen endcard" role="dialog" aria-label="Chapter complete">
           <p className="label">Chapter {chapterId}</p>
           <h2 className="big small">Chapter {chapterId} complete</h2>

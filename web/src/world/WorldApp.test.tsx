@@ -16,11 +16,14 @@ vi.mock("./engine/game", async () => {
     },
   };
 });
+const cap = vi.hoisted(() => ({ on: false }));
+vi.mock("./engine/capable", () => ({ isCapable: () => cap.on }));
 vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 import { WorldApp } from "./WorldApp";
 import { chapter2 } from "./chapters/ch2";
+import { store } from "./store";
 
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.replaceChildren(); });
@@ -46,4 +49,33 @@ it("time of day: Auto keeps the chapter's own (Ch.2 morning); a picked time over
   expect(g.setTime).toHaveBeenLastCalledWith("golden");
   await click("Auto");
   expect(g.setTime).toHaveBeenLastCalledWith("morning");
+});
+
+const until = async (f: () => boolean) => { for (let i = 0; i < 100 && !f(); i++) await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); }; // lazy chunks: poll, don't guess a delay
+const finishCh1 = async () => {
+  const el = document.createElement("div"); document.body.append(el); root = createRoot(el);
+  await act(async () => { root!.render(<WorldApp />); });
+  await click("Chapter select"); await click("Chapter 1");
+  if (cap.on) { await until(() => !!document.querySelector(".film")); await act(async () => { dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); }); } // skip the intro film first
+  await act(async () => { await Promise.resolve(); });
+  await act(async () => { store.set({ complete: true }); });
+  await until(() => !!document.querySelector(".film.outro, .endcard"));
+};
+
+it("chapter end on a lite/touch device: the end card shows at once, no closing film", async () => {
+  cap.on = false; await finishCh1();
+  expect(document.querySelector(".film")).toBeNull();
+  expect(document.querySelector(".endcard")).not.toBeNull();
+});
+
+it("chapter end on a capable device: the closing film plays first, skipping hands over to the end card", async () => {
+  cap.on = true;
+  const ctx = new Proxy({}, { get: (_, k: string) => (k === "createLinearGradient" || k === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
+  HTMLCanvasElement.prototype.getContext = (() => ctx) as never;
+  await finishCh1();
+  expect(document.querySelector(".film.outro")).not.toBeNull();
+  expect(document.querySelector(".endcard")).toBeNull();
+  await act(async () => { dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+  expect(document.querySelector(".film")).toBeNull();
+  expect(document.querySelector(".endcard")).not.toBeNull();
 });
