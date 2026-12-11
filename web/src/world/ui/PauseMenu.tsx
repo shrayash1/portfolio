@@ -48,7 +48,7 @@ export function PauseMenu({ settings, onSettings, onResume, onSelect }: { settin
         <button type="button" className="btn primary" onClick={onResume} autoFocus>Resume</button>
         <button type="button" className="btn" onClick={onSelect}>Chapter select</button>
         <a className="btn" href="portfolio.html#work">See the games →</a>
-        <a className="btn" href="index.html">Back to the website</a>
+        <a className="btn" href="/">Back to the website</a>
         <Seg label="Quality" value={settings.quality} onChange={pick} options={[["lite", "Lite"], ["standard", "Standard"], ["high", "High"], ["ultra", "Ultra"]]} />
         {loading && <p className="sub" role="status">Loading Ultra…</p>}
         {ask && (

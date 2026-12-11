@@ -117,7 +117,7 @@ export function WorldApp() {
       {screen === "play" && failed && (
         <main className="screen" role="alert">
           <p>{ui.note ?? "This browser can't show the 3D world."}</p>
-          <a className="btn primary" href="index.html">Back to the website</a>
+          <a className="btn primary" href="/">Back to the website</a>
         </main>
       )}
       {screen === "play" && !failed && !ui.loading && (

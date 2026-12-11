@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
 import { Garland, NARROW } from "../shared/Garland";
-import { EMAIL, SOCIAL, copyText } from "../shared/links";
+import { EMAIL, RESUME_URL, SOCIAL, copyText } from "../shared/links";
 import { clamp } from "../shared/scroll";
 import { MOTION } from "../shared/motion";
 import { STACK } from "./data";
@@ -25,7 +25,7 @@ export function Hero({ painted }: { painted: boolean }) {
     <section id="hero" data-ch="01" data-name="Start" className={painted ? "painted" : undefined}>
       <div className="h-layer h-back" id="hBack" />
       <figure className="h-art" id="hArt">
-        <img className="sketch" src="img/me-portrait.webp" alt="" />
+        <img className="sketch" src="img/me-portrait.webp" alt="" aria-hidden="true" />
         <img className="color" src="img/me-portrait.webp" alt="Painted portrait of Shrayash in sunglasses and a floral shirt" />
       </figure>
       <div className="h-layer h-front" id="hFront" />
@@ -35,6 +35,7 @@ export function Hero({ painted }: { painted: boolean }) {
         <h1><span className="np grad">Shrayash</span><span className="np grad last">Pradhan</span></h1>
         <p>UNITY GAME DEVELOPER</p>
         <small>I build games that teach and delight · Maryland, USA</small>
+        {RESUME_URL && <a className="resume-btn" href={RESUME_URL} target="_blank" rel="noopener">Résumé ↓</a>}
       </div>
       <div className="h-dv" aria-hidden="true"><span className="dv np grad">Namaste</span><span className="cap"><span className="dvs">नमस्ते</span> · CH.01</span></div>
       <div className="h-scroll" aria-hidden="true">SCROLL<i /></div>
@@ -160,7 +161,7 @@ function PlaythroughTV() {
           />
         ) : (
           <>
-            <img src="img/super-world-saga.jpg" alt="Super World Saga" />
+            <img src="img/super-world-saga.jpg" alt="Super World Saga cover art" />
             <button type="button" className="play" aria-label="Play the Super World Saga playthrough" onClick={() => setPlaying(true)} style={{ border: 0, background: "none", cursor: "pointer" }}>
               <span aria-hidden="true">▶</span>
             </button>
@@ -236,7 +237,7 @@ export function Achievements() {
   );
 }
 
-const BUILD = ["a game.", "an app.", "a website.", "software.", "it together."];
+const BUILD = ["a game.", "an app.", "a world.", "it together."];
 
 export function Contact() {
   const mail = useRef<HTMLButtonElement>(null);
@@ -252,7 +253,7 @@ export function Contact() {
     <section id="contact" data-ch="09" data-name="Contact">
       <div className="wrap">
         <Chapter en="Contact" dv="सम्पर्क" ch="CH.09" />
-        <h2 className="contact-h" aria-label="Let's build something together: a game, an app, a website or software.">Let's build <em aria-hidden="true">{BUILD[word]}</em></h2>
+        <h2 className="contact-h" aria-label="Let's build something together: a game, an app or a world.">Let's build <em aria-hidden="true">{BUILD[word]}</em></h2>
         <div className="cgrid">
           <div>
             <h4>EMAIL</h4>
@@ -271,7 +272,8 @@ export function Contact() {
             <a href={SOCIAL.github} target="_blank" rel="noopener">GitHub <span>↗</span></a>
             <a href={SOCIAL.linkedin} target="_blank" rel="noopener">LinkedIn <span>↗</span></a>
             <a href={SOCIAL.instagram} target="_blank" rel="noopener">Instagram <span>↗</span></a>
-            <a href="index.html">Back to the home console <span>⏏</span></a>
+            {RESUME_URL && <a href={RESUME_URL} target="_blank" rel="noopener">Résumé <span>↓</span></a>}
+            <a href="/">Back to the home console <span>⏏</span></a>
           </div>
         </div>
         <footer><span>Designed and developed by <b>Shrayash Pradhan</b></span><span>© 2026 · shrayashpradhan.com.np</span></footer>

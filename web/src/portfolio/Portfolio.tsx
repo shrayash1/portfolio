@@ -5,7 +5,7 @@ import Lenis from "lenis";
 import { NepalSkyline } from "../shared/NepalSkyline";
 import { MOTION, TOUCH } from "../shared/motion";
 import { scrollToY, setSmoothScroller } from "../shared/scroll";
-import { Boot, CornerHandheld, Dock, TopBarAndRail } from "./Chrome";
+import { Boot, CornerHandheld, Dock, TopBarAndRail, useWidgetsAway } from "./Chrome";
 import { About, Achievements, Contact, Experience, Gameplay, Hero, Stack } from "./sections";
 import { Games } from "./Games";
 import { Art } from "./Art";
@@ -22,6 +22,7 @@ const STORM = Array.from({ length: 46 }, (_, i) => {
 });
 
 export function Portfolio() {
+  useWidgetsAway();
   const [booting, setBooting] = useState(MOTION.on);
   const [painted, setPainted] = useState(false);
 

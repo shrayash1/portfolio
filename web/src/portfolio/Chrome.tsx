@@ -38,7 +38,7 @@ export function TopBarAndRail() {
         </nav>
         <div className="tright">
           <MotionToggle />
-          <a className="eject" href="index.html" aria-label="Eject: back to the home page"><span>⏏ Eject</span><span aria-hidden="true">↗</span></a>
+          <a className="eject" href="/" aria-label="Home: back to the home page"><span>⏏ Home</span><span aria-hidden="true">↗</span></a>
         </div>
       </header>
       <div className={`rail${solid || scrollY > innerHeight * 0.6 ? "" : " hide"}`} aria-hidden="true">
@@ -51,6 +51,27 @@ export function TopBarAndRail() {
 }
 
 const play = (id: GameId) => dispatchEvent(new CustomEvent<GameId>("sp-play", { detail: id }));
+
+/** Fades the dock and handheld (body.away) while the page is scrolled fast or the pinned games shelf is on screen, so they never cover content. */
+export function useWidgetsAway() {
+  useEffect(() => {
+    let last = scrollY, lastT = performance.now(), idle = 0, fast = false;
+    const apply = () => {
+      const pin = document.querySelector<HTMLElement>(".pin:not(.nopin)");
+      const r = pin?.getBoundingClientRect();
+      const pinned = !!r && r.top <= 0 && r.bottom >= innerHeight;
+      document.body.classList.toggle("away", fast || pinned);
+    };
+    const onScroll = () => {
+      const now = performance.now(), v = Math.abs(scrollY - last) / Math.min(100, Math.max(1, now - lastT)) * 1000; // px per second (gap capped, so a jump after idle counts as fast)
+      last = scrollY; lastT = now;
+      if (v > 2500) { fast = true; clearTimeout(idle); idle = window.setTimeout(() => { fast = false; apply(); }, 350); }
+      apply();
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => { removeEventListener("scroll", onScroll); clearTimeout(idle); document.body.classList.remove("away"); };
+  }, []);
+}
 
 /** The always-visible social dock on the left (a row at the bottom on phones). */
 export function Dock() {
@@ -83,6 +104,9 @@ const HGAMES: Record<GameId, { name: string; page: string }> = { island: { name:
 
 /** The handheld docked in the lower-right corner: put a game card in to play The Journey or Pocket Wilds. */
 export function CornerHandheld() {
+  const [tipSeen, setTipSeen] = useState(() => { try { return !!localStorage.getItem("sp-tip-seen"); } catch { return false; } });
+  // the "pick a game" bubble shows once (on first hover), then stays away
+  const seeTip = () => { if (tipSeen) return; setTimeout(() => { try { localStorage.setItem("sp-tip-seen", "1"); } catch { /* private mode */ } setTipSeen(true); }, 2500); };
   const [on, setOn] = useState<GameId | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
   const [run, setRun] = useState(false);
@@ -127,9 +151,9 @@ export function CornerHandheld() {
 
   return (
     <>
-      <div className="hcorner" id="hcorner">
+      <div className="hcorner" id="hcorner" onMouseEnter={seeTip}>
         <div className="float">
-          <span className="hc-tip">PICK A GAME CARD</span>
+          {!tipSeen && <span className="hc-tip">PICK A GAME CARD</span>}
           <button className="gcard island" type="button" ref={(el) => { cards.current.island = el; }} onClick={() => insert("island")} aria-label="The Journey game card: insert to play">
             <span className="shell" />
             <span className="glabel">

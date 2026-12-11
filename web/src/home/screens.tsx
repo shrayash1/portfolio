@@ -7,7 +7,7 @@ export function ProfileScreen() {
     <>
       <div className="prof">
         <div className="pf-avatar">
-          <img src="img/me-portrait.webp" alt="" />
+          <img src="img/me-portrait.webp" alt="Painted portrait of Shrayash in sunglasses and a floral shirt" />
         </div>
         <div>
           <p className="px">SHRAYASH PRADHAN</p>

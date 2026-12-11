@@ -90,11 +90,11 @@ export function Games() {
                 {/* the back half of the console top sits behind the cartridge, the front lip in front, so it goes into the slot */}
                 <div className="wdock back" aria-hidden="true"><div className="ctop"><div className="cslot" /></div><div className="cbody" /></div>
                 <button type="button" className="ocart" aria-label={inserted ? "Eject the cartridge" : "Insert the cartridge"} onClick={toggleInsert}><span className="ol" /><span className="op" /></button>
-                <div className="case" aria-hidden="true">
-                  <div className="cover">{g.i ? <img src={`img/${g.i}`} alt="" /> : <span className="initials">{g.k}</span>}</div>
-                  <span className="num">{String(gi + 1).padStart(2, "0")}</span>
-                  <span className="script">{g.n}</span>
-                  <span className="sticker">{g.tag[0]}</span>
+                <div className="case">
+                  <div className="cover">{g.i ? <img src={`img/${g.i}`} alt={`${g.n} cover art`} /> : <span className="initials">{g.k}</span>}</div>
+                  <span className="num" aria-hidden="true">{String(gi + 1).padStart(2, "0")}</span>
+                  <span className="script" aria-hidden="true">{g.n}</span>
+                  <span className="sticker" aria-hidden="true">{g.tag[0]}</span>
                 </div>
                 <span className="ins-hint" aria-hidden="true">▼ INSERT TO PLAY</span>
                 {live && <span className="loaded-splash" aria-hidden="true">Cartridge<br />loaded</span>}
@@ -120,7 +120,7 @@ export function Games() {
               <div className="rack" ref={rackRef} aria-label="Game library">
                 {GAMES.map((x, i) => (
                   <button key={x.n} type="button" className="lcart" style={{ "--gc": x.c } as CSSProperties} aria-label={x.n} aria-current={i === gi} onClick={() => goGame(i)}>
-                    <span className="ll">{x.i ? <img src={`img/${x.i}`} alt="" /> : x.k}</span>
+                    <span className="ll">{x.i ? <img src={`img/${x.i}`} alt="" aria-hidden="true" /> : x.k}</span>
                     <span className="ln">{x.n}</span>
                   </button>
                 ))}
