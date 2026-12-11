@@ -26,20 +26,20 @@ export let qualityNow: Quality = "standard";
 
 const FILMIC = {
   uniforms: { tDiffuse: { value: null as THREE.Texture | null }, amt: { value: 0.6 }, res: { value: new THREE.Vector2(1, 1) }, tm: { value: 0 } },
-  vertexShader: "varying vec2 uv;void main(){uv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}",
+  vertexShader: "varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}",
   // ported from looktest style-options `filmic` (bloom loop dropped: UnrealBloomPass already glows bright spots)
-  fragmentShader: `precision highp float;varying vec2 uv;uniform sampler2D tDiffuse;uniform vec2 res;uniform float amt,tm;
+  fragmentShader: `precision highp float;varying vec2 vUv;uniform sampler2D tDiffuse;uniform vec2 res;uniform float amt,tm;
 float L(vec3 c){return dot(c,vec3(.299,.587,.114));}
 void main(){
-  vec3 o=texture2D(tDiffuse,uv).rgb,c=o;
+  vec3 o=texture2D(tDiffuse,vUv).rgb,c=o;
   float l=L(c);
   c=mix(c,c*vec3(1.09,1.0,.88),smoothstep(.35,1.,l));
   c+=vec3(-.012,.008,.03)*(1.-l);
   c=mix(c,c*c*(3.-2.*c),.55);
   c=mix(vec3(L(c)),c,.94);
-  float v=smoothstep(.95,.3,length((uv-.5)*vec2(1.25,1.)));
+  float v=smoothstep(.95,.3,length((vUv-.5)*vec2(1.25,1.)));
   c*=mix(.62,1.,v);
-  c+=(fract(sin(dot(uv*res+tm,vec2(12.9898,78.233)))*43758.5453)-.5)*.045;
+  c+=(fract(sin(dot(vUv*res+tm,vec2(12.9898,78.233)))*43758.5453)-.5)*.045;
   gl_FragColor=vec4(mix(o,c,amt),1.);
 }`,
 };
