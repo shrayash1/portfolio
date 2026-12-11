@@ -35,6 +35,21 @@ export const DAMP: Record<string, number> = { spine_01: 0.7, spine_02: 0.45, spi
 export const ARM_FORWARD_DEG = 6; // how far the upper arms hang forward of the source's arm line
 export const SHOULDER_FORWARD_DEG = 20; // how far the collarbones bring the shoulder joints forward
 const IDENT = new THREE.Quaternion();
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+
+// The Mesh2Motion walk is a short-stride in-place loop (a planted foot travels ~0.75 m/s at the clip's own speed) while the
+// game walks the avatar at 2.6 m/s, so the feet skated. A wider leg swing lengthens the stride; engine/characters.ts then
+// speeds the clip so the planted foot matches the ground speed. The jog's stride is already long (foot ~4 m/s planted), but
+// its arms barely swing: wider arm swing there. Per clip name, per source bone: times the clip's swing from rest is kept.
+export const GAIN: Record<string, Record<string, number>> = {
+  walk: { thigh_l: 1.7, thigh_r: 1.7, upperarm_l: 1.3, upperarm_r: 1.3 },
+  jog: { upperarm_l: 1.5, upperarm_r: 1.5 },
+};
+// forward lean of the whole upper body (degrees, about the avatar's x axis: it faces +z) when running; the head
+// takes a share so the eyes stay on the road. Legs and pelvis are left alone.
+export const LEAN_DEG: Record<string, number> = { jog: 11 };
+export const HEAD_LEAN = 0.35;
+const LOWER = /^(pelvis|thigh|calf|foot|ball)/;
 
 export function retarget(target: THREE.Object3D, source: THREE.Object3D, clips: THREE.AnimationClip[], fps = 30): THREE.AnimationClip[] {
   const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
@@ -90,6 +105,10 @@ export function retarget(target: THREE.Object3D, source: THREE.Object3D, clips: 
         const delta = S(INV[t.name])!.getWorldQuaternion(Q()).multiply(restS.get(t)!);
         const k = clip.name.startsWith("tired") ? undefined : DAMP[INV[t.name]]; /* (the tired clips bend over on purpose: all of it) */
         if (k !== undefined) delta.slerp(IDENT, 1 - k); // keep only part of the clip's slouch on the torso
+        const gain = GAIN[clip.name]?.[INV[t.name]];
+        if (gain) delta.slerp(IDENT, 1 - gain); // widen the swing (t < 0 extrapolates past the authored pose)
+        const lean = LEAN_DEG[clip.name];
+        if (lean && !LOWER.test(INV[t.name])) delta.premultiply(Q().setFromAxisAngle(X_AXIS, THREE.MathUtils.degToRad(lean) * (/^(neck|head)/.test(INV[t.name]) ? HEAD_LEAN : 1)));
         const tw = delta.multiply(restT.get(t)!);
         t.quaternion.copy(t.parent!.getWorldQuaternion(Q()).invert().multiply(tw)); t.updateMatrixWorld(true);
         qv.get(t)!.set(t.quaternion.toArray(), i * 4);

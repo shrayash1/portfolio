@@ -19,6 +19,7 @@ import type { SfxName } from "./sfx";
 import { Stamina } from "./stamina";
 import { Jump, JUMP_COST } from "./jump";
 import { avoidPlayer, newAvoid, EXCUSE_LINES, type AvoidState } from "./npc-avoid";
+import { Puncher } from "./punch";
 import { makeReactable, reactNpc, stepReactable, inPunchCone, PUNCH_COOLDOWN, type Reactable } from "./reactions";
 import type { Clip } from "../story/vlogs";
 
@@ -66,7 +67,7 @@ export class Game {
   private miniDone: ((won: boolean) => void) | null = null;
   private miniWon = false; // the goal was reached at some point in the open mini game session
   private npcs: { c: Character; spec: ChapterScene["npcs"][number]; rx: Reactable; av: AvoidState; ph: number }[] = [];
-  private jump = new Jump(); private punchCd = 0; private punchT = 0; // hop and jab, on foot
+  private jump = new Jump(); private punchCd = 0; private puncher = new Puncher(); // hop and jab/cross, on foot
   private vel = new THREE.Vector3();
   private camLook = new THREE.Vector3();
   private yaw = 0; private pitch = 0.16; private dist = 4.4;
@@ -438,9 +439,12 @@ export class Game {
     if (this.jump.step(dt)) this.cue("thunk", 0.25);
     p.y = (this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y) + this.jump.y;
     // punch: F / a click / the touch button; a short cone in front staggers whoever stands there (nobody is hurt)
-    this.punchCd -= dt; this.punchT -= dt;
-    if (inp.punch && !talking && !ride && this.punchCd <= 0) { this.punchCd = PUNCH_COOLDOWN; this.punchT = 0.25; this.cue("tick"); this.punch(p); }
-    this.pc.pose?.({ punch: this.punchT > 0 ? Math.sin(Math.PI * (1 - this.punchT / 0.25)) : 0, jump: this.jump.air ? 1 : 0 });
+    // the hit lands when the fist is fully out (PUNCH_HIT_AT into the 0.45 s jab/cross); a cue and the cooldown start on the press
+    this.punchCd -= dt;
+    if (inp.punch && !talking && !ride && this.punchCd <= 0) { this.punchCd = PUNCH_COOLDOWN; this.puncher.start(); this.cue("tick"); }
+    if (talking || ride) this.puncher.t = -1;
+    if (this.puncher.step(dt)) this.punch(p);
+    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jump.air ? 1 : 0 });
     const speed = this.vel.length();
     if (speed > 0.15 && !ride) {
       const d = angleDiff(Math.atan2(-this.vel.x, -this.vel.z), this.player.rotation.y);
