@@ -14,6 +14,7 @@ export const LY = 0.025;
 export const LOUNGE_BOUNDS = { minX: X0 + 0.4, maxX: X1 - 0.4, minZ: Z0 + 0.6, maxZ: Z1 - 0.4 };
 export const LOUNGE_SPAWN: [number, number] = [-60, 43];
 export const SEAT_ROW = { x0: -67, x1: -56.5, z: Z0 + 2.2 }; // the window seats, facing the glass (north)
+export const LOUNGE_DECOR: ReadonlyArray<readonly ["plant1" | "plant2" | "floorlamp" | "bin", number, number]> = [["plant2", -69.3, 35.2], ["plant1", -54.6, 35.2], ["floorlamp", -52.8, 35.0], ["bin", -57.5, 45.3]]; // clear of the seat row, the cones and the shelves
 export const SEAT_AT: [number, number] = [-61, SEAT_ROW.z]; // yours: the ninth chair (x0 + 8 x 0.75)
 export const DUTY_FREE: [number, number] = [X1 - 2.2, 40]; // where you browse (in front of the shelves on the east wall)
 export const GATE: [number, number] = [LOUNGE.x - 7, Z1 - 1.0]; // gate 3's door, on the south wall
@@ -57,6 +58,7 @@ export function buildLounge(scene: THREE.Scene) {
   for (let k = 0; k < 14; k++) { const x = SEAT_ROW.x0 + k * 0.75; if (prop("k-in", "loungeChair", x, SEAT_ROW.z, Math.PI, LY, 1.45)) continue; /* Kenney's lounge chairs (front +z: turned to the glass), else the boxes */ c("k-in", BOX, 0x2a55a8, x, 0.45, SEAT_ROW.z, 0, 0, 0, 0.6, 0.08, 0.55); c("k-in", BOX, 0x2a55a8, x, 0.8, SEAT_ROW.z + 0.26, 0, 0, 0, 0.6, 0.6, 0.06); }
   c("k-in-metal", BOX, 0x8e949c, (SEAT_ROW.x0 + SEAT_ROW.x1) / 2, 0.22, SEAT_ROW.z, 0, 0, 0, SEAT_ROW.x1 - SEAT_ROW.x0 + 0.6, 0.05, 0.1);
   solidBox(SEAT_ROW.x0 - 0.35, SEAT_ROW.z - 0.3, SEAT_ROW.x1 + 0.35, SEAT_ROW.z + 0.32, 1.0);
+  for (const [piece, x, z] of LOUNGE_DECOR) furnish(piece, x, z, 0, LY, 1); // plants at the row's ends, a lamp, a bin by the gate: interior kit; no-ops until it has loaded
   // duty free: shelves along the east wall, a counter, goods in bright packs; its sign
   const shelfX = X1 - 0.35;
   const SHELVES = [37.0, 38.6, 40.2, 41.8, 43.4], LEVELS = [0.333, 0.646, 0.96, 1.274, 1.588]; // bookcases side by side, their shelf heights (the kit's)
