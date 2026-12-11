@@ -4,7 +4,7 @@ const base = (import.meta.env.VITE_LEGACY_BASE as string | undefined) ?? "";
 export const legacy = (path: string) => base + path;
 
 /** Drop a PDF at web/public/resume.pdf and set this to "resume.pdf" to show the Résumé buttons; empty hides them. */
-export const RESUME_URL = "";
+export const RESUME_URL = "/resume.pdf";
 export const EMAIL = "pradhan.shrayash677@gmail.com";
 export const SOCIAL = {
   github: "https://github.com/shrayash1",
