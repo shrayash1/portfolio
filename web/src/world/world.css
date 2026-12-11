@@ -56,8 +56,10 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 @keyframes cIn { from { opacity: 0; transform: perspective(700px) rotateY(-95deg) rotate(calc(var(--r) * 4)) translateY(-14px); } 60% { opacity: 1; } to { transform: rotate(var(--r)); } }
 @keyframes cSh { from { opacity: 0; } 70% { opacity: 0; } }
 .flip li { transform: rotate(var(--r)); }
-.shelf { display: flex; overflow-x: auto; gap: 18px; width: 100%; padding: 34px calc(50% - 105px) 40px; scroll-snap-type: x mandatory; grid-auto-rows: unset; margin: 0; scrollbar-width: thin; box-sizing: border-box; }
-.shelf li { flex: 0 0 210px; scroll-snap-align: center; translate: var(--x, 0) 0; scale: var(--s, 1); filter: blur(var(--b, 0px)); opacity: var(--o, 1); animation: dIn .6s cubic-bezier(.2,.8,.3,1) both; animation-delay: calc(var(--i) * .07s); }
+.shelf { display: flex; overflow-x: auto; gap: 18px; width: 100%; padding: 34px calc(50% - 105px) 40px; scroll-snap-type: none; grid-auto-rows: unset; margin: 0; scrollbar-width: thin; box-sizing: border-box; }
+.shelf.calm { scroll-snap-type: x mandatory; }
+.shelf { cursor: grab; }
+.shelf li { flex: 0 0 210px; scroll-snap-align: center; transform: perspective(900px) rotateY(var(--ry, 0deg)); translate: var(--x, 0) 0; scale: var(--s, 1); filter: blur(var(--b, 0px)); opacity: var(--o, 1); animation: dIn .6s cubic-bezier(.2,.8,.3,1) both; animation-delay: calc(var(--i) * .07s); }
 .shelf li:focus-within, .shelf li:hover { filter: none; opacity: 1; }
 .shelf li:focus-within .tile, .shelf li:hover .tile:not(:disabled) { box-shadow: 0 0 28px 4px color-mix(in srgb, var(--c1) 60%, transparent); border-color: var(--accent); }
 @keyframes dIn { from { opacity: 0; transform: translateX(140px) scale(.8); } }
