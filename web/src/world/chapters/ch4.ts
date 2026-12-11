@@ -8,6 +8,7 @@ import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import { AMB4 } from "./ambience";
 import type { DialogueLine } from "../story/types";
+import { loadVillage } from "../engine/kit-village";
 import { buildRoom, OFFICE, DOOR_BOX, OFFICE_FURNITURE, INTERN_X, INTERN_Z, FRAME_X, WALL_Z, MATES, Y } from "./ch4-scene";
 import { roomBoxes } from "../engine/kit";
 
@@ -68,7 +69,7 @@ export const chapter4: ChapterScene = {
     MEM.build(scene);
     visit++;
     helped = new Set(); asking = new Set(); panning = false;
-    const ns = natureNow(); if (ns) kitPotsOn(); kitTreesOn(ns); room = buildRoom(scene); kitTreesFlush(scene); if (ns) placeNature(scene, ns, kitPotsTake(), false, true); // the CC0 nature kit's trees and potted bushes, if in
+    const ns = natureNow(); if (ns) kitPotsOn(); kitTreesOn(ns); const village = await loadVillage(); room = buildRoom(scene, village); kitTreesFlush(scene); if (ns) placeNature(scene, ns, kitPotsTake(), false, true); // the CC0 nature kit's trees and potted bushes, if in
     { const g = GAMES.find((g) => g.n === "Frog Jump")!; arcade(scene, ...CAB4, g.n, g.c, Y); } pingTable(scene, ...TT, Y); // a cabinet with one of yours; the table-tennis table
   },
   update(t) { MEM.update(t); room?.update(t); },

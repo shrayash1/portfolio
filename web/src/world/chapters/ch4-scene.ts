@@ -4,6 +4,7 @@ import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { counterRun, furnish } from "../engine/kit-interior";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
+import { buildVillage, villageNow, PAINTS, type House, type VillageSet } from "../engine/kit-village";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
 // ChimpVine (a Danson company), Gairidhara: the team room. Real windows in the north wall look out on a quiet residential lane (houses,
@@ -158,7 +159,7 @@ function chimpvine(g: CanvasRenderingContext2D) {
 }
 
 // ---------- the scene ----------
-export function buildRoom(scene: THREE.Scene) {
+export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villageNow()) {
   const rnd = seeded(31);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const mats: Record<string, THREE.Material> = {
@@ -286,39 +287,46 @@ export function buildRoom(scene: THREE.Scene) {
 
   // houses across the lane: two rows of Kathmandu family homes, compound walls with gates, trees in the yards
   const BODY = [0xe9e1cf, 0xe3cfa0, 0xd8b49a, 0xc9d3c0, 0xd9d3c8, 0xf0e6d8, 0xcdbfa8];
-  const house = (cx: number, fz: number, w: number, d: number, floors: number, body: number, wall = true) => {
-    const h = floors * 3 + 0.3, trim = new THREE.Color(body).multiplyScalar(0.8).getHex();
-    c("vc", rbox(w, h, d, 0.08), body, cx, h / 2, fz - d / 2);
+  const kitHouses: House[] = []; // the family homes: Quaternius's village kit (stone/plaster modules, dark-wood windows, shutters, doors, flat roof), brick-red or painted
+  const BRICK4 = [0xcf8566, 0xdb9272, 0xc27a5e]; let nth = 0; const KITPAINT = [0xf0c27a, PAINTS.blue, 0xf3e3b0, PAINTS.whitewash, PAINTS.pink, 0xf0d0a8, 0xe8e0c8];
+  const house = (cx: number, fz: number, w0: number, d0: number, floors: number, body0: number, wall = true) => {
+    const kit = !!village, nm = Math.max(3, Math.floor(w0 / 2)), w = kit ? nm * 2 : w0, d = kit ? 8 : d0; // the kit house is whole 2 m modules wide
+    const FH = kit ? 3.12 : 3, h = floors * FH + (kit ? 0.05 : 0.3), n = nth++;
+    const body = !kit ? body0 : n % 3 === 1 ? BRICK4[n % BRICK4.length] : KITPAINT[BODY.indexOf(body0) % KITPAINT.length]; // (the cream BODY tints read grey on the kit's stone: painted concrete needs stronger colours) // about a third are brick (kit stone tinted brick-red), the rest painted concrete
+    const trim = new THREE.Color(body).multiplyScalar(0.8).getHex();
+    if (kit) kitHouses.push({ x: cx, y: 0, z: fz - 4, ry: 0, w: nm, d: 4, floors, paint: body, modern: true, doorAt: 0 });
+    else c("vc", rbox(w, h, d, 0.08), body, cx, h / 2, fz - d / 2);
     for (let f = 0; f < floors; f++) {
-      if (f) c("vc", BOX, trim, cx, f * 3 + 0.05, fz + 0.05, 0, 0, 0, w + 0.08, 0.16, 0.12);
-      const n = Math.max(1, Math.floor(w / 2.4));
-      for (let k = 0; k < n; k++) {
-        const wx = cx + (k - (n - 1) / 2) * (w / n), y = f * 3 + 1.55;
-        if (!f && k === 0) { c("vc", BOX, 0x5a3a24, wx, 1.05, fz + 0.03, 0, 0, 0, 1.0, 2.1, 0.06); continue; } // the front door
-        put("k-glass", BOX, wx, y, fz + 0.02, 0, 0, 0, 1.1, 1.3, 0.04);
-        c("vc", BOX, trim, wx, y - 0.72, fz + 0.06, 0, 0, 0, 1.3, 0.08, 0.14); c("vc", BOX, trim, wx, y + 0.72, fz + 0.06, 0, 0, 0, 1.3, 0.1, 0.12);
-        c("vc-metal", BOX, 0x3a3d42, wx, y, fz + 0.05, 0, 0, 0, 0.04, 1.3, 0.03);
+      if (!kit) {
+        if (f) c("vc", BOX, trim, cx, f * 3 + 0.05, fz + 0.05, 0, 0, 0, w + 0.08, 0.16, 0.12);
+        const n = Math.max(1, Math.floor(w / 2.4));
+        for (let k = 0; k < n; k++) {
+          const wx = cx + (k - (n - 1) / 2) * (w / n), y = f * 3 + 1.55;
+          if (!f && k === 0) { c("vc", BOX, 0x5a3a24, wx, 1.05, fz + 0.03, 0, 0, 0, 1.0, 2.1, 0.06); continue; } // the front door
+          put("k-glass", BOX, wx, y, fz + 0.02, 0, 0, 0, 1.1, 1.3, 0.04);
+          c("vc", BOX, trim, wx, y - 0.72, fz + 0.06, 0, 0, 0, 1.3, 0.08, 0.14); c("vc", BOX, trim, wx, y + 0.72, fz + 0.06, 0, 0, 0, 1.3, 0.1, 0.12);
+          c("vc-metal", BOX, 0x3a3d42, wx, y, fz + 0.05, 0, 0, 0, 0.04, 1.3, 0.03);
+        }
       }
-      if (f && rnd() < 0.45) { // a balcony with a railing and potted plants
+      if (f && rnd() < 0.45) { // a balcony with a railing and potted plants (code-made: the kit has none)
         const bw = Math.min(w - 1, 3.6);
-        c("vc", rbox(bw, 0.12, 0.9, 0.03), trim, cx, f * 3 + 0.1, fz + 0.45);
-        c("vc-metal", BOX, 0x2b2f35, cx, f * 3 + 1.0, fz + 0.88, 0, 0, 0, bw, 0.04, 0.04);
-        for (let b = -bw / 2; b <= bw / 2 + 1e-6; b += 0.3) c("vc-metal", BOX, 0x2b2f35, cx + b, f * 3 + 0.6, fz + 0.88, 0, 0, 0, 0.025, 0.8, 0.025);
-        for (let p = 0; p < 3; p++) { const px = cx - bw / 2 + 0.4 + p * (bw - 0.8) / 2; c("vc", new THREE.CylinderGeometry(0.12, 0.09, 0.2, 8), 0x9a4e34, px, f * 3 + 0.26, fz + 0.6); c("vc", new THREE.IcosahedronGeometry(0.16, 1), [0x4d7d3b, 0x5b8a40, 0xc0392b][p], px, f * 3 + 0.46, fz + 0.6); }
+        c("vc", rbox(bw, 0.12, 0.9, 0.03), trim, cx, f * FH + 0.1, fz + 0.45);
+        c("vc-metal", BOX, 0x2b2f35, cx, f * FH + 1.0, fz + 0.88, 0, 0, 0, bw, 0.04, 0.04);
+        for (let b = -bw / 2; b <= bw / 2 + 1e-6; b += 0.3) c("vc-metal", BOX, 0x2b2f35, cx + b, f * FH + 0.6, fz + 0.88, 0, 0, 0, 0.025, 0.8, 0.025);
+        for (let p = 0; p < 3; p++) { const px = cx - bw / 2 + 0.4 + p * (bw - 0.8) / 2; c("vc", new THREE.CylinderGeometry(0.12, 0.09, 0.2, 8), 0x9a4e34, px, f * FH + 0.26, fz + 0.6); c("vc", new THREE.IcosahedronGeometry(0.16, 1), [0x4d7d3b, 0x5b8a40, 0xc0392b][p], px, f * FH + 0.46, fz + 0.6); }
       }
     }
     // the roof: a railing, a black water tank, a stair head, sometimes a solar water heater
     for (const [rx, rz, rw, rd] of [[cx, fz - 0.05, w, 0.05], [cx, fz - d + 0.05, w, 0.05], [cx - w / 2 + 0.05, fz - d / 2, 0.05, d], [cx + w / 2 - 0.05, fz - d / 2, 0.05, d]]) c("vc-metal", BOX, 0x3a3d42, rx, h + 0.9, rz, 0, 0, 0, rw, 0.04, rd);
     for (let x = cx - w / 2 + 0.1; x <= cx + w / 2; x += 0.9) c("vc-metal", BOX, 0x3a3d42, x, h + 0.45, fz - 0.05, 0, 0, 0, 0.04, 0.9, 0.04);
-    c("vc", rbox(2.2, 2.4, 2.4, 0.05), body, cx + w / 2 - 1.5, h + 1.2, fz - d + 1.6); // the stair head
-    c("vc", new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14), 0x1d1f24, cx - w / 2 + 1.3, h + 0.85, fz - d + 1.4);
-    c("vc-metal", BOX, 0x6d7076, cx - w / 2 + 1.3, h + 0.15, fz - d + 1.4, 0, 0, 0, 1.2, 0.3, 1.2);
+    c("vc", rbox(2.2, 2.4, 2.4, 0.05), body, cx - w / 2 + 1.5, h + 1.2, fz - d + 1.6); // the stair head (left: the kit's own black water tank sits back right)
+    if (!kit) { c("vc", new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14), 0x1d1f24, cx + w / 2 - 1.3, h + 0.85, fz - d + 1.4); c("vc-metal", BOX, 0x6d7076, cx + w / 2 - 1.3, h + 0.15, fz - d + 1.4, 0, 0, 0, 1.2, 0.3, 1.2); }
     if (rnd() < 0.5) {
       c("vc-metal", BOX, 0x1e2a4a, cx, h + 0.7, fz - d / 2, 0, -0.6, 0, 1.8, 0.05, 1.2); // the panel, tilted to the south sky
       c("vc", new THREE.CylinderGeometry(0.2, 0.2, 1.8, 12), 0xe8e8e8, cx, h + 1.15, fz - d / 2 - 0.55, 0, 0, Math.PI / 2);
     }
     if (wall) { // the compound wall in front, cream plaster with a gate
-      const wz = LANE1 - 0.2, gx = cx - w / 2 + 1.3;
+      const wz = LANE1 - 0.2, gx = cx - w / 2 + (kit ? 1 : 1.3);
       for (const [a, b] of [[cx - w / 2 - 1, gx - 0.8], [gx + 0.8, cx + w / 2 + 1]]) { c("vc", BOX, 0xe0d6c2, (a + b) / 2, 0.8, wz, 0, 0, 0, b - a, 1.6, 0.22); c("vc", BOX, trim, (a + b) / 2, 1.63, wz, 0, 0, 0, b - a + 0.04, 0.08, 0.28); }
       c("vc-metal", BOX, [0x6a1a1a, 0x1a4a2a, 0x2a2a4a][Math.floor(rnd() * 3)], gx, 0.8, wz, 0, 0, 0, 1.6, 1.5, 0.05);
     }
@@ -332,6 +340,7 @@ export function buildRoom(scene: THREE.Scene) {
     const w = 8 + rnd() * 4; house(x + w / 2, FRONT - 13, w, 9, 3 + Math.floor(rnd() * 2), BODY[Math.floor(rnd() * BODY.length)], false);
     x += w + 1.5 + rnd() * 3;
   }
+  if (village && kitHouses.length) buildVillage(scene, village, kitHouses);
   for (const [x, z, s] of [[-11, YARD + 1.5, 1.1], [11.5, YARD + 1.6, 0.95], [-20, LANE1 - 1, 1.2], [18, LANE1 - 1.2, 1.0]]) broadleaf("vc", x, 0, z, s, rnd);
   // a pole and wires along the lane, two scooters parked by the walls
   {
