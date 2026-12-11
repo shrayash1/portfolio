@@ -9,7 +9,7 @@ import { parseGlb, floatGeo, type Read } from "../chapters/ch8-kits";
 // roof with a black water tank. Plaster in Nepali colours; never the kit's round-tile roofs.
 
 export type VillageSet = Record<string, Record<string, THREE.BufferGeometry>>;
-export type House = { x: number; y: number; z: number; ry: number; w: number; d: number; floors: number; paint: number; modern?: boolean; tin?: number; doorAt?: number }; // doorAt: the front module that holds the door (default the middle); tin: a pitched corrugated-tin roof in this colour (else a flat board roof) // w, d: 2 m modules across the front and deep; front faces local +z turned by ry
+export type House = { x: number; y: number; z: number; ry: number; w: number; d: number; floors: number; paint: number; modern?: boolean; tin?: number; doorAt?: number; shop?: boolean }; // shop: a shop front is drawn over the ground floor, so its front modules are plain wall (no window frames behind the shutter); doorAt: the front module that holds the door (default the middle); tin: a pitched corrugated-tin roof in this colour (else a flat board roof) // w, d: 2 m modules across the front and deep; front faces local +z turned by ry
 export const PAINTS = { whitewash: 0xf1ece0, ochre: 0xd9a54a, blue: 0x8fb0c8, green: 0x9fbf9a, pink: 0xe8b4b0 };
 
 let cached: Promise<VillageSet | null> | null = null, ready: VillageSet | null = null;
@@ -30,10 +30,10 @@ const FLOOR = 3.12, MOD = 2;
 export function buildVillage(parent: THREE.Object3D, set: VillageSet, houses: House[]): THREE.Mesh[] {
   const parts: Record<string, THREE.BufferGeometry[]> = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
 const DARK_WOOD = 0x5c3a24; // the frames, shutters and doors: dark wood
-  const add = (piece: string, paint: number, world: THREE.Matrix4, painted = false) => {
+  const add = (piece: string, paint: number, world: THREE.Matrix4, painted = false, inner?: number) => {
     const fitting = piece === "window" || piece === "shutters" || piece === "door" || piece === "doorframe";
     for (const [mat, geo] of Object.entries(set[piece] ?? {})) {
-      const g = geo.clone().applyMatrix4(world), n = g.getAttribute("position").count, c = new THREE.Color(fitting && mat === "wood" ? DARK_WOOD : mat === "plaster" || (painted && mat === "stone") ? paint : 0xffffff), col = new Float32Array(n * 3); // (painted: the walls in the house's colour)
+      const g = geo.clone().applyMatrix4(world), n = g.getAttribute("position").count, c = new THREE.Color(inner !== undefined && mat === "plaster" ? inner : fitting && mat === "wood" ? DARK_WOOD : mat === "plaster" || (painted && mat === "stone") ? paint : 0xffffff), col = new Float32Array(n * 3); // (painted: the walls in the house's colour)
       for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
       g.setAttribute("color", new THREE.BufferAttribute(col, 3));
       (parts[mat] ??= []).push(g);
@@ -49,9 +49,10 @@ const DARK_WOOD = 0x5c3a24; // the frames, shutters and doors: dark wood
       sides.forEach(([cx, cz, ry, n], s) => {
         for (let k = 0; k < n; k++) {
           const o = -((n - 1) * MOD) / 2 + k * MOD, lx = s < 2 ? cx + o * (s === 0 ? 1 : -1) : cx, lz = s < 2 ? cz : cz + o * (s === 2 ? 1 : -1);
-          const door = s === 0 && f === 0 && k === (s === 0 ? h.doorAt ?? Math.floor(n / 2) : Math.floor(n / 2)), window = (k + f + s) % 2 === 0;
+          const door = s === 0 && f === 0 && k === (s === 0 ? h.doorAt ?? Math.floor(n / 2) : Math.floor(n / 2)), window = (k + f + s) % 2 === 0 && !(h.shop && f === 0 && s === 0);
           const wm = at(lx, y, lz, ry), painted = !!h.modern || f > 0; // old houses: bare stone below, the upper floors painted
-          add(door ? "stone-door" : window ? "stone-window" : "stone-wall", h.paint, wm, painted);
+          const room = [0x1b1a1c, 0x2a2118, 0x4a3820, 0x1e242c][(k * 7 + f * 3 + s + h.w * 5 + Math.round(h.x)) & 3]; // what the opening shows: a dark room or a dim warm one (the kit's plaster back panel, which read as a blank tan slab)
+          add(door ? "stone-door" : window ? "stone-window" : "stone-wall", h.paint, wm, painted, window && !door ? room : undefined);
           if (window && !door) { add("window", h.paint, wm); add("shutters", h.paint, wm); } // a dark wood frame and its open shutters
           if (door) { add("doorframe", h.paint, wm); add("door", h.paint, at(lx + (s === 0 ? -0.52 : 0.52), y, lz, ry)); }
         }
@@ -71,7 +72,7 @@ const DARK_WOOD = 0x5c3a24; // the frames, shutters and doors: dark wood
   const tex = (f: string) => { const t = new THREE.TextureLoader().load(`journey/village/${f}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const out: THREE.Mesh[] = [];
   for (const [mat, gs] of Object.entries(parts)) {
-    const mesh = new THREE.Mesh(mergeGeometries(gs)!, mat === "glass" ? new THREE.MeshStandardMaterial({ color: 0x232c36, roughness: 0.15, metalness: 0.4 }) : new THREE.MeshStandardMaterial({ map: tex(mat), vertexColors: true, roughness: 0.9 }));
+    const mesh = new THREE.Mesh(mergeGeometries(gs)!, mat === "glass" ? new THREE.MeshStandardMaterial({ color: 0x2c3a4a, roughness: 0.12, metalness: 0.5, transparent: true, opacity: 0.55, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ map: tex(mat), vertexColors: true, roughness: 0.9 }));
     mesh.castShadow = mat !== "wood"; mesh.receiveShadow = true; mesh.name = `village-${mat}`; parent.add(mesh); out.push(mesh);
   }
   if (tin.length) { const t = new THREE.Mesh(mergeGeometries(tin)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55, side: THREE.DoubleSide })); t.castShadow = true; t.name = "village-tin"; parent.add(t); out.push(t); }

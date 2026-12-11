@@ -129,7 +129,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
 
   const M = (color: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...o });
   const mats = {
-    brickA: M(0x9a4632), brickB: M(0xb0583a), brickC: M(0x8a3e2e), plaster: M(0xd9c4a3), plaster2: M(0xc9b08a),
+    brickA: M(0x9a4632), brickB: M(0xb0583a), brickC: M(0x8a3e2e), plaster: M(0xd9c4a3), plaster2: M(0x6f7378, { roughness: 0.5 }),
     trim: M(0x6e3a26), wood: M(0x4a2a18, { roughness: 0.7 }), glass: M(0x1c1612, { roughness: 0.35, emissive: 0xffa04a, emissiveIntensity: 0 }),
     roof: M(0x5a2a1c), tank: M(0x1d1f24, { roughness: 0.5 }), concrete: M(0x9a948a), road: M(0xa0826a, { roughness: 0.95 }),
     sidewalk: M(0xb8a88e), cream: M(0xefe6cf), blueBand: M(0x2f5f9a), steel: M(0xb9bcc2, { roughness: 0.35, metalness: 0.8 }),
@@ -205,6 +205,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
       skip = kitBrick;
       // ground floor: a front door (at the -z end), and on most houses a shop beside it: a rolling shutter, down or up
       const hasShop = rnd() < 0.7;
+      if (kitBrick && live && hasShop) kitHouses[kitHouses.length - 1].shop = true;
       const dz0 = kitBrick ? cz - wk / 2 + 1 : hasShop || cafe ? cz - w / 2 + 0.85 : cz; // the door (a kit house's: its end module)
       if (!cafe) {
         const steps = 1 + (drnd() < 0.5 ? 1 : 0), sill = 0.16 + 0.15 * steps, top = sill + 2.05, frame = brick ? 0x5a3420 : new THREE.Color(paint).multiplyScalar(0.62).getHex();
