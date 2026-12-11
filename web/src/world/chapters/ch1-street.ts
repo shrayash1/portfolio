@@ -3,8 +3,8 @@ import { buildVillage, villageNow, type House, type VillageSet } from "../engine
 import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
-import { fitFont, canvasTexture } from "../engine/kit";
-import { furnishPlain } from "../engine/kit-interior";
+import { fitFont, canvasTexture, desk, monitor, chair, kitMats } from "../engine/kit";
+import { furnishPlain, furnish, counterRun } from "../engine/kit-interior";
 
 // Kathmandu street at golden hour, ported from the approved look test (seed 7, same layout)
 export const ROAD = 3.2; // road half-width
@@ -111,9 +111,11 @@ export function farCity(put: typeof rawPut, r2: () => number, skip: (x: number, 
 }
 
 export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null, village: VillageSet | null = villageNow()) {
+  const FLOOR_H = 3.0; // the café's ceiling lamps hang from just under its first floor
   const kitHouses: House[] = []; // the painted houses: Quaternius's village kit (stone and plaster modules, dark-wood windows, shutters, doors), in Kathmandu colours
   const plants: Plant[] = []; // the CC0 nature kit's trees and bushes (when it loaded), placed instanced at the end
   let live = true; // the houses past the end of the street still draw their rnd() numbers (so nearer ones stay as approved) but are not built
+  let cafeAt: { cz: number; wk: number; nm: number; floors: number } | null = null; // the café house, once it is a kit house with a glass front
   let skip = false; // a kit house: its walls, windows and door come from the village kit, so the code-made ones are skipped (their random draws still run)
   const put: typeof rawPut = (...a) => { if (live && !skip) rawPut(...a); };
   const colliders: THREE.Box3[] = []; // cheap wall boxes for the camera
@@ -158,15 +160,17 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
       if (live) { colliders.push(box); houses.push(box); }
       const body = pick(village ? ["brickA", "brickB", "plaster", "brickC", "plaster"] : ["brickA", "brickB", "brickC", "brickA", "plaster"]);
       const brick = body !== "plaster", paint = brick ? 0 : dpick([0xe9dcc0, 0xbcd3dd, 0xe2a58a, 0xc6d8b8, 0xe8c87a, 0xd9c4a3]); // plaster houses get painted fronts
-      if (!brick && village) { // a kit house: its front on the building line, facing the street
+      const cafe = side > 0 && Math.abs(cz - CAFE_Z) < w / 2; // the cyber café is this house
+      if (!brick && village && !cafe) { // a kit house: its front on the building line, facing the street
         if (live) { kitHouses.push({ x: side * (WALK + 4), y: 0, z: cz, ry: side < 0 ? Math.PI / 2 : -Math.PI / 2, w: Math.max(2, Math.round(w / 2)), d: 4, floors, paint, modern: rnd() < 0.5, tin: rnd() < 0.3 ? dpick([0x3a5a8a, 0x8a3a2a, 0x6b6f75]) : undefined }); painted++; doors.push([side * WALK, cz, 0.16]); }
         z -= w + (rnd() < 0.15 ? 2.5 : 0); continue;
       }
-      const cafe = side > 0 && Math.abs(cz - CAFE_Z) < w / 2; // the cyber café's own glowing doorway is here
-      const kitBrick = !!village && brick && !cafe; // brick houses: kit walls (stone modules tinted brick-red); the café house stays code-made, its doorway is drawn by hand
+      const kitBrick = !!village && (brick || cafe); // brick houses: kit walls (stone modules tinted brick-red); so is the café, with a glass shopfront
       const nm = Math.max(2, Math.round(w / 2)), wk = kitBrick ? nm * 2 : w; // the kit house is whole 2 m modules wide
       const hb = kitBrick ? floors * 3.12 : h; // the roof line: the kit's floors are 3.12 m
-      if (kitBrick && live) kitHouses.push({ x: side * (WALK + 4), y: 0, z: cz, ry: side < 0 ? Math.PI / 2 : -Math.PI / 2, w: nm, d: 4, floors, paint: BRICK[body as "brickA"], modern: true, doorAt: side < 0 ? nm - 1 : 0 });
+      const doorAt = cafe ? Math.min(nm - 1, Math.max(0, Math.round((CAFE_Z - (cz - wk / 2 + 1)) / 2))) : side < 0 ? nm - 1 : 0; // the café's door: the module nearest its doorway spot
+      if (kitBrick && live) kitHouses.push({ x: side * (WALK + 4), y: 0, z: cz, ry: side < 0 ? Math.PI / 2 : -Math.PI / 2, w: nm, d: 4, floors, paint: BRICK[(brick ? body : "brickA") as "brickA"], modern: true, doorAt, open: cafe });
+      if (cafe && kitBrick && live) cafeAt = { cz, wk, nm, floors };
       skip = kitBrick;
       if (brick) put(body, rbox(d, h, w - 0.08, 0.1), cx, h / 2, cz);
       else { v(rbox(d, h, w - 0.08, 0.1), paint, cx, h / 2, cz); if (live) painted++; }
@@ -205,7 +209,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
       skip = kitBrick;
       // ground floor: a front door (at the -z end), and on most houses a shop beside it: a rolling shutter, down or up
       const hasShop = rnd() < 0.7;
-      if (kitBrick && live && hasShop) kitHouses[kitHouses.length - 1].shop = true;
+      if (kitBrick && live && hasShop && !cafe) kitHouses[kitHouses.length - 1].shop = true;
       const dz0 = kitBrick ? cz - wk / 2 + 1 : hasShop || cafe ? cz - w / 2 + 0.85 : cz; // the door (a kit house's: its end module)
       if (!cafe) {
         const steps = 1 + (drnd() < 0.5 ? 1 : 0), sill = 0.16 + 0.15 * steps, top = sill + 2.05, frame = brick ? 0x5a3420 : new THREE.Color(paint).multiplyScalar(0.62).getHex();
@@ -221,7 +225,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
           for (const s of [-1, 1]) v(BOX, 0x2a2a2e, out(0.3), top + 0.25, dz0 + s * 0.6, 0, 0, side * 0.6, 0.5, 0.04, 0.04);
         }
         if (live) doors.push([face, dz0, sill]);
-      } else if (live) doors.push([face, CAFE_Z, 0.16]); // the café's glowing doorway is this house's door
+      } else if (live) doors.push([face, CAFE_Z, 0.16]); // the café's door
       if (hasShop) {
         const sh = pick(["shutterB", "shutterG", "shutterR", "plaster2"]);
         const s0 = cafe ? cz - w * 0.35 : dz0 + 0.7, s1 = cz + wk / 2 - 0.2, sw = Math.max(1.2, s1 - s0), sc = (s0 + s1) / 2;
@@ -229,15 +233,15 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
           put("glass", BOX, out(0.02), 1.2, sc, 0, 0, 0, 0.06, 2.1, sw - 0.2);
           for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor(sw / 0.35); k++) v(BOX, dpick([0xc0392b, 0x2a55a8, 0xe8c040, 0x2f9e44, 0xe8e0d0, 0xe86ab0]), out(0.07), 0.55 + r * 0.55, s0 + 0.25 + k * 0.33, 0, 0, 0, 0.06, 0.22, 0.24);
           put(sh, new THREE.CylinderGeometry(0.14, 0.14, sw, 12), out(0.14), 2.42, sc, 0, Math.PI / 2);
-        } else {
+        } else if (!(cafe && kitBrick)) { // (the kit café has a glass front instead of a shutter)
           put(sh, BOX, out(0.05), 1.25, sc, 0, 0, 0, 0.12, 2.3, sw);
           for (let y = 0.3; y < 2.35; y += 0.2) put(sh, BOX, out(0.12), y, sc, 0, 0, 0, 0.02, 0.04, sw); // the shutter's ribs
         }
-        if (rnd() < 0.6) {
+        if (rnd() < 0.6 && !(cafe && kitBrick)) {
           put("awning", BOX, out(0.7), 2.75, sc, 0, 0, side * -0.32, 1.5, 0.06, sw + 0.4);
           if (live) colliders.push(new THREE.Box3(new THREE.Vector3(Math.min(face, out(1.4)), 2.5, sc - sw / 2 - 0.2), new THREE.Vector3(Math.max(face, out(1.4)), 3.1, sc + sw / 2 + 0.2)));
         }
-        put("sign", BOX, out(0.12), 2.95, sc, 0, 0, 0, 0.08, 0.5, Math.min(sw, w * 0.55));
+        if (!(cafe && kitBrick)) put("sign", BOX, out(0.12), 2.95, sc, 0, 0, 0, 0.08, 0.5, Math.min(sw, w * 0.55));
       }
       skip = kitBrick; // the kit's flat roof replaces the code slab
       // roof: pagoda tiers on some, flat roof with water tanks and railings on most (very Kathmandu)
@@ -264,6 +268,20 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     live = true;
   }
   if (village && kitHouses.length) buildVillage(scene, village, kitHouses);
+  if (cafeAt) { // the cyber café's fittings behind its glass front: floor, the row of PCs (screens to the street), the counter, a plant, ceiling lights
+    const { cz, wk, nm } = cafeAt, X0 = WALK, face = WALK - 0.02;
+    put("trim", rbox(0.34, 0.45, wk, 0.04), face - 0.02, 2.9, cz); // the beam over the shopfront
+    put("wood", BOX, face - 0.04, 0.07, cz, 0, 0, 0, 0.14, 0.14, wk); // the sill
+    for (let k = 0; k <= nm; k++) put("wood", BOX, face - 0.05, 1.4, cz - wk / 2 + k * 2, 0, 0, 0, 0.12, 2.7, 0.12); // the frame's posts between the panes
+    put("awning", BOX, X0 - 0.7, 3.25, cz, 0, 0, -0.32, 1.5, 0.06, wk - 0.4);
+    colliders.push(new THREE.Box3(new THREE.Vector3(X0 - 1.4, 2.9, cz - wk / 2), new THREE.Vector3(X0, 3.5, cz + wk / 2)));
+    put("k-floor", tint(new THREE.PlaneGeometry(7.2, wk - 0.6), 0x7a6046), X0 + 4, 0.03, cz, 0, -Math.PI / 2);
+    const n = wk >= 8 ? 4 : 3;
+    for (let i = 0; i < n; i++) { const z = cz + (i - (n - 1) / 2) * 1.7; desk(X0 + 3.4, z, -Math.PI / 2); monitor(X0 + 3.4, z, -Math.PI / 2); chair(X0 + 2.55, z, -Math.PI / 2); }
+    counterRun(X0 + 7.2, cz - 0.9, ["counter", "counter", "counter"], Math.PI / 2);
+    furnish("plant2", X0 + 0.7, cz + wk / 2 - 0.7);
+    for (const dz of [-1.5, 1.5]) furnish("ceilinglamp", X0 + 3.4, cz + dz, 0, FLOOR_H);
+  }
 
   // the stupa at the end of the street
   for (let i = 0; i < 3; i++) put("white", rbox(26 - i * 5, 1.1, 26 - i * 5, 0.15), STX, 0.55 + i * 1.1, SZ);
@@ -403,12 +421,27 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     sp.position.set(-4.2, 1.7, TEA_Z + dz); scene.add(sp); return { sp, off };
   }));
 
-  // the cyber café's glowing doorway: unlit and not tone-mapped so it blooms, plus a small light
-  const glow = new THREE.MeshBasicMaterial({ color: 0xffd48a, toneMapped: false });
-  const door = new THREE.Mesh(BOX, glow); door.scale.set(0.14, 2.4, 1.9); door.position.set(WALK - 0.18, 1.36, CAFE_Z);
-  const cafeSign = new THREE.Mesh(BOX, glow); cafeSign.scale.set(0.12, 0.5, 2.8); cafeSign.position.set(WALK - 0.15, 3.5, CAFE_Z);
-  const cafeLight = new THREE.PointLight(0xffa04a, 18, 14, 1.6); cafeLight.position.set(WALK - 1.5, 1.8, CAFE_Z);
-  scene.add(door, cafeSign, cafeLight);
+  // the cyber café: a warm light inside (it shows through the glass) and its sign board
+  const cafeLight = new THREE.PointLight(0xffb868, 36, 14, 1.4); cafeLight.position.set(WALK + 2.6, 2.5, CAFE_Z);
+  scene.add(cafeLight);
+  if (cafeAt) {
+    const cafeTex = canvasTexture(512, 128, (c) => {
+      c.fillStyle = "#1f3a5c"; c.fillRect(0, 0, 512, 128);
+      c.strokeStyle = "#ffd48a"; c.lineWidth = 5; c.strokeRect(6, 6, 500, 116);
+      c.fillStyle = "#fff1d0"; c.textAlign = "center"; c.textBaseline = "middle";
+      fitFont(c, "CYBER CAFE", 440, 58); c.fillText("CYBER CAFE", 256, 46);
+      c.font = "600 34px 'Noto Serif Devanagari', serif"; c.fillStyle = "#ffd48a"; c.fillText("साइबर क्याफे", 256, 94);
+    });
+    const w = Math.min(cafeAt.wk - 1, 3.4);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshStandardMaterial({ map: cafeTex, roughness: 0.8 }));
+    board.rotation.y = -Math.PI / 2; board.position.set(WALK - 0.33, 3.62, cafeAt.cz); scene.add(board);
+    const back = new THREE.Mesh(BOX, mats.sign); back.scale.set(0.06, w / 4 + 0.12, w + 0.12); back.position.set(WALK - 0.29, 3.62, cafeAt.cz); scene.add(back);
+  } else { // (no kit: the old glowing doorway, unlit and not tone-mapped so it blooms)
+    const glow = new THREE.MeshBasicMaterial({ color: 0xffd48a, toneMapped: false });
+    const door = new THREE.Mesh(BOX, glow); door.scale.set(0.14, 2.4, 1.9); door.position.set(WALK - 0.18, 1.36, CAFE_Z);
+    const cafeSign = new THREE.Mesh(BOX, glow); cafeSign.scale.set(0.12, 0.5, 2.8); cafeSign.position.set(WALK - 0.15, 3.5, CAFE_Z);
+    scene.add(door, cafeSign);
+  }
 
   // the backdrop: far rows of Kathmandu houses and temple tops, then valley hills (the Himalayas are further out)
   {
@@ -421,7 +454,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     }
   }
 
-  mergeBuckets(scene, mats);
+  mergeBuckets(scene, { ...kitMats(), ...mats });
 
   // prayer flags across the street (instanced, they flutter)
   const FLAG_COLORS = [0x1e5bb8, 0xf5f1e6, 0xd8262e, 0x2f9e44, 0xf4c20d].map((c) => new THREE.Color(c));
