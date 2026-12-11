@@ -9,6 +9,7 @@ import { furnishPlain } from "../engine/kit-interior";
 // Kathmandu street at golden hour, ported from the approved look test (seed 7, same layout)
 export const ROAD = 3.2; // road half-width
 export const WALK = 4.6; // building line
+const BRICK = { brickA: 0xcf8566, brickB: 0xdb9272, brickC: 0xc27a5e }; // the kit's grey stone modules, tinted Kathmandu brick
 export const STX = -38, SZ = -70; // the stupa stands off the street, behind the left house row
 export const CAFE_Z = -36, TEA_Z = -14, GATE_Z = -63.5; // the school closes the street ~70 m from spawn
 export const END = -66; // houses stop at the school
@@ -113,7 +114,8 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   const kitHouses: House[] = []; // the painted houses: Quaternius's village kit (stone and plaster modules, dark-wood windows, shutters, doors), in Kathmandu colours
   const plants: Plant[] = []; // the CC0 nature kit's trees and bushes (when it loaded), placed instanced at the end
   let live = true; // the houses past the end of the street still draw their rnd() numbers (so nearer ones stay as approved) but are not built
-  const put: typeof rawPut = (...a) => { if (live) rawPut(...a); };
+  let skip = false; // a kit house: its walls, windows and door come from the village kit, so the code-made ones are skipped (their random draws still run)
+  const put: typeof rawPut = (...a) => { if (live && !skip) rawPut(...a); };
   const colliders: THREE.Box3[] = []; // cheap wall boxes for the camera
   const rnd = seeded(7);
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
@@ -160,6 +162,12 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
         if (live) { kitHouses.push({ x: side * (WALK + 4), y: 0, z: cz, ry: side < 0 ? Math.PI / 2 : -Math.PI / 2, w: Math.max(2, Math.round(w / 2)), d: 4, floors, paint, modern: rnd() < 0.5, tin: rnd() < 0.3 ? dpick([0x3a5a8a, 0x8a3a2a, 0x6b6f75]) : undefined }); painted++; doors.push([side * WALK, cz, 0.16]); }
         z -= w + (rnd() < 0.15 ? 2.5 : 0); continue;
       }
+      const cafe = side > 0 && Math.abs(cz - CAFE_Z) < w / 2; // the cyber café's own glowing doorway is here
+      const kitBrick = !!village && brick && !cafe; // brick houses: kit walls (stone modules tinted brick-red); the café house stays code-made, its doorway is drawn by hand
+      const nm = Math.max(2, Math.round(w / 2)), wk = kitBrick ? nm * 2 : w; // the kit house is whole 2 m modules wide
+      const hb = kitBrick ? floors * 3.12 : h; // the roof line: the kit's floors are 3.12 m
+      if (kitBrick && live) kitHouses.push({ x: side * (WALK + 4), y: 0, z: cz, ry: side < 0 ? Math.PI / 2 : -Math.PI / 2, w: nm, d: 4, floors, paint: BRICK[body as "brickA"], modern: true, doorAt: side < 0 ? nm - 1 : 0 });
+      skip = kitBrick;
       if (brick) put(body, rbox(d, h, w - 0.08, 0.1), cx, h / 2, cz);
       else { v(rbox(d, h, w - 0.08, 0.1), paint, cx, h / 2, cz); if (live) painted++; }
       const face = side * WALK; // street-facing wall plane
@@ -185,17 +193,19 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
             for (const dy of [-0.35, 0, 0.35]) v(BOX, new THREE.Color(shutterCol).multiplyScalar(0.75).getHex(), out(0.075), wy + dy, wz + s * 0.8, 0, 0, 0, 0.015, 0.05, 0.44);
           }
         }
+        skip = false; // (the balconies stay code-made: the kit has none)
         if (rnd() < 0.35) { // balcony
           put("wood", rbox(0.9, 0.12, Math.min(3, w - 1), 0.03), face - side * 0.45, (f - 1) * fh + 0.9, cz);
           for (let b = -1; b <= 1; b += 0.5) put("wood", BOX, face - side * 0.85, (f - 1) * fh + 1.25, cz + b * Math.min(1.4, w / 2 - 0.6), 0, 0, 0, 0.06, 0.7, 0.06);
           put("wood", BOX, face - side * 0.85, (f - 1) * fh + 1.6, cz, 0, 0, 0, 0.06, 0.06, Math.min(3, w - 1));
           for (let p = 0; p < 1 + Math.floor(drnd() * 3); p++) { const pz = cz + (drnd() - 0.5) * Math.min(2.4, w - 1.6); v(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 8), 0x9a4e34, out(0.6), (f - 1) * fh + 1.07, pz); v(new THREE.IcosahedronGeometry(0.18, 0), dpick([0x4d7d3b, 0x5b8a40, 0xc0392b, 0xe8a020]), out(0.6), (f - 1) * fh + 1.3, pz); }
         }
+        skip = kitBrick;
       }
+      skip = kitBrick;
       // ground floor: a front door (at the -z end), and on most houses a shop beside it: a rolling shutter, down or up
-      const cafe = side > 0 && Math.abs(cz - CAFE_Z) < w / 2; // the cyber café's own glowing doorway is here
       const hasShop = rnd() < 0.7;
-      const dz0 = hasShop || cafe ? cz - w / 2 + 0.85 : cz; // the door
+      const dz0 = kitBrick ? cz - wk / 2 + 1 : hasShop || cafe ? cz - w / 2 + 0.85 : cz; // the door (a kit house's: its end module)
       if (!cafe) {
         const steps = 1 + (drnd() < 0.5 ? 1 : 0), sill = 0.16 + 0.15 * steps, top = sill + 2.05, frame = brick ? 0x5a3420 : new THREE.Color(paint).multiplyScalar(0.62).getHex();
         for (let i = 1; i <= steps; i++) v(BOX, 0x8f8a80, out(0.15 + 0.3 * (steps - i)), 0.16 + (0.15 * i) / 2, dz0, 0, 0, 0, 0.3, 0.15 * i, 1.3); // the steps up from the sidewalk
@@ -204,6 +214,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
         v(BOX, 0xc9a032, out(0.08), sill + 1.0, dz0 + 0.33, 0, 0, 0, 0.04, 0.12, 0.04); // the handle
         for (const s of [-1, 1]) v(BOX, frame, out(0.06), sill + 1.06, dz0 + s * 0.53, 0, 0, 0, 0.12, 2.2, 0.12); // the frame
         v(BOX, frame, out(0.08), top + 0.1, dz0, 0, 0, 0, 0.16, 0.2, 1.24); // the head
+        skip = false; // the canopy and the shops stay code-made on top of the kit facade
         if (drnd() < 0.4) { // a small canopy over the door, on brackets
           v(BOX, drnd() < 0.5 ? 0x3a6a9a : 0x6a4228, out(0.38), top + 0.42, dz0, 0, 0, side * -0.25, 0.75, 0.05, 1.45);
           for (const s of [-1, 1]) v(BOX, 0x2a2a2e, out(0.3), top + 0.25, dz0 + s * 0.6, 0, 0, side * 0.6, 0.5, 0.04, 0.04);
@@ -212,7 +223,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
       } else if (live) doors.push([face, CAFE_Z, 0.16]); // the café's glowing doorway is this house's door
       if (hasShop) {
         const sh = pick(["shutterB", "shutterG", "shutterR", "plaster2"]);
-        const s0 = cafe ? cz - w * 0.35 : dz0 + 0.7, s1 = cz + w / 2 - 0.2, sw = Math.max(1.2, s1 - s0), sc = (s0 + s1) / 2;
+        const s0 = cafe ? cz - w * 0.35 : dz0 + 0.7, s1 = cz + wk / 2 - 0.2, sw = Math.max(1.2, s1 - s0), sc = (s0 + s1) / 2;
         if (drnd() < 0.45 && !cafe) { // the shutter is rolled up: the lit shop inside, its shelves of goods, the drum at the top
           put("glass", BOX, out(0.02), 1.2, sc, 0, 0, 0, 0.06, 2.1, sw - 0.2);
           for (let r = 0; r < 3; r++) for (let k = 0; k < Math.floor(sw / 0.35); k++) v(BOX, dpick([0xc0392b, 0x2a55a8, 0xe8c040, 0x2f9e44, 0xe8e0d0, 0xe86ab0]), out(0.07), 0.55 + r * 0.55, s0 + 0.25 + k * 0.33, 0, 0, 0, 0.06, 0.22, 0.24);
@@ -227,23 +238,26 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
         }
         put("sign", BOX, out(0.12), 2.95, sc, 0, 0, 0, 0.08, 0.5, Math.min(sw, w * 0.55));
       }
+      skip = kitBrick; // the kit's flat roof replaces the code slab
       // roof: pagoda tiers on some, flat roof with water tanks and railings on most (very Kathmandu)
       if (rnd() < 0.3) {
         const r1 = new THREE.ConeGeometry(Math.max(d, w) * 0.78, 2.2, 4, 1);
-        put("roof", r1, cx, h + 1.1, cz, Math.PI / 4, 0, 0, d / Math.max(d, w), 1, w / Math.max(d, w));
+        skip = false; put("roof", r1, cx, hb + 1.1, cz, Math.PI / 4, 0, 0, d / Math.max(d, w), 1, w / Math.max(d, w));
       } else {
-        put("trim", rbox(d, 0.25, w - 0.08, 0.05), cx, h + 0.12, cz);
-        put("tank", new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14), cx + side * 1.5, h + 0.8, cz + (rnd() - 0.5) * (w - 2));
-        if (rnd() < 0.5) put("tank", new THREE.CylinderGeometry(0.45, 0.45, 0.9, 14), cx - side * 1.2, h + 0.7, cz + (rnd() - 0.5) * (w - 2));
-        put("wire", BOX, face - side * 0.1, h + 0.75, cz, 0, 0, 0, 0.05, 0.05, w - 0.2);
-        for (let pz = cz - w / 2 + 0.3; pz < cz + w / 2; pz += 0.9) put("steel", BOX, out(0.08), h + 0.45, pz, 0, 0, 0, 0.04, 0.6, 0.04); // railing posts
+        put("trim", rbox(d, 0.25, w - 0.08, 0.05), cx, h + 0.12, cz); // (not on kit houses)
+        skip = false;
+        put("tank", new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14), cx + side * 1.5, hb + 0.8, cz + (rnd() - 0.5) * (w - 2));
+        if (rnd() < 0.5) put("tank", new THREE.CylinderGeometry(0.45, 0.45, 0.9, 14), cx - side * 1.2, hb + 0.7, cz + (rnd() - 0.5) * (w - 2));
+        put("wire", BOX, face - side * 0.1, hb + 0.75, cz, 0, 0, 0, 0.05, 0.05, w - 0.2);
+        for (let pz = cz - w / 2 + 0.3; pz < cz + w / 2; pz += 0.9) put("steel", BOX, out(0.08), hb + 0.45, pz, 0, 0, 0, 0.04, 0.6, 0.04); // railing posts
         if (drnd() < 0.35) { // a satellite dish on its stand, looking south-ish
           const dzs = cz + (drnd() - 0.5) * (w - 2);
-          put("steel", new THREE.CylinderGeometry(0.42, 0.14, 0.1, 16), cx - side * 2.5, h + 0.95, dzs, 0, 0.9, side * 0.4);
-          put("steel", BOX, cx - side * 2.5, h + 0.55, dzs, 0, 0, 0, 0.05, 0.6, 0.05);
+          put("steel", new THREE.CylinderGeometry(0.42, 0.14, 0.1, 16), cx - side * 2.5, hb + 0.95, dzs, 0, 0.9, side * 0.4);
+          put("steel", BOX, cx - side * 2.5, hb + 0.55, dzs, 0, 0, 0, 0.05, 0.6, 0.05);
         }
-        if (drnd() < 0.3) v(rbox(2.2, 2.3, 2.4, 0.05), brick ? 0xb0583a : paint, cx + side * 2.2, h + 1.15, cz + (drnd() - 0.5) * Math.max(0, w - 3)); // the stair head
+        if (drnd() < 0.3) v(rbox(2.2, 2.3, 2.4, 0.05), brick ? 0xb0583a : paint, cx + side * 2.2, hb + 1.15, cz + (drnd() - 0.5) * Math.max(0, w - 3)); // the stair head
       }
+      skip = false;
       z -= w + (rnd() < 0.15 ? 2.5 : 0);
     }
     live = true;

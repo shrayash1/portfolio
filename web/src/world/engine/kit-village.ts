@@ -9,7 +9,7 @@ import { parseGlb, floatGeo, type Read } from "../chapters/ch8-kits";
 // roof with a black water tank. Plaster in Nepali colours; never the kit's round-tile roofs.
 
 export type VillageSet = Record<string, Record<string, THREE.BufferGeometry>>;
-export type House = { x: number; y: number; z: number; ry: number; w: number; d: number; floors: number; paint: number; modern?: boolean; tin?: number }; // tin: a pitched corrugated-tin roof in this colour (else a flat board roof) // w, d: 2 m modules across the front and deep; front faces local +z turned by ry
+export type House = { x: number; y: number; z: number; ry: number; w: number; d: number; floors: number; paint: number; modern?: boolean; tin?: number; doorAt?: number }; // doorAt: the front module that holds the door (default the middle); tin: a pitched corrugated-tin roof in this colour (else a flat board roof) // w, d: 2 m modules across the front and deep; front faces local +z turned by ry
 export const PAINTS = { whitewash: 0xf1ece0, ochre: 0xd9a54a, blue: 0x8fb0c8, green: 0x9fbf9a, pink: 0xe8b4b0 };
 
 let cached: Promise<VillageSet | null> | null = null, ready: VillageSet | null = null;
@@ -49,7 +49,7 @@ const DARK_WOOD = 0x5c3a24; // the frames, shutters and doors: dark wood
       sides.forEach(([cx, cz, ry, n], s) => {
         for (let k = 0; k < n; k++) {
           const o = -((n - 1) * MOD) / 2 + k * MOD, lx = s < 2 ? cx + o * (s === 0 ? 1 : -1) : cx, lz = s < 2 ? cz : cz + o * (s === 2 ? 1 : -1);
-          const door = s === 0 && f === 0 && k === Math.floor(n / 2), window = (k + f + s) % 2 === 0;
+          const door = s === 0 && f === 0 && k === (s === 0 ? h.doorAt ?? Math.floor(n / 2) : Math.floor(n / 2)), window = (k + f + s) % 2 === 0;
           const wm = at(lx, y, lz, ry), painted = !!h.modern || f > 0; // old houses: bare stone below, the upper floors painted
           add(door ? "stone-door" : window ? "stone-window" : "stone-wall", h.paint, wm, painted);
           if (window && !door) { add("window", h.paint, wm); add("shutters", h.paint, wm); } // a dark wood frame and its open shutters
