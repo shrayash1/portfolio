@@ -29,7 +29,7 @@ export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: 
 /** A pedestrian on a sidewalk path: walking up and down it; knocked down by a car (a tumble, no harm shown), up again, then running off. */
 /** A pedestrian on a sidewalk path: walking up and down it; they glance at a slow car, leap clear of a fast one (then stand
  *  shaken a moment), run from a crash or a chase; only if they can't get clear, knocked down (a tumble, no harm shown). */
-export type Ped = { path: [number, number, number, number]; s: number; dir: 1 | -1; x: number; z: number; yaw: number; state: "walk" | "down" | "up" | "run" | "dodge" | "shaken" | "flee"; t: number; fx: number; fz: number; tilt: number; glance: number; face: number };
+export type Ped = { path: [number, number, number, number]; s: number; dir: 1 | -1; x: number; z: number; yaw: number; state: "walk" | "down" | "up" | "run" | "dodge" | "shaken" | "flee"; t: number; fx: number; fz: number; tilt: number; glance: number; face: number; nav?: [number, number][] }; // nav: waypoints around obstacles (capable devices only; the straight run is the fallback)
 export const newPed = (path: Ped["path"], s: number): Ped => ({ path, s, dir: 1, x: path[0], z: path[1], yaw: 0, state: "walk", t: 0, fx: 0, fz: 0, tilt: 0, glance: 0, face: 0 });
 /** What people shout as they jump clear (short, never rude). */
 export const SHOUTS = ["Hey!", "Whoa, watch it!", "Slow down!", "Are you kidding me?!", "Easy there!", "That was close!"];
@@ -43,6 +43,12 @@ export function stepPed(p: Ped, dt: number) {
     if (p.t > DODGE_T) { p.state = "shaken"; p.t = 0; p.tilt = 0; } return;
   }
   if (p.state === "shaken") { p.t += dt; p.yaw = p.face; if (p.t > 1.6) { p.state = "walk"; p.t = 0; } return; } // stood still, looking after the car
+  if (p.nav?.length && (p.state === "flee" || p.state === "run" || p.state === "walk")) { // around the buildings, waypoint to waypoint
+    if (p.state !== "walk" && (p.t += dt) > 3) { p.state = "walk"; p.t = 0; }
+    const [wx, wz] = p.nav[0], dx = wx - p.x, dz = wz - p.z, d = Math.hypot(dx, dz), step = (p.state === "walk" ? 1.25 : 4.2) * dt;
+    if (d <= step + 0.15) { p.x = wx; p.z = wz; p.nav.shift(); } else { p.x += (dx / d) * step; p.z += (dz / d) * step; }
+    p.yaw = Math.atan2(-dx, -dz); return;
+  }
   if (p.state === "flee") { p.t += dt; p.x += p.fx * 4.2 * dt; p.z += p.fz * 4.2 * dt; p.yaw = Math.atan2(-p.fx, -p.fz); if (p.t > 3) { p.state = "walk"; p.t = 0; } return; }
   const speed = p.state === "run" ? 4.2 : 1.25;
   if (p.state === "run" && (p.t += dt) > 3) p.state = "walk";

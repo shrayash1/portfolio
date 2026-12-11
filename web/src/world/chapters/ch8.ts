@@ -10,7 +10,9 @@ import {
 import { HOUSES, houseFront } from "./ch8-districts";
 import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
 import { TREES } from "./ch8-scene";
-import { Sandbox, newPed, type Ev } from "./ch8-sandbox";
+import { Sandbox, newPed, type Ev, type Ped } from "./ch8-sandbox";
+import { RagdollPool, chainPose } from "../engine/ragdoll";
+import { loadNavigator, type Navigator } from "../engine/navmesh";
 import { loadCarModels } from "./ch8-cars";
 import { loadKits } from "./ch8-kits";
 import { CabShift, FOOD, TOW, type Spot } from "./ch8-cab";
@@ -159,6 +161,15 @@ const PED_CAST = ["male-05", "female-09", "male-15", "female-08", "male-06", "ma
 let sims = new Map<number, Sim>(), hood = false, lastShift = 0, lastGround = 0, manual = false; // each car's sim state; the hood cam; the manual gearbox
 let applied = new Set<Job>(), found = new Set<number>();
 let actor: Character | null = null, people: Character[] = [], walkers: { c: Character; w: Walker | null; t: number }[] = [];
+// capable devices only (pointer + above Lite): Jolt ragdolls for a car hit, a Recast navmesh for the people's detours. Elsewhere both stay null: the pose tumble and the straight walks.
+let rag: RagdollPool | null = null, nav: Navigator | null = null; const pedLast = new WeakMap<Ped, Ped["state"]>();
+export const NAV_BUILD_DELAY = 1500; // ms after the chapter is up (the build is one synchronous WASM call: keep it off the first frames)
+/** A ped changed state: give it a detour (flee / run away from the hit around the buildings; back to its sidewalk after). */
+function replan(p: Ped, prev: Ped["state"]) {
+  if (!nav) return;
+  if (p.state === "flee" || p.state === "run") p.nav = nav.route(p.x, p.z, p.x + p.fx * 7, p.z + p.fz * 7) ?? undefined;
+  else if (p.state === "walk" && (prev === "flee" || prev === "run" || prev === "shaken")) { const [x0, z0, x1, z1] = p.path; p.nav = nav.route(p.x, p.z, x0 + (x1 - x0) * p.s, z0 + (z1 - z0) * p.s) ?? undefined; }
+}
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const me = new THREE.Vector3();
 const COLS: THREE.Box3[] = [...COLLIDERS]; // static walls, then the parked cars (refreshed each frame)
@@ -253,6 +264,9 @@ export const chapter8: ChapterScene = {
     const kits = await loadKits(); if (mine !== visit) return; // the brick downtown and the houses (the town's own boxes if they fail)
     town = buildTown(scene, kits);
     sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS; sandbox.peds = PED_PATHS.map((p, k) => newPed(p, (k * 0.37) % 1)); pedFigs = [];
+    rag?.dispose(); nav?.dispose(); nav = null; rag = new RagdollPool(); void rag.warm();
+    if (import.meta.env.DEV) (globalThis as unknown as { __ch8: unknown }).__ch8 = { get sandbox() { return sandbox; }, get rag() { return rag; }, get nav() { return nav; }, get driving() { return driving; }, replan };
+    setTimeout(() => { if (mine === visit) void loadNavigator(BOUNDS, COLLIDERS.map((b) => ({ x0: b.min.x, z0: b.min.z, x1: b.max.x, z1: b.max.z, h: b.max.y }))).then((n) => { if (n && mine === visit) { nav = n; if (import.meta.env.DEV) console.info(`navmesh built in ${n.ms.toFixed(0)} ms`); } else n?.dispose(); }); }, NAV_BUILD_DELAY);
     treeBoxes = TREES.map((t) => new THREE.Box3(new THREE.Vector3(t.x - t.r, 0, t.z - t.r), new THREE.Vector3(t.x + t.r, 3, t.z + t.r))); repaired = false; arresting = false; arrests = 0; officer = null; station = []; arrestShot = false;
     void loadCarModels().then((g) => { if (mine === visit) { town?.setCarModels(g); towed?.setModel(g[TOW_MODEL]); } }).catch(() => { /* the procedural cars stay */ });
     town.tintCabinets(QUESTS.map((g) => hex(g.c)), QUESTS.map(() => false));
@@ -304,8 +318,15 @@ export const chapter8: ChapterScene = {
     if (cab && cab.state === "pickup") { const f = cabFigs[cab.fare.who % 4]; if (f) { const [fx, fz] = cab.fare.from; f.root.visible = true; f.root.position.set(fx, groundY(fx, fz), fz); f.root.rotation.set(0, Math.atan2(-(me.x - fx), -(me.z - fz)), 0); f.setMotion(0); f.update(dt); } }
     if (dropFig && (dropFig.t += dt) < 4) { const f = cabFigs[dropFig.k]; if (f) { dropFig.x += Math.sin(dropFig.yaw) * 1.25 * dt; dropFig.z += Math.cos(dropFig.yaw) * 1.25 * dt; f.root.visible = true; f.root.position.set(dropFig.x, groundY(dropFig.x, dropFig.z), dropFig.z); f.root.rotation.set(0, dropFig.yaw + Math.PI, 0); f.setMotion(1.25); f.update(dt); } } else dropFig = null;
     // the pedestrians: walking, or tumbling over and getting up after a knock (no harm shown), then running off
+    for (const d of rag?.step(dt) ?? []) { // a ragdoll's time is up: it lies where it came to rest, then the get-up pose takes over
+      const p = d.key as Ped, g = chainPose(d.chain, 0), l = Math.hypot(g.lieX, g.lieZ);
+      p.x = g.x; p.z = g.z; if (l > 0.3) { p.fx = g.lieX / l; p.fz = g.lieZ / l; }
+    }
     sandbox?.peds.forEach((p, k) => {
       const c = pedFigs[k]; if (!c) return;
+      const was = pedLast.get(p); pedLast.set(p, p.state); if (was && was !== p.state) replan(p, was);
+      const ch = p.state === "down" ? rag?.chain(p) : null;
+      if (ch) { const g = chainPose(ch, groundY(p.x, p.z)); c.root.position.set(g.x, g.y, g.z); c.root.quaternion.copy(g.q); c.setMotion(0); c.update(dt); return; } // the ragdoll has it
       const fell = p.state === "down" || p.state === "up";
       c.root.position.set(p.x, groundY(p.x, p.z) + (fell ? p.tilt * 0.12 : p.state === "dodge" ? p.tilt * 0.9 : 0), p.z); // (a leap: off the ground a little)
       c.root.rotation.set(fell ? -p.tilt * 1.45 : -p.tilt, fell ? Math.atan2(-p.fx, -p.fz) : p.yaw, 0, "YXZ");
@@ -537,6 +558,7 @@ function handle(evs: Ev[], api: ChapterApi) {
     if (e.toast) api.toast(e.toast);
     if (e.sfx === "crunch" || e.prop || e.ped || e.shop !== undefined) cab?.hit(); // a knock with a fare aboard comes off the fare
     if (e.prop) town?.drawProp(e.prop);
+    if (e.ped && rag) rag.start(e.ped, e.ped.x, e.ped.z, e.ped.fx * 5, e.ped.fz * 5); // a capable device: a ragdoll for this knock (False: the pose tumble)
     if (e.shop !== undefined && sandbox) town?.damageShop(e.shop, sandbox.shopLevel[e.shop]);
     if (e.shake) shake = Math.max(shake, e.shake);
     if (e.arrested) arrest(api);

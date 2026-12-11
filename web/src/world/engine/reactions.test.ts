@@ -67,3 +67,14 @@ describe("Stamina.spend", () => {
     s.tired = true; expect(s.spend(0.08)).toBe(false);
   });
 });
+
+it("a car hit hands off as a knockdown (fall, lie, get up) pushed away from the car, once", async () => {
+  const THREE = await import("three"); const { makeReactable, reactNpc, stepReactable } = await import("./reactions");
+  const n = makeReactable(new THREE.Group()); n.root.position.set(2, 0, 0);
+  expect(reactNpc(n, { kind: "knockdown", from: new THREE.Vector3(0, 0, 0) })).toBe(true); expect(n.rx.phase).toBe("fall");
+  expect(reactNpc(n, { kind: "knockdown", from: new THREE.Vector3(0, 0, 0) })).toBe(false); // busy: not chained
+  for (let t = 0; t < 0.9; t += 1 / 60) stepReactable(n, 1 / 60);
+  expect(n.root.position.x).toBeGreaterThan(2.5); expect(n.root.rotation.x).toBeGreaterThan(1);
+  for (let t = 0; t < 2; t += 1 / 60) stepReactable(n, 1 / 60);
+  expect(n.rx.active).toBe(false); expect(n.root.rotation.x).toBeCloseTo(0);
+});

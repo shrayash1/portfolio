@@ -33,6 +33,7 @@ function cullable(c: Character) {
   });
 }
 
+const CAR_HIT_SPEED = 2.5, CAR_HIT_R = 1.8; // m/s, m from the driver's seat
 const HIT_LINES = ["Hey! Easy there!", "Whoa, watch it!", "Oof! Okay, okay!", "Hey, what was that for?"];
 const STILL: DriveInput = { throttle: 0, steer: 0, brake: false, horn: false };
 /** The free-look camera in a car: the chase cam turned round the car (it looks at the car once turned), or in the hood
@@ -258,6 +259,13 @@ export class Game {
   camToggle() { this.input?.toggleCam(); }
   hop() { this.input?.hop(); }
   jab() { this.input?.jab(); }
+  /** A car at speed knocks over a chapter NPC it touches (the pose knockdown on every device; no injury, they get up). */
+  private carHit(ride: DriveView) {
+    for (const n of this.npcs) {
+      if (n.spec.noHit || !n.c.root.visible || Math.hypot(n.c.root.position.x - ride.seat.x, n.c.root.position.z - ride.seat.z) > CAR_HIT_R) continue;
+      reactNpc(n.rx, { kind: "knockdown", from: ride.seat });
+    }
+  }
   private punch(p: THREE.Vector3) {
     const yaw = this.player.rotation.y;
     for (const n of this.npcs) {
@@ -403,6 +411,7 @@ export class Game {
     const fov = ride?.fov ?? 58; // wider at speed in a car
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 4); this.camera.updateProjectionMatrix(); }
     this.ride = ride;
+    if (ride && !ride.sit && Math.abs(ride.speed) > CAR_HIT_SPEED) this.carHit(ride);
     if (ride && this.pc) this.pc.root.visible = false;
     else if (!ride && this.wasRiding && this.pc) this.pc.root.visible = true;
     this.wasRiding = !!ride;
