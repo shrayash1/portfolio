@@ -17,6 +17,8 @@ import { audio } from "./audio";
 import { Soundscape } from "./ambience";
 import type { SfxName } from "./sfx";
 import { Stamina } from "./stamina";
+import { Jump, JUMP_COST } from "./jump";
+import { makeReactable, reactNpc, stepReactable, inPunchCone, PUNCH_COOLDOWN, type Reactable } from "./reactions";
 import type { Clip } from "../story/vlogs";
 
 /** An NPC is drawn only when on screen: its skinned meshes get a bounding sphere from their posed first frame, with room
@@ -31,6 +33,7 @@ function cullable(c: Character) {
   });
 }
 
+const HIT_LINES = ["Hey! Easy there!", "Whoa, watch it!", "Oof! Okay, okay!", "Hey, what was that for?"];
 const STILL: DriveInput = { throttle: 0, steer: 0, brake: false, horn: false };
 /** The free-look camera in a car: the chase cam turned round the car (it looks at the car once turned), or in the hood
  *  cam a head turn (limited). Pure. */
@@ -60,7 +63,8 @@ export class Game {
   private momentDone: (() => void) | null = null;
   private miniDone: ((won: boolean) => void) | null = null;
   private miniWon = false; // the goal was reached at some point in the open mini game session
-  private npcs: { c: Character; spec: ChapterScene["npcs"][number] }[] = [];
+  private npcs: { c: Character; spec: ChapterScene["npcs"][number]; rx: Reactable }[] = [];
+  private jump = new Jump(); private punchCd = 0; private punchT = 0; // hop and jab, on foot
   private vel = new THREE.Vector3();
   private camLook = new THREE.Vector3();
   private yaw = 0; private pitch = 0.16; private dist = 4.4;
@@ -104,7 +108,7 @@ export class Game {
       if (!spec.clip) c.play(spec.motion); // a clip NPC already loops its own clip
       if (spec.motion === "walk" && !spec.clip) c.setMotion(1.1);
       cullable(c);
-      this.scene.add(c.root); this.npcs.push({ c, spec });
+      this.scene.add(c.root); this.npcs.push({ c, spec, rx: makeReactable(c.root, !!spec.patrol || !!spec.clip) });
     }
     this.objectives = new Objectives(chapter.objectives);
     this.input = createInput(r.renderer.domElement);
@@ -252,6 +256,15 @@ export class Game {
   brake(on: boolean) { this.input?.setBrake(on); }
   horn() { this.input?.honk(); }
   camToggle() { this.input?.toggleCam(); }
+  hop() { this.input?.hop(); }
+  jab() { this.input?.jab(); }
+  private punch(p: THREE.Vector3) {
+    const yaw = this.player.rotation.y;
+    for (const n of this.npcs) {
+      if (n.spec.noHit || !n.c.root.visible || !inPunchCone(p.x, p.z, yaw, n.c.root.position.x, n.c.root.position.z)) continue;
+      if (reactNpc(n.rx, { kind: "stagger", from: p }) && !store.get().thought) { this.thoughtT = 2; store.set({ thought: HIT_LINES[(Math.random() * HIT_LINES.length) | 0] }); }
+    }
+  }
 
   /** The full map (a chapter with a minimap): the game pauses under it. */
   openMap() { if (this.disposed || !this.chapter.minimap || store.get().map || this.seq || this.momentDone) return; this.pause(); store.set({ map: true, prompt: null }); }
@@ -409,7 +422,15 @@ export class Game {
     p.z = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
     if (this.chapter.colliders?.length) pushOut(p, this.chapter.colliders, BODY_R); // walls block the body too, not just the camera
     this.chapter.constrain?.(p);
-    p.y = this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y;
+    // jump: Space / the touch button, on foot and free to move (never while driving, sitting, talking, in a cutscene or a mini game)
+    if (talking || ride) this.jump.cancel();
+    else if (inp.jump && !this.jump.air && this.stamina.spend(JUMP_COST)) this.jump.start();
+    if (this.jump.step(dt)) this.cue("thunk", 0.25);
+    p.y = (this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y) + this.jump.y;
+    // punch: F / a click / the touch button; a short cone in front staggers whoever stands there (nobody is hurt)
+    this.punchCd -= dt; this.punchT -= dt;
+    if (inp.punch && !talking && !ride && this.punchCd <= 0) { this.punchCd = PUNCH_COOLDOWN; this.punchT = 0.25; this.cue("tick"); this.punch(p); }
+    this.pc.pose?.({ punch: this.punchT > 0 ? Math.sin(Math.PI * (1 - this.punchT / 0.25)) : 0, jump: this.jump.air ? 1 : 0 });
     const speed = this.vel.length();
     if (speed > 0.15 && !ride) {
       let d = Math.atan2(-this.vel.x, -this.vel.z) - this.player.rotation.y;
@@ -429,12 +450,14 @@ export class Game {
       if (amb !== this.ambClip) { this.ambClip = amb; store.set({ clip: amb }); }
     }
 
-    for (const { c, spec } of this.npcs) {
+    for (const { c, spec, rx } of this.npcs) {
       if (spec.patrol) {
         const w = this.t * 0.18;
         c.root.position.z = spec.position[2] + Math.sin(w) * spec.patrol.range;
         c.root.rotation.y = Math.cos(w) > 0 ? Math.PI : 0;
       }
+      stepReactable(rx, dt);
+      c.pose?.({ hurt: rx.rx.active ? 1 : 0 });
       c.update(dt);
     }
 

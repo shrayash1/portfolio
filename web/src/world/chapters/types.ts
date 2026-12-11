@@ -15,6 +15,7 @@ export interface NpcSpec {
   motion: "idle" | "talk" | "walk";
   tint?: Record<string, number>; // material name -> flat colour, so shared models look like different people
   patrol?: { axis: "z"; range: number };
+  noHit?: boolean; // a punch never staggers this one (default false)
   clip?: string; // a looping clip from journey/clips/ (e.g. sitting-writing) played instead of `motion`
 }
 

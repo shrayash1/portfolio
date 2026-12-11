@@ -15,6 +15,7 @@ export interface Character {
   update(dt: number): void;
   motion?(): Motion | "loop"; // the clip playing now ("loop": its own looping clip, e.g. sitting)
   setTired?(on: boolean): void; // out of breath: standing, the tired loop; walking, the slumped walk (the next setMotion picks them)
+  pose?(k: { punch?: number; jump?: number; hurt?: number }): void; // a code-made pose over the clip (no jump/punch clips in the pack): 0..1 each, applied after the mixer
   feet?(): [number, number] | null; // the left/right foot bones' heights above the root, as the mixer last posed them (footsteps)
 }
 
@@ -67,7 +68,8 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   const root = new THREE.Group(); root.add(model);
   const mixer = new THREE.AnimationMixer(model);
   const actions = Object.fromEntries(ALL.map((n, i) => [n, clips[i] ? mixer.clipAction(clips[i]) : null]).filter(([, a]) => a)) as Record<Motion, THREE.AnimationAction>;
-  let tired = false;
+  let tired = false, want: { punch?: number; jump?: number; hurt?: number } = {};
+  const bones: Record<string, THREE.Object3D | undefined> = {}; model.traverse((o) => { for (const [n, re] of ARM) if (!bones[n] && re.test(o.name)) bones[n] = o; });
   let current = loop ? mixer.clipAction(loop) : actions.idle; current.play();
   const play = (name: Motion) => {
     const next = actions[name];
@@ -90,8 +92,27 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       if (current === actions.tiredWalk) current.timeScale = (speed / 1.8) * 0.85; // a heavier cadence
       if (current === actions.jog) current.timeScale = Math.max(1, speed / 4.5);
     },
-    update: (dt) => mixer.update(dt),
+    pose(k) { want = k; },
+    update: (dt) => { mixer.update(dt); if (want.punch || want.jump || want.hurt) applyPose(model, bones, want); },
   };
+}
+
+// code-made jump/punch/hurt poses: world-axis turns on the arm bones after the mixer (works on both rigs; the rig faces +z)
+const ARM: [string, RegExp][] = [["armR", /(^upperarm_r|RightArm)$/], ["foreR", /(^lowerarm_r|RightForeArm)$/], ["armL", /(^upperarm_l|LeftArm)$/], ["foreL", /(^lowerarm_l|LeftForeArm)$/], ["spine", /(^spine_02|Spine1)$/]];
+const _q = new THREE.Quaternion(), _m = new THREE.Quaternion(), _ax = new THREE.Vector3();
+function turnBone(model: THREE.Object3D, b: THREE.Object3D | undefined, axis: [number, number, number], ang: number) {
+  if (!b?.parent || !ang) return;
+  model.updateWorldMatrix(false, false); b.parent.updateWorldMatrix(true, false);
+  model.getWorldQuaternion(_m); _ax.set(...axis).applyQuaternion(_m);
+  b.parent.getWorldQuaternion(_q);
+  const pw = _q.clone(); b.quaternion.premultiply(_q.invert().multiply(new THREE.Quaternion().setFromAxisAngle(_ax, ang)).multiply(pw)); // inv(parent) * R * parent * local
+}
+function applyPose(model: THREE.Object3D, bones: Record<string, THREE.Object3D | undefined>, k: { punch?: number; jump?: number; hurt?: number }) {
+  const p = k.punch ?? 0, j = k.jump ?? 0, h = k.hurt ?? 0, X: [number, number, number] = [1, 0, 0];
+  turnBone(model, bones.spine, X, 0.25 * p + 0.1 * j - 0.3 * h); // a lean into the punch; back when hurt
+  turnBone(model, bones.armR, X, -1.5 * p - 2.5 * j - 2 * h); // the right arm out front; both arms up on a hop or a stumble
+  turnBone(model, bones.foreR, X, -0.2 * p);
+  turnBone(model, bones.armL, X, -2.5 * j - 2 * h);
 }
 
 export async function loadPlayer(era: Era, onNote: (text: string) => void): Promise<Character> {

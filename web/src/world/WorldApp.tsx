@@ -100,7 +100,7 @@ export function WorldApp() {
         </main>
       )}
       {screen === "play" && !failed && !ui.loading && (
-        <Hud chapter={CHAPTERS[chapterId - 1]} subtitles={settings.subtitles} onTalk={() => game.current?.interact()} onPause={() => pauseRef.current()} onBrake={(on) => game.current?.brake(on)} onHorn={() => game.current?.horn()} onCam={() => game.current?.camToggle()} onMap={() => game.current?.openMap()} />
+        <Hud chapter={CHAPTERS[chapterId - 1]} subtitles={settings.subtitles} onTalk={() => game.current?.interact()} onPause={() => pauseRef.current()} onBrake={(on) => game.current?.brake(on)} onHorn={() => game.current?.horn()} onCam={() => game.current?.camToggle()} onMap={() => game.current?.openMap()} onJump={() => game.current?.hop()} onPunch={() => game.current?.jab()} />
       )}
       {screen === "play" && !failed && !ui.loading && ui.map && game.current && <WorldMap view={game.current.mapView()} onClose={() => game.current?.closeMap()} />}
       {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} onSkipGroup={() => game.current?.skipGroup()} />}

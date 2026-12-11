@@ -11,7 +11,7 @@ export const hudClass = (s: { cinema: boolean; dialogue: unknown; moment: unknow
   "hud" + (s.cinema ? " cinema" : s.dialogue || s.moment || s.miniGame ? " busy" : "");
 
 /** Everything drawn over the game: title card, objective, prompt, dialogue, controls and touch buttons. */
-export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCam, onMap }: { chapter: ChapterInfo; subtitles: boolean; onTalk: () => void; onPause: () => void; onBrake?: (on: boolean) => void; onHorn?: () => void; onCam?: () => void; onMap?: () => void }) {
+export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCam, onMap, onJump, onPunch }: { chapter: ChapterInfo; subtitles: boolean; onTalk: () => void; onPause: () => void; onBrake?: (on: boolean) => void; onHorn?: () => void; onCam?: () => void; onMap?: () => void; onJump?: () => void; onPunch?: () => void }) {
   const s = useSyncExternalStore(store.subscribe, store.get);
   const [card, setCard] = useState(true);
   const [kmh, setKmh] = useState(false); // Maryland: mph unless asked
@@ -78,6 +78,10 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onHorn, onCa
           <button type="button" className="tbtn" onClick={onCam}>Cam</button>
           <button type="button" className="tbtn" onClick={onHorn}>Horn</button>
           <button type="button" className="tbtn" onPointerDown={() => onBrake?.(true)} onPointerUp={() => onBrake?.(false)} onPointerCancel={() => onBrake?.(false)} onPointerLeave={() => onBrake?.(false)}>Brake</button>
+        </>}
+        {!s.driving && !s.dialogue && <>
+          <button type="button" className="tbtn" onClick={onJump}>Jump</button>
+          <button type="button" className="tbtn" onClick={onPunch}>Punch</button>
         </>}
         {(s.prompt || s.dialogue) && <button type="button" className="tbtn talk" onClick={onTalk}>{s.dialogue ? "Next" : s.driving ? "Get out" : "Interact"}</button>}
       </div>
