@@ -9,6 +9,7 @@ import { buildVillage, villageNow, PAINTS } from "../engine/kit-village";
 import { HOUSE_DIMS, type HouseModel } from "./ch8-kits";
 import { prop, house, propsNow, kenneyCar } from "../engine/kit-props";
 import { kanchH } from "./ch2-trip";
+import { airside, parkFleet, STAND } from "./ch7-airfield";
 
 // Ch.7 "Take-off": the consular section's waiting hall (playable), and three off-map goodbye sets, each shown only during
 // its own shot: DarkMatter's studio (Ch.6's, built at the origin), home, and Tribhuvan International Airport.
@@ -148,7 +149,7 @@ export function jetTexture(L: JetMarks): THREE.Texture | null {
   g.strokeStyle = "rgba(40,44,52,.10)"; g.lineWidth = 1; for (let x = L.x0; x < L.x1; x += 2.2) { g.beginPath(); g.moveTo(X(x), Y(L.ftop + 0.5)); g.lineTo(X(x), Y(L.fbot)); g.stroke(); }
   g.strokeStyle = "rgba(40,44,52,.35)"; g.lineWidth = 1.5;
   for (const x of [L.x1 - 4.2, L.x1 - 13, -2, -9.5, L.finX + 1.5]) g.strokeRect(X(x), Y(L.fbot + h * 0.82), 0.9 * px, h * 0.48 * py); // the doors
-  g.fillStyle = "#2a3140"; for (let x = L.x1 - 5.4; x > L.finX + 1; x -= 0.62) if (![L.x1 - 4.2, L.x1 - 13, -2, -9.5].some((d) => x > d - 0.4 && x < d + 1.2)) g.fillRect(X(x), Y(L.fbot + h * 0.66), 0.24 * px, 0.32 * py); // the window row
+  g.fillStyle = "rgba(34,40,54,.22)"; g.fillRect(X(L.finX + 1), Y(L.fbot + h * 0.66) - 0.06 * py, X(L.x1 - 5.0) - X(L.finX + 1), 0.44 * py); /* the window band, a shade darker than the skin */ g.fillStyle = "#2a3140"; for (let x = L.x1 - 5.4; x > L.finX + 1; x -= 0.62) if (![L.x1 - 4.2, L.x1 - 13, -2, -9.5].some((d) => x > d - 0.4 && x < d + 1.2)) g.fillRect(X(x), Y(L.fbot + h * 0.66), 0.24 * px, 0.32 * py); // the window row
   g.fillStyle = BURG; g.fillRect(0, 0, X(L.finX + 2.5), Y(L.fbot + h * 0.72)); // the whole fin (and the tail cone's top)
   // the top: the wings, darker grey, the flaps along their trailing edges, a panel line or two
   g.fillStyle = "#9aa0a8"; g.fillRect(0, 512, 1024, 512);
@@ -311,6 +312,7 @@ export function buildSets(scene: THREE.Scene) {
     farCity((key, geo, x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => put("far", tint(geo, FAR[key]), ax + 60 + x * 2.2, y * 0.6, az + 300 + z * 1.3, ry, rx, rz, sx, sy * 0.6, sz), seeded(7));
     put("peaks", heightfield(0, 0, 1800, 600, 120, 40, (x, z) => kanchH(x, z + 3620), snowRock), ax, 60, az + 960);
   }
+  airside(c, TIA, CURB); parkFleet(groups.tia, TIA);
   merge(groups.tia);
 
   // ======== over the Himalayas at sunset: range after range below, a purple-to-orange sky ========
@@ -371,7 +373,19 @@ export function buildSets(scene: THREE.Scene) {
   // procedural airliner until it loads (and if it fails)
   if (typeof fetch === "function") new GLTFLoader().loadAsync("journey/plane/jumbo.glb").then((g) => { const m = g.scene.getObjectByName("jumbo") as THREE.Mesh | undefined; if (m) { plane.geometry.dispose(); plane.geometry = m.geometry; // (already in the airliner's frame: the converter finds the fuselage's line)
     const L = m.userData.landmarks as JetMarks | undefined, map = L ? jetTexture(L) : null;
-    plane.material = new THREE.MeshStandardMaterial({ map, vertexColors: true, color: 0xeceae6, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.7 }); /* satin: the white held under the bloom */ tips.forEach((t) => t.removeFromParent()); /* (the procedural plane's wingtip lights: the jet's winglets don't sit where they did) */ } }).catch((e) => console.warn("the jumbo jet failed to load: the plane of its own", e));
+    plane.material = new THREE.MeshPhysicalMaterial({ map, vertexColors: true, color: 0xeceae6, roughness: 0.5, metalness: 0.12, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.7, side: THREE.DoubleSide }); /* satin white with a faint painted sheen, held under the bloom */
+    tips.forEach((t) => t.removeFromParent()); /* (the procedural plane's wingtip lights: the jet's winglets don't sit where they did) */
+    // nav lights at the jumbo's real wingtips (red port / green starboard, steady), white strobes on the fin and belly (blinking), and the same steady pair on the parked one
+    const p = m.geometry.getAttribute("position"); let wi = 0, ti = 0; for (let i = 1; i < p.count; i++) { if (Math.abs(p.getZ(i)) > Math.abs(p.getZ(wi))) wi = i; if (p.getY(i) > p.getY(ti)) ti = i; }
+    const lamp = (col: number, x: number, y: number, z: number, r = 0.26) => { const l = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); l.position.set(x, y, z); return l; };
+    const wx = p.getX(wi), wy = p.getY(wi), wz = Math.abs(p.getZ(wi));
+    const navs = [lamp(0xff3030, wx, wy, -wz), lamp(0x30ff60, wx, wy, wz)]; navs.forEach((l) => plane.add(l));
+    blinkers = [lamp(0xffffff, p.getX(ti), p.getY(ti) + 0.2, 0, 0.3), lamp(0xffffff, 0, (L?.fbot ?? 0.8) - 0.1, 0, 0.3), lamp(0xffffff, wx, wy + 0.1, wz * 0.98, 0.2), lamp(0xffffff, wx, wy + 0.1, -wz * 0.98, 0.2)]; blinkers.forEach((l) => plane.add(l));
+    // the parked jet at its stand, nose to the apron's open end, left door toward the jet bridge (same geometry and paint as the flying one)
+    const parked = new THREE.Mesh(plane.geometry, plane.material); parked.name = "ch7-parked-jet"; parked.castShadow = parked.receiveShadow = true;
+    parked.position.set(TIA.x + STAND.dx, 0, TIA.z + STAND.dz); navs.forEach((l) => parked.add(l.clone())); groups.tia.add(parked);
+  } }).catch((e) => console.warn("the jumbo jet failed to load: the plane of its own", e));
+  let blinkers: THREE.Mesh[] = [];
   const tips = [0xff3030, 0x30ff60].map((col, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); m.position.set(-3.2, 2.3, (k ? 1 : -1) * 17); plane.add(m); return m; });
   scene.add(plane);
   return {
@@ -381,7 +395,7 @@ export function buildSets(scene: THREE.Scene) {
       plane.visible = !!at;
       if (!at) return;
       plane.position.set(at.x, at.y, at.z); plane.rotation.set(at.roll, 0, at.pitch);
-      const on = Math.sin(t * 9) > 0.6; tips.forEach((m) => { m.visible = on; }); // the lights blink
+      const on = Math.sin(t * 9) > 0.6; (blinkers.length ? blinkers : tips).forEach((m) => { m.visible = on; }); // the strobes blink (the nav lights stay on)
     },
   };
 }
