@@ -373,3 +373,8 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .stamina.tired i { background: linear-gradient(90deg, #ff6b4a, #ffb347); animation: stamina-pulse .8s ease-in-out infinite; }
 @keyframes stamina-pulse { 50% { opacity: .55; } }
 @media (hover: none) { .stamina { bottom: calc(30vh + env(safe-area-inset-bottom, 0px)); width: 96px; } }
+
+/* film-style chapter intro (capable devices): a canvas over everything until it ends or is skipped */
+.film { position: fixed; inset: 0; z-index: 7; background: #0e0818; cursor: pointer; }
+.film canvas { width: 100%; height: 100%; display: block; }
+.film .skiptrip { bottom: 6vh; }

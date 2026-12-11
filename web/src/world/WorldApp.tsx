@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import "./world.css";
 import { Game } from "./engine/game";
 import { initialQuality, lookFor, saveQuality } from "./engine/renderer";
@@ -26,6 +26,10 @@ import { Cinema } from "./ui/Cinema";
 import { MiniGame } from "./ui/MiniGame";
 import { PauseMenu, timeFor, type Settings } from "./ui/PauseMenu";
 import { WorldMap } from "./ui/WorldMap";
+import { FILMS, loadFilmPref, saveFilmPref, wantsFilm } from "./ui/film/gate";
+import type { FilmSpec } from "./ui/film/types";
+
+const FilmIntro = lazy(() => import("./ui/FilmIntro")); // only fetched when a film actually plays
 
 type Screen = "start" | "select" | "play";
 const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2, 3: chapter3, 4: chapter4, 5: chapterBreak, 6: chapter6, 7: chapter7, 8: chapter8 };
@@ -36,7 +40,9 @@ export function WorldApp() {
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false); pausedRef.current = paused;
   const [failed, setFailed] = useState(false);
-  const [settings, setSettings] = useState<Settings>(() => { const quality = initialQuality(); return { quality, look: lookFor(quality), time: "auto", subtitles: true, ...loadSoundPrefs() }; });
+  const [settings, setSettings] = useState<Settings>(() => { const quality = initialQuality(); return { quality, look: lookFor(quality), time: "auto", subtitles: true, ...loadSoundPrefs(), film: loadFilmPref() }; });
+  const [film, setFilm] = useState<FilmSpec | null>(null); // the film playing now (the game starts when it ends)
+  const filmGate = useRef<(() => void) | null>(null); const filmWanted = useRef(false);
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const pauseRef = useRef<() => void>(() => {});
@@ -59,7 +65,10 @@ export function WorldApp() {
     });
     game.current = g;
     setFailed(false);
-    void g.start(SCENES[chapterId]).then(() => {
+    let alive = true; // a film intro (capable devices) holds the start of the chapter until it ends or is skipped
+    const gate = filmWanted.current ? new Promise<void>((res) => { filmGate.current = res; FILMS[chapterId]().then(setFilm, res); }) : Promise.resolve();
+    filmWanted.current = false;
+    void gate.then(() => { if (!alive) return; setFilm(null); return g.start(SCENES[chapterId]); }).then(() => {
       if (game.current !== g) return; // left or switched chapter while loading
       if (!el.querySelector("canvas")) setFailed(true); // no WebGL: the note says why
       else { g.setQuality(live.current.quality); g.setLook(live.current.look); if (live.current.time !== "auto") g.setTime(live.current.time); } // Auto: the chapter's own time, already lit
@@ -67,13 +76,14 @@ export function WorldApp() {
       if (game.current === g) { store.set({ loading: false }); setFailed(true); } // a load error must not leave the loading screen up forever
     });
     return () => {
+      alive = false; filmGate.current = null; setFilm(null);
       g.dispose(); game.current = null; pauseRef.current = () => {}; el.replaceChildren();
       store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false, wanted: null, gauge: null, map: false, hasMap: false });
       setPaused(false);
     };
   }, [screen, chapterId]);
 
-  const play = (id: number) => { setFull(true); setChapterId(id); setScreen("play"); }; // every way into a chapter is a click: full screen then
+  const play = (id: number) => { filmWanted.current = wantsFilm(id, live.current.film !== false); setFull(true); setChapterId(id); setScreen("play"); }; // every way into a chapter is a click: full screen then
   // the real vlog over a moment card: the game holds still and goes quiet (no pause menu), then carries on
   const vlogHooks = useMemo(() => vlogHooksFor(() => game.current, () => pausedRef.current, (on) => audio.duck(on)), []);
   const resume = () => { setPaused(false); game.current?.resume(); };
@@ -84,6 +94,7 @@ export function WorldApp() {
     if (s.sound !== settings.sound) audio.setEnabled(s.sound);
     if (s.volume !== settings.volume) audio.setVolume(s.volume);
     if (s.sound !== settings.sound || s.volume !== settings.volume) saveSoundPrefs({ sound: s.sound, volume: s.volume });
+    if (s.film !== settings.film) saveFilmPref(s.film !== false);
     setSettings(s);
   };
 
@@ -104,6 +115,7 @@ export function WorldApp() {
       )}
       {screen === "play" && !failed && !ui.loading && ui.map && game.current && <WorldMap view={game.current.mapView()} onClose={() => game.current?.closeMap()} />}
       {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} onSkipGroup={() => game.current?.skipGroup()} />}
+      {screen === "play" && film && <Suspense fallback={null}><FilmIntro spec={film} onDone={() => filmGate.current?.()} /></Suspense>}
       {screen === "play" && !failed && !ui.loading && <ClipPip clip={ui.clip} hidden={paused} />}
       {screen === "play" && !failed && !ui.loading && <Moment onContinue={() => game.current?.continueMoment()} vlogHooks={vlogHooks} />}
       {screen === "play" && !failed && !ui.loading && ui.miniGame && <MiniGame kind={ui.miniKind} paused={paused} onWin={() => game.current?.miniGameWon()} onQuit={() => game.current?.endMiniGame()} />}
