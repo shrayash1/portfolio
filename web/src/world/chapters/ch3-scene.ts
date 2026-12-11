@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { room, carve, desk, monitor, heroScreen, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
+import { buildVillage, villageNow, PAINTS, type House, type VillageSet } from "../engine/kit-village";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
 
@@ -236,7 +237,7 @@ function billboardArt(g: CanvasRenderingContext2D, img?: HTMLImageElement) {
 }
 
 // ---------- the scene ----------
-export function buildStudio(scene: THREE.Scene) {
+export function buildStudio(scene: THREE.Scene, village: VillageSet | null = villageNow()) {
   const rnd = seeded(23);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const signTex = canvasTexture(1024, 1024, signAtlas);
@@ -399,12 +400,20 @@ export function buildStudio(scene: THREE.Scene) {
   // backlit signs, shutters or glass, balconies, black water tanks on the roofs
   const BODY = [0xe6dccb, 0xe3c98f, 0xd7a184, 0xbfcdb8, 0xcfcac2, 0xa8553c, 0xe8e2d4, 0xc9b79c, 0xd9c2c9];
   let sign = 0, roomN = 0;
-  const block = (side: -1 | 1, z0: number, z1: number, floors: number, body: number) => {
+  // with the village kit in, the walls, windows and roofs of these blocks come from Quaternius's village modules (stone, plaster tinted Kathmandu pastels/brick,
+  // dark-wood windows), as in Ch.1/Ch.4; the shops, signs, awnings, balconies, tanks stay code-made on top. The downtown kit reads US brownstone/glass, so it is not used.
+  const kitHouses: House[] = [], KITPAINT: Record<number, number> = { 0xe6dccb: 0xf0d9a8, 0xe3c98f: 0xf0c27a, 0xd7a184: 0xe0a07c, 0xbfcdb8: PAINTS.green, 0xcfcac2: PAINTS.blue, 0xa8553c: 0xcf8566, 0xe8e2d4: PAINTS.whitewash, 0xc9b79c: 0xe8c9a0, 0xd9c2c9: PAINTS.pink, 0xd8d2c4: PAINTS.whitewash };
+  const block = (side: -1 | 1, z0: number, z1: number, floors: number, body0: number) => {
+    const kit = !!village, body = kit ? KITPAINT[body0] ?? 0xf0e6d8 : body0, nm = Math.max(2, Math.round((z1 - z0) / 2)), hk = floors * 3.12, fh = kit ? 3.12 : FH;
     const fx = side < 0 ? FRONT_W : FRONT_E, out = -side, w = z1 - z0, cz = (z0 + z1) / 2, h = floors * FH + 0.4, D = 12, ry = out * Math.PI / 2;
     const at = (d: number) => fx + out * d; // d metres out from the facade
-    c("vc", rbox(D, h, w - 0.12, 0.08), body, fx - out * D / 2, h / 2, cz);
+    if (!kit) c("vc", rbox(D, h, w - 0.12, 0.08), body, fx - out * D / 2, h / 2, cz);
+    else { // the kit house (6 m deep, whole 2 m modules wide) under a code-made roof slab that tops it out at the old roof line
+      kitHouses.push({ x: fx - out * 3, y: 0, z: cz, ry, w: nm, d: 3, floors, paint: body, modern: true, shop: true, doorAt: -1 }); // no kit door: the shopfront is the way in
+      c("vc", rbox(6, h - hk + 0.05, w - 0.12, 0.05), body, fx - out * 3, (hk + h) / 2 + 0.02, cz);
+    }
     const trim = new THREE.Color(body).multiplyScalar(0.78).getHex();
-    c("vc", BOX, 0x8a857c, at(0.04), 0.3, cz, 0, 0, 0, 0.1, 0.6, w - 0.1); // plinth
+    if (!kit) c("vc", BOX, 0x8a857c, at(0.04), 0.3, cz, 0, 0, 0, 0.1, 0.6, w - 0.1); // plinth
     // the shop: glass or a rolling shutter, a sign above, sometimes an awning
     const sw = Math.min(w - 1.2, 6.5);
     if (rnd() < 0.55) {
@@ -412,7 +421,7 @@ export function buildStudio(scene: THREE.Scene) {
       c("vc-metal", BOX, 0x3a3d42, at(0.06), 1.4, cz, 0, 0, 0, 0.05, 2.28, 0.06);
       c("vc-metal", BOX, 0x3a3d42, at(0.06), 2.5, cz, 0, 0, 0, 0.06, 0.06, sw + 0.06);
     } else {
-      const sh = [0x3a6a9a, 0x3f7a52, 0x8a8f96, 0xa83a2e][Math.floor(rnd() * 4)];
+      const sh = (kit ? [0x8a8f96, 0x7b8188, 0x9a9ea4, 0x6e747b] : [0x3a6a9a, 0x3f7a52, 0x8a8f96, 0xa83a2e])[Math.floor(rnd() * 4)]; // (kit blocks: grey steel shutters)
       c("vc", BOX, sh, at(0.04), 1.3, cz, 0, 0, 0, 0.08, 2.5, sw);
       for (let y = 0.25; y < 2.5; y += 0.22) c("vc", BOX, new THREE.Color(sh).multiplyScalar(0.7).getHex(), at(0.085), y, cz, 0, 0, 0, 0.02, 0.025, sw);
     }
@@ -421,11 +430,13 @@ export function buildStudio(scene: THREE.Scene) {
     if (rnd() < 0.35) c("vc", BOX, [0xc8402e, 0x2f5f9a, 0x3f7a52][Math.floor(rnd() * 3)], at(0.7), 2.45, cz, 0, 0, -out * 0.3, 1.4, 0.05, sw); // awning, sloping down to the street
     // upper floors
     for (let f = 1; f < floors; f++) {
-      c("vc", BOX, trim, at(0.06), f * FH + 0.05, cz, 0, 0, 0, 0.14, 0.18, w - 0.1); // floor band
+      if (!kit) c("vc", BOX, trim, at(0.06), f * FH + 0.05, cz, 0, 0, 0, 0.14, 0.18, w - 0.1); // floor band
       const n = Math.max(1, Math.floor((w - 0.8) / 2.3)), balcony = rnd() < 0.3;
       for (let k = 0; k < n; k++) {
         const wz = cz + (k - (n - 1) / 2) * ((w - 0.8) / n), y = f * FH + 1.65;
-        if (rnd() < 0.5) put("win", winPlane(roomN++ % 4), at(0.045), y, wz, ry, 0, 0, 1.3, 1.45, 1); // a lit room
+        const lit = rnd() < 0.5; // (the kit has its own windows; the draws still run)
+        if (kit) { if (lit) roomN++; continue; }
+        if (lit) put("win", winPlane(roomN++ % 4), at(0.045), y, wz, ry, 0, 0, 1.3, 1.45, 1); // a lit room
         else put("k-glass", BOX, at(0.02), y, wz, 0, 0, 0, 0.04, 1.45, 1.3);
         c("vc", BOX, trim, at(0.06), y - 0.8, wz, 0, 0, 0, 0.14, 0.08, 1.5); // sill
         c("vc", BOX, trim, at(0.06), y + 0.78, wz, 0, 0, 0, 0.12, 0.12, 1.5); // lintel
@@ -433,15 +444,15 @@ export function buildStudio(scene: THREE.Scene) {
       }
       if (balcony) {
         const bw = Math.min(w - 1, 4.5);
-        c("vc", rbox(0.9, 0.12, bw, 0.03), trim, at(0.45), f * FH + 0.1, cz);
-        c("vc-metal", BOX, 0x2b2f35, at(0.88), f * FH + 1.0, cz, 0, 0, 0, 0.04, 0.04, bw);
-        for (let b = -bw / 2; b <= bw / 2 + 1e-6; b += 0.3) c("vc-metal", BOX, 0x2b2f35, at(0.88), f * FH + 0.6, cz + b, 0, 0, 0, 0.025, 0.8, 0.025);
+        c("vc", rbox(0.9, 0.12, bw, 0.03), trim, at(0.45), f * fh + 0.1, cz);
+        c("vc-metal", BOX, 0x2b2f35, at(0.88), f * fh + 1.0, cz, 0, 0, 0, 0.04, 0.04, bw);
+        for (let b = -bw / 2; b <= bw / 2 + 1e-6; b += 0.3) c("vc-metal", BOX, 0x2b2f35, at(0.88), f * fh + 0.6, cz + b, 0, 0, 0, 0.025, 0.8, 0.025);
       }
     }
     // roof: parapet, tanks, now and then a dish or a railing
     c("vc", BOX, trim, at(0.02), h + 0.3, cz, 0, 0, 0, 0.25, 0.6, w - 0.1);
     for (let k = 0; k < 1 + Math.floor(rnd() * 2); k++) {
-      const tz = cz + (rnd() - 0.5) * (w - 2.5), tx = fx - out * (3 + rnd() * 6);
+      const tz = cz + (rnd() - 0.5) * (w - 2.5), td = 3 + rnd() * 6, tx = fx - out * (kit ? Math.min(td, 5.2) : td); // (kit houses are 6 m deep)
       c("vc", new THREE.CylinderGeometry(0.55, 0.55, 1.15, 14), 0x1d1f24, tx, h + 0.9, tz);
       c("vc-metal", BOX, 0x6d7076, tx, h + 0.17, tz, 0, 0, 0, 1.2, 0.35, 1.2);
     }
@@ -458,6 +469,7 @@ export function buildStudio(scene: THREE.Scene) {
   row(-1, -50, bz0); row(-1, bz1 + 2.2, 50); // the side alley south of the office keeps its windows honest
   row(1, -50, BILLBOARD.z - 8); row(1, BILLBOARD.z + 8, 50);
   block(1, BILLBOARD.z - 8, BILLBOARD.z + 8, 4, 0xd8d2c4); // the billboard's block, across from the door
+  if (village && kitHouses.length) buildVillage(scene, village, kitHouses);
 
   // the billboard on its roof: a steel frame, a catwalk with flood lamps, the panel (lit at dusk)
   {
