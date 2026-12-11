@@ -30,7 +30,7 @@ export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: 
 /** A pedestrian on a sidewalk path: walking up and down it; knocked down by a car (a tumble, no harm shown), up again, then running off. */
 /** A pedestrian on a sidewalk path: walking up and down it; they glance at a slow car, leap clear of a fast one (then stand
  *  shaken a moment), run from a crash or a chase; only if they can't get clear, knocked down (a tumble, no harm shown). */
-export type Ped = { path: [number, number, number, number]; s: number; dir: 1 | -1; x: number; z: number; yaw: number; state: "walk" | "down" | "up" | "run" | "dodge" | "shaken" | "flee"; t: number; fx: number; fz: number; tilt: number; glance: number; face: number; nav?: [number, number][]; av?: AvoidState }; // nav: waypoints around obstacles (capable devices only; the straight run is the fallback)
+export type Ped = { path: [number, number, number, number]; s: number; dir: 1 | -1; x: number; z: number; yaw: number; state: "walk" | "down" | "up" | "run" | "dodge" | "shaken" | "flee"; t: number; fx: number; fz: number; tilt: number; glance: number; face: number; nav?: [number, number][]; av?: AvoidState; fight?: boolean }; // nav: waypoints around obstacles (capable devices only; the straight run is the fallback)
 export const newPed = (path: Ped["path"], s: number): Ped => ({ path, s, dir: 1, x: path[0], z: path[1], yaw: 0, state: "walk", t: 0, fx: 0, fz: 0, tilt: 0, glance: 0, face: 0 });
 /** What people shout as they jump clear (short, never rude). */
 export const SHOUTS = ["Hey!", "Whoa, watch it!", "Slow down!", "Are you kidding me?!", "Easy there!", "That was close!"];
@@ -189,6 +189,7 @@ export class Sandbox {
     }
     this.debris.step(dt);
     for (const p of this.peds) {
+      if (p.fight && p.state === "walk") continue; // answering a punch: game.ts moves it
       if (driving || p.state !== "walk") { stepPed(p, dt); continue; } // on foot only; a ped in a leap, a run or a tumble is not steered
       // on foot you are a solid circle: they slow and step around you, or are pushed clear if you walk into them
       const a = (p.av ??= newAvoid()), hx = -Math.sin(p.yaw), hz = -Math.cos(p.yaw), bx = p.x - a.ox, bz = p.z - a.oz;

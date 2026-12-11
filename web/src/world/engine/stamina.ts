@@ -20,6 +20,8 @@ export class Stamina {
   }
   /** A jump's cost: false (and nothing spent) when too tired or short of it. */
   spend(x: number): boolean { if (this.tired || this.v < x) return false; this.v -= x; this.delay = REFILL_DELAY; return true; }
+  /** Knocked about (a shove, a tackle): loses `x` (never below empty, no tired state of its own). */
+  hit(x: number) { this.v = Math.max(0, this.v - x); this.delay = REFILL_DELAY; }
   /** The walk's speed factor: running, tired (heavier, slower), or a plain walk. */
   speed(running: boolean) { return running ? 2.7 : this.tired ? TIRED_WALK : 1; }
 }

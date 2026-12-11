@@ -23,6 +23,8 @@ export class Wanted {
     this.clear();
     return "escaped";
   }
+  /** One star more at once (a tackle by the police): the heat rises to exactly that level. */
+  raise() { if (this.stars >= 5) return; this.heat = Math.max(this.heat, STAR_AT[this.stars]); this.stars++; this.unseen = 0; this.hidden = 0; }
   /** One star less (you swapped cars out of sight): the heat drops to that level. */
   dropStar() { if (this.stars === 0) return; this.stars--; this.heat = this.stars ? STAR_AT[this.stars - 1] : 0; this.unseen = 0; this.hidden = 0; }
   clear() { this.heat = 0; this.stars = 0; this.unseen = 0; this.hidden = 0; }

@@ -19,8 +19,9 @@ import type { SfxName } from "./sfx";
 import { Stamina } from "./stamina";
 import { Jump, JUMP_COST } from "./jump";
 import { avoidPlayer, newAvoid, EXCUSE_LINES, type AvoidState } from "./npc-avoid";
-import { Puncher } from "./punch";
-import { makeReactable, reactNpc, stepReactable, inPunchCone, PUNCH_COOLDOWN, type Reactable } from "./reactions";
+import { Puncher, punchPose } from "./punch";
+import { Brawler, FIGHT, type Strike } from "./fight-back";
+import { makeReactable, reactNpc, stepReactable, inPunchCone, PUNCH_COOLDOWN, Reaction, type Reactable, type ReactionPose } from "./reactions";
 import type { Clip } from "../story/vlogs";
 
 /** An NPC is drawn only when on screen: its skinned meshes get a bounding sphere from their posed first frame, with room
@@ -69,6 +70,8 @@ export class Game {
   private npcs: { c: Character; spec: ChapterScene["npcs"][number]; rx: Reactable; av: AvoidState; ph: number }[] = [];
   private jump = new Jump(); private punchCd = 0; private puncher = new Puncher(); // hop and jab/cross, on foot
   private vel = new THREE.Vector3();
+  // fighting back (Ch.8): per fighter its state, where it started (it walks home after) and whether the toast was shown; the push on you, your tackle, your flinch
+  private brawl = new Map<string, { b: Brawler; home: [number, number]; ret: boolean; told: boolean }>(); private shove = new THREE.Vector3(); private tackle = new Reaction(); private tk: ReactionPose = { dx: 0, dz: 0, tilt: 0 }; private hurtT = 0;
   private camLook = new THREE.Vector3();
   private yaw = 0; private pitch = 0.16; private dist = 4.4;
   private fired = new Set<string>(); private thoughtT = 0; private toastT = 0; private completed = false;
@@ -274,6 +277,41 @@ export class Game {
       if (n.spec.noHit || !n.c.root.visible || !inPunchCone(p.x, p.z, yaw, n.c.root.position.x, n.c.root.position.z)) continue;
       if (reactNpc(n.rx, { kind: "stagger", from: p }) && !store.get().thought) { this.thoughtT = 2; store.set({ thought: HIT_LINES[(Math.random() * HIT_LINES.length) | 0] }); }
     }
+    for (const f of this.chapter.fighters?.() ?? []) { // people who may answer (Ch.8): a hit can turn them angry
+      if (f.down || !inPunchCone(p.x, p.z, yaw, f.x, f.z)) continue;
+      let e = this.brawl.get(f.id); if (!e) this.brawl.set(f.id, e = { b: new Brawler({ feisty: f.feisty, cop: f.cop, rand: Math.random }), home: [f.x, f.z], ret: false, told: false });
+      if (e.b.hit(this.t)) { e.home = [f.x, f.z]; e.ret = false; if (!e.told) { e.told = true; this.api.toast(f.cop ? "The officer is fighting back!" : "He's fighting back!"); } }
+    }
+  }
+  /** One step of every angry fighter: face you, walk in (not an officer, the chapter moves him), swing; what lands is applied by hitPlayer. Calm: walk home, then hand back to the chapter. */
+  private fightStep(dt: number, p: THREE.Vector3, off: boolean) {
+    for (const f of this.chapter.fighters?.() ?? []) {
+      const e = this.brawl.get(f.id); if (!e) continue;
+      const dx = p.x - f.x, dz = p.z - f.z, dist = Math.hypot(dx, dz) || 1e-3;
+      if (e.b.angry && (f.down || off)) { e.b.calm(); e.ret = !f.cop; }
+      if (e.b.angry) {
+        f.fight = true; f.yaw = Math.atan2(-dx, -dz);
+        const step = f.cop || dist <= 1 ? 0 : Math.min(dist - 1, FIGHT.speed * dt); f.x += (dx / dist) * step; f.z += (dz / dist) * step; f.speed = step / dt || 0;
+        const r = e.b.step(dt, this.t, dist, true);
+        f.punch = e.b.swing >= 0 ? punchPose(e.b.swing, e.b.side) : undefined;
+        if (r.land) this.hitPlayer(f, r.land, dx / dist, dz / dist);
+        if (r.calmed) { e.ret = !f.cop; e.told = false; }
+      } else if (e.ret) { // calm: back to where it was, then the chapter's own walk takes over
+        f.punch = undefined; const hx = e.home[0] - f.x, hz = e.home[1] - f.z, hd = Math.hypot(hx, hz);
+        if (f.down || hd < 0.3) { e.ret = false; f.fight = false; f.speed = 0; }
+        else { const step = Math.min(hd, 2.2 * dt); f.x += (hx / hd) * step; f.z += (hz / hd) * step; f.yaw = Math.atan2(-hx, -hz); f.speed = 2.2; }
+      } else if (f.fight) { f.fight = false; f.punch = undefined; f.speed = 0; e.told = false; }
+    }
+  }
+  /** A blow lands on you: a step back, a flinch, some stamina; a tackle puts you on the ground for about a second. Never while a story beat has the screen. */
+  private hitPlayer(f: { x: number; z: number; id: string }, kind: Strike, dirX: number, dirZ: number) {
+    if (this.disposed || this.ride || this.seq || this.momentDone || this.miniDone || this.dialogue || this.tackle.active) return;
+    this.shove.set(dirX, 0, dirZ).multiplyScalar(FIGHT.push);
+    this.stamina.hit(kind === "tackle" ? FIGHT.tackleStamina : FIGHT.stamina);
+    this.hurtT = FIGHT.lock;
+    if (kind === "tackle") this.tackle.start("knockdown", dirX, dirZ);
+    this.cue("thunk", 0.5);
+    this.chapter.onFightHit?.(kind, f as never);
   }
 
   /** The full map (a chapter with a minimap): the game pauses under it. */
@@ -421,7 +459,8 @@ export class Game {
     // movement is relative to the camera, and frozen while someone is talking
     const talking = !!this.dialogue || busy;
     const fw = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), rt = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const want = talking || ride ? new THREE.Vector3() : fw.multiplyScalar(inp.move.y).add(rt.multiplyScalar(inp.move.x));
+    const fell = this.tackle.phase === "fall" || this.tackle.phase === "down"; // tackled: down for ~1.2 s
+    const want = talking || ride || fell ? new THREE.Vector3() : fw.multiplyScalar(inp.move.y).add(rt.multiplyScalar(inp.move.x));
     if (want.lengthSq() > 1) want.normalize();
     // Shift runs while there's stamina; empty, you're tired: a heavier, slower walk until it's back over 30 %
     const running = this.stamina.step(dt, inp.run && !talking && !ride, want.lengthSq() > 0.01, this.chapter.staminaDrain ?? 1);
@@ -429,22 +468,27 @@ export class Game {
     const p = this.player.position, b = this.chapter.bounds;
     if (ride) { p.x = ride.seat.x; p.z = ride.seat.z; this.player.rotation.y = ride.yaw; this.vel.set(0, 0, 0); }
     else p.addScaledVector(this.vel, dt);
+    if (!ride) p.addScaledVector(this.shove, dt); // pushed back a step by a blow, fading
+    this.shove.multiplyScalar(Math.exp(-dt * 8));
+    { const tp = this.tackle.step(dt); p.x += tp.dx - this.tk.dx; p.z += tp.dz - this.tk.dz; this.tk = tp; }
     p.x = THREE.MathUtils.clamp(p.x, b.minX, b.maxX);
     p.z = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
     if (this.chapter.colliders?.length) pushOut(p, this.chapter.colliders, BODY_R); // walls block the body too, not just the camera
     this.chapter.constrain?.(p);
     // jump: Space / the touch button, on foot and free to move (never while driving, sitting, talking, in a cutscene or a mini game)
-    if (talking || ride) this.jump.cancel();
+    if (talking || ride || fell) this.jump.cancel();
     else if (inp.jump && !this.jump.air && this.stamina.spend(JUMP_COST)) this.jump.start();
     if (this.jump.step(dt)) this.cue("thunk", 0.25);
     p.y = (this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y) + this.jump.y;
     // punch: F / a click / the touch button; a short cone in front staggers whoever stands there (nobody is hurt)
     // the hit lands when the fist is fully out (PUNCH_HIT_AT into the 0.45 s jab/cross); a cue and the cooldown start on the press
     this.punchCd -= dt;
-    if (inp.punch && !talking && !ride && this.punchCd <= 0) { this.punchCd = PUNCH_COOLDOWN; this.puncher.start(); this.cue("tick"); }
+    if (inp.punch && !talking && !ride && !fell && this.punchCd <= 0) { this.punchCd = PUNCH_COOLDOWN; this.puncher.start(); this.cue("tick"); }
     if (talking || ride) this.puncher.t = -1;
     if (this.puncher.step(dt)) this.punch(p);
-    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jump.air ? 1 : 0 });
+    this.fightStep(dt, p, talking || !!ride);
+    this.hurtT -= dt;
+    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jump.air ? 1 : 0, hurt: this.hurtT > 0 || fell ? 1 : 0 });
     const speed = this.vel.length();
     if (speed > 0.15 && !ride) {
       const d = angleDiff(Math.atan2(-this.vel.x, -this.vel.z), this.player.rotation.y);
@@ -452,6 +496,7 @@ export class Game {
     }
     this.pc.setMotion(speed); this.pc.update(dt);
     this.tiredPose(dt, !!ride, speed);
+    if (this.tk.tilt > 0) { this.pc.root.rotation.order = "YXZ"; this.pc.root.rotation.x = this.tk.tilt; } // tackled: on your back, then up
     const sq = this.seq;
     this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride && !ride.sit ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     this.chapter.update?.(this.t, dt, p);

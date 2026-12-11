@@ -22,6 +22,8 @@ import { memoryCount } from "../story/memories";
 import { dressOfficer } from "./ch8-officer";
 import { PROP_R } from "../engine/props";
 import { fineFor } from "../engine/wanted";
+import { canFight, isFeisty } from "../engine/fight-back";
+import type { Fighter } from "./types";
 import { collideCar, boundCar, forward, type CarState } from "../engine/car";
 import { stepVehicle, newSim, paramsFor, gearLabel, GRIP, type Sim } from "../engine/vehicle";
 import { Fleet, exitSpot, driverDoor, type Vehicle, type Walker } from "../engine/fleet";
@@ -154,6 +156,14 @@ function stepDrivePlay(dt: number, api: ChapterApi) {
   else if (typeof j === "number") { api.toast(`Jump ${jump.dist.toFixed(1)} m · score ${j}${j === jump.best ? " · best!" : ` · best ${jump.best}`}`); api.sfx("thunk", 1.2); }
 }
 let cab: CabShift | null = null, cabFigs: Character[] = [], dropFig: { k: number; x: number; z: number; yaw: number; t: number } | null = null;
+/** Fighting back (engine/fight-back.ts, run by game.ts): the sidewalk people who may (adults only, about 1 in 5 feisty by the hash of their id) and the officer on foot. */
+const pedFighters = new WeakMap<Ped, Fighter>(), officerFighter: Fighter = { id: "ch8-officer", cop: true, get x() { return sandbox?.officer.x ?? 0; }, set x(v) { if (sandbox) sandbox.officer.x = v; }, get z() { return sandbox?.officer.z ?? 0; }, set z(v) { if (sandbox) sandbox.officer.z = v; }, yaw: 0 };
+function pedFighter(p: Ped, k: number): Fighter {
+  let f = pedFighters.get(p);
+  if (!f) { const id = `ch8-ped-${k}`; pedFighters.set(p, f = { id, feisty: isFeisty(id, PED_CAST[k]), get x() { return p.x; }, set x(v) { p.x = v; }, get z() { return p.z; }, set z(v) { p.z = v; }, get yaw() { return p.yaw; }, set yaw(v) { p.yaw = v; }, get down() { return p.state !== "walk" && !p.fight; }, get fight() { return !!p.fight; }, set fight(v) { p.fight = v; } }); }
+  return f;
+}
+const FIGHTERS: Fighter[] = [];
 let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false, pedFigs: Character[] = [];
 /** The pedestrians' sidewalks (x0, z0, x1, z1): up and down a block each. */
 export const PED_PATHS: [number, number, number, number][] = [[-14, -27.6, 12, -27.6], [27.6, 26, 27.6, 54], [-14, 12.4, 14, 12.4], [26, -12.4, 54, -12.4], [-27.6, -54, -27.6, -26], [-54, 27.6, -26, 27.6]];
@@ -330,10 +340,11 @@ export const chapter8: ChapterScene = {
       const fell = p.state === "down" || p.state === "up";
       c.root.position.set(p.x, groundY(p.x, p.z) + (fell ? p.tilt * 0.12 : p.state === "dodge" ? p.tilt * 0.9 : 0), p.z); // (a leap: off the ground a little)
       c.root.rotation.set(fell ? -p.tilt * 1.45 : -p.tilt, fell ? Math.atan2(-p.fx, -p.fz) : p.yaw, 0, "YXZ");
-      c.setMotion(p.state === "down" || p.state === "shaken" ? 0 : p.state === "up" ? 0.3 : p.state === "run" || p.state === "flee" || p.state === "dodge" ? 4.2 : 1.25);
+      const fg = p.fight ? pedFighters.get(p) : undefined; c.pose?.({ punch: fg?.punch }); // an angry one swings (the punch pose rides the clip; {} clears it)
+      c.setMotion(fg ? (fg.speed ?? 0) : p.state === "down" || p.state === "shaken" ? 0 : p.state === "up" ? 0.3 : p.state === "run" || p.state === "flee" || p.state === "dodge" ? 4.2 : 1.25);
       c.update(dt);
     });
-    if (officer && sandbox && !arrestShot) { const o = sandbox.officer; officer.root.visible = o.active; if (o.active) { officer.root.position.set(o.x, groundY(o.x, o.z), o.z); officer.root.rotation.y = Math.atan2(-(me.x - o.x), -(me.z - o.z)); officer.setMotion(Math.hypot(me.x - o.x, me.z - o.z) > 1 ? 3 : 0); officer.update(dt); } }
+    if (officer && sandbox && !arrestShot) { const o = sandbox.officer; officer.root.visible = o.active; if (o.active) { officer.root.position.set(o.x, groundY(o.x, o.z), o.z); officer.root.rotation.y = Math.atan2(-(me.x - o.x), -(me.z - o.z)); officer.setMotion(Math.hypot(me.x - o.x, me.z - o.z) > 1 ? 3 : 0); officer.pose?.({ punch: officerFighter.punch }); officer.update(dt); } }
     // the "E · Drive" prompt sits on the nearest car you could take (or yours, to get out)
     const v = driving ?? (entering ? null : fleet.nearest(me.x, me.z));
     carIt.position = v ? [v.body.x, groundY(v.body.x, v.body.z), v.body.z] : [9999, 0, 9999];
@@ -533,6 +544,14 @@ export const chapter8: ChapterScene = {
       return true;
     }
   },
+  // fighting back: the adult sidewalk people (feisty by id hash, or after 3 punches in 10 s) and the officer on foot (a shove, a tackle on a 2nd punch: +1 star)
+  fighters() {
+    FIGHTERS.length = 0;
+    sandbox?.peds.forEach((p, k) => { if (canFight(PED_CAST[k]) && !arresting && !arrestShot) FIGHTERS.push(pedFighter(p, k)); });
+    if (sandbox?.officer.active && !arresting && !arrestShot) FIGHTERS.push(officerFighter);
+    return FIGHTERS;
+  },
+  onFightHit(kind) { if (kind === "tackle") sandbox?.wanted.raise(); },
   npcs: [
     { url: NPC("female-31"), position: [TENT.x + 2.6, SLAB, TENT.z + 1.9], rotationY: Math.PI, motion: "talk" }, // a recruiter at the fair, in the park
     { url: NPC("male-32"), position: [TENT.x - 2.4, SLAB, TENT.z + 1.9], rotationY: Math.PI, motion: "idle" }, // and another

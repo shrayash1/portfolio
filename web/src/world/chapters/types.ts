@@ -24,6 +24,13 @@ export type Moment = { title: string; sub?: string; image?: string; kind?: "grad
 // placeholder shape: Task 2 adds the player and the behaviour
 export type SequenceSpec = { points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; hideWorld?: boolean; ambience?: AmbienceSpec; clip?: Clip; group?: string; groupLabel?: string }; // groupLabel: the group-skip button's words ("Skip trip", "Skip intro"; default "Skip") // group: chained shots of one trip: "Skip trip" (or holding Esc) skips the rest of the group // clip: a muted picture-in-picture of the real vlog while it plays // hideWorld: an off-map shot: the player, the NPCs and the chapter's statics (showWorld) are hidden while it plays // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
 
+/** Someone the player can punch who may hit back (a chapter lists them live; game.ts runs engine/fight-back.ts on them and writes the fields below). */
+export interface Fighter {
+  id: string; x: number; z: number; yaw: number; // where it stands (the game moves it while it fights, unless `cop`)
+  cop?: boolean; feisty?: boolean; down?: boolean; // down: knocked over / busy, the fight is dropped
+  fight?: boolean; speed?: number; punch?: import("../engine/punch").PunchPose; // written by the game: take over steering; how fast it moves now; the swing pose to show
+}
+
 export interface ChapterApi {
   complete(objectiveId: string): void;
   moment(m: Moment): Promise<void>;
@@ -58,6 +65,8 @@ export interface ChapterScene {
   interactables: Interactable[];
   objectives: Objective[];
   npcs: NpcSpec[];
+  fighters?(): Fighter[]; // opt in to fighting back (Ch.8 only): the people the punch can reach and who answer it
+  onFightHit?(kind: "punch" | "shove" | "tackle", f: Fighter): void; // it landed on the player (a tackle: the chapter raises the wanted level)
   colliders?: THREE.Box3[]; // static wall boxes the camera must not pass through
   setLamps?(level: number): void; // 0 = lamps off (day), 1 = fully lit (dusk)
   update?(t: number, dt: number, player?: THREE.Vector3): void; // per-frame scenery, e.g. fluttering flags; player: where the player stands
