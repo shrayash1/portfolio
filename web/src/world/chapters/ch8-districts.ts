@@ -224,7 +224,17 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   for (let k = 0; k <= 4; k++) { const z = R.z0 + (k * (R.z1 - R.z0)) / 4; box(0xd8cfc0, R.x0 + 6, R.x1, SLAB, 3.2, z - 0.15, z + 0.15); }
   zone("west"); // the car wash: a blue and white tunnel
   const W = H.carwash; for (const x of [W.x0, W.x1]) box(0xe8f0f6, x - 0.3, x + 0.3, SLAB, 3.8, W.z0, W.z1);
-  box(0x2a6ab0, W.x0 - 0.4, W.x1 + 0.4, 3.8, 4.3, W.z0, W.z1); signs("west", "CAR WASH", "#2a6ab0", "#ffffff", (W.x0 + W.x1) / 2, 4.05, W.z1 + 0.42, 0, 6, 0.5);
+  box(0x2a6ab0, W.x0 - 0.4, W.x1 + 0.4, 3.8, 4.3, W.z0, W.z1); signs("west", "CAR WASH", "#2a6ab0", "#ffffff", (W.x0 + W.x1) / 2, 4.05, W.z1 + 0.42, 0, 6, 0.5); signs("west", "CAR WASH", "#2a6ab0", "#ffffff", (W.x0 + W.x1) / 2, 4.05, W.z0 - 0.42, Math.PI, 6, 0.5); // a second board for the road side
+  // the wash bay itself (code-made: no kit piece is a wash tunnel; all merged into the existing "vc"/"vc-metal" meshes, so no extra draw calls): a wet dark floor with two guide rails, three arch frames, side and top brush rollers (static)
+  { const cx = (W.x0 + W.x1) / 2, iw = W.x1 - W.x0 - 0.6, len = W.z1 - W.z0, brush = (c: number, r: number, h: number) => tint(new THREE.CylinderGeometry(r, r, h, 10), c);
+    box(0x3a3f46, W.x0 + 0.3, W.x1 - 0.3, SLAB, SLAB + 0.03, W.z0, W.z1);
+    for (const sx of [-1, 1]) box(0xe0b23a, cx + sx * 2.1 - 0.07, cx + sx * 2.1 + 0.07, SLAB + 0.03, SLAB + 0.1, W.z0 + 1, W.z1 - 1);
+    for (const z of [W.z0 + len * 0.3, W.z0 + len * 0.5, W.z0 + len * 0.7]) {
+      box(0xe8f0f6, W.x0 + 0.3, W.x1 - 0.3, 3.2, 3.5, z - 0.2, z + 0.2); // arch beam
+      put("vc-metal", brush(0x2a6ab0, 0.3, 2.4), W.x0 + 1.5, SLAB + 1.2, z); put("vc-metal", brush(0x2a6ab0, 0.3, 2.4), W.x1 - 1.5, SLAB + 1.2, z); // side brushes
+      put("vc-metal", brush(0xe8f0f6, 0.22, iw - 4), cx, 2.9, z, 0, 0, Math.PI / 2); // top brush
+    }
+    for (const [x, z, ry] of [[W.x0 - 1.2, W.z0 + 4, 0.3], [W.x1 + 1.2, W.z1 - 4, 1.2]]) if (props?.trashcan) put("vc", props.trashcan, x, SLAB, z, ry, 0, 0, 2, 2, 2); } // bins by the walls (Kenney props)
   // Kenney's commercial awnings (wide, 4 m a piece) shade the open bays: a run over each tunnel mouth, the lock-ups' open front
   const awn = (x: number, z: number, ry: number, len: number, top: number) => { if (!props?.["awning-wide"]) return; const n = Math.round(len / 4), w = len / n; for (let i = 0; i < n; i++) { const o = (i + 0.5) * w - len / 2; put("vc", props["awning-wide"], x + Math.cos(ry) * o, top - 1.6, z - Math.sin(ry) * o, ry, 0, 0, w / 0.8, 4, 8); } };
   const wcx = (W.x0 + W.x1) / 2, wl = W.x1 - W.x0; awn(wcx, W.z1 + 0.1, 0, wl, 3.8); awn(wcx, W.z0 - 0.1, Math.PI, wl, 3.8);
