@@ -3,7 +3,7 @@ import * as THREE from "three";
 // A shared NPC reaction (the player's punch now; a car hit or a ragdoll later call reactNpc too). Pure state machine:
 // stagger = a step back and a lean, then back to the spot; knockdown = fall back, lie, get up. A cooldown follows so
 // nobody is chained into the ground. Non-graphic: a cartoon stumble, no injury.
-export type ReactKind = "stagger" | "knockdown";
+export type ReactKind = "stagger" | "knockdown" | "sidestep"; // sidestep: a small lean and step aside (someone bumped into you)
 type Phase = "idle" | "stagger" | "fall" | "down" | "getup";
 export const STAGGER_T = 0.7, FALL_T = 0.4, DOWN_T = 0.8, GETUP_T = 0.7, REACT_COOLDOWN = 1.5, STEP_BACK = 0.35, KNOCK_BACK = 0.8;
 export const PUNCH_REACH = 1.4, PUNCH_HALF_ANGLE = 0.9, PUNCH_COOLDOWN = 0.45;
@@ -12,13 +12,13 @@ export interface ReactionPose { dx: number; dz: number; tilt: number } // offset
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
 export class Reaction {
-  phase: Phase = "idle"; private t = 0; private cool = 0; private dirX = 0; private dirZ = 0; private big = false;
+  phase: Phase = "idle"; private t = 0; private cool = 0; private dirX = 0; private dirZ = 0; private big = false; private soft = false;
   get active() { return this.phase !== "idle"; }
   /** Start unless already reacting or cooling down. dir: the way it is pushed (away from the hit). */
   start(kind: ReactKind, dirX: number, dirZ: number): boolean {
     if (this.phase !== "idle" || this.cool > 0) return false;
     const l = Math.hypot(dirX, dirZ) || 1;
-    this.dirX = dirX / l; this.dirZ = dirZ / l; this.t = 0; this.big = kind === "knockdown";
+    this.dirX = dirX / l; this.dirZ = dirZ / l; this.t = 0; this.big = kind === "knockdown"; this.soft = kind === "sidestep";
     this.phase = this.big ? "fall" : "stagger";
     return true;
   }
@@ -28,7 +28,7 @@ export class Reaction {
     if (this.phase !== "idle") {
       this.t += dt;
       switch (this.phase) {
-        case "stagger": { const k = Math.min(1, this.t / STAGGER_T), s = Math.sin(Math.PI * k); dist = STEP_BACK * s; tilt = 0.4 * s; if (k >= 1) this.end(); break; }
+        case "stagger": { const k = Math.min(1, this.t / STAGGER_T), s = Math.sin(Math.PI * k); dist = STEP_BACK * s * (this.soft ? 0.4 : 1); tilt = (this.soft ? 0.15 : 0.4) * s; if (k >= 1) this.end(); break; }
         case "fall": { const k = Math.min(1, this.t / FALL_T); dist = KNOCK_BACK * smooth(k); tilt = 1.45 * smooth(k); if (k >= 1) this.go("down"); break; }
         case "down": dist = KNOCK_BACK; tilt = 1.45; if (this.t >= DOWN_T) this.go("getup"); break;
         case "getup": { const k = Math.min(1, this.t / GETUP_T); dist = KNOCK_BACK * (1 - smooth(k)); tilt = 1.45 * (1 - smooth(k)); if (k >= 1) this.end(); break; }

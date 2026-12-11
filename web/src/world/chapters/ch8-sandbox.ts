@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { avoidPlayer, newAvoid, EXCUSE_LINES, type AvoidState } from "../engine/npc-avoid";
 import { CAR, bump, boundCar, collideCar, forward, stepCar, type CarState } from "../engine/car";
 import { Fleet, driverDoor, type Vehicle } from "../engine/fleet";
 import { absorbBump } from "../engine/traffic";
@@ -29,7 +30,7 @@ export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: 
 /** A pedestrian on a sidewalk path: walking up and down it; knocked down by a car (a tumble, no harm shown), up again, then running off. */
 /** A pedestrian on a sidewalk path: walking up and down it; they glance at a slow car, leap clear of a fast one (then stand
  *  shaken a moment), run from a crash or a chase; only if they can't get clear, knocked down (a tumble, no harm shown). */
-export type Ped = { path: [number, number, number, number]; s: number; dir: 1 | -1; x: number; z: number; yaw: number; state: "walk" | "down" | "up" | "run" | "dodge" | "shaken" | "flee"; t: number; fx: number; fz: number; tilt: number; glance: number; face: number; nav?: [number, number][] }; // nav: waypoints around obstacles (capable devices only; the straight run is the fallback)
+export type Ped = { path: [number, number, number, number]; s: number; dir: 1 | -1; x: number; z: number; yaw: number; state: "walk" | "down" | "up" | "run" | "dodge" | "shaken" | "flee"; t: number; fx: number; fz: number; tilt: number; glance: number; face: number; nav?: [number, number][]; av?: AvoidState }; // nav: waypoints around obstacles (capable devices only; the straight run is the fallback)
 export const newPed = (path: Ped["path"], s: number): Ped => ({ path, s, dir: 1, x: path[0], z: path[1], yaw: 0, state: "walk", t: 0, fx: 0, fz: 0, tilt: 0, glance: 0, face: 0 });
 /** What people shout as they jump clear (short, never rude). */
 export const SHOUTS = ["Hey!", "Whoa, watch it!", "Slow down!", "Are you kidding me?!", "Easy there!", "That was close!"];
@@ -187,7 +188,14 @@ export class Sandbox {
       }
     }
     this.debris.step(dt);
-    for (const p of this.peds) stepPed(p, dt);
+    for (const p of this.peds) {
+      if (driving || p.state !== "walk") { stepPed(p, dt); continue; } // on foot only; a ped in a leap, a run or a tumble is not steered
+      // on foot you are a solid circle: they slow and step around you, or are pushed clear if you walk into them
+      const a = (p.av ??= newAvoid()), hx = -Math.sin(p.yaw), hz = -Math.cos(p.yaw), bx = p.x - a.ox, bz = p.z - a.oz;
+      const r = avoidPlayer(a, bx, bz, hx, hz, player.x, player.z, dt, { walkable: (x, z) => !this.walls.some((w) => x > w.min.x && x < w.max.x && z > w.min.z && z < w.max.z) });
+      p.x = bx; p.z = bz; stepPed(p, dt * r.slow); p.x += a.ox; p.z += a.oz;
+      if (r.bump && this.shoutCd <= 0) { this.shoutCd = 3; out.push({ toast: EXCUSE_LINES[this.shoutN++ % EXCUSE_LINES.length] }); }
+    }
     // people and cars: a glance, a leap clear (with a shout), a run from a chase
     if (driving) {
       const jumped = reactToCar(this.peds, driving.body);

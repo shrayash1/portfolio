@@ -18,6 +18,7 @@ import { Soundscape } from "./ambience";
 import type { SfxName } from "./sfx";
 import { Stamina } from "./stamina";
 import { Jump, JUMP_COST } from "./jump";
+import { avoidPlayer, newAvoid, EXCUSE_LINES, type AvoidState } from "./npc-avoid";
 import { makeReactable, reactNpc, stepReactable, inPunchCone, PUNCH_COOLDOWN, type Reactable } from "./reactions";
 import type { Clip } from "../story/vlogs";
 
@@ -64,7 +65,7 @@ export class Game {
   private momentDone: (() => void) | null = null;
   private miniDone: ((won: boolean) => void) | null = null;
   private miniWon = false; // the goal was reached at some point in the open mini game session
-  private npcs: { c: Character; spec: ChapterScene["npcs"][number]; rx: Reactable }[] = [];
+  private npcs: { c: Character; spec: ChapterScene["npcs"][number]; rx: Reactable; av: AvoidState; ph: number }[] = [];
   private jump = new Jump(); private punchCd = 0; private punchT = 0; // hop and jab, on foot
   private vel = new THREE.Vector3();
   private camLook = new THREE.Vector3();
@@ -109,7 +110,7 @@ export class Game {
       if (!spec.clip) c.play(spec.motion); // a clip NPC already loops its own clip
       if (spec.motion === "walk" && !spec.clip) c.setMotion(1.1);
       cullable(c);
-      this.scene.add(c.root); this.npcs.push({ c, spec, rx: makeReactable(c.root, !!spec.patrol || !!spec.clip) });
+      this.scene.add(c.root); this.npcs.push({ c, spec, rx: makeReactable(c.root, !!spec.patrol || !!spec.clip), av: newAvoid(), ph: 0 });
     }
     this.objectives = new Objectives(chapter.objectives);
     this.input = createInput(r.renderer.domElement);
@@ -458,12 +459,21 @@ export class Game {
       if (amb !== this.ambClip) { this.ambClip = amb; store.set({ clip: amb }); }
     }
 
-    for (const { c, spec, rx } of this.npcs) {
-      if (spec.patrol) {
-        const w = this.t * 0.18;
-        c.root.position.z = spec.position[2] + Math.sin(w) * spec.patrol.range;
+    for (const n of this.npcs) {
+      const { c, spec, rx, av } = n;
+      // the player is a solid circle: walkers slow and step around you; a bump pushes them out (you are never blocked) and they lean aside
+      const patrol = !!spec.patrol, busy = rx.rx.active || talking || !c.root.visible || !!ride;
+      const hx = 0; let hz = -1, bx = spec.position[0], bz = c.root.position.z;
+      if (patrol) { const w = n.ph; hz = Math.sign(Math.cos(w)) || 1; bz = spec.position[2] + Math.sin(w) * spec.patrol!.range; }
+      const av2 = avoidPlayer(av, bx, bz, hx, hz, p.x, p.z, dt, { still: !patrol, busy });
+      if (patrol) {
+        n.ph += dt * 0.18 * av2.slow;
+        const w = n.ph;
+        c.root.position.x = spec.position[0] + av.ox;
+        c.root.position.z = spec.position[2] + Math.sin(w) * spec.patrol!.range + av.oz;
         c.root.rotation.y = Math.cos(w) > 0 ? Math.PI : 0;
       }
+      if (av2.bump && reactNpc(rx, { kind: "sidestep", from: p }) && !store.get().thought) { this.thoughtT = 2; store.set({ thought: EXCUSE_LINES[(Math.random() * EXCUSE_LINES.length) | 0] }); }
       stepReactable(rx, dt);
       c.pose?.({ hurt: rx.rx.active ? 1 : 0 });
       c.update(dt);
