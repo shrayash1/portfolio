@@ -129,6 +129,7 @@ export class Game {
     this.render();
   }
   setQuality(q: Quality): void { this.r.setQuality(q); this.render(); }
+  setLook(v: number): void { this.r.setLook?.(v); this.render(); }
 
   pause() { this.paused = true; cancelAnimationFrame(this.raf); audio.setPaused(true); }
   resume() { this.input?.state(); /* drop one-shot keys (the Esc that closed the menu) */ this.paused = false; audio.setPaused(false); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.loop); }

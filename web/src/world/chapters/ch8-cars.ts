@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { floatGeo, parseGlb, type Read } from "./ch8-kits";
-import { qualityNow } from "../engine/renderer";
+import { qualityNow, isHigh } from "../engine/renderer";
 
 // The owner's car models (journey/cars/, made by web/scripts/convert-cars.mjs from the FBX files): car-1 and car-2 (an
 // unbranded low-poly pack, UV-mapped to its colour atlas car-texture-1/2.png) for the traffic, the parked cars and the
@@ -120,7 +120,7 @@ async function loadCarSet(file: string, names: string[], read?: Read): Promise<(
  *  the rims and chrome metal; the head and tail lamps lit; the trim matte black. The sky's environment lights it all. */
 function kenneyReal(m: CarModel, paintable: boolean): CarModel {
   const P = { map: (m.material as THREE.MeshStandardMaterial).map, roughness: 0.5, metalness: 0.1 };
-  const mat = qualityNow === "high" ? new THREE.MeshPhysicalMaterial({ ...P, clearcoat: 1, clearcoatRoughness: 0.12 }) : new THREE.MeshStandardMaterial(P);
+  const mat = isHigh(qualityNow) ? new THREE.MeshPhysicalMaterial({ ...P, clearcoat: 1, clearcoatRoughness: 0.12 }) : new THREE.MeshStandardMaterial(P);
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = "attribute float part;\nattribute float paint;\nvarying float vPart;\nvarying float vPaint;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = part; vPaint = paint;");
     const is = (k: number) => `(abs(vPart - ${k}.0) < 0.5)`;

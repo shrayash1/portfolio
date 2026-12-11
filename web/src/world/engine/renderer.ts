@@ -3,13 +3,46 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
-export type Quality = "high" | "lite";
+export type Quality = "lite" | "standard" | "high" | "ultra";
+export const QUALITIES: Quality[] = ["lite", "standard", "high", "ultra"];
 
-export const defaultQuality = (touch: boolean): Quality => (touch ? "lite" : "high");
-/** The quality the renderer runs at now (for materials picked at load: a car's clearcoat only on High). */
-export let qualityNow: Quality = "high";
+export const defaultQuality = (touch: boolean): Quality => (touch ? "lite" : "standard");
+/** Filmic look strength 0..1 for a tier (Lite has no post pass). */
+export const lookFor = (q: Quality): number => (q === "lite" ? 0 : q === "standard" ? 0.6 : 0.85);
+/** Clearcoat paint and other High-only materials: High and Ultra. */
+export const isHigh = (q: Quality): boolean => q === "high" || q === "ultra";
+const KEY = "journey.quality";
+export function saveQuality(q: Quality) { try { localStorage.setItem(KEY, q); } catch { /* private mode: fine */ } }
+/** The saved choice if any, else the device default (phones stay Lite until the player raises it). */
+export function initialQuality(): Quality {
+  try { const s = localStorage.getItem(KEY) as Quality | null; if (s && QUALITIES.includes(s)) return s; } catch { /* none */ }
+  return defaultQuality(typeof matchMedia === "function" && matchMedia("(hover: none)").matches);
+}
+/** The quality the renderer runs at now (for materials picked at load: a car's clearcoat only on High/Ultra). */
+export let qualityNow: Quality = "standard";
+
+const FILMIC = {
+  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, amt: { value: 0.6 }, res: { value: new THREE.Vector2(1, 1) }, tm: { value: 0 } },
+  vertexShader: "varying vec2 uv;void main(){uv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}",
+  // ported from looktest style-options `filmic` (bloom loop dropped: UnrealBloomPass already glows bright spots)
+  fragmentShader: `precision highp float;varying vec2 uv;uniform sampler2D tDiffuse;uniform vec2 res;uniform float amt,tm;
+float L(vec3 c){return dot(c,vec3(.299,.587,.114));}
+void main(){
+  vec3 o=texture2D(tDiffuse,uv).rgb,c=o;
+  float l=L(c);
+  c=mix(c,c*vec3(1.09,1.0,.88),smoothstep(.35,1.,l));
+  c+=vec3(-.012,.008,.03)*(1.-l);
+  c=mix(c,c*c*(3.-2.*c),.55);
+  c=mix(vec3(L(c)),c,.94);
+  float v=smoothstep(.95,.3,length((uv-.5)*vec2(1.25,1.)));
+  c*=mix(.62,1.,v);
+  c+=(fract(sin(dot(uv*res+tm,vec2(12.9898,78.233)))*43758.5453)-.5)*.045;
+  gl_FragColor=vec4(mix(o,c,amt),1.);
+}`,
+};
 
 const NO_WEBGL =
   "3D graphics are turned off in this browser. Turn on hardware acceleration: Chrome or Edge → Settings → System → \u201cUse graphics acceleration when available\u201d, then restart the browser. Or open this link in a normal Chrome, Edge or Safari window. You can test 3D support at get.webgl.org.";
@@ -20,6 +53,7 @@ export type RendererResult =
       renderer: THREE.WebGLRenderer;
       composer: EffectComposer;
       setQuality(q: Quality): void;
+      setLook(v: number): void;
       render(scene: THREE.Scene, camera: THREE.Camera): void;
       resize(): void;
       setAO(on: boolean): void;
@@ -51,10 +85,13 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   canvasHost.appendChild(r.domElement);
 
   const composer = new EffectComposer(r);
-  let quality: Quality = defaultQuality(matchMedia("(hover: none)").matches); qualityNow = quality;
+  let quality: Quality = initialQuality(); qualityNow = quality;
+  let look = lookFor(quality);
   let materialsDirty = false;
   let built: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
   let aoOn = true, aoPass: { enabled: boolean } | null = null;
+  let filmic: ShaderPass | null = null;
+  const applyAO = () => { if (aoPass) aoPass.enabled = aoOn && quality !== "standard"; }; // Standard skips AO (the heaviest extra)
 
   // passes need the scene and camera, so they are built on first render (and rebuilt if either changes)
   function buildPasses(scene: THREE.Scene, camera: THREE.Camera) {
@@ -70,12 +107,14 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
         const cache = (this as unknown as { _visibilityCache: Map<THREE.Object3D, boolean> })._visibilityCache;
         scene.traverse((o) => { cache.set(o, o.visible); if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) o.visible = false; });
       };
-      composer.addPass(ao); aoPass = ao; ao.enabled = aoOn;
+      composer.addPass(ao); aoPass = ao; applyAO();
     } catch {
       /* AO unsupported: skip it */
     }
     composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.6, 0.86));
     composer.addPass(new OutputPass());
+    filmic = new ShaderPass(FILMIC); // after the output pass: it grades display colours
+    composer.addPass(filmic);
     built = { scene, camera };
     syncComposer();
   }
@@ -86,15 +125,18 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   }
 
   function resize() {
-    r.setPixelRatio(quality === "high" ? Math.min(devicePixelRatio, 2) : 1);
+    const dpr = devicePixelRatio || 1;
+    r.setPixelRatio(quality === "lite" ? 1 : quality === "standard" ? Math.min(dpr, 1.5) : quality === "high" ? Math.min(dpr, 2) : Math.min(Math.max(dpr, 1.5), 2)); // Ultra supersamples a 1x screen
     r.setSize(innerWidth, innerHeight);
     syncComposer();
   }
 
   function setQuality(q: Quality) {
-    if (q !== quality) materialsDirty = true;
+    if (isHigh(q) !== isHigh(quality)) materialsDirty = true;
     quality = q; qualityNow = q;
-    r.shadowMap.enabled = q === "high";
+    r.shadowMap.enabled = q !== "lite";
+    // ponytail: Ultra = higher pixel ratio only; denser per-light shadow maps are scene-owned, add if wanted
+    applyAO();
     resize();
   }
 
@@ -105,9 +147,11 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     renderer: r,
     composer,
     setQuality,
+    /** Filmic look strength 0..1 (applies live; ignored on Lite). */
+    setLook(v: number) { look = Math.max(0, Math.min(1, v)); },
     resize,
     /** Ambient occlusion on or off (it draws the scene again: a big world can do without it). */
-    setAO(on: boolean) { aoOn = on; if (aoPass) aoPass.enabled = on; },
+    setAO(on: boolean) { aoOn = on; applyAO(); },
     render(scene, camera) {
       if (materialsDirty) {
         materialsDirty = false;
@@ -118,6 +162,12 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
       }
       if (quality === "lite") return r.render(scene, camera);
       if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera);
+      if (filmic) {
+        filmic.enabled = look > 0;
+        filmic.uniforms.amt.value = look;
+        filmic.uniforms.res.value.set(innerWidth, innerHeight);
+        filmic.uniforms.tm.value = Math.random() * 100;
+      }
       composer.render();
     },
   };

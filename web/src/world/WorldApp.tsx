@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import "./world.css";
 import { Game } from "./engine/game";
-import { defaultQuality } from "./engine/renderer";
+import { initialQuality, lookFor, saveQuality } from "./engine/renderer";
 import { audio, loadSoundPrefs, saveSoundPrefs } from "./engine/audio";
 import { setFull } from "./engine/fullscreen";
 import { chapter1 } from "./chapters/ch1";
@@ -36,7 +36,7 @@ export function WorldApp() {
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false); pausedRef.current = paused;
   const [failed, setFailed] = useState(false);
-  const [settings, setSettings] = useState<Settings>(() => ({ quality: defaultQuality(matchMedia("(hover: none)").matches), time: "auto", subtitles: true, ...loadSoundPrefs() }));
+  const [settings, setSettings] = useState<Settings>(() => { const quality = initialQuality(); return { quality, look: lookFor(quality), time: "auto", subtitles: true, ...loadSoundPrefs() }; });
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const pauseRef = useRef<() => void>(() => {});
@@ -62,7 +62,7 @@ export function WorldApp() {
     void g.start(SCENES[chapterId]).then(() => {
       if (game.current !== g) return; // left or switched chapter while loading
       if (!el.querySelector("canvas")) setFailed(true); // no WebGL: the note says why
-      else { g.setQuality(live.current.quality); if (live.current.time !== "auto") g.setTime(live.current.time); } // Auto: the chapter's own time, already lit
+      else { g.setQuality(live.current.quality); g.setLook(live.current.look); if (live.current.time !== "auto") g.setTime(live.current.time); } // Auto: the chapter's own time, already lit
     }).catch(() => {
       if (game.current === g) { store.set({ loading: false }); setFailed(true); } // a load error must not leave the loading screen up forever
     });
@@ -78,7 +78,8 @@ export function WorldApp() {
   const vlogHooks = useMemo(() => vlogHooksFor(() => game.current, () => pausedRef.current, (on) => audio.duck(on)), []);
   const resume = () => { setPaused(false); game.current?.resume(); };
   const change = (s: Settings) => {
-    if (s.quality !== settings.quality) game.current?.setQuality(s.quality);
+    if (s.quality !== settings.quality) { game.current?.setQuality(s.quality); saveQuality(s.quality); }
+    if (s.look !== settings.look) game.current?.setLook(s.look);
     if (s.time !== settings.time) game.current?.setTime(timeFor(s.time, SCENES[chapterId].time));
     if (s.sound !== settings.sound) audio.setEnabled(s.sound);
     if (s.volume !== settings.volume) audio.setVolume(s.volume);

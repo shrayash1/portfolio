@@ -10,7 +10,7 @@ vi.mock("./engine/game", async () => {
   return {
     Game: class {
       start = v.fn(async () => { this.opts.host.appendChild(document.createElement("canvas")); });
-      setTime = v.fn(); setQuality = v.fn(); pause = v.fn(); resume = v.fn(); dispose = v.fn();
+      setTime = v.fn(); setQuality = v.fn(); setLook = v.fn(); pause = v.fn(); resume = v.fn(); dispose = v.fn();
       interact() {} skip() {} continueMoment() {} miniGameWon() {} endMiniGame() {}
       constructor(public opts: { host: HTMLElement; onPause?: () => void }) { h.games.push(this as never); }
     },
