@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { natureNow, placeNature } from "../engine/kit-nature";
 import { kitPotsOn, kitPotsTake } from "../engine/kit";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { furnish } from "../engine/kit-interior";
 import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 
@@ -220,8 +220,7 @@ export function yetiCoat(root: THREE.Object3D): THREE.SkinnedMesh | null {
   fwd.normalize();
   const right = new THREE.Vector3().crossVectors(up, fwd).normalize();
   const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd));
-  let seed = 17;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(17);
   const FUR = [0xf6f8fc, 0xeaf0f8, 0xfdfeff, 0xdfe7f2].map((h) => new THREE.Color(h));
   const parts: THREE.BufferGeometry[] = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const add = (geo: THREE.BufferGeometry, p: THREE.Vector3, rot: THREE.Quaternion, s: THREE.Vector3, color: THREE.Color, bone: number) => {

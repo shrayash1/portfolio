@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { put, rbox, mergeBuckets, tint, solidBox, solidPost } from "../engine/build";
+import { put, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
 import { room, shell, desk, monitor, heroScreen, chair, plant, windowLight, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, roadCut, grassRock, wave } from "../engine/nature";
 import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
@@ -41,8 +41,7 @@ export const fallsHeight = (x: number, z: number) => {
 
 export function buildCampus(scene: THREE.Scene) {
   const before = new Set(scene.children);
-  let seed = 11;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(11);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const mats: Record<string, THREE.Material> = {
     ground: new THREE.MeshStandardMaterial({ color: 0x62874a, roughness: 1 }),
@@ -183,10 +182,9 @@ export function buildCampus(scene: THREE.Scene) {
     // reads as valley rooftops low on the horizon, never as buildings next door
     const FAR: Record<string, number> = { far1: 0x9c8074, far2: 0xab968e, far3: 0xb6abb4, gold: 0xc9a24a };
     const CITY_OUT = 95, CITY_Y = 0.55;
-    let sd = 99;
     farCity((key, geo, x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
       put("far", tint(geo, FAR[key]), Math.sign(x) * (CITY_OUT + Math.abs(x)), y * CITY_Y - 1, z * 1.1 - 20, ry, rx, rz, sx, sy * CITY_Y, sz),
-    () => (sd = (sd * 16807) % 2147483647) / 2147483647);
+    seeded(99));
     put("far", heightfield(0, -40, 640, 640, 64, 64, (x, z) => {
       const r = Math.hypot(x, z + 40);
       return r < 150 ? -2 : smooth(150, 270, r) * (38 + 48 * wave(x, z, 2)) + 6 * wave(z * 3, x * 3, 6) - 2;

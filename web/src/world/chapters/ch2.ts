@@ -60,7 +60,6 @@ const FIND_IDS = Object.keys(FINDS) as (keyof typeof FINDS)[];
 // the ride: the camera is you, filming as you ride; the two friends ride ahead along the same road
 const CAM_END = 0.86; // how far along the road the camera gets (the falls clearing is at 1)
 const AHEAD = [{ lead: 0.05, side: 0.9 }, { lead: 0.08, side: -0.9 }]; // each friend: road share ahead of the camera, metres off centre
-const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const N = 28;
 const rail = Array.from({ length: N + 1 }, (_, i) => i / N);
 let riders: THREE.Group[] = [];
@@ -77,7 +76,7 @@ export const RIDE: SequenceSpec = {
   points: rail.map((t, i) => { const p = ROAD.getPointAt(t * CAM_END); return [p.x, 1.45 + Math.sin(i * 2.3) * 0.035, p.z]; }),
   // look down the road, then up at the falls as the clearing opens
   look: rail.map((t) => {
-    const a = ROAD.getPointAt(Math.min(1, t * CAM_END + 0.06)), w = smooth(0.7, 1, t);
+    const a = ROAD.getPointAt(Math.min(1, t * CAM_END + 0.06)), w = THREE.MathUtils.smoothstep(t, 0.7, 1);
     return [a.x + (FALLS[0] - a.x) * w, 1.2 + (FALLS[1] - 1.2) * w, a.z + (FALLS[2] - a.z) * w];
   }),
   lines: [

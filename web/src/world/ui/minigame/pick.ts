@@ -3,6 +3,7 @@
 //   frog hops on; a wrong one is a splash. Harder sums every level.
 // - "shapes": KidSage (Ch.6, DarkMatter): Tashi the yeti asks for a shape; four drift by; tap the right one.
 // Every GOAL right in a row is a level (reported once); a miss starts the streak again; it goes on until Quit.
+import { rnd } from "./rnd";
 export const W = 320, H = 180, GOAL = 5;
 export type Kind = "frog" | "shapes";
 export type Shape = "circle" | "triangle" | "square" | "star";
@@ -12,7 +13,6 @@ export interface Pick {
   kind: Kind; ask: string; options: Option[]; score: number; best: number; won: boolean; cleared: number;
   flash: number; good: number; hop: { from: { x: number; y: number }; to: { x: number; y: number }; t: number } | null; frog: { x: number; y: number }; t: number; seed: number;
 }
-const rnd = (p: Pick) => (p.seed = (p.seed * 16807) % 2147483647) / 2147483647;
 export const levelOf = (score: number) => 1 + Math.floor(score / GOAL);
 
 export function create(kind: Kind, seed = 9): Pick {

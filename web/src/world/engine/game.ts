@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createRenderer, type Quality } from "./renderer";
 import { createSky, type TimeName } from "./sky";
 import { createInput } from "./input";
-import { BODY_R, clampDt, followCamera, pullInDistance, pushOut } from "./camera";
+import { BODY_R, angleDiff, clampDt, followCamera, pullInDistance, pushOut } from "./camera";
 import { loadPlayer, loadNpc, type Character } from "./characters";
 import { Dialogue } from "../story/dialogue";
 import { Objectives } from "../story/objectives";
@@ -394,7 +394,7 @@ export class Game {
     // free-look in a car: the same drag orbits the chase cam round it (all the way round, a little up and down); let go
     // and after 1.5 s it eases back behind
     this.lookIdle = inp.lookDX || inp.lookDY ? 0 : this.lookIdle + dt;
-    this.orbit -= inp.lookDX * 0.005; this.orbit = Math.atan2(Math.sin(this.orbit), Math.cos(this.orbit));
+    this.orbit -= inp.lookDX * 0.005; this.orbit = angleDiff(this.orbit, 0);
     this.orbitPitch = THREE.MathUtils.clamp(this.orbitPitch + inp.lookDY * 0.003, -0.2, 0.6);
     if (this.lookIdle > 1.5) { const k = Math.exp(-dt * 3); this.orbit *= k; this.orbitPitch *= k; }
     this.input.consumeLook();
@@ -442,8 +442,7 @@ export class Game {
     this.pc.pose?.({ punch: this.punchT > 0 ? Math.sin(Math.PI * (1 - this.punchT / 0.25)) : 0, jump: this.jump.air ? 1 : 0 });
     const speed = this.vel.length();
     if (speed > 0.15 && !ride) {
-      let d = Math.atan2(-this.vel.x, -this.vel.z) - this.player.rotation.y;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
+      const d = angleDiff(Math.atan2(-this.vel.x, -this.vel.z), this.player.rotation.y);
       this.player.rotation.y += d * (1 - Math.exp(-dt * 12));
     }
     this.pc.setMotion(speed); this.pc.update(dt);

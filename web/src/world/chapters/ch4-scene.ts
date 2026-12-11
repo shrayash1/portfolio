@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { counterRun, furnish } from "../engine/kit-interior";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
@@ -66,7 +66,7 @@ function grad(g: CanvasRenderingContext2D, x: number, y: number, stops: string[]
 const DRAW: Record<string, (g: CanvasRenderingContext2D, x: number, y: number, img?: HTMLImageElement) => void> = {
   Arithmetica(g, x, y) { // numbers and maths floating in a deep teal space, a glowing equation
     grad(g, x, y, ["#06263a", "#0b4a5e", "#0a2a40"]);
-    let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const r = seeded(5);
     const glyphs = ["1", "2", "3", "7", "9", "+", "−", "×", "÷", "=", "π", "√", "%", "4", "8"];
     g.textAlign = "center"; g.textBaseline = "middle";
     for (let i = 0; i < 34; i++) { g.font = `800 ${14 + r() * 48}px 'Courier New', monospace`; g.fillStyle = `rgba(${120 + r() * 100},${220 + r() * 35},255,${0.15 + r() * 0.45})`; g.fillText(glyphs[i % glyphs.length], x + r() * PW, y + 20 + r() * PH * 0.7); }
@@ -159,8 +159,7 @@ function chimpvine(g: CanvasRenderingContext2D) {
 
 // ---------- the scene ----------
 export function buildRoom(scene: THREE.Scene) {
-  let seed = 31;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(31);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const mats: Record<string, THREE.Material> = {
     pane: new THREE.MeshStandardMaterial({ color: 0xa9c2d2, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.1, depthWrite: false }),
@@ -348,14 +347,12 @@ export function buildRoom(scene: THREE.Scene) {
   // the valley beyond: Ch.1's rooftops far out and low, the rim, the Himalayas to the north
   {
     const FAR: Record<string, number> = { far1: 0x9c8074, far2: 0xab968e, far3: 0xb6abb4, gold: 0xc9a24a };
-    let sd = 53;
     farCity((key, geo, x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
       put("far", tint(geo, FAR[key]), z * 1.3 - 40, y * 0.5 - 1, -Math.sign(x) * (95 + Math.abs(x)) - 30, ry + Math.PI / 2, rx, rz, sx, sy * 0.5, sz),
-    () => (sd = (sd * 16807) % 2147483647) / 2147483647);
-    const smooth = (a: number, b: number, v: number) => { const t = THREE.MathUtils.clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    seeded(53));
     put("far", heightfield(0, -30, 640, 640, 64, 64, (x, z) => {
       const r = Math.hypot(x, z + 30);
-      return r < 150 ? -2 : smooth(150, 270, r) * (34 + 40 * wave(x, z, 5)) + 6 * wave(z * 3, x * 3, 9) - 2;
+      return r < 150 ? -2 : THREE.MathUtils.smoothstep(r, 150, 270) * (34 + 40 * wave(x, z, 5)) + 6 * wave(z * 3, x * 3, 9) - 2;
     }, (_y, steep, x, z) => new THREE.Color(0x4f7a3e).lerp(new THREE.Color(0x7b8f5a), wave(x * 2, z * 2, 1)).lerp(new THREE.Color(0x6c6a5e), steep > 0.45 ? 0.6 : 0).getHex()), 0, 0, 0);
     put("far", mountainRange(0, -640, 2400, 260, 380, 4), 0, 0, 0);
   }

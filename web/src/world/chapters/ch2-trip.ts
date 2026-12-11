@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { canvasTexture, fitFont } from "../engine/kit";
 import { heightfield, wave } from "../engine/nature";
 import type { Character } from "../engine/characters";
@@ -10,7 +10,6 @@ import type { Character } from "../engine/characters";
 export const TRIP_KEYS = ["tsomgo", "gangtok", "batasia", "tiger"] as const;
 export type TripKey = (typeof TRIP_KEYS)[number];
 const TS = { x: 0, z: 1000 }, GG = { x: 0, z: 1600 }, BT = { x: 0, z: 2200 }, TH = { x: 0, z: 2800 };
-const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.clamp(t, 0, 1)).getHex();
 const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(1, 12, 8);
 const CYL = (r: number, h: number, n = 8) => new THREE.CylinderGeometry(r, r, h, n);
@@ -21,8 +20,8 @@ const lakeE = (x: number, z: number) => Math.hypot((x - LK.x) / LK.rx, (z - LK.z
 export function tsomgoH(x: number, z: number) {
   const e = lakeE(x, z);
   if (e < 1) return -0.8;
-  const back = 0.12 + 0.88 * smooth(TS.z - 30, TS.z + 20, z); // low behind the camera, the high wall beyond the lake
-  return smooth(1, 1.15, e) * 1.2 + smooth(1.15, 4.2, e) ** 1.3 * (150 + 110 * wave(x * 0.6, z * 0.6, 3)) * back + 3 * wave(x * 3, z * 3, 5) * smooth(1, 1.6, e);
+  const back = 0.12 + 0.88 * THREE.MathUtils.smoothstep(z, TS.z - 30, TS.z + 20); // low behind the camera, the high wall beyond the lake
+  return THREE.MathUtils.smoothstep(e, 1, 1.15) * 1.2 + THREE.MathUtils.smoothstep(e, 1.15, 4.2) ** 1.3 * (150 + 110 * wave(x * 0.6, z * 0.6, 3)) * back + 3 * wave(x * 3, z * 3, 5) * THREE.MathUtils.smoothstep(e, 1, 1.6);
 }
 const cableAt = (() => { // the ropeway: from the shore station up the slope, sagging between its towers
   const a = new THREE.Vector3(TS.x - 36, 0, TS.z + 4), b = new THREE.Vector3(TS.x + 70, 0, TS.z + 180);
@@ -31,7 +30,7 @@ const cableAt = (() => { // the ropeway: from the shore station up the slope, sa
 })();
 
 // ---------- Gangtok, MG Marg at night ----------
-const hillH = (x: number, z: number) => smooth(GG.z + 100, GG.z + 420, z) * 130 * (0.7 + 0.5 * wave(x * 0.5, z * 0.5, 9)) - 2;
+const hillH = (x: number, z: number) => THREE.MathUtils.smoothstep(z, GG.z + 100, GG.z + 420) * 130 * (0.7 + 0.5 * wave(x * 0.5, z * 0.5, 9)) - 2;
 export const TRIP_PEOPLE = [ // on the boulevard (x, z relative to the street's start); rotationY 0 faces the camera (-z)
   { name: "female-31", x: -3, z: 13, ry: 0.2, motion: "idle" as const },
   { name: "male-32", x: 3.4, z: 18, ry: -0.5, motion: "talk" as const },
@@ -43,7 +42,7 @@ const SHOPS = ["MG Marg", "Momo Corner", "Tibet Curio House", "Hill Café", "Bak
 const LC = { x: BT.x, z: BT.z + 40 }, LOOP_R = 20;
 const batasiaH = (x: number, z: number) => { // the hilltop; slopes falling ~150 m to the valley, lower ridges rising beyond
   const r = Math.hypot(x - LC.x, z - LC.z);
-  return r < 26 ? 0 : -(smooth(26, 260, r) ** 0.9) * 150 + smooth(330, 650, r) * 120 * (0.55 + 0.6 * wave(x * 0.4, z * 0.4, 11));
+  return r < 26 ? 0 : -(THREE.MathUtils.smoothstep(r, 26, 260) ** 0.9) * 150 + THREE.MathUtils.smoothstep(r, 330, 650) * 120 * (0.55 + 0.6 * wave(x * 0.4, z * 0.4, 11));
 };
 const BCAM: [number, number, number][] = [[LC.x - 42, 24, LC.z - 40], [LC.x - 34, 22.5, LC.z - 44], [LC.x - 26, 21.5, LC.z - 46]];
 const A_CAM = Math.atan2(BCAM[1][2] - LC.z, BCAM[1][0] - LC.x); // the camera's bearing from the loop's centre
@@ -57,7 +56,7 @@ export function kanchH(x: number, z: number) {
     pk(KX, KZ, 300, 260, 200), pk(KX + 70, KZ - 20, 285, 230, 190), pk(KX - 150, KZ + 10, 275, 240, 190), // the massif: main, south, west
     pk(KX - 420, KZ - 40, 215, 220, 170), pk(KX + 300, KZ - 60, 200, 200, 160), pk(KX - 650, KZ + 60, 225, 180, 150), // Kabru, Pandim, Jannu
   );
-  const wall = 190 * Math.exp(-(((z - KZ) / 120) ** 2)) * smooth(-800, -500, x - KX) * (1 - smooth(450, 700, x - KX)); // the long ridge between
+  const wall = 190 * Math.exp(-(((z - KZ) / 120) ** 2)) * THREE.MathUtils.smoothstep(x - KX, -800, -500) * (1 - THREE.MathUtils.smoothstep(x - KX, 450, 700)); // the long ridge between
   return Math.max(summits, wall) * (0.9 + 0.2 * wave(x * 2, z * 2, 7)) * (1 - 0.1 * Math.abs(Math.sin(x * 0.05 + z * 0.021))) - 40;
 }
 
@@ -91,14 +90,13 @@ function quadInto(list: THREE.BufferGeometry[], r: [number, number, number, numb
 /** A gradient sky dome (horizon colour up to the top colour) for a set: drawn over the sky shader, under everything else. */
 function skyDome(cx: number, cz: number, r: number, horizon: number, top: number) {
   const g = new THREE.SphereGeometry(r, 24, 12), pos = g.getAttribute("position"), col: number[] = [];
-  for (let i = 0; i < pos.count; i++) { const cc = new THREE.Color(horizon).lerp(new THREE.Color(top), smooth(0, 0.55, pos.getY(i) / r)); col.push(cc.r, cc.g, cc.b); }
+  for (let i = 0; i < pos.count; i++) { const cc = new THREE.Color(horizon).lerp(new THREE.Color(top), THREE.MathUtils.smoothstep(pos.getY(i) / r, 0, 0.55)); col.push(cc.r, cc.g, cc.b); }
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   put("sky", g, cx, 0, cz);
 }
 
 export function buildTrip() {
-  let seed = 41;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(41);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const V = (o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, ...o });
   const vc = V();
@@ -318,7 +316,7 @@ export function buildTrip() {
 
   // ======== Tiger Hill ========
   {
-    const top = (x: number, z: number) => -(smooth(4, 120, Math.hypot(x - TH.x, z - (TH.z - 6))) ** 0.8) * 70 + 1.2 * wave(x, z, 3);
+    const top = (x: number, z: number) => -(THREE.MathUtils.smoothstep(Math.hypot(x - TH.x, z - (TH.z - 6)), 4, 120) ** 0.8) * 70 + 1.2 * wave(x, z, 3);
     put("flat", heightfield(TH.x, TH.z, 260, 260, 60, 60, top, (y, _s, x, z) => (y > -2 ? mix(0x3c4a30, 0x4a5a3a, wave(x * 3, z * 3, 1)) : mix(0x1f2e1c, 0x2a3a24, wave(x, z, 4)))), 0, 0, 0);
     c("vc", rbox(12, 0.3, 4, 0.05), 0x9a958c, TH.x, 0.15, TH.z + 1); // the viewing deck
     for (let x = -5.6; x <= 5.6 + 1e-6; x += 1.4) c("vc-metal", CYL(0.04, 1.1), 0x2b2f35, TH.x + x, 0.85, TH.z + 2.9);

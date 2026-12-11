@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { wave } from "../engine/nature";
 import { natureNow, hillsNow, placeNature, placeNatureNear, type Plant } from "../engine/kit-nature";
@@ -223,7 +223,7 @@ function worldMap(g: CanvasRenderingContext2D) { // a simple world map with the 
 }
 function nightWindow(g: CanvasRenderingContext2D) {
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#070b1e"); gr.addColorStop(1, "#1e2a52"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-  let s = 3; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const r = seeded(3);
   for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + r() * 0.7})`; g.fillRect(r() * 256, r() * 170, 1 + r() * 1.5, 1 + r() * 1.5); }
   g.fillStyle = "#f4f0d8"; g.beginPath(); g.arc(190, 54, 18, 0, Math.PI * 2); g.fill(); g.fillStyle = "#0b1026"; g.beginPath(); g.arc(198, 48, 16, 0, Math.PI * 2); g.fill();
   g.fillStyle = "#0a0e1c"; g.beginPath(); g.moveTo(0, 256); for (let x = 0; x <= 256; x += 16) g.lineTo(x, 196 + 14 * Math.sin(x * 0.05) + (x % 48 === 0 ? -6 : 0)); g.lineTo(256, 256); g.fill();
@@ -297,8 +297,7 @@ function bareColor(y: number, steep: number, x: number, z: number) {
 
 export function buildBreak(scene: THREE.Scene) {
   const edgeStones: (Plant & { frost: boolean })[] = []; let cullNature = (_x: number, _z: number) => {}; // (the hills kit's pieces near you: see the climb below)
-  let seed = 41;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(41);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const mats: Record<string, THREE.Material> = { ground3d: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }) };
 
@@ -333,7 +332,7 @@ export function buildBreak(scene: THREE.Scene) {
   poster(scene, RX0 + 0.02, 1.5, -1.0, Math.PI / 2, 0.9, 0.9, canvasTexture(256, 256, nightWindow), 0.3, true); // the window, at night
   if (interiorNow()) { // the CC0 house interior: a real bed, the bookshelf, a rug, curtains at the window, a nightstand, a plant
     furnish("bed", RX0 + 0.5, 0.85, 0, Y_ROOM); furnish("nightstand", RX0 + 0.3, -0.42, 0, Y_ROOM); furnish("bookshelf", RX1 - 0.2, -0.3, Math.PI / 2, Y_ROOM);
-    let bs = 7; const br = () => (bs = (bs * 16807) % 2147483647) / 2147483647; // (its own seed: the valley's stays as it was)
+    const br = seeded(7); // (its own seed: the valley's stays as it was)
     for (const [k, sy] of [0.333, 0.646, 0.96, 1.274].entries()) for (let z = -0.8 + (k % 2) * 0.12; z < 0.12 + (k % 2) * 0.08; ) { // books along four of its shelves, a gap here and there
       const t = 0.03 + br() * 0.03, h = 0.2 + br() * 0.08; c("k-in", BOX, [0xc0392b, 0x2a55a8, 0xf2c230, 0x2f9e44, 0xe8e0d0, 0x6a3a7a][Math.floor(br() * 6)], RX1 - 0.2, Y_ROOM + sy + h / 2, z + t / 2, 0, 0, 0, 0.24, h, t);
       z += t + (br() < 0.12 ? 0.12 : 0.004);
@@ -395,7 +394,7 @@ export function buildBreak(scene: THREE.Scene) {
     else c("vc", new THREE.DodecahedronGeometry(r, 0), col0, x, y + r * 0.25, z, rx, ry, 0, 1, sy, 1);
   }
   if (hills) {
-    let sd = 41; const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; // (their own stream: the layout's numbers stay)
+    const rr = seeded(41); // (their own stream: the layout's numbers stay)
     for (let k = 0; k < 900 && rocks.length + snowy.length < 360; k++) { // pines from the forest's top edge up to the snow, along the climb
       const x = (rnd2(rr) - 0.5) * 110, z = -60 - rr() * 150; if (nearest(x, z, 3.5) || Math.abs(z - RIVER_Z) < 12 || Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.r + 3) continue;
       const y = terrain(x, z), sn = snowAt(y, x, z); if (sn > 0.85 || rr() < 0.62) continue;
@@ -416,7 +415,7 @@ export function buildBreak(scene: THREE.Scene) {
   // the gorge: the milky glacial river, and rocks in the water
   const streak = canvasTexture(256, 64, (g) => {
     g.fillStyle = "#b8dcd8"; g.fillRect(0, 0, 256, 64);
-    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const r = seeded(7);
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`; g.fillRect(r() * 256, r() * 64, 20 + r() * 60, 1 + r() * 2); }
   });
   streak.wrapS = streak.wrapT = THREE.RepeatWrapping; streak.repeat.set(40, 1);

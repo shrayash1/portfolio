@@ -16,7 +16,6 @@ export function kitTreesFlush(parent: THREE.Object3D): THREE.InstancedMesh[] {
 // Outdoor scenery made of vertex-coloured geometry (one draw call per bucket): heightfield terrain, a mountain range,
 // broad-leaf trees. Everything is deterministic (seeded), so a chapter looks the same every visit.
 
-const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** Smooth value in 0..1 from a few crossed sine waves: cheap, seeded, no lattice artefacts at this scale. */
 export const wave = (x: number, z: number, seed: number) =>
   0.5 + 0.22 * Math.sin(x * 0.071 + seed) * Math.cos(z * 0.053 - seed * 1.3) + 0.18 * Math.sin((x + z) * 0.031 + seed * 2.1) + 0.1 * Math.sin(x * 0.19 - z * 0.17 + seed * 0.7);
@@ -28,7 +27,7 @@ export function roadCut(road: THREE.Curve<THREE.Vector3>, o: { flat: number; ris
     let d2 = Infinity;
     for (const p of pts) { const dx = p.x - x, dz = p.z - z, q = dx * dx + dz * dz; if (q < d2) d2 = q; }
     const d = Math.sqrt(d2);
-    return smooth(o.flat, o.rise, d) * o.height * (0.75 + 0.5 * wave(x, z, o.seed)) + smooth(o.rise, o.rise * 3, d) * 10 * wave(z, x, o.seed + 3) - 0.08;
+    return THREE.MathUtils.smoothstep(d, o.flat, o.rise) * o.height * (0.75 + 0.5 * wave(x, z, o.seed)) + THREE.MathUtils.smoothstep(d, o.rise, o.rise * 3) * 10 * wave(z, x, o.seed + 3) - 0.08;
   };
 }
 
@@ -48,7 +47,7 @@ export function heightfield(cx: number, cz: number, w: number, d: number, sx: nu
 const lerpHex = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.clamp(t, 0, 1)).getHex();
 /** Grass that turns to rock on steep cuts, with some patchiness. */
 export const grassRock = (seed: number) => (y: number, steep: number, x: number, z: number) =>
-  lerpHex(lerpHex(0x4d7a3a, 0x7a9a4a, wave(x * 2, z * 2, seed)), lerpHex(0x6e665c, 0x8a8174, wave(z, x, seed)), smooth(0.28, 0.5, steep) + (y > 22 ? 0.2 : 0));
+  lerpHex(lerpHex(0x4d7a3a, 0x7a9a4a, wave(x * 2, z * 2, seed)), lerpHex(0x6e665c, 0x8a8174, wave(z, x, seed)), THREE.MathUtils.smoothstep(steep, 0.28, 0.5) + (y > 22 ? 0.2 : 0));
 
 /** A snowy range: ridged peaks along x, falling away toward its front edge; rock below, snow on the tops. */
 export function mountainRange(cx: number, cz: number, w: number, d: number, peak: number, seed: number) {
@@ -59,7 +58,7 @@ export function mountainRange(cx: number, cz: number, w: number, d: number, peak
   };
   return heightfield(cx, cz, w, d, Math.round(w / 12), 24, (x, z) => {
     const across = 1 - Math.abs((z - cz) / (d / 2)); // 0 at the front and back edges, 1 on the crest line
-    return peak * ridge(x) ** 1.6 * smooth(0, 0.75, across) * (0.85 + 0.3 * wave(x, z, seed)) - 6;
+    return peak * ridge(x) ** 1.6 * THREE.MathUtils.smoothstep(across, 0, 0.75) * (0.85 + 0.3 * wave(x, z, seed)) - 6;
   }, (y, steep, x, z) => (y > peak * (0.42 + 0.12 * wave(x, z, seed + 5)) - steep * peak * 0.25 ? 0xeef1f8 : lerpHex(0x6d6a86, 0x8d86ad, wave(x, z, seed))));
 }
 

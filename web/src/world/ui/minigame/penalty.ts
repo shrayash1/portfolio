@@ -2,6 +2,7 @@
 // Canvas px, y DOWN (the screen). Five kicks each, taken in turns (then sudden death): on yours, tap where to shoot (or
 // move the aim with the arrows, Space shoots) and the keeper guesses a side; on theirs, dive (tap a third of the
 // screen, or ←/↑/→) before the ball gets there. A shoot-out ends with a result; the next one starts by itself.
+import { rnd } from "./rnd";
 export const W = 320, H = 180;
 export const GOAL = { x0: 72, x1: 248, y0: 42, y1: 138 }; // the goal mouth on screen
 export const SPOT = { x: 160, y: 168 }; // the ball on the spot
@@ -16,7 +17,6 @@ export interface Shootout {
   msg: string; msgT: number; over: boolean; won: boolean; wins: number; aim: { x: number; y: number }; seed: number;
 }
 
-const rnd = (s: Shootout) => (s.seed = (s.seed * 16807) % 2147483647) / 2147483647;
 export const create = (seed = 7): Shootout => ({ turn: "you", you: 0, them: 0, kicksYou: 0, kicksThem: 0, ball: null, dive: null, keeperX: SPOT.x, wait: 0, msg: "YOUR KICK: TAP WHERE TO SHOOT", msgT: 99, over: false, won: false, wins: 0, aim: { x: SPOT.x, y: 70 }, seed });
 export const zoneOf = (x: number): Side => (x < 130 ? -1 : x > 190 ? 1 : 0);
 const inGoal = (x: number, y: number) => x > GOAL.x0 + 3 && x < GOAL.x1 - 3 && y > GOAL.y0 + 3 && y < GOAL.y1;

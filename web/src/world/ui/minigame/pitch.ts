@@ -3,6 +3,7 @@
 //   (drag / tap, or the arrows); touch the ball to knock it; first to 3, then the next match (the CPU is slow, reacts late and misjudges; your goal mouth is wider than theirs).
 // - "pingpong": office table tennis vs a coworker (Ch.4), top-down: your bat follows your finger / the arrows along the
 //   near end; where the ball meets the bat sets its angle; first to 7, then the next match.
+import { rnd } from "./rnd";
 export const W = 320, H = 180;
 export type Kind = "football" | "pingpong";
 export interface Body { x: number; y: number; vx: number; vy: number }
@@ -13,7 +14,6 @@ export interface Match {
 }
 export const GOAL_Y0 = 60, GOAL_Y1 = 120, GOAL_R0 = 38, GOAL_R1 = 142, // their goal mouth is wider: yours to score in
    PR = 9, BR = 5, BAT = 22; // the goal mouth (football); player and ball radius; half a bat
-const rnd = (m: Match) => (m.seed = (m.seed * 16807) % 2147483647) / 2147483647;
 
 export function create(kind: Kind, seed = 5): Match {
   const m: Match = { kind, ball: { x: W / 2, y: H / 2, vx: 0, vy: 0 }, me: { x: 0, y: 0, vx: 0, vy: 0 }, cpu: { x: 0, y: 0, vx: 0, vy: 0 }, target: { x: 0, y: 0 }, look: { x: W / 2, y: H / 2, t: 0 }, you: 0, them: 0, to: kind === "football" ? 3 : 7, serve: 1, msg: "", msgT: 0, over: 0, won: false, wins: 0, seed };

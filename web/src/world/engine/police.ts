@@ -1,5 +1,6 @@
 // Police pursuit as pure maths (tested): a road graph from the street lines, the shortest way along it, and a driver
 // that follows it to you, then rams (or cuts in ahead to box you in) once close.
+import { angleDiff } from "./camera";
 import { forward, type CarControl, type CarState } from "./car";
 
 /** A straight street: along x (at z = at) or along z (at x = at), from..to. */
@@ -54,7 +55,7 @@ export function waypoint(g: Graph, x: number, z: number, tx: number, tz: number,
 export type Driver = { stuck: number; back: number };
 export function driveTo(c: CarState, tx: number, tz: number, dt: number, d: Driver): CarControl {
   const want = Math.atan2(-(tx - c.x), -(tz - c.z));
-  let diff = want - c.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  const diff = angleDiff(want, c.yaw);
   if (d.back > 0) { d.back -= dt; return { throttle: -1, steer: Math.sign(diff) || 1, handbrake: false }; } // backing out (the wheel the other way)
   d.stuck = Math.abs(c.speed) < 0.8 ? d.stuck + dt : 0;
   if (d.stuck > 1.5) { d.stuck = 0; d.back = 1.1; }

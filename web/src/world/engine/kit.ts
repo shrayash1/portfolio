@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Plant } from "./kit-nature";
-import { put, rbox, tint } from "./build";
+import { put, rbox, tint, seeded } from "./build";
 import { furnish, interiorNow } from "./kit-interior";
 
 // Interior kit: rooms and furniture drawn into the shared put() buckets, vertex-coloured, so a furnished room merges
@@ -235,8 +235,7 @@ function codeScreen(c: CanvasRenderingContext2D) {
   c.fillStyle = "#14171f"; c.fillRect(0, 0, 256, 148);
   c.fillStyle = "#1d2230"; c.fillRect(0, 0, 34, 148);
   const cols = ["#c792ea", "#82aaff", "#c3e88d", "#ffcb6b", "#89ddff", "#f07178"];
-  let seed = 3;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(3);
   for (let l = 0; l < 13; l++) {
     let x = 42 + (l % 4 === 0 ? 0 : 12 * (1 + Math.floor(rnd() * 2)));
     for (let k = 0; k < 1 + Math.floor(rnd() * 4); k++) {

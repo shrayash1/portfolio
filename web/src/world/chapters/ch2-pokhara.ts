@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { poster, canvasTexture, kitMats } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import type { Character } from "../engine/characters";
@@ -12,15 +12,14 @@ import type { Character } from "../engine/characters";
 export const PKX = -420, PKZ = 0;
 const LAKE = { x: PKX + 20, z: PKZ - 14, rx: 150, rz: 62 };
 const AISLE = PKX + 40, STAGE_Z = PKZ + 80; // the venue's centre line and the stage's front edge
-const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const lakeE = (x: number, z: number) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
 
 /** Ground height: the lake, the flat venue on the far shore, forested hills rising around (highest beyond the venue). */
 export function pokharaHeight(x: number, z: number) {
   const e = lakeE(x, z);
   if (e < 1) return -1.5;
-  const venue = Math.hypot((x - AISLE) / 62, (z - (PKZ + 70)) / 48), south = smooth(PKZ + 60, PKZ + 220, z);
-  return smooth(1.06, 1.9, e) * smooth(1.0, 1.7, venue) * (10 + (12 + 28 * south) * wave(x, z, 7));
+  const venue = Math.hypot((x - AISLE) / 62, (z - (PKZ + 70)) / 48), south = THREE.MathUtils.smoothstep(z, PKZ + 60, PKZ + 220);
+  return THREE.MathUtils.smoothstep(e, 1.06, 1.9) * THREE.MathUtils.smoothstep(venue, 1.0, 1.7) * (10 + (12 + 28 * south) * wave(x, z, 7));
 }
 
 // Machhapuchhre: two sharp, concave-faced summits a little apart (the fishtail) on a broad shoulder
@@ -67,8 +66,7 @@ export const RAIL = {
 
 export function buildPokhara() {
   const root = new THREE.Group(); root.visible = false;
-  let seed = 23;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(23);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const BOX = new THREE.BoxGeometry(1, 1, 1);
 
@@ -78,7 +76,7 @@ export function buildPokhara() {
     if (e < 1.05) return 0xb9a684; // the shore
     if (y < 0.3) return new THREE.Color(0x5f8a45).lerp(new THREE.Color(0x7aa055), wave(x * 3, z * 3, 5)).getHex(); // the flat venue lawn
     const g = new THREE.Color(0x2c4f27).lerp(new THREE.Color(0x46733a), wave(x * 4, z * 4, 5)); // forest floor and canopy shadow
-    return g.lerp(new THREE.Color(0x6a655a), smooth(0.45, 0.7, steep)).getHex();
+    return g.lerp(new THREE.Color(0x6a655a), THREE.MathUtils.smoothstep(steep, 0.45, 0.7)).getHex();
   });
   { // drop the triangles under the water: looking into the lake you see the mirrored world, not a lake bed
     const pos = terrain.getAttribute("position"), idx = terrain.getIndex()!, keep: number[] = [];

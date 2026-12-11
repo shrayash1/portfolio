@@ -6,11 +6,10 @@ import { LAB, GATE_Z, COURT, CANTEEN, LIBRARY, EXPO, SCREEN } from "./ch2-scene"
 import { MATES } from "./ch4-scene";
 import { ROOM_ZONE, RIVER_Z, BRIDGE, TEAHOUSE, CAMP, campY, snowAt, nearest, TRAIL, SNOW_START, SNOW_FULL } from "./ch-break-scene";
 import type { Surface } from "../engine/sfx";
+import * as THREE from "three";
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const smooth = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** 1 within r0 of (x, z), fading to 0 at r1. */
-const near = (x: number, z: number, r0: number, r1: number) => (h: Here) => 1 - smooth(r0, r1, Math.hypot(h.x - x, h.z - z));
+const near = (x: number, z: number, r0: number, r1: number) => (h: Here) => 1 - THREE.MathUtils.smoothstep(Math.hypot(h.x - x, h.z - z), r0, r1);
 
 // ---------- Ch.1 · Gyaneshwor street, a golden morning ----------
 export const AMB1: AmbienceSpec = {
@@ -64,7 +63,7 @@ export const AMB_RIDE: AmbienceSpec = {
 };
 export const AMB_POKHARA: AmbienceSpec = {
   beds: [
-    { noise: "pink", filter: "bandpass", freq: 1100, q: 0.7, gain: 0.12, level: (h) => smooth(0, 0.35, h.seq) * (1 - 0.5 * smooth(0.6, 1, h.seq)) }, // the crowd, swelling
+    { noise: "pink", filter: "bandpass", freq: 1100, q: 0.7, gain: 0.12, level: (h) => THREE.MathUtils.smoothstep(h.seq, 0, 0.35) * (1 - 0.5 * THREE.MathUtils.smoothstep(h.seq, 0.6, 1)) }, // the crowd, swelling
     { noise: "pink", freq: 900, gain: 0.04, wobble: 0.5 }, // lake air
   ],
   spots: [{ sfx: "lap", every: [1.1, 2.4] }, { sfx: "bird", every: [4, 8], gain: 0.6 }],
@@ -105,19 +104,19 @@ export const AMB4: AmbienceSpec = {
 // ---------- Ch.5 · The break: the study room, the trail, Api Base Camp ----------
 const inRoom = (h: Here) => h.x < ROOM_ZONE;
 const atCamp = (h: Here) => near(CAMP.x, CAMP.z, CAMP.r, CAMP.r + 20)(h);
-const height = (h: Here) => (inRoom(h) ? 0 : smooth(2, campY, h.y));
-const below = (h: Here) => (inRoom(h) ? 0 : 1 - smooth(15, 36, h.y)); // the forest, under the snowline
+const height = (h: Here) => (inRoom(h) ? 0 : THREE.MathUtils.smoothstep(h.y, 2, campY));
+const below = (h: Here) => (inRoom(h) ? 0 : 1 - THREE.MathUtils.smoothstep(h.y, 15, 36)); // the forest, under the snowline
 export const AMB5: AmbienceSpec = {
   beds: [
     { noise: "brown", freq: 260, gain: 0.08, level: (h) => (inRoom(h) ? 1 : 0) }, // the study room
-    { noise: "brown", freq: 900, gain: 0.5, wobble: 0.15, level: (h) => (inRoom(h) ? 0 : 1 - smooth(6, 75, Math.abs(h.z - RIVER_Z))) }, // the river in its gorge
-    { noise: "pink", freq: 1600, gain: 0.08, level: (h) => (inRoom(h) ? 0 : 0.6 * (1 - smooth(6, 75, Math.abs(h.z - RIVER_Z)))) }, // its spray
+    { noise: "brown", freq: 900, gain: 0.5, wobble: 0.15, level: (h) => (inRoom(h) ? 0 : 1 - THREE.MathUtils.smoothstep(Math.abs(h.z - RIVER_Z), 6, 75)) }, // the river in its gorge
+    { noise: "pink", freq: 1600, gain: 0.08, level: (h) => (inRoom(h) ? 0 : 0.6 * (1 - THREE.MathUtils.smoothstep(Math.abs(h.z - RIVER_Z), 6, 75))) }, // its spray
     { noise: "brown", freq: 420, gain: 0.12, wobble: 0.6, level: (h) => (inRoom(h) ? 0 : 0.35 + 0.65 * height(h)) }, // wind, growing with height
     { noise: "pink", filter: "bandpass", freq: 1300, q: 0.6, gain: 0.07, wobble: 0.8, level: (h) => height(h) * height(h) }, // the high, cold edge of it
   ],
   spots: [
     { sfx: "bird", every: [3, 8], level: below },
-    { sfx: "flag", every: [3, 7], gain: 1.3, level: (h) => (inRoom(h) ? 0 : Math.max(near(TEAHOUSE.x, TEAHOUSE.z, 6, 20)(h), 1 - smooth(4, 22, Math.abs(h.z - RIVER_Z)), atCamp(h))) }, // prayer flags
+    { sfx: "flag", every: [3, 7], gain: 1.3, level: (h) => (inRoom(h) ? 0 : Math.max(near(TEAHOUSE.x, TEAHOUSE.z, 6, 20)(h), 1 - THREE.MathUtils.smoothstep(Math.abs(h.z - RIVER_Z), 4, 22), atCamp(h))) }, // prayer flags
   ],
   music: { root: 130.81, mode: "durga", level: 0.85 }, // C
   surface: (x, z, y) => breakGround(x, z, y),
@@ -132,8 +131,8 @@ export function breakGround(x: number, z: number, y: number): Surface {
   if (t) {
     const a = TRAIL[Math.max(0, t.i - 2)], b = TRAIL[Math.min(TRAIL.length - 1, t.i + 2)];
     const grade = Math.abs(b.y - a.y) / Math.max(0.1, Math.hypot(b.x - a.x, b.z - a.z));
-    if (grade > 0.1) return smooth(SNOW_START + 4, SNOW_FULL - 4, t.p.y) > 0.6 ? "snow" : "stone"; // a step
-    return snowAt(t.p.y, x, z) * 0.6 + smooth(SNOW_START + 6, SNOW_FULL, t.p.y) * 0.4 > 0.5 ? "snow" : "scree";
+    if (grade > 0.1) return THREE.MathUtils.smoothstep(t.p.y, SNOW_START + 4, SNOW_FULL - 4) > 0.6 ? "snow" : "stone"; // a step
+    return snowAt(t.p.y, x, z) * 0.6 + THREE.MathUtils.smoothstep(t.p.y, SNOW_START + 6, SNOW_FULL) * 0.4 > 0.5 ? "snow" : "scree";
   }
   return snowAt(y, x, z) > 0.5 ? "snow" : "scree";
 }
@@ -150,6 +149,6 @@ export const AMB6: AmbienceSpec = {
   surface: "carpet",
 };
 export const AMB_LAUNCH: AmbienceSpec = {
-  beds: [{ noise: "pink", freq: 3000, gain: 0.03, level: (h) => smooth(0.1, 0.6, h.seq) }], // the room opens up as the colour floods in
+  beds: [{ noise: "pink", freq: 3000, gain: 0.03, level: (h) => THREE.MathUtils.smoothstep(h.seq, 0.1, 0.6) }], // the room opens up as the colour floods in
   cues: [{ at: 0.12, sfx: "cascade" }, { at: 0.5, sfx: "chime", gain: 0.8 }],
 };

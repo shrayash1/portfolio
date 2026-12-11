@@ -66,3 +66,6 @@ export function pushOutPosts(p: THREE.Vector3, posts: Post[], r: number) {
     p.x = q.x + (dx / d) * min; p.z = q.z + (dz / d) * min;
   }
 }
+
+/** Park-Miller LCG: a deterministic 0..1 stream, so every chapter's layout is the same each visit. */
+export const seeded = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647;

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 
 export const clampDt = (dt: number) => Math.min(dt, 0.05);
+/** Shortest signed turn from b to a, in (-π, π]. */
+export const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 /** How far from the head the camera may sit: unchanged when nothing is in the way, else just in front of the wall (never closer than 0.8 m). */
 export function pullInDistance(hit: number | null, desired: number): number {

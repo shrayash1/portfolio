@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { room, chair, plant, poster, windowLight, canvasTexture, fitFont, kitMats, type RoomSpec } from "../engine/kit";
 import { heightfield, broadleaf, wave } from "../engine/nature";
 import { farCity } from "./ch1-street";
@@ -33,7 +33,6 @@ export const BOARD: [number, number, number] = [EX + 3.6, 3.3, COUNTER_Z + 0.03]
 export const SEATS = Array.from({ length: 12 }, (_, i) => [EX - 8 + 1.1 + (i % 6) * 0.85, 2.7 + Math.floor(i / 6) * 1.3] as [number, number]); // the waiting chairs (two rows of six)
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const B = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new THREE.Box3(V(x0, y0, z0), V(x1, y1, z1));
-const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(1, 14, 10);
 const CYL = (r: number, h: number, n = 10) => new THREE.CylinderGeometry(r, r, h, n);
 const IX0 = HALL.x - HALL.w / 2, IX1 = HALL.x + HALL.w / 2, IZ0 = HALL.z - HALL.d / 2, IZ1 = HALL.z + HALL.d / 2;
@@ -186,8 +185,8 @@ const RUN0 = TIA.x - 420, ACC = 14, LIFT = 3.2, CLIMB = Math.tan(THREE.MathUtils
 /** Wheels up at Tribhuvan: the end of the take-off run, lift-off, the climb out over the valley (s 0..7). */
 export function takeoffAt(s: number) {
   const t = s + 3, x = RUN0 + 0.5 * ACC * t * t, xl = RUN0 + 0.5 * ACC * (LIFT + 3) ** 2;
-  const y = t <= LIFT + 3 ? 0 : (x - xl) * CLIMB * smooth(LIFT + 3, LIFT + 4.2, t);
-  return { x, y, z: TIA.z, pitch: t <= LIFT + 2.6 ? 0 : 0.2 * smooth(LIFT + 2.6, LIFT + 3.8, t), roll: 0 };
+  const y = t <= LIFT + 3 ? 0 : (x - xl) * CLIMB * THREE.MathUtils.smoothstep(t, LIFT + 3, LIFT + 4.2);
+  return { x, y, z: TIA.z, pitch: t <= LIFT + 2.6 ? 0 : 0.2 * THREE.MathUtils.smoothstep(t, LIFT + 2.6, LIFT + 3.8), roll: 0 };
 }
 /** Over the Himalayas at sunset: cruising east along the range, high above its snows (s 0..10). */
 export const cruiseAt = (s: number) => ({ x: SKY.x - 260 + 55 * s, y: 430, z: SKY.z, pitch: 0, roll: 0.05 * Math.sin(s * 0.6) });
@@ -197,7 +196,7 @@ export const oceanAt = (s: number) => ({ x: OCEAN.x - 150 + 50 * s, y: 260, z: O
 export function landingAt(s: number) {
   const x = USA.x - 600 + 72 * s - 2.2 * s * s, touch = 6.4;
   const y = s >= touch ? 0 : Math.max(0, 33 * (1 - s / touch) ** 1.25);
-  return { x, y, z: USA.z, pitch: s < touch - 1.5 ? 0.03 : s < touch ? 0.09 : 0.09 * (1 - smooth(touch, touch + 1, s)), roll: 0 };
+  return { x, y, z: USA.z, pitch: s < touch - 1.5 ? 0.03 : s < touch ? 0.09 : 0.09 * (1 - THREE.MathUtils.smoothstep(s, touch, touch + 1)), roll: 0 };
 }
 export type PlaneAt = ReturnType<typeof takeoffAt>;
 /** n+1 points of a flight path, offset (the camera's rail riding along, or its look target). */
@@ -211,7 +210,7 @@ function skyDome(cx: number, cz: number, r: number, stops: [number, number][]) {
     const t = Math.max(0, pos.getY(i) / r);
     let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
     const [t0, a] = stops[k], [t1, b] = stops[k + 1];
-    c0.set(a).lerp(new THREE.Color(b), smooth(t0, t1, t)); col.push(c0.r, c0.g, c0.b);
+    c0.set(a).lerp(new THREE.Color(b), THREE.MathUtils.smoothstep(t, t0, t1)); col.push(c0.r, c0.g, c0.b);
   }
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   put("sky", g, cx, 0, cz);
@@ -220,8 +219,7 @@ function skyDome(cx: number, cz: number, r: number, stops: [number, number][]) {
 /** The goodbye sets, each its own hidden group (the studio is Ch.6's, built by the chapter), and the plane. */
 const HOUSES = Object.keys(HOUSE_DIMS) as HouseModel[];
 export function buildSets(scene: THREE.Scene) {
-  let seed = 71;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(71);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const mats: Record<string, THREE.Material> = {
     ...kitMats(), far: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
@@ -284,7 +282,7 @@ export function buildSets(scene: THREE.Scene) {
   // ======== Tribhuvan International: the departures curb, the runway, the valley, the snow range beyond ========
   {
     const { x: ax, z: az } = TIA;
-    const valley = (x: number, z: number) => smooth(480, 1000, Math.hypot(x - ax, z - az)) * 360 * (0.55 + 0.6 * wave(x * 0.5, z * 0.5, 5)) * (1 - 0.75 * smooth(az + 300, az + 700, z)) - 1;
+    const valley = (x: number, z: number) => THREE.MathUtils.smoothstep(Math.hypot(x - ax, z - az), 480, 1000) * 360 * (0.55 + 0.6 * wave(x * 0.5, z * 0.5, 5)) * (1 - 0.75 * THREE.MathUtils.smoothstep(z, az + 300, az + 700)) - 1;
     put("far", heightfield(ax, az, 2200, 2200, 90, 90, valley, (y, s, x, z) => (y < 2 ? new THREE.Color(0x6f8a4a).lerp(new THREE.Color(0x8a9a5c), wave(x * 2, z * 2, 3)).getHex() : new THREE.Color(0x3f5a34).lerp(new THREE.Color(0x5e6a4a), s).getHex())), 0, 0, 0);
     c("flat", BOX, 0x3a3b3f, ax, 0.04, az, 0, 0, 0, 1100, 0.06, 45); // the runway, its centre line and edges
     for (let x = ax - 520; x < ax + 520; x += 30) c("flat", BOX, 0xf2f2f0, x, 0.075, az, 0, 0, 0, 15, 0.01, 0.7);
@@ -310,8 +308,7 @@ export function buildSets(scene: THREE.Scene) {
     }
     // Kathmandu across the valley (Ch.1's layered city, low and hazy) and the snow range on the horizon
     const FAR: Record<string, number> = { far1: 0x9c8074, far2: 0xab968e, far3: 0xb6abb4, gold: 0xc9a24a };
-    let sd = 7;
-    farCity((key, geo, x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => put("far", tint(geo, FAR[key]), ax + 60 + x * 2.2, y * 0.6, az + 300 + z * 1.3, ry, rx, rz, sx, sy * 0.6, sz), () => (sd = (sd * 16807) % 2147483647) / 2147483647);
+    farCity((key, geo, x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => put("far", tint(geo, FAR[key]), ax + 60 + x * 2.2, y * 0.6, az + 300 + z * 1.3, ry, rx, rz, sx, sy * 0.6, sz), seeded(7));
     put("peaks", heightfield(0, 0, 1800, 600, 120, 40, (x, z) => kanchH(x, z + 3620), snowRock), ax, 60, az + 960);
   }
   merge(groups.tia);
@@ -346,7 +343,7 @@ export function buildSets(scene: THREE.Scene) {
   // ======== dawn, the US: a long runway with approach lights, fields and a grid of roads, a suburb ========
   {
     const { x: ux, z: uz } = USA;
-    put("far", heightfield(ux, uz, 2400, 2400, 60, 60, (x, z) => 2 * wave(x * 0.3, z * 0.3, 4) * smooth(60, 200, Math.abs(z - uz)) - 0.3, (_y, _s, x, z) => {
+    put("far", heightfield(ux, uz, 2400, 2400, 60, 60, (x, z) => 2 * wave(x * 0.3, z * 0.3, 4) * THREE.MathUtils.smoothstep(Math.abs(z - uz), 60, 200) - 0.3, (_y, _s, x, z) => {
       const cell = (Math.floor((x - ux) / 120) * 7 + Math.floor((z - uz) / 90) * 13) % 4;
       return [0x6f8a4a, 0x8a9a5c, 0x9a8a5a, 0x5e7a44][(cell + 4) % 4];
     }), 0, 0, 0);

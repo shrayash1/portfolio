@@ -32,7 +32,6 @@ export const LAUNCH_MOMENT: Moment = { title: "KidSage Colorbook launches", sub:
 const AFTER = "Next stop… somewhere far from home.";
 const SPAWN = new THREE.Vector3(0, Y, 0.8); // far enough from the south wall for the follow camera to sit at its normal distance
 
-const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // the yeti steps out of the LED wall: the camera looks on from the aisle while the screen flares and he walks through it
@@ -42,7 +41,7 @@ export const INTRO: SequenceSpec = {
   points: [[2.4, 1.55, -0.4], [1.9, 1.6, -1.0], [1.4, 1.65, -1.4]],
   look: [[-0.9, 1.7, SCREEN.z], [-1.8, 1.6, -4.6], [-2.1, 1.5, -4.2]],
   onFrame(t01) {
-    const k = smooth(0.25, 0.85, t01);
+    const k = THREE.MathUtils.smoothstep(t01, 0.25, 0.85);
     studio?.setGlow(1 + 1.6 * Math.sin(Math.PI * Math.min(1, t01 / 0.6))); // the screen flares as he comes through
     if (!yeti) return;
     yeti.root.position.set(YETI_START[0], YETI_START[1], THREE.MathUtils.lerp(YETI_START[2], YETI_END[2], k));
@@ -52,7 +51,7 @@ export const INTRO: SequenceSpec = {
   },
 };
 /** The studio's saturation through the launch: grey, flooding to full colour over ~3 s of the 6, full at the end. */
-export const sat = (t01: number) => (t01 >= 1 ? 1 : SAT0 + (1 - SAT0) * smooth(0.15, 0.65, t01));
+export const sat = (t01: number) => (t01 >= 1 ? 1 : SAT0 + (1 - SAT0) * THREE.MathUtils.smoothstep(t01, 0.15, 0.65));
 export const LAUNCH: SequenceSpec = {
   duration: 6,
   ambience: AMB_LAUNCH,

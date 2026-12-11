@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { buildVillage, villageNow, type House, type VillageSet } from "../engine/kit-village";
 import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost } from "../engine/build";
-import { fitFont } from "../engine/kit";
+import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
+import { fitFont, canvasTexture } from "../engine/kit";
 import { furnishPlain } from "../engine/kit-interior";
 
 // Kathmandu street at golden hour, ported from the approved look test (seed 7, same layout)
@@ -13,15 +13,9 @@ export const STX = -38, SZ = -70; // the stupa stands off the street, behind the
 export const CAFE_Z = -36, TEA_Z = -14, GATE_Z = -63.5; // the school closes the street ~70 m from spawn
 export const END = -66; // houses stop at the school
 
-// canvas texture for a sign board
-function boardTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
-  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-  draw(cv.getContext("2d")!);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 // soft round blob, used for steam and the doorway glow
 function blobTexture() {
-  return boardTexture(64, 64, (c) => {
+  return canvasTexture(64, 64, (c) => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,255,255,0)");
     c.fillStyle = g; c.fillRect(0, 0, 64, 64);
@@ -121,12 +115,10 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   let live = true; // the houses past the end of the street still draw their rnd() numbers (so nearer ones stay as approved) but are not built
   const put: typeof rawPut = (...a) => { if (live) rawPut(...a); };
   const colliders: THREE.Box3[] = []; // cheap wall boxes for the camera
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(7);
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   // the house details (doors, shutters, carvings, dishes…) draw from their own stream, so the approved layout keeps its numbers
-  let dseed = 101;
-  const drnd = () => (dseed = (dseed * 16807) % 2147483647) / 2147483647;
+  const drnd = seeded(101);
   const dpick = <T,>(a: T[]) => a[Math.floor(drnd() * a.length)];
   const v = (geo: THREE.BufferGeometry, color: number, ...a: number[]) => put("vc", tint(geo, color), ...(a as [number, number, number])); // vertex-coloured: many colours, one draw call
   const houses: THREE.Box3[] = [], doors: [number, number, number][] = [], trees: [number, number][] = [];
@@ -355,7 +347,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
       put("blueBand", rbox(0.8, 0.3, 0.8, 0.04), dx * (WALK - 0.3), 4.35, GATE_Z);
     }
     put("blueBand", rbox(WALK * 2 - 0.6, 0.3, 0.3, 0.04), 0, 3.0, GATE_Z);
-    const signTex = boardTexture(512, 128, (c) => {
+    const signTex = canvasTexture(512, 128, (c) => {
       c.fillStyle = "#2f5f9a"; c.fillRect(0, 0, 512, 128);
       c.strokeStyle = "#f4efe6"; c.lineWidth = 4; c.strokeRect(6, 6, 500, 116);
       c.fillStyle = "#f4efe6"; fitFont(c, "Galaxy Public School", 512 - 40, 42); c.textAlign = "center"; c.textBaseline = "middle";
@@ -381,7 +373,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   for (let k = 0; k < 8; k++) put("white", new THREE.CylinderGeometry(0.04, 0.032, 0.1, 8), -3.98, 1.21, TEA_Z - 1.0 + k * 0.28);
   for (const [x, dz] of [[-3.1, -1.4], [-3.0, 0.1], [-3.15, 1.5]]) solidPost(x, TEA_Z + dz, 0.2); // the stools
   for (const [x, dz] of [[-3.1, -1.4], [-3.0, 0.1], [-3.15, 1.5]]) put("wood", new THREE.CylinderGeometry(0.2, 0.17, 0.36, 10), x, 0.34, TEA_Z + dz);
-  const teaTex = boardTexture(256, 96, (c) => {
+  const teaTex = canvasTexture(256, 96, (c) => {
     c.fillStyle = "#6e3a26"; c.fillRect(0, 0, 256, 96);
     c.strokeStyle = "#ffc46b"; c.lineWidth = 4; c.strokeRect(5, 5, 246, 86);
     c.fillStyle = "#ffe3b0"; c.font = "600 46px 'Noto Serif Devanagari', serif"; c.textAlign = "center"; c.textBaseline = "middle";
@@ -405,8 +397,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
 
   // the backdrop: far rows of Kathmandu houses and temple tops, then valley hills (the Himalayas are further out)
   {
-    let sd = 99;
-    const r2 = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const r2 = seeded(99);
     farCity(put, r2, (x, z) => Math.abs(x - STX) < 24 && Math.abs(z - SZ) < 24);
     for (let i = 0; i < 16; i++) { // valley hills: near ones green, far ones hazy blue; a ring also closes the view behind the stupa
       const far = i % 2, a = (i / 16) * Math.PI * 2 + r2() * 0.3, dist = 150 + far * 120 + r2() * 60;

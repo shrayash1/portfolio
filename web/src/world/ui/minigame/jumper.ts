@@ -1,5 +1,6 @@
 // "The square that jumps": the owner's first game, as a tiny pure simulation. It runs until the player quits. Units are canvas pixels on a W × H
 // screen; y is the square's height above the ground (up is +). step() mutates the state and returns it.
+import { rnd } from "./rnd";
 export const W = 320, H = 180, GROUND = 146; // GROUND: the screen row the ground line is drawn at
 export const PX = 56, SIZE = 18; // the square's left edge and size
 export const GRAVITY = 1500, JUMP = 520, SPEED = 150; // px/s², px/s, px/s
@@ -20,7 +21,6 @@ export const levelOf = (score: number) => 1 + Math.floor(score / GOAL);
 /** The scroll speed at a level: 10% faster each level, capped at +60%. */
 export const speedOf = (level: number) => SPEED * Math.min(1.6, 1 + 0.1 * (level - 1));
 
-const rnd = (s: Jumper) => (s.seed = (s.seed * 16807) % 2147483647 || 1) / 2147483647;
 
 /** One animation frame of the overlay: advances the run unless frozen (page hidden, or the game paused under the pause
  *  menu), and returns the new "last frame" time, so a long freeze never turns into one huge step on resume. */

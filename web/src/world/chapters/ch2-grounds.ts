@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { put, rbox, tint, solidPost } from "../engine/build";
+import { put, rbox, tint, solidPost, seeded } from "../engine/build";
 import { glassCentre, desk, monitor, chair, canvasTexture, fitFont } from "../engine/kit";
 import { localThumb, VLOGS } from "../story/vlogs";
 
@@ -129,7 +129,7 @@ function paintAtlas(g: CanvasRenderingContext2D) {
   // the notice board: cork and four pinned papers
   inRegion(g, R_NOTICE, (w, h) => {
     g.fillStyle = "#b8875a"; g.fillRect(0, 0, w, h);
-    let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const rnd = seeded(5);
     for (let i = 0; i < 900; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(90,55,25,.35)" : "rgba(230,190,140,.35)"; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
     const paper = (x: number, y: number, pw: number, ph: number, rot: number, bg: string, draw: () => void) => {
       g.save(); g.translate(x + pw / 2, y + ph / 2); g.rotate(rot); g.translate(-pw / 2, -ph / 2);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { put, rbox, mergeBuckets, tint } from "../engine/build";
+import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { room, carve, desk, monitor, heroScreen, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
@@ -237,8 +237,7 @@ function billboardArt(g: CanvasRenderingContext2D, img?: HTMLImageElement) {
 
 // ---------- the scene ----------
 export function buildStudio(scene: THREE.Scene) {
-  let seed = 23;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rnd = seeded(23);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const signTex = canvasTexture(1024, 1024, signAtlas);
   const mats: Record<string, THREE.Material> = {
@@ -342,7 +341,7 @@ export function buildStudio(scene: THREE.Scene) {
   c("k-in", rbox(0.3, 0.32, 0.26, 0.02), 0xbfc4ca, IX0 + 0.28, 1.1, IZ1 - 1.55); // the kettle stand
   for (const [x, z, s] of PLANTS) plant(x, z, s);
   furnish("bookshelf", -9.0, IZ0 + 0.25, Math.PI); furnish("bookshelf", -3.4, IZ0 + 0.25, Math.PI); furnish("floorlamp", IX0 + 0.3, -4.4); // the north wall's shelves and a reading lamp by the racks (the CC0 interior, if in)
-  if (interiorNow()) { let bs = 11; const br = () => (bs = (bs * 16807) % 2147483647) / 2147483647; // books on both shelves (the kit's shelf is a bare frame; its own seed, the layout's rnd() untouched)
+  if (interiorNow()) { const br = seeded(11); // books on both shelves (the kit's shelf is a bare frame; its own seed, the layout's rnd() untouched)
     for (const cx of [-9.0, -3.4]) for (const [k, sy] of [0.333, 0.646, 0.96, 1.274, 1.588].entries()) for (let x = cx - 0.5 + (k % 2) * 0.1; x < cx + 0.42; ) {
       const t = 0.03 + br() * 0.03, h = 0.2 + br() * 0.08; c("k-in", BOX, [0xc0392b, 0x2a55a8, 0xf2c230, 0x2f9e44, 0xe8e0d0, 0x6a3a7a][Math.floor(br() * 6)], x + t / 2, sy + h / 2, IZ0 + 0.25, 0, 0, 0, t, h, 0.24);
       x += t + (br() < 0.12 ? 0.12 : 0.004);
@@ -521,14 +520,12 @@ export function buildStudio(scene: THREE.Scene) {
   {
     const FAR: Record<string, number> = { far1: 0x9c8074, far2: 0xab968e, far3: 0xb6abb4, gold: 0xc9a24a };
     const OUT = 95, SY = 0.55;
-    let sd = 41;
     farCity((key, geo, x, y, z, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
       put("far", tint(geo, FAR[key]), 6 + Math.sign(x) * (OUT + Math.abs(x)), y * SY - 1, z * 1.3 + 60, ry, rx, rz, sx, sy * SY, sz),
-    () => (sd = (sd * 16807) % 2147483647) / 2147483647);
-    const smooth = (a: number, b: number, v: number) => { const t = THREE.MathUtils.clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    seeded(41));
     put("far", heightfield(6, 0, 640, 640, 64, 64, (x, z) => {
       const r = Math.hypot(x - 6, z);
-      return r < 150 ? -2 : smooth(150, 270, r) * (38 + 48 * wave(x, z, 3)) + 6 * wave(z * 3, x * 3, 7) - 2;
+      return r < 150 ? -2 : THREE.MathUtils.smoothstep(r, 150, 270) * (38 + 48 * wave(x, z, 3)) + 6 * wave(z * 3, x * 3, 7) - 2;
     }, (_y, steep, x, z) => new THREE.Color(0x4f7a3e).lerp(new THREE.Color(0x7b8f5a), wave(x * 2, z * 2, 1)).lerp(new THREE.Color(0x6c6a5e), steep > 0.45 ? 0.6 : 0).getHex()), 0, 0, 0);
     put("far", mountainRange(100, -640, 2400, 260, 380, 6), 0, 0, 0);
   }
