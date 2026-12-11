@@ -4,6 +4,7 @@ import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
 import { fitFont, canvasTexture, desk, monitor, chair, kitMats } from "../engine/kit";
+import { lampPost, lampHead } from "../engine/kit-props";
 import { furnishPlain, furnish, counterRun } from "../engine/kit-interior";
 
 // Kathmandu street at golden hour, ported from the approved look test (seed 7, same layout)
@@ -341,9 +342,12 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   // street lamps (light up at dusk)
   for (let z = -8; z > -50; z -= 26) for (const s of [-1, 1]) {
     const x = s * (ROAD + 0.4), zz = z + (s > 0 ? -13 : 0);
+    if (live && lampPost("vc", x, zz, s)) { const [hx, hy] = lampHead(s); put("bulb", new THREE.SphereGeometry(0.16, 12, 8), x + hx, hy, zz, 0, 0, 0, 1.5, 0.5, 1.5); } // Kenney's steel lamp, our glowing bulb in its head
+    else {
     put("concrete", new THREE.CylinderGeometry(0.06, 0.08, 5.2, 8), x, 2.6, zz);
     put("concrete", BOX, x - s * 0.5, 5.15, zz, 0, 0, 0, 1, 0.08, 0.08);
     put("bulb", new THREE.SphereGeometry(0.18, 12, 8), x - s * 0.95, 4.95, zz);
+    }
     solidPost(x, zz, 0.08);
   }
 

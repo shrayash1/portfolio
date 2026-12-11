@@ -24,6 +24,12 @@ export function prop(key: string, name: PropModel, x: number, z: number, ry = 0,
   const g = props?.[name]; if (!g) return false;
   put(key, g, x, y, z, ry, 0, 0, s, s, s); return true;
 }
+/** Kenney's curved street lamp at street size (4.3 m, steel), its arm reaching toward -x for side +1 and +x for side -1: the chapter keeps its own glowing bulb at lampHead(). False if the kit isn't in. */
+export function lampPost(key: string, x: number, z: number, side: number): boolean { const g = props?.["light-curved"]; if (!g) return false; put(key, g, x, 0, z, side * Math.PI / 2, 0, 0, 5, 6.4, 5); return true; }
+/** Where lampPost's lamp head hangs (x, y offsets from the post; the bulb sits there). */
+export const lampHead = (side: number): [number, number] => [-side * 0.75, 4.1];
+/** Kenney's bench at street size (1.3 m long along its local x), turned ry. False if the kit isn't in. */
+export function benchProp(key: string, x: number, z: number, ry: number): boolean { const g = props?.bench; if (!g) return false; put(key, g, x, 0, z, ry, 0, 0, 3.2, 2, 2.4); return true; }
 /** A suburban house fitted to a footprint (len across the front, depth), its front toward +z before ry. False if the kit isn't in. */
 export function house(key: string, name: HouseModel, x: number, z: number, ry: number, len: number, depth: number): boolean {
   const g = houses?.[name]; if (!g) return false;

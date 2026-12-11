@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
+import { lampPost, lampHead, benchProp } from "../engine/kit-props";
 import { canvasTexture, fitFont } from "../engine/kit";
 import { heightfield, wave } from "../engine/nature";
 import type { Character } from "../engine/characters";
@@ -197,12 +198,14 @@ export function buildTrip() {
       c("vc", rbox(1.4, 0.55, 8, 0.05), 0x8f8a80, GG.x, 0.38, z);
       for (let k = 0; k < 5; k++) c("vc", new THREE.IcosahedronGeometry(0.55, 1), [0x2f5a2a, 0x3d6e2e, 0x4a7a34][k % 3], GG.x + (rnd() - 0.5) * 0.5, 0.95, z - 3 + k * 1.5, rnd() * 3, 0, 0, 1, 0.8, 1);
       for (const s of [-1, 1]) {
+        if (benchProp("vc", GG.x + s * 1.3, z, s * Math.PI / 2)) continue; // Kenney's bench (the old slat bench below when the kit isn't in)
         c("vc", rbox(0.45, 0.07, 1.8, 0.02), 0x6b4a2e, GG.x + s * 1.3, 0.55, z);
         c("vc", rbox(0.06, 0.4, 1.8, 0.02), 0x6b4a2e, GG.x + s * 1.06, 0.8, z);
         for (const dz of [-0.7, 0.7]) c("vc-metal", BOX, 0x1b1b22, GG.x + s * 1.3, 0.27, z + dz, 0, 0, 0, 0.4, 0.44, 0.05);
       }
     }
     for (let z = GG.z - 4; z < Z1; z += 10) for (const s of [-1, 1]) { // lamp posts with warm globes
+      if (lampPost("vc", GG.x + s * 5.6, z, s)) { const [hx, hy] = lampHead(s); c("glow", new THREE.SphereGeometry(0.2, 12, 8), 0xffc98a, GG.x + s * 5.6 + hx, hy, z); continue; } // Kenney's steel lamp reaching over the street, the warm globe in its head
       c("vc-metal", CYL(0.07, 3.9), 0x1b1b22, GG.x + s * 5.6, 2.05, z);
       c("glow", new THREE.SphereGeometry(0.24, 12, 8), 0xffc98a, GG.x + s * 5.6, 4.1, z);
       c("vc-metal", CYL(0.2, 0.06, 12), 0x1b1b22, GG.x + s * 5.6, 4.36, z);
