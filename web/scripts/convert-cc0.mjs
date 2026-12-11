@@ -48,6 +48,7 @@ function meshes(file) {
       g.setAttribute("uv", new THREE.BufferAttribute(p.attributes.TEXCOORD_0 === undefined ? new Float32Array(acc(p.attributes.POSITION).arr.length / 3 * 2) : acc(p.attributes.TEXCOORD_0).arr, 2));
       g.setIndex(new THREE.BufferAttribute(Uint32Array.from(acc(p.indices).arr), 1));
       g.applyMatrix4(w);
+      if (w.determinant() < 0) { const ix = g.index; for (let i = 0; i < ix.count; i += 3) { const b = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, b); } } // (a mirrored node flips the winding: flip it back, or the faces cull inside out)
       out.push({ name: n.name, top: top ?? n.name, geo: g, flat: p.material !== undefined && !json.materials[p.material].pbrMetallicRoughness?.baseColorTexture ? (json.materials[p.material].pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1]) : null });
     }
     for (const c of n.children ?? []) walk(c, w, top ?? n.name);
