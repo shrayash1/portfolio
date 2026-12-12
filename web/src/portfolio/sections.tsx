@@ -36,6 +36,7 @@ export function Hero({ painted }: { painted: boolean }) {
         <p>UNITY GAME DEVELOPER</p>
         <small>I build games that teach and delight · Maryland, USA</small>
         {RESUME_URL && <a className="resume-btn" href={RESUME_URL} target="_blank" rel="noopener">Résumé ↓</a>}
+        <a className="resume-btn contact-btn" href={`mailto:${EMAIL}`}>Contact ✉</a>
       </div>
       <div className="h-dv" aria-hidden="true"><span className="dv np grad">Namaste</span><span className="cap"><span className="dvs">नमस्ते</span> · CH.01</span></div>
       <div className="h-scroll" aria-hidden="true">SCROLL<i /></div>
@@ -273,6 +274,7 @@ export function Contact() {
             <a href={SOCIAL.linkedin} target="_blank" rel="noopener">LinkedIn <span>↗</span></a>
             <a href={SOCIAL.instagram} target="_blank" rel="noopener">Instagram <span>↗</span></a>
             {RESUME_URL && <a href={RESUME_URL} target="_blank" rel="noopener">Résumé <span>↓</span></a>}
+            <a href={`mailto:${EMAIL}`}>Email me <span>✉</span></a>
             <a href="/">Back to the home console <span>⏏</span></a>
           </div>
         </div>

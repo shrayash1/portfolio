@@ -444,6 +444,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10
 /* ---------- small screens: keep the fixed dock and handheld off the content ---------- */
 .dock, .hcorner { transition: translate .3s ease; }
 .resume-btn { display: inline-block; margin-top: 14px; padding: 8px 16px; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 600; font-size: .9rem; text-decoration: none; pointer-events: auto; }
+.contact-btn { margin-left: 8px; background: transparent; color: #fff; border: 1.5px solid #fff; }
 @media (max-width: 1100px) {
   body.away .dock { opacity: 0 !important; pointer-events: none !important; translate: 0 24px; }
   body.away .hcorner { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; translate: 0 24px; }
