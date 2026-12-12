@@ -107,7 +107,8 @@ export function Portfolio() {
         const pct = { v: 0 };
         const tl = gsap.timeline({ onComplete: finish });
         tl.from("#brig", { y: 40, opacity: 0, duration: 0.6, ease: "power3.out" })
-          .from("#bcart", { y: -160, duration: 0.55, ease: "power2.in" }, "-=.1")
+          .from("#bcart", { y: -230, x: 36, rotation: 9, opacity: 0, duration: 0.6, ease: "power2.in" }, "-=.1")
+          .to("#brig .b-console:not(.back)", { y: 5, duration: 0.07, yoyo: true, repeat: 1, ease: "power1.out" })
           .add(() => document.getElementById("boot")?.classList.add("on"))
           .to(pct, { v: 100, duration: 1.5, ease: "power1.inOut", onUpdate: () => {
             const p = document.getElementById("bpct"), f = document.getElementById("bfill");
