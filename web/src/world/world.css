@@ -27,7 +27,7 @@ button, a { font: inherit; color: inherit; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(6px); padding: 10px 14px; }
 kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); border-radius: 4px; padding: 5px 6px; margin-right: 8px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-weight: 600; font-size: 16px; text-decoration: none; cursor: pointer; backdrop-filter: blur(6px); }
-.btn:hover { border-color: var(--ink); }
+@media (hover: hover) { .btn:hover { border-color: var(--ink); } }
 .btn.primary { background: var(--accent); color: var(--night); border-color: var(--accent); }
 
 /* full-screen menus */
@@ -44,8 +44,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .sub { margin: 0; max-width: 22ch; text-wrap: balance; font-size: 15px; letter-spacing: .04em; }
 .sub .dv { font-size: 17px; }
 .link { display: inline-flex; align-items: center; min-height: 44px; color: rgba(255, 246, 230, .75); text-decoration: underline; text-underline-offset: 4px; }
-.link:hover { color: var(--ink); }
-
+@media (hover: hover) { .link:hover { color: var(--ink); } }
 .tiles { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; width: min(900px, 100%); grid-auto-rows: 1fr; }
 .tiles li { display: flex; }
 /* menu motion: tiles slide/fade in, staggered; small hover lift */
@@ -72,7 +71,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .tile .dv { font-size: 13px; opacity: .85; }
 .tile .yrs { margin-top: auto; font-size: 12px; opacity: .8; }
 .tile .mem { font: 8px/1.4 var(--pixel); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); } /* the chapter's hidden memories found */
-.tile:not(:disabled):hover { border-color: var(--accent); }
+@media (hover: hover) { .tile:not(:disabled):hover { border-color: var(--accent); } }
 .tile:disabled { cursor: not-allowed; opacity: .55; }
 .tile:disabled .label { color: var(--ink); }
 
@@ -286,7 +285,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
   .quiz .quiz-q { margin: 6px 0 2px; padding: 10px 16px; font-size: 17px; }
   .quiz .quiz-option { min-height: 44px; }
 }
-.quiz-card { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: linear-gradient(180deg, #14124a, #0b0a2a); border: 1px solid rgba(255, 196, 84, .45); box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 60px rgba(120, 90, 255, .25); }
+.quiz-card { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: linear-gradient(180deg, #14124a, #0b0a2a); border: 1px solid rgba(255, 196, 84, .45); box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 60px rgba(120, 90, 255, .25); }
 .quiz-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 14px; }
 .quiz-n { font: 600 20px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: #ffc454; }
 .quiz-tally { display: flex; gap: 10px; } .quiz-tally .ok { color: #46d07a; } .quiz-tally .no { color: #ff6b5a; }
@@ -300,7 +299,8 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .quiz-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .quiz-option { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px; border-radius: 999px; border: 2px solid rgba(255, 196, 84, .55); background: #0d1650; color: #fff6e6; font: inherit; font-size: 15px; line-height: 1.3; text-align: left; cursor: pointer; transition: background .2s, border-color .2s; }
 .quiz-option b { color: #ffc454; font: 600 18px/1 var(--display); }
-.quiz-option:hover:not(:disabled), .quiz-option:focus-visible { border-color: #ffc454; background: #172370; outline: none; }
+.quiz-option:focus-visible { border-color: #ffc454; background: #172370; outline: none; }
+@media (hover: hover) { .quiz-option:hover:not(:disabled) { border-color: #ffc454; background: #172370; outline: none; } }
 .quiz-option.picked { border-color: #ffc454; background: #3a2c08; }
 .quiz-option.locked { background: #b8860b; border-color: #ffd47a; color: #1a1226; animation: quiz-pulse .5s ease-in-out infinite alternate; }
 .quiz-option.locked b { color: #1a1226; }
