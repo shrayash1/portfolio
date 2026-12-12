@@ -24,7 +24,7 @@ export function Hero({ painted }: { painted: boolean }) {
   return (
     <section id="hero" data-ch="01" data-name="Start" className={painted ? "painted" : undefined}>
       <div className="h-layer h-back" id="hBack" />
-      <figure className="h-art" id="hArt">
+      <figure className="h-art" id="hArt" onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`); e.currentTarget.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`); }}>
         <img className="sketch" src="img/me-portrait.webp" alt="" aria-hidden="true" />
         <img className="color" src="img/me-portrait.webp" alt="Painted portrait of Shrayash in sunglasses and a floral shirt" />
       </figure>

@@ -161,7 +161,7 @@ section { position: relative; padding-block: clamp(90px, 13vw, 170px); }
 .h-layer { position: absolute; inset: 0; pointer-events: none; }
 .h-back { z-index: 1; } .h-front { z-index: 3; }
 .h-art { position: absolute; right: 6%; bottom: 0; height: 94%; aspect-ratio: 1219 / 1290; margin: 0; z-index: 2;
-  -webkit-mask-image: radial-gradient(ellipse 70% 78% at 50% 44%, #000 60%, transparent 100%); mask-image: radial-gradient(ellipse 70% 78% at 50% 44%, #000 60%, transparent 100%); }
+  -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent 100%); mask-image: linear-gradient(180deg, #000 82%, transparent 100%); }
 .h-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .h-art .sketch { filter: grayscale(1) contrast(1.3) brightness(1.1); }
 .h-art .color { -webkit-mask-image: linear-gradient(100deg, #000 42%, transparent 58%); mask-image: linear-gradient(100deg, #000 42%, transparent 58%);
@@ -170,13 +170,13 @@ section { position: relative; padding-block: clamp(90px, 13vw, 170px); }
 #hero.painted .h-art .color { -webkit-mask-position: 0 0; mask-position: 0 0; }
 .h-name { position: absolute; left: max(96px, 8vw); bottom: 15vh; z-index: 4; max-width: 46vw; }
 .h-name .hi { font: 700 1.7rem/1 var(--hand); color: #ffe3a3; display: inline-block; transform: rotate(-3deg); margin-bottom: 8px; }
-.h-name h1 { margin: 0; font-size: clamp(66px, 9vw, 150px); filter: drop-shadow(0 6px 30px rgba(18, 14, 20,.55)); }
+.h-name h1 { margin: 0; font-size: clamp(62px, 6.6vw, 116px); filter: drop-shadow(0 6px 30px rgba(18, 14, 20,.55)); }
 .h-name h1 .np { display: table; }
 .h-name h1 .last { margin-top: .04em; }
 .h-name p { font: 600 .78rem/1 var(--sans); letter-spacing: .34em; margin: 22px 0 10px; }
 .h-name small { display: block; font-size: .8rem; opacity: .85; }
-.h-dv { position: absolute; right: 4%; top: 15vh; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.h-dv .dv { font-size: clamp(54px, 6vw, 96px); filter: drop-shadow(0 6px 24px rgba(18, 14, 20,.5)); }
+.h-dv { position: absolute; right: 3%; top: 17vh; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.h-dv .dv { font-size: clamp(36px, 3.6vw, 60px); background: none !important; -webkit-text-fill-color: #fff6e4; color: #fff6e4; filter: drop-shadow(0 6px 24px rgba(18, 14, 20,.5)); }
 .h-dv .cap { font: 600 .72rem/1 var(--sans); letter-spacing: .3em; }
 .h-dv .cap .dvs { font-size: 1.25em; }
 .h-scroll { position: absolute; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 4; display: grid; justify-items: center; gap: 8px; font: 600 .66rem/1 var(--sans); letter-spacing: .4em; }
@@ -485,3 +485,13 @@ a, button { -webkit-tap-highlight-color: transparent; }
   .lead a { display: inline-block; padding-block: 12px; margin-block: -12px; }
 }
 @media (pointer: coarse) { .filters button { min-height: 44px; display: inline-flex; align-items: center; } .resume-btn { min-height: 44px; } }
+
+/* Hover on the portrait: a warm light follows the cursor and the painting lifts a little. The edges are already soft, so nothing frames it. */
+@media (hover: hover) {
+  .h-art img { transition: transform .7s var(--ease), filter .7s var(--ease); }
+  .h-art::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: soft-light; transition: opacity .5s var(--ease);
+    background: radial-gradient(circle 36% at var(--mx, 50%) var(--my, 40%), rgba(255, 214, 150, .95), rgba(255, 140, 110, .35) 55%, transparent 75%); }
+  .h-art:hover::after { opacity: 1; }
+  .h-art:hover img { transform: scale(1.025) translate(calc((var(--mx, 50%) - 50%) * -.04), calc((var(--my, 40%) - 40%) * -.04)); }
+  .h-art:hover .color { filter: saturate(1.12) contrast(1.04); }
+}
