@@ -32,7 +32,7 @@ export function Holo() {
         const fill = new THREE.DirectionalLight(0x8fb4ff, 0.8); fill.position.set(-3, 1, 2); scene.add(fill);
 
         // the avatar keeps its own look; hovering it dissolves it, head to toe in one pass, into a blue scan-line hologram
-        const uT = { value: 0 }, uP = { value: 1 }, uTo = { value: 1 }; // uP: how far the sweep has run (0..1); uTo: 1 = turning into hologram, 0 = back to normal
+        const uT = { value: 0 }, uP = { value: 0 }; // uP: how far the one sweep has run (0 = all hologram, 1 = normal model)
         const who = await loadPlayer("me", () => {});
         if (cancelled) { renderer.dispose(); return; }
         const seen = new Set<import("three").Material>();
@@ -44,12 +44,12 @@ export function Holo() {
             if (seen.has(mat)) continue; seen.add(mat);
             mat.transparent = true;
             mat.onBeforeCompile = (sh) => {
-              sh.uniforms.uT = uT; sh.uniforms.uP = uP; sh.uniforms.uTo = uTo;
+              sh.uniforms.uT = uT; sh.uniforms.uP = uP;
               sh.vertexShader = "varying float vWy;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvWy = (modelMatrix * vec4(transformed, 1.0)).y;");
-              sh.fragmentShader = "uniform float uT; uniform float uP; uniform float uTo; varying float vWy;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
+              sh.fragmentShader = "uniform float uT; uniform float uP; varying float vWy;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
                 "float front = 1.95 - uP * 2.1;\n" + // the edge runs from the head down to the feet
                 "float m = smoothstep(front - 0.05, front + 0.05, vWy);\n" + // 1 above the edge: already changed
-                "float k = mix(1.0 - m, m, uTo);\n" +
+                "float k = 1.0 - m;\n" +
                 "float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0);\n" +
                 "float scan = smoothstep(0.35, 0.7, fract(vWy * 34.0 - uT * 0.9));\n" +
                 "float edge = smoothstep(0.07, 0.0, abs(vWy - front)) * step(0.001, uP) * step(uP, 0.999);\n" +
@@ -78,14 +78,15 @@ export function Holo() {
         const pts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xcfe4ff, size: 0.035, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
         pts.geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3)); scene.add(pts);
 
-        let prog = 1, to = 1, downX = 0, hLast = performance.now(); // neon first, then it dissolves into the normal model; a click toggles it
-        const flip = () => { if (prog < 1) return; to = to ? 0 : 1; prog = 0; };
-        const intro = window.setTimeout(flip, 900);
+        // it starts as a neon hologram; when it scrolls into view it sweeps once, head to toe, into the normal model
+        let sweepAt = 0;
+        const seen2 = new IntersectionObserver(([e]) => { if (e.isIntersecting) { sweepAt = performance.now() + 350; seen2.disconnect(); } }, { threshold: 0.55 });
+        seen2.observe(el);
         // drag to spin the model; after you let go it turns back to face front
         let rot = 0, vel = 0, drag = false, lastPX = 0, rest = 0;
-        const onDown = (e: PointerEvent) => { drag = true; downX = lastPX = e.clientX; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add("grab"); };
+        const onDown = (e: PointerEvent) => { drag = true; lastPX = e.clientX; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add("grab"); };
         const onDrag = (e: PointerEvent) => { if (!drag) return; const d = e.clientX - lastPX; lastPX = e.clientX; rot += d * 0.012; vel = d * 0.012 * 60; };
-        const onUp = (e: PointerEvent) => { if (drag && e.type === "pointerup" && Math.abs(e.clientX - downX) < 5) flip(); drag = false; rest = 0; el.classList.remove("grab"); };
+        const onUp = () => { drag = false; rest = 0; el.classList.remove("grab"); };
         el.addEventListener("pointerdown", onDown); el.addEventListener("pointermove", onDrag); el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onUp);
         let mx = 0, vis = true, raf = 0, last = performance.now(), t = 0;
         const onMove = (e: PointerEvent) => { mx = (e.clientX / innerWidth - 0.5) * 2; };
@@ -100,7 +101,7 @@ export function Holo() {
           if (!vis) return;
           t += dt; uT.value = t;
           who.update(dt);
-          prog = Math.min(1, prog + (now - hLast) / 1400); hLast = now; uP.value = prog < 0.5 ? 2 * prog * prog : 1 - 2 * (1 - prog) * (1 - prog); uTo.value = to; // one 1.4s ease-in-out sweep by wall clock
+          const q = sweepAt ? Math.min(1, Math.max(0, (now - sweepAt) / 1600)) : 0; uP.value = q * q * (3 - 2 * q); // one 1.6s ease-in-out sweep
           if (!drag) { rot += vel * dt; vel *= 0.93; rest += dt; if (rest > 1.2) { const home = Math.round(rot / (Math.PI * 2)) * Math.PI * 2; rot += (home - rot) * Math.min(1, dt * 2); } }
           group.rotation.y = Math.PI + rot + mx * 0.1;
           r1.rotation.z = t * 0.25; r2.rotation.z = -t * 0.4;
@@ -111,7 +112,7 @@ export function Holo() {
         };
         raf = requestAnimationFrame(tick);
         setLive(true);
-        stop = () => { cancelAnimationFrame(raf); removeEventListener("pointermove", onMove); clearTimeout(intro); el.removeEventListener("pointerdown", onDown); el.removeEventListener("pointermove", onDrag); el.removeEventListener("pointerup", onUp); el.removeEventListener("pointercancel", onUp); vio.disconnect(); ro.disconnect(); renderer.dispose(); renderer.domElement.remove(); };
+        stop = () => { cancelAnimationFrame(raf); removeEventListener("pointermove", onMove); seen2.disconnect(); el.removeEventListener("pointerdown", onDown); el.removeEventListener("pointermove", onDrag); el.removeEventListener("pointerup", onUp); el.removeEventListener("pointercancel", onUp); vio.disconnect(); ro.disconnect(); renderer.dispose(); renderer.domElement.remove(); };
       } catch { /* no WebGL or the model failed: the still portrait stays */ }
     }
     return () => { cancelled = true; io.disconnect(); stop(); };
