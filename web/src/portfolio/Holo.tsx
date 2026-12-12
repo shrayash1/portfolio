@@ -31,8 +31,8 @@ export function Holo() {
         const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1.5, 3, 4); scene.add(key);
         const fill = new THREE.DirectionalLight(0x8fb4ff, 0.8); fill.position.set(-3, 1, 2); scene.add(fill);
 
-        // the avatar keeps its own look; hovering it lights it neon (rim + scan lines) and makes it wobble like jelly
-        const uT = { value: 0 }, uH = { value: 0 }, uJ = { value: 0 };
+        // the avatar keeps its own look; hovering it dissolves it, bottom to top, into a blue scan-line hologram
+        const uT = { value: 0 }, uH = { value: 0 };
         const who = await loadPlayer("me", () => {});
         if (cancelled) { renderer.dispose(); return; }
         const seen = new Set<import("three").Material>();
@@ -42,16 +42,19 @@ export function Holo() {
           m.frustumCulled = false;
           for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
             if (seen.has(mat)) continue; seen.add(mat);
+            mat.transparent = true;
             mat.onBeforeCompile = (sh) => {
-              sh.uniforms.uT = uT; sh.uniforms.uH = uH; sh.uniforms.uJ = uJ;
-              sh.vertexShader = "uniform float uT; uniform float uJ; varying float vWy;\n" + sh.vertexShader.replace("#include <begin_vertex>",
-                "#include <begin_vertex>\ntransformed.x += sin(transformed.y * 5.0 + uT * 11.0) * 0.05 * uJ * (0.25 + transformed.y * 0.5);\n" +
-                "transformed.z += cos(transformed.y * 4.0 + uT * 9.0) * 0.035 * uJ;\nvWy = (modelMatrix * vec4(transformed, 1.0)).y;");
+              sh.uniforms.uT = uT; sh.uniforms.uH = uH;
+              sh.vertexShader = "varying float vWy;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvWy = (modelMatrix * vec4(transformed, 1.0)).y;");
               sh.fragmentShader = "uniform float uT; uniform float uH; varying float vWy;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
-                "float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);\n" +
+                "float front = uH * 2.0 - 0.1;\n" +
+                "float k = smoothstep(front + 0.05, front - 0.05, vWy);\n" + // 1 below the sweeping edge: already hologram
+                "float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0);\n" +
                 "float scan = smoothstep(0.35, 0.7, fract(vWy * 34.0 - uT * 0.9));\n" +
-                "float band = smoothstep(0.08, 0.0, abs(fract(uT * 0.3) * 2.1 - vWy));\n" +
-                "outgoingLight = mix(outgoingLight, outgoingLight * 0.45 + vec3(0.3, 0.62, 1.0) * (0.35 + rim * 1.6 + scan * 0.4 + band * 1.2), uH);\n#include <opaque_fragment>");
+                "float edge = smoothstep(0.07, 0.0, abs(vWy - front)) * step(0.01, uH) * step(uH, 0.99);\n" +
+                "vec3 holo = vec3(0.3, 0.62, 1.0) * (0.45 + rim * 1.5 + scan * 0.35);\n" +
+                "outgoingLight = mix(outgoingLight, holo, k) + vec3(0.7, 0.9, 1.0) * edge * 1.6;\n" +
+                "diffuseColor.a *= mix(1.0, 0.3 + 0.5 * scan + 0.4 * rim, k);\n#include <opaque_fragment>");
             };
             mat.needsUpdate = true;
           }
@@ -74,11 +77,15 @@ export function Holo() {
         const pts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xcfe4ff, size: 0.035, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
         pts.geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3)); scene.add(pts);
 
-        let hov = 0, hovT = 0, jy = 0, jv = 0, jx = 0, jxv = 0, jk = 0, lastX = 0, lastY = 0;
-        const onEnter = () => { hovT = 1; jv -= 7; };
-        const onLeave = () => { hovT = 0; jv += 5; };
-        const onHover = (e: PointerEvent) => { const d = Math.hypot(e.clientX - lastX, e.clientY - lastY); lastX = e.clientX; lastY = e.clientY; jv += Math.min(d, 60) * 0.05 * (Math.random() < 0.5 ? -1 : 1); jxv += (e.clientX - lastX || Math.sign(Math.random() - 0.5)) * 0.02; };
-        el.addEventListener("pointerenter", onEnter); el.addEventListener("pointerleave", onLeave); el.addEventListener("pointermove", onHover, { passive: true });
+        let hov = 0, hovT = 0;
+        const onEnter = () => { hovT = 1; }, onLeave = () => { hovT = 0; };
+        el.addEventListener("pointerenter", onEnter); el.addEventListener("pointerleave", onLeave);
+        // drag to spin the model; after you let go it turns back to face front
+        let rot = 0, vel = 0, drag = false, lastPX = 0, rest = 0;
+        const onDown = (e: PointerEvent) => { drag = true; lastPX = e.clientX; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add("grab"); };
+        const onDrag = (e: PointerEvent) => { if (!drag) return; const d = e.clientX - lastPX; lastPX = e.clientX; rot += d * 0.012; vel = d * 0.012 * 60; };
+        const onUp = () => { drag = false; rest = 0; el.classList.remove("grab"); };
+        el.addEventListener("pointerdown", onDown); el.addEventListener("pointermove", onDrag); el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onUp);
         let mx = 0, vis = true, raf = 0, last = performance.now(), t = 0;
         const onMove = (e: PointerEvent) => { mx = (e.clientX / innerWidth - 0.5) * 2; };
         addEventListener("pointermove", onMove, { passive: true });
@@ -92,12 +99,9 @@ export function Holo() {
           if (!vis) return;
           t += dt; uT.value = t;
           who.update(dt);
-          hov += (hovT - hov) * Math.min(1, dt * 6); uH.value = hov;
-          // jelly: damped springs on squash/stretch and sideways lean; the vertex wobble fades with them
-          jv += (-jy * 140 - jv * 6) * dt; jy += jv * dt; jxv += (-jx * 120 - jxv * 5) * dt; jx += jxv * dt;
-          jk = Math.min(1, Math.abs(jy) * 3 + Math.abs(jv) * 0.12); uJ.value += (jk * (hovT ? 1 : 0.7) - uJ.value) * Math.min(1, dt * 8);
-          group.scale.set(1 - jy * 0.5, 1 + jy, 1 - jy * 0.5); group.rotation.z = jx * 0.25;
-          group.rotation.y += (Math.PI + mx * 0.16 - group.rotation.y) * Math.min(1, dt * 3);
+          hov += (hovT - hov) * Math.min(1, dt * 2.2); uH.value = hov;
+          if (!drag) { rot += vel * dt; vel *= 0.93; rest += dt; if (rest > 1.2) { const home = Math.round(rot / (Math.PI * 2)) * Math.PI * 2; rot += (home - rot) * Math.min(1, dt * 2); } }
+          group.rotation.y = Math.PI + rot + mx * 0.1;
           r1.rotation.z = t * 0.25; r2.rotation.z = -t * 0.4;
           cone.material.opacity = 0.85 + Math.sin(t * 2) * 0.1;
           for (let i = 0; i < N; i++) { const [a, r, p] = seed[i], y = ((p + t * 0.12) % 1) * 2.1; pos[i * 3] = Math.cos(a + t * 0.2) * r; pos[i * 3 + 1] = y; pos[i * 3 + 2] = Math.sin(a + t * 0.2) * r; }
@@ -106,7 +110,7 @@ export function Holo() {
         };
         raf = requestAnimationFrame(tick);
         setLive(true);
-        stop = () => { cancelAnimationFrame(raf); removeEventListener("pointermove", onMove); el.removeEventListener("pointerenter", onEnter); el.removeEventListener("pointerleave", onLeave); el.removeEventListener("pointermove", onHover); vio.disconnect(); ro.disconnect(); renderer.dispose(); renderer.domElement.remove(); };
+        stop = () => { cancelAnimationFrame(raf); removeEventListener("pointermove", onMove); el.removeEventListener("pointerenter", onEnter); el.removeEventListener("pointerleave", onLeave); el.removeEventListener("pointerdown", onDown); el.removeEventListener("pointermove", onDrag); el.removeEventListener("pointerup", onUp); el.removeEventListener("pointercancel", onUp); vio.disconnect(); ro.disconnect(); renderer.dispose(); renderer.domElement.remove(); };
       } catch { /* no WebGL or the model failed: the still portrait stays */ }
     }
     return () => { cancelled = true; io.disconnect(); stop(); };
