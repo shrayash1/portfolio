@@ -57,7 +57,7 @@ html.lenis, html.lenis body { height: auto; }
 
 /* Nepali-style English: bold condensed capitals hanging from a headline bar, like Devanagari's shirorekha */
 .np { position: relative; display: inline-block; font-family: var(--title); font-weight: 700; text-transform: uppercase; line-height: .8; letter-spacing: .01em; padding-top: .16em; }
-.np::before { content: ""; position: absolute; left: -.05em; right: -.05em; top: .16em; height: .09em; border-radius: 2px; background: currentColor; }
+.np::before { content: ""; position: absolute; left: -.05em; right: -.05em; top: .015em; height: .07em; border-radius: 2px; background: currentColor; }
 .np.grad { background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .np.grad::before { background: linear-gradient(90deg, #ffe08a, #ffb347 40%, #ff6b5a 75%, #e8407e); }
 .dvs { font-family: var(--dev); letter-spacing: 0; text-transform: none; }
