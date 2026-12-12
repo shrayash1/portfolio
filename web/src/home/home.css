@@ -2,7 +2,7 @@
    and a floating handheld for the two games. Dark single-theme design on purpose, so colours are set directly. */
 :root {
   --ease: cubic-bezier(.2,.8,.2,1);
-  --bg: #1b0f2e; --panel: #241338; --ink: #fff3e6; --muted: #e2c9b8; --line: #3d2557;
+  --bg: #17131a; --panel: #1d1a22; --ink: #fff3e6; --muted: #e2c9b8; --line: #2a2430;
   --blue: #2448f0; --mint: #5eead4; --gold: #d6ad55; --coral: #ff7a59;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: "Space Grotesk", "Inter", system-ui, sans-serif;
@@ -19,7 +19,7 @@ button { font: inherit; color: inherit; }
 a { color: var(--ink); }
 
 .app { display: grid; grid-template-columns: minmax(18rem, 32%) minmax(0, 1fr); height: 100%; }
-.stage { grid-column: 2; grid-row: 1; position: relative; overflow: hidden; min-height: 0; background: #1b0f2e; }
+.stage { grid-column: 2; grid-row: 1; position: relative; overflow: hidden; min-height: 0; background: #17131a; }
 .left { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--bg); }
 
 /* ---------- left column ---------- */
@@ -30,11 +30,11 @@ a { color: var(--ink); }
 @media (hover: hover) { .crumb button:hover { color: var(--ink); } }
 .crumb span { color: #8a6a80; }
 .crumb h1 { font: 600 .92rem/1 var(--sans); margin: 0; }
-.ticket { display: inline-flex; align-items: stretch; background: linear-gradient(135deg, #ffb347, #ff6b5a 55%, #e8407e); color: #1b0f2e; border: 0; border-radius: 6px; font-size: .78rem; font-weight: 600; transform: rotate(-3deg); cursor: pointer; flex: none; transition: transform .2s var(--ease); }
+.ticket { display: inline-flex; align-items: stretch; background: linear-gradient(135deg, #ffb347, #ff6b5a 55%, #e8407e); color: #17131a; border: 0; border-radius: 6px; font-size: .78rem; font-weight: 600; transform: rotate(-3deg); cursor: pointer; flex: none; transition: transform .2s var(--ease); }
 @media (hover: hover) { .ticket:hover { transform: rotate(0deg) scale(1.04); } }
 .ticket:active { transform: rotate(0deg) scale(.97); transition-duration: .08s; }
 .ticket .t1 { padding: 6px 10px; }
-.ticket .t2 { position: relative; padding: 6px 8px; border-left: 1px dashed rgba(27,15,46,.35); }
+.ticket .t2 { position: relative; padding: 6px 8px; border-left: 1px dashed rgba(23, 19, 26,.35); }
 .ticket .t2::before, .ticket .t2::after { content: ""; position: absolute; left: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--bg); }
 .ticket .t2::before { top: -5px; } .ticket .t2::after { bottom: -5px; }
 .panel { overflow-y: auto; min-height: 0; padding: 22px 32px 32px max(20px, env(safe-area-inset-left, 0px)); }
@@ -54,7 +54,7 @@ a { color: var(--ink); }
 @keyframes fadein { from { opacity: 0; transform: translateY(4px); } }
 
 /* ---------- stage: a golden-hour Nepal skyline (same scene as the portfolio) ---------- */
-.sky { position: absolute; inset: 0; background: linear-gradient(180deg, #2e1850 0%, #8a2c6e 34%, #f0645a 60%, #ffb35c 78%, #ffe0a0 100%); }
+.sky { position: absolute; inset: 0; background: linear-gradient(180deg, #12254f 0%, #b0426a 34%, #f0645a 60%, #ffb35c 78%, #ffe0a0 100%); }
 .glow { position: absolute; left: 50%; bottom: 6%; width: 130%; height: 70%; transform: translateX(-50%); background: radial-gradient(ellipse at 50% 72%, rgba(255,170,90,.5), transparent 60%); }
 .sun { position: absolute; left: 50%; bottom: 28%; width: min(40%, 460px); aspect-ratio: 1; border-radius: 50%; transform: translate3d(calc(-50% + var(--mx, 0) * -6px), 0, 0);
   background: linear-gradient(180deg, #fff0b0 0%, #ffc15c 42%, #ff6b6b 78%, #e8407e 100%);
@@ -62,10 +62,10 @@ a { color: var(--ink); }
   mask-image: linear-gradient(180deg, #000 54%, transparent 54% 57%, #000 57% 64%, transparent 64% 68%, #000 68% 74%, transparent 74% 79%, #000 79% 85%, transparent 85% 90%, #000 90%); }
 .mtn { position: absolute; left: -5%; width: 110%; bottom: 16%; height: 40%; transform: translate3d(calc(var(--mx, 0) * -16px), 0, 0); }
 .city { position: absolute; left: -5%; width: 110%; bottom: 0; height: 24%; transform: translate3d(calc(var(--mx, 0) * -30px), 0, 0); }
-.haze { position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(180deg, transparent, rgba(27,15,46,.45)); }
+.haze { position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(180deg, transparent, rgba(23, 19, 26,.45)); }
 /* prayer flags across the top of the stage */
 .flag { position: absolute; width: 22px; height: 28px; margin-left: -11px; background-color: var(--c); background-image: repeating-linear-gradient(180deg, transparent 0 6px, rgba(0,0,0,.13) 6px 7px);
-  border-radius: 1px; transform-origin: 50% 0; rotate: var(--rot, 0deg); animation: flutter 2.2s ease-in-out var(--d, 0s) infinite alternate; box-shadow: 0 4px 8px rgba(20,8,40,.25); }
+  border-radius: 1px; transform-origin: 50% 0; rotate: var(--rot, 0deg); animation: flutter 2.2s ease-in-out var(--d, 0s) infinite alternate; box-shadow: 0 4px 8px rgba(18, 14, 20,.25); }
 @keyframes flutter { from { scale: .9 1; rotate: calc(var(--rot, 0deg) - 7deg); } to { scale: 1.05 1; rotate: calc(var(--rot, 0deg) + 7deg); } }
 .garland { position: absolute; left: 0; right: 0; top: 40px; height: 90px; z-index: 2; pointer-events: none; }
 .garland svg { position: absolute; left: 0; top: 0; width: 100%; height: 80px; overflow: visible; }
@@ -268,5 +268,5 @@ a, button { -webkit-tap-highlight-color: transparent; }
 
 /* About panel: one lead line, one main action. */
 .panel .lead { font-size: 1.12rem; line-height: 1.45; }
-.go.primary { background: linear-gradient(135deg, #ffb347, #ff6b5a 55%, #e8407e); border-color: transparent; color: #1b0f2e; min-height: 44px; padding: 10px 18px; transition: transform .2s var(--ease); }
+.go.primary { background: linear-gradient(135deg, #ffb347, #ff6b5a 55%, #e8407e); border-color: transparent; color: #17131a; min-height: 44px; padding: 10px 18px; transition: transform .2s var(--ease); }
 .go.primary:active { transform: scale(.97); transition-duration: .08s; }

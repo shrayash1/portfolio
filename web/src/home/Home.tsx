@@ -19,7 +19,7 @@ const CARTS: { id: CartId; name: string; screen?: string; page?: string; strip: 
   { id: "art", name: "Art", page: "portfolio.html#art", strip: "ART", tag: "GALLERY", art: <img src="img/art-04.jpg" alt="" /> },
   {
     id: "career", name: "Career", screen: "QUEST LOG", strip: "CAREER", tag: "2022–", artClass: "career",
-    art: <><i style={{ background: "#8b5cf6" }}>DM</i><i style={{ background: "#f59e0b" }}>DS</i><i style={{ background: "#10b981" }}>ND</i><i style={{ background: "#ef4444" }}>WU</i><i className="add">+</i></>,
+    art: <><i style={{ background: "#5b8cff" }}>DM</i><i style={{ background: "#f59e0b" }}>DS</i><i style={{ background: "#10b981" }}>ND</i><i style={{ background: "#ef4444" }}>WU</i><i className="add">+</i></>,
   },
 ];
 // The two games play on the floating handheld.

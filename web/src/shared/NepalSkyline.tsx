@@ -17,12 +17,12 @@ export function NepalSkyline({ ids = false }: { ids?: boolean }) {
       <div className="glow" />
       <div className="sun" id={ids ? "sun" : undefined} />
       <svg className="mtn" id={ids ? "mtn" : undefined} viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true">
-        <path fill="#6b3f8f" opacity=".78" d="M0,210 L90,150 L160,185 L250,95 L330,160 L420,120 L510,175 L600,70 L700,150 L780,110 L880,170 L960,60 L1060,150 L1150,105 L1240,165 L1330,90 L1440,160 L1440,300 L0,300Z" />
+        <path fill="#3b5b99" opacity=".78" d="M0,210 L90,150 L160,185 L250,95 L330,160 L420,120 L510,175 L600,70 L700,150 L780,110 L880,170 L960,60 L1060,150 L1150,105 L1240,165 L1330,90 L1440,160 L1440,300 L0,300Z" />
         <path fill="#ffe0ec" opacity=".75" d="M250,95 L276,116 L262,113 L250,124 L238,113 L224,116Z M600,70 L630,94 L614,90 L600,102 L586,90 L570,94Z M960,60 L992,86 L974,82 L960,94 L946,82 L928,86Z M1330,90 L1358,112 L1342,108 L1330,120 L1318,108 L1302,112Z" />
-        <path fill="#47286c" d="M0,250 L120,190 L210,230 L320,160 L410,215 L520,150 L640,225 L760,175 L860,230 L980,165 L1100,225 L1210,180 L1320,235 L1440,200 L1440,300 L0,300Z" />
+        <path fill="#2a4380" d="M0,250 L120,190 L210,230 L320,160 L410,215 L520,150 L640,225 L760,175 L860,230 L980,165 L1100,225 L1210,180 L1320,235 L1440,200 L1440,300 L0,300Z" />
       </svg>
       <svg className="city" id={ids ? "city" : undefined} viewBox="0 0 1440 220" preserveAspectRatio="none" aria-hidden="true">
-        <g fill="#1c0d2c">
+        <g fill="#0b1633">
           <rect x="0" y="186" width="1440" height="34" />
           <rect x="0" y="160" width="70" height="60" /><rect x="70" y="148" width="46" height="72" /><rect x="118" y="166" width="60" height="54" />
           <rect x="300" y="158" width="80" height="62" /><rect x="380" y="170" width="50" height="50" /><rect x="470" y="160" width="56" height="60" /><rect x="560" y="150" width="60" height="70" />

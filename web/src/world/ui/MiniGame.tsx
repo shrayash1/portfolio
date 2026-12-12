@@ -23,7 +23,7 @@ function draw(c: CanvasRenderingContext2D, s: Jumper) {
   // the square, spinning while it is in the air
   c.save(); c.translate(PX + SIZE / 2, GROUND - s.y - SIZE / 2); c.rotate(s.y > 0 ? (s.t * 9) % (Math.PI * 2) : 0);
   c.fillStyle = "#ffd447"; c.fillRect(-SIZE / 2, -SIZE / 2, SIZE, SIZE);
-  c.fillStyle = "#1a1226"; c.fillRect(1, -4, 3, 3); c.fillRect(6, -4, 3, 3);
+  c.fillStyle = "#16121a"; c.fillRect(1, -4, 3, 3); c.fillRect(6, -4, 3, 3);
   c.restore();
   c.fillStyle = "#fff6e6"; c.font = "8px 'Press Start 2P', monospace"; c.textBaseline = "top";
   c.fillText(s.won ? `SCORE ${s.score}` : `SCORE ${s.score}/${GOAL}`, 8, 8);
@@ -109,9 +109,9 @@ function drawHoops(c: CanvasRenderingContext2D, s: hoops.Hoops, pull: { x: numbe
   c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.ellipse(b.x, FL + 3, 6, 2, 0, 0, Math.PI * 2); c.fill(); // its shadow
   c.fillStyle = "#e0702a"; c.beginPath(); c.arc(b.x, sy(b.y), hoops.BALL_R, 0, Math.PI * 2); c.fill();
   c.strokeStyle = "#5a2a10"; c.beginPath(); c.moveTo(b.x - hoops.BALL_R, sy(b.y)); c.lineTo(b.x + hoops.BALL_R, sy(b.y)); c.moveTo(b.x, sy(b.y) - hoops.BALL_R); c.lineTo(b.x, sy(b.y) + hoops.BALL_R); c.stroke();
-  c.font = "8px 'Press Start 2P', monospace"; c.textBaseline = "top"; c.fillStyle = "#1a1226";
+  c.font = "8px 'Press Start 2P', monospace"; c.textBaseline = "top"; c.fillStyle = "#16121a";
   c.fillText(s.won ? `SCORE ${s.score}` : `SCORE ${s.score}/${hoops.GOAL}`, 8, 8);
-  c.textAlign = "center"; c.fillStyle = "#b3401a"; c.fillText(`LV ${lv}`, HW / 2, 8); c.fillStyle = "#1a1226";
+  c.textAlign = "center"; c.fillStyle = "#b3401a"; c.fillText(`LV ${lv}`, HW / 2, 8); c.fillStyle = "#16121a";
   c.textAlign = "right"; c.fillText(`BEST ${s.best}`, HW - 8, 8); c.textAlign = "center";
   if (!s.ball && !pull && s.score === 0 && s.miss === 0) c.fillText("DRAG BACK, LET GO", HW / 2, 30);
   if (s.swish > 0) { c.fillStyle = `rgba(41,120,60,${Math.min(1, s.swish * 2)})`; c.fillText("SWISH!", h.x, sy(h.y + 50)); }
@@ -214,14 +214,14 @@ function drawPenalties(c: CanvasRenderingContext2D, s: pen.Shootout) {
   const kx = s.keeperX, lean = (kx - pen.SPOT.x) / 64, mine = s.turn === "them";
   c.save(); c.translate(kx, G.y1 - 2); c.rotate(lean * 0.9);
   c.fillStyle = mine ? "#f2c230" : "#c0392b"; c.fillRect(-9, -38, 18, 24); // the shirt
-  c.fillStyle = "#1a1226"; c.fillRect(-8, -14, 7, 14); c.fillRect(1, -14, 7, 14); // the legs
+  c.fillStyle = "#16121a"; c.fillRect(-8, -14, 7, 14); c.fillRect(1, -14, 7, 14); // the legs
   c.fillStyle = "#c68e6a"; c.beginPath(); c.arc(0, -45, 7, 0, Math.PI * 2); c.fill(); c.fillRect(-17, -40, 8, 5); c.fillRect(9, -40, 8, 5); // head, gloves
   c.restore();
   // the ball: on the spot, or flying (smaller as it goes)
   const b = s.ball, k = b ? Math.min(1, b.t / pen.FLIGHT) : 0;
   const bx = b ? b.x0 + (b.tx - b.x0) * k : pen.SPOT.x, by = b ? b.y0 + (b.ty - b.y0) * k - Math.sin(k * Math.PI) * 14 : pen.SPOT.y, r = 7 - k * 3.5;
   c.fillStyle = "#f4f4f0"; c.beginPath(); c.arc(bx, by, r, 0, Math.PI * 2); c.fill();
-  c.fillStyle = "#1a1226"; c.beginPath(); c.arc(bx, by, r * 0.38, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#16121a"; c.beginPath(); c.arc(bx, by, r * 0.38, 0, Math.PI * 2); c.fill();
   if (s.turn === "you" && !b && !s.over) { c.strokeStyle = "#ffb347"; c.lineWidth = 2; c.beginPath(); c.arc(s.aim.x, s.aim.y, 6, 0, Math.PI * 2); c.stroke(); } // the aim
   c.font = PIX; c.textBaseline = "top"; c.fillStyle = "#fff6e6"; c.textAlign = "left";
   c.fillText(`YOU ${s.you}`, 8, 8); c.textAlign = "right"; c.fillText(`THEM ${s.them}`, pen.W - 8, 8);
@@ -295,7 +295,7 @@ function drawPitch(c: CanvasRenderingContext2D, m: pitch.Match) {
     c.fillStyle = "#3a3d44"; c.fillRect(0, 0, w, h); // the office floor
     c.fillStyle = "#1f5f8a"; c.fillRect(30, 4, w - 60, h - 8); c.strokeStyle = "#f4f4f0"; c.lineWidth = 2; c.strokeRect(30, 4, w - 60, h - 8); // the table
     c.beginPath(); c.moveTo(w / 2, 4); c.lineTo(w / 2, h - 4); c.stroke(); c.fillStyle = "#d9d4ca"; c.fillRect(26, h / 2 - 1, w - 52, 3); // the centre line, the net
-    for (const [p, col] of [[m.me, "#c0392b"], [m.cpu, "#1a1226"]] as const) { c.fillStyle = col; c.fillRect(p.x - pitch.BAT, p.y - 3, pitch.BAT * 2, 6); }
+    for (const [p, col] of [[m.me, "#c0392b"], [m.cpu, "#16121a"]] as const) { c.fillStyle = col; c.fillRect(p.x - pitch.BAT, p.y - 3, pitch.BAT * 2, 6); }
   }
   c.fillStyle = m.kind === "football" ? "#f4f4f0" : "#ff9a3c"; c.beginPath(); c.arc(m.ball.x, m.ball.y, pitch.BR, 0, Math.PI * 2); c.fill();
   c.font = PIX; c.textBaseline = "top"; c.fillStyle = "#fff6e6"; c.textAlign = "left"; c.fillText(`YOU ${m.you}`, 8, 8);
@@ -340,13 +340,13 @@ function drawPick(c: CanvasRenderingContext2D, p: pick.Pick) {
     c.fillStyle = "#2f6f8a"; c.fillRect(0, 0, w, h); c.fillStyle = "#6a8f4c"; c.fillRect(0, h - 14, w, 14); // the pond, the bank
     for (const o of p.options) { c.fillStyle = "#3f9a4a"; c.beginPath(); c.ellipse(o.x, o.y, 26, 14, 0, 0.3, Math.PI * 2 - 0.3); c.lineTo(o.x, o.y); c.fill(); c.fillStyle = "#fff6e6"; c.font = "12px 'Press Start 2P', monospace"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(o.label, o.x, o.y); }
     const f = p.hop ? { x: p.hop.from.x + (p.hop.to.x - p.hop.from.x) * Math.min(1, p.hop.t / 0.3), y: p.hop.from.y + (p.hop.to.y - p.hop.from.y) * Math.min(1, p.hop.t / 0.3) - Math.sin(Math.min(1, p.hop.t / 0.3) * Math.PI) * 26 } : p.frog;
-    c.fillStyle = "#29d17a"; c.beginPath(); c.ellipse(f.x, f.y, 11, 8, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = "#1a1226"; c.fillRect(f.x - 6, f.y - 7, 3, 3); c.fillRect(f.x + 3, f.y - 7, 3, 3);
+    c.fillStyle = "#29d17a"; c.beginPath(); c.ellipse(f.x, f.y, 11, 8, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = "#16121a"; c.fillRect(f.x - 6, f.y - 7, 3, 3); c.fillRect(f.x + 3, f.y - 7, 3, 3);
   } else {
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "#8fd6ff"); g.addColorStop(1, "#e9fbff"); c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.fillStyle = "#f4f4f0"; c.beginPath(); c.arc(28, h - 26, 18, 0, Math.PI * 2); c.fill(); c.fillStyle = "#2ab0ff"; c.fillRect(20, h - 32, 4, 4); c.fillRect(32, h - 32, 4, 4); // Tashi, peeking in
     for (const o of p.options) { c.fillStyle = SHAPE_COL[o.shape!]; drawShape(c, o.shape!, o.x, o.y, 16); }
   }
-  c.font = PIX; c.textBaseline = "top"; c.fillStyle = "#1a1226"; c.textAlign = "left"; if (p.kind === "frog") c.fillStyle = "#fff6e6";
+  c.font = PIX; c.textBaseline = "top"; c.fillStyle = "#16121a"; c.textAlign = "left"; if (p.kind === "frog") c.fillStyle = "#fff6e6";
   c.fillText(`SCORE ${p.score}`, 8, 8); c.textAlign = "right"; c.fillText(`BEST ${p.best}`, w - 8, 8);
   c.textAlign = "center"; c.fillStyle = p.kind === "frog" ? "#ffd447" : "#b3401a"; c.font = "10px 'Press Start 2P', monospace"; c.fillText(p.ask, w / 2, 26);
   c.font = PIX;
