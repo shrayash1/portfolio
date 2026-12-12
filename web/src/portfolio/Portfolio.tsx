@@ -74,10 +74,8 @@ export function Portfolio() {
           lean = (e) => { const m = e.clientX / innerWidth - 0.5; qa(m * -12); qm(m * -16); qc(m * -30); };
           addEventListener("pointermove", lean, { passive: true });
         }
-        // the handheld grows into the bottom-right corner as the hero scrolls away
-        gsap.set("#hcorner", { autoAlpha: 0, scale: 0.4, y: 30 });
-        gsap.timeline({ scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom 35%", scrub: true } })
-          .to("#hcorner", { autoAlpha: 1, scale: 1, y: 0, ease: "none" }, 0.35);
+        // the handheld settles into the bottom-right corner once the hero is mostly gone (a timed fade, not tied to scroll speed, so it never flickers)
+        ScrollTrigger.create({ trigger: "#hero", start: "bottom 65%", end: "max", onToggle: (self) => document.body.classList.toggle("hc-on", self.isActive) });
         // prayer-flag gust after the hero
         gsap.set(".storm .flag", { y: () => innerHeight * 1.2 });
         gsap.timeline({ scrollTrigger: { trigger: "#hero", start: "bottom 90%", end: "bottom -30%", scrub: 1 } })

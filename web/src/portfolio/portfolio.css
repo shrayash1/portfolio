@@ -187,7 +187,7 @@ section { position: relative; padding-block: clamp(90px, 13vw, 170px); }
 @media (max-width: 900px) {
   /* phones: the portrait sits in the upper part, the name below it where nothing covers it */
   .h-art { height: 54%; top: 10%; bottom: auto; left: 50%; right: auto; translate: -50% 0; }
-  .h-name { left: 20px; right: 128px; bottom: 92px; max-width: none; }
+  .h-name { left: 20px; right: 128px; bottom: 112px; max-width: none; }
   .h-name h1 { font-size: clamp(56px, 16vw, 76px); }
   .h-name p { margin: 12px 0 6px; }
   .h-dv { top: 12vh; right: 4%; } .h-dv .dv { font-size: 40px; }
@@ -449,13 +449,15 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10
 @media (max-width: 900px) { .cgrid { grid-template-columns: 1fr; } }
 
 /* ---------- small screens: keep the fixed dock and handheld off the content ---------- */
-.dock, .hcorner { transition: translate .3s var(--ease); }
+/* The handheld fades and slides in once the hero is past; sizes never change while scrolling. */
+.hcorner { opacity: 0; visibility: hidden; translate: 0 20px; scale: .92; transition: opacity .45s var(--ease), translate .45s var(--ease), scale .45s var(--ease), visibility 0s linear .45s; }
+html.still .hcorner, body.hc-on .hcorner { opacity: 1; visibility: visible; translate: 0 0; scale: 1; transition-delay: 0s; }
+.dock { transition: translate .3s var(--ease), opacity .3s var(--ease), visibility 0s linear 0s; }
 .resume-btn { display: inline-block; margin-top: 14px; padding: 8px 16px; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 600; font-size: .9rem; text-decoration: none; pointer-events: auto; }
 .contact-btn { margin-left: 8px; background: transparent; color: #fff; border: 1.5px solid #fff; }
 @media (max-width: 1100px) {
-  body.away .dock { opacity: 0 !important; pointer-events: none !important; translate: 0 24px; }
-  body.away .hcorner { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; translate: 0 24px; }
-  .dock, .hcorner { transition: translate .3s var(--ease), opacity .3s var(--ease); }
+  body.away .dock { opacity: 0; visibility: hidden; pointer-events: none; translate: 0 24px; transition: translate .3s var(--ease), opacity .3s var(--ease), visibility 0s linear .3s; }
+  body.away .hcorner { opacity: 0; visibility: hidden; pointer-events: none; translate: 0 24px; }
 }
 @media (max-width: 1100px) { main > section:not(#hero) { padding-bottom: calc(clamp(90px, 13vw, 170px) + 90px); } #work { padding-bottom: 150px !important; } } /* #work sets its own inline padding */
 @media (max-width: 900px) { main > section:not(#hero) { padding-bottom: calc(clamp(90px, 13vw, 170px) + 110px); } #work { padding-bottom: 130px !important; } }
@@ -472,3 +474,14 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10
 /* Phones: no grey flash on tap; buttons at least 44px tall. */
 a, button { -webkit-tap-highlight-color: transparent; }
 .resume-btn { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* Touch targets: every tap area is at least 44px on touch screens. Padding with a matching negative margin keeps the layout where it was. */
+@media (pointer: coarse) {
+  .top .brand, .tright .mtoggle { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .tright .eject { min-height: 44px; display: inline-flex; align-items: center; }
+  .dock a { width: 44px; height: 44px; }
+  .links a, .filters a, .soc a, .ig, .mail { display: inline-flex; align-items: center; min-height: 44px; }
+  .jump a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 10px; }
+  .lead a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+}
+@media (pointer: coarse) { .filters button { min-height: 44px; display: inline-flex; align-items: center; } .resume-btn { min-height: 44px; } }

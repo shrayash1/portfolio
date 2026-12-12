@@ -65,7 +65,7 @@ export function useWidgetsAway() {
     const onScroll = () => {
       const now = performance.now(), v = Math.abs(scrollY - last) / Math.min(100, Math.max(1, now - lastT)) * 1000; // px per second (gap capped, so a jump after idle counts as fast)
       last = scrollY; lastT = now;
-      if (v > 2500) { fast = true; clearTimeout(idle); idle = window.setTimeout(() => { fast = false; apply(); }, 350); }
+      if (v > 2500) { fast = true; clearTimeout(idle); idle = window.setTimeout(() => { fast = false; apply(); }, 600); }
       apply();
     };
     addEventListener("scroll", onScroll, { passive: true });
@@ -118,7 +118,10 @@ export function CornerHandheld() {
     const btn = cards.current[id], slot = slotRef.current;
     if (busy.current || !btn || !slot) return;
     busy.current = true;
-    gsap.to("#hcorner", { autoAlpha: 1, scale: 1, y: 0, duration: 0.3 }); // make sure it's showing (e.g. clicked from the dock at the top)
+    if (!document.body.classList.contains("hc-on") && !document.documentElement.classList.contains("still")) { // make sure it's showing (e.g. clicked from the dock at the top)
+      document.body.classList.add("hc-on");
+      await new Promise((r) => setTimeout(r, 480));
+    }
     const s = slot.getBoundingClientRect(), b = btn.getBoundingClientRect();
     const dx = s.left + s.width / 2 - (b.left + b.width / 2), above = s.top - b.height / 2 - 4 - (b.top + b.height / 2);
     btn.classList.add("flying");
