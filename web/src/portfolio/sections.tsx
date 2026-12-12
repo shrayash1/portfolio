@@ -5,6 +5,7 @@ import { clamp } from "../shared/scroll";
 import { MOTION } from "../shared/motion";
 import { STACK } from "./data";
 import { Holo } from "./Holo";
+import { HeroFlow } from "./HeroFlow";
 
 /** Chapter title: prayer flags, a line, the English word in the Nepali style, then the Nepali word small. */
 export function Chapter({ en, dv, ch }: { en: string; dv: string; ch: string }) {
@@ -28,6 +29,7 @@ export function Hero({ painted }: { painted: boolean }) {
       <figure className="h-art" id="hArt" onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`); e.currentTarget.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`); }}>
         <img className="sketch" src="img/me-portrait.webp" alt="" aria-hidden="true" />
         <img className="color" src="img/me-portrait.webp" alt="Painted portrait of Shrayash in sunglasses and a floral shirt" />
+        <HeroFlow />
       </figure>
       <div className="h-layer h-front" id="hFront" />
       <Garland n={NARROW ? 10 : 22} sag={18} className="garland hero-garland" />
