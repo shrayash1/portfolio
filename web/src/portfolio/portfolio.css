@@ -5,6 +5,7 @@
 :root {
   --paper: #f5efe3; --ink: #1e2233; --muted: #5b6070; --dim: #8a8f9c; --line: #e1d5bd;
   --mustard: #e0a325; --coral: #e2553d; --palm: #3f8f5a; --mint: #1f9e88; --blue: #2448f0;
+  --ease: cubic-bezier(.2,.8,.2,1);
   --serif: "Cormorant Garamond", "Georgia", serif;
   --dev: "Noto Serif Devanagari", "Nirmala UI", "Mangal", serif;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -65,7 +66,7 @@ html.lenis, html.lenis body { height: auto; }
 /* ---------- top bar, chapter rail (right), motion switch ---------- */
 .top { position: fixed; top: 0; left: 0; right: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 14px; color: #fff;
   padding: calc(12px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) 12px max(20px, env(safe-area-inset-left, 0px)); transition: background .35s, color .35s, box-shadow .35s; }
-.top.on-paper { background: rgba(27,15,46,.78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.12); }
+.top.on-paper { background: rgba(27,15,46,.62); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.08); }
 .brand { font: 700 1.5rem/1 var(--serif); letter-spacing: .06em; text-decoration: none; }
 .nav { display: flex; gap: 2px; }
 .nav a { font-size: .82rem; text-decoration: none; padding: 6px 10px; border-radius: 999px; opacity: .78; }
@@ -94,7 +95,7 @@ html.still .mtoggle i { background: #ff6b6b; box-shadow: none; }
 /* a small prayer-flag stripe on top of the dock */
 .dock::before { content: ""; position: absolute; left: 50%; top: -9px; width: 30px; height: 7px; transform: translateX(-50%); border-radius: 2px;
   background: linear-gradient(90deg, #1e5bb8 0 20%, #f5f1e6 20% 40%, #d8262e 40% 60%, #2f9e44 60% 80%, #f4c20d 80%); box-shadow: 0 2px 6px rgba(10,4,20,.4); }
-.dock a { position: relative; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: #ffd9a8; text-decoration: none; transition: background .2s, color .2s, transform .2s; }
+.dock a { position: relative; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: #ffd9a8; text-decoration: none; transition: background .2s var(--ease), color .2s var(--ease), transform .2s var(--ease); }
 .dock a:hover, .dock a:focus-visible { background: linear-gradient(135deg, #ffb347, #ff6b5a 55%, #e8407e); color: #1b0f2e; transform: scale(1.12); }
 .dock svg { width: 22px; height: 22px; }
 .dock a::after { content: attr(data-tip); position: absolute; left: 52px; top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--ink); color: #fff; font-size: .74rem; font-weight: 600; padding: 5px 9px; border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity .2s; }
@@ -442,13 +443,22 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10
 @media (max-width: 900px) { .cgrid { grid-template-columns: 1fr; } }
 
 /* ---------- small screens: keep the fixed dock and handheld off the content ---------- */
-.dock, .hcorner { transition: translate .3s ease; }
+.dock, .hcorner { transition: translate .3s var(--ease); }
 .resume-btn { display: inline-block; margin-top: 14px; padding: 8px 16px; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 600; font-size: .9rem; text-decoration: none; pointer-events: auto; }
 .contact-btn { margin-left: 8px; background: transparent; color: #fff; border: 1.5px solid #fff; }
 @media (max-width: 1100px) {
   body.away .dock { opacity: 0 !important; pointer-events: none !important; translate: 0 24px; }
   body.away .hcorner { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; translate: 0 24px; }
-  .dock, .hcorner { transition: translate .3s ease, opacity .3s ease; }
+  .dock, .hcorner { transition: translate .3s var(--ease), opacity .3s var(--ease); }
 }
 @media (max-width: 1100px) { main > section:not(#hero) { padding-bottom: calc(clamp(90px, 13vw, 170px) + 90px); } #work { padding-bottom: 150px !important; } } /* #work sets its own inline padding */
 @media (max-width: 900px) { main > section:not(#hero) { padding-bottom: calc(clamp(90px, 13vw, 170px) + 110px); } #work { padding-bottom: 130px !important; } }
+
+/* Press feedback: react on pointer-down, release with the house curve. */
+.resume-btn, .mail { transition: transform .2s var(--ease), background .2s var(--ease); }
+@media (hover: hover) { .resume-btn:hover { transform: translateY(-1px); } }
+.resume-btn:active, .mail:active, .dock a:active { transform: scale(.96); transition-duration: .08s; }
+/* Frosted material falls back to solid for people who asked for less transparency. */
+@media (prefers-reduced-transparency: reduce) {
+  .top.on-paper { background: #1b0f2e; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

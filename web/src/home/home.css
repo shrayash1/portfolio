@@ -1,6 +1,7 @@
 /* Layout: derolez.dev structure. Narrow text column + a stage with a drum of 3D cartridges, a console to insert them,
    and a floating handheld for the two games. Dark single-theme design on purpose, so colours are set directly. */
 :root {
+  --ease: cubic-bezier(.2,.8,.2,1);
   --bg: #1b0f2e; --panel: #241338; --ink: #fff3e6; --muted: #e2c9b8; --line: #3d2557;
   --blue: #2448f0; --mint: #5eead4; --gold: #d6ad55; --coral: #ff7a59;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -29,8 +30,9 @@ a { color: var(--ink); }
 .crumb button:hover { color: var(--ink); }
 .crumb span { color: #8a6a80; }
 .crumb h1 { font: 600 .92rem/1 var(--sans); margin: 0; }
-.ticket { display: inline-flex; align-items: stretch; background: linear-gradient(135deg, #ffb347, #ff6b5a 55%, #e8407e); color: #1b0f2e; border: 0; border-radius: 6px; font-size: .78rem; font-weight: 600; transform: rotate(-3deg); cursor: pointer; flex: none; transition: transform .2s; }
+.ticket { display: inline-flex; align-items: stretch; background: linear-gradient(135deg, #ffb347, #ff6b5a 55%, #e8407e); color: #1b0f2e; border: 0; border-radius: 6px; font-size: .78rem; font-weight: 600; transform: rotate(-3deg); cursor: pointer; flex: none; transition: transform .2s var(--ease); }
 .ticket:hover { transform: rotate(0deg) scale(1.04); }
+.ticket:active { transform: rotate(0deg) scale(.97); transition-duration: .08s; }
 .ticket .t1 { padding: 6px 10px; }
 .ticket .t2 { position: relative; padding: 6px 8px; border-left: 1px dashed rgba(27,15,46,.35); }
 .ticket .t2::before, .ticket .t2::after { content: ""; position: absolute; left: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--bg); }
@@ -111,7 +113,7 @@ a { color: var(--ink); }
 .label .strip { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; background: #f2efe6; color: #15171d; font: 700 10.5px/1 var(--display); letter-spacing: .07em; }
 .label .strip em { font: 400 7px/1 var(--pixel); font-style: normal; color: #8a3d2a; }
 .label::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.4) 48%, transparent 62%); transform: translateX(-130%); }
-.cart.front-card:hover .label::after { transition: transform .8s ease; transform: translateX(130%); }
+.cart.front-card:hover .label::after { transition: transform .8s var(--ease); transform: translateX(130%); }
 .emboss { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; font: 700 7.5px/1 var(--sans); letter-spacing: .24em; color: rgba(0,0,0,.55); text-shadow: 0 1px 0 rgba(255,255,255,.12); }
 .pins { position: absolute; left: 22px; right: 22px; bottom: 6px; height: 12px; border-radius: 2px; background: repeating-linear-gradient(90deg, #d6ad55 0 4px, #15171c 4px 7px); box-shadow: inset 0 2px 3px rgba(0,0,0,.65); }
 .cart.front-card:hover { --lift: -14px; }
