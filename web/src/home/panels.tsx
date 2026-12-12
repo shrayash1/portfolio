@@ -10,11 +10,12 @@ export function PanelText({ id, onCart, onGame }: Props) {
     case "about":
       return (
         <section key="about">
-          <p>I'm a <b>Unity game developer with 4+ years of C#</b>, shipping mobile and web games for kids from prototype to the App Store and Google Play.</p>
-          <p>At DarkMatter Production, Danson Solutions and Neo Digital I led small teams, trained interns, and built everything from core mechanics and quest systems to UI/UX and animation. I'm now doing a Master's in Software Design &amp; Management in Maryland, USA, and I'm open to game development and software engineering roles.</p>
-          <div className="stats"><span><b>15+</b> games shipped &amp; built</span><span><b>iOS + Android</b></span><span><b>Team lead</b> at 2 studios</span></div>
+          <p className="lead"><b>Unity game developer.</b> I ship mobile and web games for kids, from prototype to the App Store and Google Play.</p>
+          <div className="stats"><span><b>15+</b> games shipped &amp; built</span><span><b>4+ years</b> of C#</span><span><b>Team lead</b> at 2 studios</span></div>
+          <p>I've built mechanics, quest systems, UI/UX and animation at DarkMatter Production, Danson Solutions and Neo Digital, and trained interns along the way.</p>
+          <p>Now: a Master's in Software Design &amp; Management in Maryland, and open to game development and software roles.</p>
           <FindMe />
-          <button type="button" className="go" onClick={() => onCart("about")}>Insert for my player profile ▸</button>
+          <button type="button" className="go primary" onClick={() => onCart("about")}>Open my portfolio ▸</button>
           <p className="hint">Turn the cartridges, or put a game card in the handheld.</p>
         </section>
       );

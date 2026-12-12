@@ -265,3 +265,8 @@ html.still .cart, html.still .gcard, html.still .loading .bar2 i { transition: n
 html.still .mtoggle i { background: #ff6b6b; box-shadow: none; }
 
 a, button { -webkit-tap-highlight-color: transparent; }
+
+/* About panel: one lead line, one main action. */
+.panel .lead { font-size: 1.12rem; line-height: 1.45; }
+.go.primary { background: linear-gradient(135deg, #ffb347, #ff6b5a 55%, #e8407e); border-color: transparent; color: #1b0f2e; min-height: 44px; padding: 10px 18px; transition: transform .2s var(--ease); }
+.go.primary:active { transform: scale(.97); transition-duration: .08s; }
