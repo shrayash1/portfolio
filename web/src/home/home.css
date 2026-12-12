@@ -9,7 +9,7 @@
   --pixel: "Press Start 2P", ui-monospace, monospace;
   --title: "Teko", "Arial Narrow", "Impact", sans-serif;
   --dev: "Noto Serif Devanagari", "Nirmala UI", "Mangal", serif;
-  --sunset: linear-gradient(180deg, #ffe08a 0%, #ffb347 38%, #ff6b5a 70%, #e8407e 100%);
+  --sunset: linear-gradient(180deg, #fff3cf 0%, #ffd27a 45%, #ffa94d 100%);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -73,7 +73,7 @@ a { color: var(--ink); }
 .np { position: relative; display: inline-block; font-family: var(--title); font-weight: 700; text-transform: uppercase; line-height: .8; letter-spacing: .01em; padding-top: .16em; }
 .np::before { content: ""; position: absolute; left: -.05em; right: -.05em; top: .015em; height: .07em; border-radius: 2px; background: currentColor; }
 .np.grad { background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.np.grad::before { background: linear-gradient(90deg, #ffe08a, #ffb347 40%, #ff6b5a 75%, #e8407e); }
+.np.grad::before { background: linear-gradient(90deg, #fff3cf, #ffd27a 50%, #ffa94d); }
 .dvs { font-family: var(--dev); letter-spacing: 0; text-transform: none; }
 .ptitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 18px; }
 .ptitle .np { font-size: clamp(54px, 5.6vw, 84px); }

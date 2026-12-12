@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { initTilt } from "../shared/tilt";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
@@ -28,6 +29,7 @@ export function Portfolio() {
 
   useEffect(() => {
     const ctx = gsap.context(() => {});
+    const stopTilt = initTilt();
     let lenis: Lenis | null = null, raf = 0, safety = 0, done = false;
     let lean: ((e: PointerEvent) => void) | null = null;
     let cancelled = false; // set on cleanup, so a stale run can't start the hero intro
@@ -70,8 +72,8 @@ export function Portfolio() {
         gsap.to("#hArt", { yPercent: 10, scale: 1.05, ease: "none", scrollTrigger: hero });
         gsap.to("#hName", { y: -90, opacity: 0.2, ease: "none", scrollTrigger: hero });
         if (!TOUCH) {
-          const qa = gsap.quickTo("#hArt", "x", { duration: 1.2 }), qm = gsap.quickTo("#mtn", "x", { duration: 1.2 }), qc = gsap.quickTo("#city", "x", { duration: 1 });
-          lean = (e) => { const m = e.clientX / innerWidth - 0.5; qa(m * -12); qm(m * -16); qc(m * -30); };
+          const qay = gsap.quickTo("#hArt", "y", { duration: 1.4 }), qn = gsap.quickTo("#hName", "x", { duration: 1.4 }), qa = gsap.quickTo("#hArt", "x", { duration: 1.2 }), qm = gsap.quickTo("#mtn", "x", { duration: 1.2 }), qc = gsap.quickTo("#city", "x", { duration: 1 });
+          lean = (e) => { const m = e.clientX / innerWidth - 0.5, n = e.clientY / innerHeight - 0.5; qa(m * -14); qay(n * -8); qm(m * -18); qc(m * -34); qn(m * 10); };
           addEventListener("pointermove", lean, { passive: true });
         }
         // the handheld settles into the bottom-right corner once the hero is mostly gone (a timed fade, not tied to scroll speed, so it never flickers)
@@ -140,6 +142,7 @@ export function Portfolio() {
       setSmoothScroller(null);
       document.removeEventListener("click", onClick);
       if (lean) removeEventListener("pointermove", lean);
+      stopTilt();
     };
   }, []);
 
