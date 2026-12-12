@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type PointerEvent as RPointerEvent } from "react";
 import { Garland, NARROW } from "../shared/Garland";
 import { EMAIL, RESUME_URL, SOCIAL, copyText } from "../shared/links";
 import { clamp } from "../shared/scroll";
 import { MOTION } from "../shared/motion";
 import { STACK } from "./data";
+import { Holo } from "./Holo";
 
 /** Chapter title: prayer flags, a line, the English word in the Nepali style, then the Nepali word small. */
 export function Chapter({ en, dv, ch }: { en: string; dv: string; ch: string }) {
@@ -50,6 +51,12 @@ const CARDS = [
   { c: "#e2553d", no: "03", h: "Teams", sub: "Lead · Ship", p: "Leading small teams, mentoring interns, testing and shipping to Google Play, the App Store and the web.", chips: ["Team lead", "GitHub", "Trello", "Multiplayer"] },
 ];
 
+const ICONS: Record<string, ReactElement> = {
+  "01": <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5" /><path d="M8 10v5M5.5 12.5h5" /><circle cx="15.5" cy="11.5" r="1.1" /><circle cx="18" cy="14" r="1.1" /></svg>,
+  "02": <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-4.6L16.6 4a2 2 0 0 1 2.8 2.8L8 18.4 4 20z" /><path d="M14.5 6.5l3 3" /></svg>,
+  "03": <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M15.5 14c2.8-.3 5.5 1.3 5.5 4.5" /></svg>,
+};
+
 export function About() {
   return (
     <section id="about" data-ch="02" data-name="About">
@@ -75,6 +82,7 @@ export function About() {
             <p className="sign">— Shrayash</p>
           </div>
         </div>
+        <Holo />
         <div className="slashes" aria-hidden="true">
           <div id="sl1">/ UNITY / C# / GAME DESIGN / LEVEL DESIGN / PROTOTYPING / UNITY / C# / GAME DESIGN / LEVEL DESIGN / PROTOTYPING /</div>
           <div id="sl2">/ UI-UX / FIGMA / VECTOR ART / TEAM LEAD / MULTIPLAYER / UI-UX / FIGMA / VECTOR ART / TEAM LEAD / MULTIPLAYER /</div>
@@ -82,7 +90,7 @@ export function About() {
         <div className="cards">
           {CARDS.map((c) => (
             <article key={c.h} className="tcard rv" style={{ "--c": c.c } as CSSProperties}>
-              <div className="ty"><span>CLASS {c.no}</span><span>★★★</span></div>
+              <div className="ty"><span className="ico">{ICONS[c.no]}</span><span>CLASS {c.no}</span></div>
               <h3>{c.h}</h3>
               <div className="sub">{c.sub}</div>
               <p>{c.p}</p>
