@@ -12,7 +12,7 @@ export function Holo() {
     const el = stage.current;
     if (!el || !MOTION.on || TOUCH) return;
     let cancelled = false, stop = () => {};
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); void start(); } }, { rootMargin: "400px" });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => void start()); } }, { rootMargin: "1600px 0px" }); // load the 3D code and avatar well before it is on screen, in idle time, so scrolling never hitches
     io.observe(el);
 
     async function start() {

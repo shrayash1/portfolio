@@ -37,7 +37,7 @@ export function Portfolio() {
 
     // smooth scrolling, like tenztan.in
     if (MOTION.on) {
-      lenis = new Lenis({ duration: 1.15, smoothWheel: true });
+      lenis = new Lenis({ duration: 1.2, smoothWheel: true, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
       const l = lenis;
       setSmoothScroller({ scrollTo: (y) => l.scrollTo(y) });
       l.on("scroll", ScrollTrigger.update);
@@ -95,7 +95,7 @@ export function Portfolio() {
             .from(ch.querySelector(".ch-dv"), { y: 50, opacity: 0, filter: "blur(10px)", duration: 1, ease: "power3.out" }, "-=.3")
             .from(ch.querySelector(".ch-en"), { opacity: 0, letterSpacing: "0.05em", duration: 0.9, ease: "power2.out" }, "-=.6");
         });
-        gsap.utils.toArray<HTMLElement>(".rv").forEach((el) => gsap.from(el, { y: 60, opacity: 0, duration: 1, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 88%" } }));
+        gsap.utils.toArray<HTMLElement>(".rv").forEach((el) => gsap.from(el, { y: 36, opacity: 0, duration: 0.9, ease: "power3.out", clearProps: "transform,opacity", scrollTrigger: { trigger: el, start: "top 90%", once: true } }));
         gsap.to("#sl1", { xPercent: -18, ease: "none", scrollTrigger: { trigger: ".slashes", start: "top bottom", end: "bottom top", scrub: true } });
         gsap.to("#sl2", { xPercent: 14, ease: "none", scrollTrigger: { trigger: ".slashes", start: "top bottom", end: "bottom top", scrub: true } });
         gsap.fromTo("#tlFill", { scaleY: 0 }, { scaleY: 1, ease: "none", scrollTrigger: { trigger: "#tl", start: "top 70%", end: "bottom 60%", scrub: true } });

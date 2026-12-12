@@ -555,3 +555,9 @@ a, button { -webkit-tap-highlight-color: transparent; }
 
 /* hero hover: black-and-white flow patch + particles (canvas over the portrait) */
 .h-art .h-flow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+
+/* ---------- press feedback: answers on pointer-down, springs back on release ---------- */
+.resume-btn, .ticket, .go, .insert, .eject, .filters button, .dock a, .hcorner button, .mtoggle, .brand, .boot-skip { transition: transform .22s var(--ease), background .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease), opacity .2s var(--ease); }
+.resume-btn:active, .ticket:active, .go:active, .insert:active, .eject:active, .filters button:active, .dock a:active, .mtoggle:active, .boot-skip:active { transform: scale(.96); transition-duration: .08s; }
+.h-art .h-flow { will-change: opacity; }
+@media (hover: hover) { .tcard, .ach, .sheet, .note { will-change: transform; } }
