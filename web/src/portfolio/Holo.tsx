@@ -27,13 +27,13 @@ export function Holo() {
         const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
         camera.position.set(0, 1.15, 5.2); camera.lookAt(0, 0.95, 0);
         const group = new THREE.Group(); group.rotation.y = Math.PI; scene.add(group);
-        scene.add(new THREE.HemisphereLight(0xdbe8ff, 0x35446e, 1.5));
-        const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1.5, 3, 4); scene.add(key);
-        const fill = new THREE.DirectionalLight(0x8fb4ff, 0.8); fill.position.set(-3, 1, 2); scene.add(fill);
+        scene.add(new THREE.HemisphereLight(0xfff0dc, 0x6a3a4a, 1.6));
+        const key = new THREE.DirectionalLight(0xfff3dd, 2.3); key.position.set(1.5, 3, 4); scene.add(key);
+        const fill = new THREE.DirectionalLight(0xff9a6b, 0.9); fill.position.set(-3, 1, 2); scene.add(fill);
 
         // the avatar keeps its own look; hovering it dissolves it, head to toe in one pass, into a blue scan-line hologram
         const uT = { value: 0 }, uP = { value: 0 }; // uP: how far the one sweep has run (0 = all hologram, 1 = normal model)
-        const who = await loadPlayer("me", () => {});
+        const who = await loadPlayer("college", () => {});
         if (cancelled) { renderer.dispose(); return; }
         const seen = new Set<import("three").Material>();
         who.root.traverse((o) => {
@@ -53,8 +53,8 @@ export function Holo() {
                 "float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.0);\n" +
                 "float scan = smoothstep(0.35, 0.7, fract(vWy * 34.0 - uT * 0.9));\n" +
                 "float edge = smoothstep(0.07, 0.0, abs(vWy - front)) * step(0.001, uP) * step(uP, 0.999);\n" +
-                "vec3 holo = vec3(0.3, 0.62, 1.0) * (0.45 + rim * 1.5 + scan * 0.35);\n" +
-                "outgoingLight = mix(outgoingLight, holo, k) + vec3(0.7, 0.9, 1.0) * edge * 1.6;\n" +
+                "vec3 holo = vec3(1.0, 0.72, 0.35) * (0.45 + rim * 1.5 + scan * 0.35);\n" +
+                "outgoingLight = mix(outgoingLight, holo, k) + vec3(1.0, 0.92, 0.72) * edge * 1.6;\n" +
                 "diffuseColor.a *= mix(1.0, 0.3 + 0.5 * scan + 0.4 * rim, k);\n#include <opaque_fragment>");
             };
             mat.needsUpdate = true;
@@ -66,16 +66,16 @@ export function Holo() {
         // platform: two rings, a soft disc, a light cone and rising specks
         const glow = (c: number, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
         const ring = (r0: number, r1: number, c: number, o: number) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72), glow(c, o)); m.rotation.x = -Math.PI / 2; m.position.y = 0.01; scene.add(m); return m; };
-        const r1 = ring(0.95, 1.0, 0xffd27a, 0.95), r2 = ring(0.62, 0.64, 0x74b6ff, 0.9);
-        const disc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 64), glow(0x2a5cc0, 0.28)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.005; scene.add(disc);
+        const r1 = ring(0.95, 1.0, 0xffd27a, 0.95), r2 = ring(0.62, 0.64, 0xffa94d, 0.85);
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 64), glow(0xff8a4c, 0.3)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.005; scene.add(disc);
         const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.98, 2.3, 48, 1, true), new THREE.ShaderMaterial({
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
           vertexShader: "varying float vY; void main(){ vY = (position.y + 1.15) / 2.3; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-          fragmentShader: "varying float vY; void main(){ gl_FragColor = vec4(0.42, 0.7, 1.0, pow(1.0 - vY, 1.6) * 0.22); }",
+          fragmentShader: "varying float vY; void main(){ gl_FragColor = vec4(1.0, 0.74, 0.4, pow(1.0 - vY, 1.6) * 0.2); }",
         }));
         cone.position.y = 1.15; scene.add(cone);
         const N = 70, pos = new Float32Array(N * 3), seed = Array.from({ length: N }, () => [Math.random() * Math.PI * 2, 0.2 + Math.random() * 0.75, Math.random()]);
-        const pts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xcfe4ff, size: 0.035, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+        const pts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffe2a8, size: 0.035, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
         pts.geometry.setAttribute("position", new THREE.BufferAttribute(pos, 3)); scene.add(pts);
 
         // it starts as a neon hologram; when it scrolls into view it sweeps once, head to toe, into the normal model
