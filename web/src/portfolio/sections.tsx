@@ -119,6 +119,7 @@ export function Experience() {
         <Chapter en="Experience" dv="अनुभव" ch="CH.03" />
         <div className="tl" id="tl">
           <span className="tl-fill" id="tlFill" />
+          <span className="tl-head" id="tlHead" />
           {SAVES.map((s) => (
             <article key={s.co} className="save rv">
               <div>

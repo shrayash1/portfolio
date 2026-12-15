@@ -98,7 +98,16 @@ export function Portfolio() {
         gsap.utils.toArray<HTMLElement>(".rv").forEach((el) => gsap.from(el, { y: 36, opacity: 0, duration: 0.9, ease: "power3.out", clearProps: "transform,opacity", scrollTrigger: { trigger: el, start: "top 90%", once: true } }));
         gsap.to("#sl1", { xPercent: -18, ease: "none", scrollTrigger: { trigger: ".slashes", start: "top bottom", end: "bottom top", scrub: true } });
         gsap.to("#sl2", { xPercent: 14, ease: "none", scrollTrigger: { trigger: ".slashes", start: "top bottom", end: "bottom top", scrub: true } });
-        gsap.fromTo("#tlFill", { scaleY: 0 }, { scaleY: 1, ease: "none", scrollTrigger: { trigger: "#tl", start: "top 70%", end: "bottom 60%", scrub: true } });
+        // the trail: a gold line draws down Experience with a glowing head, and each save lights up when the head reaches its dot
+        const tlEl = document.getElementById("tl"), head = document.getElementById("tlHead");
+        const saves = gsap.utils.toArray<HTMLElement>(".save");
+        gsap.fromTo("#tlFill", { scaleY: 0 }, { scaleY: 1, ease: "none", scrollTrigger: { trigger: "#tl", start: "top 70%", end: "bottom 60%", scrub: true, onUpdate: (self) => {
+          if (!tlEl) return;
+          const h = tlEl.offsetHeight * self.progress;
+          if (head) { head.style.transform = `translateY(${h}px)`; head.style.opacity = self.progress > 0 && self.progress < 1 ? "1" : "0"; }
+          const top = tlEl.getBoundingClientRect().top;
+          saves.forEach((s) => s.classList.toggle("lit", s.getBoundingClientRect().top - top + 35 <= h));
+        } } });
         gsap.from(".contact-h", { y: 80, opacity: 0, duration: 1.2, ease: "power4.out", scrollTrigger: { trigger: ".contact-h", start: "top 85%" } });
 
         // boot: the cartridge goes in, the screen counts to 100%, then zooms into the hero
