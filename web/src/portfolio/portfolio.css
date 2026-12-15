@@ -49,7 +49,7 @@ html.lenis, html.lenis body { height: auto; }
 /* prayer flags: strings above each chapter, and a gust of them after the hero */
 .flag { position: absolute; width: 24px; height: 30px; margin-left: -12px; background-color: var(--c); background-image: repeating-linear-gradient(180deg, transparent 0 6px, rgba(0,0,0,.13) 6px 7px);
   border-radius: 1px; transform-origin: 50% 0; rotate: var(--rot, 0deg); animation: flutter 2.2s ease-in-out var(--d, 0s) infinite alternate; box-shadow: 0 4px 8px rgba(18, 14, 20,.25); }
-@keyframes flutter { from { scale: calc(.9 - var(--wind, 0) * .25) 1; rotate: calc(var(--rot, 0deg) - 7deg * (1 + var(--wind, 0) * 3)); } to { scale: 1.05 1; rotate: calc(var(--rot, 0deg) + 7deg * (1 + var(--wind, 0) * 3)); } }
+@keyframes flutter { from { scale: .9 1; rotate: calc(var(--rot, 0deg) - 7deg); } to { scale: 1.05 1; rotate: calc(var(--rot, 0deg) + 7deg); } }
 .garland { position: relative; height: 96px; width: min(100%, 1000px); margin: 0 auto; pointer-events: none; }
 .garland svg { position: absolute; left: 0; top: 0; width: 100%; height: 80px; overflow: visible; }
 .hero-garland { position: absolute; left: 0; right: 0; top: 58px; width: auto; margin: 0; z-index: 3; }

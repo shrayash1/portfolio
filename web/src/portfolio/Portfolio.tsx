@@ -42,16 +42,7 @@ export function Portfolio() {
       const l = lenis;
       setSmoothScroller({ scrollTo: (y) => l.scrollTo(y) });
       l.on("scroll", ScrollTrigger.update);
-      // the prayer flags flutter harder the faster you scroll (--wind 0..1), then settle
-      let wind = 0, shown = 0;
-      const root = document.documentElement;
-      const loop = (t: number) => {
-        l.raf(t);
-        const v = Math.min(Math.abs(l.velocity) / 30, 1);
-        wind += (v - wind) * (v > wind ? 0.18 : 0.03);
-        if (Math.abs(wind - shown) > 0.01) { shown = wind; root.style.setProperty("--wind", wind.toFixed(2)); }
-        raf = requestAnimationFrame(loop);
-      };
+      const loop = (t: number) => { l.raf(t); raf = requestAnimationFrame(loop); };
       raf = requestAnimationFrame(loop);
     }
     // in-page links go through the smooth scroller
