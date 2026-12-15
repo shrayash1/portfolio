@@ -86,7 +86,7 @@ export function Holo() {
         seen2.observe(el);
         // drag to spin the model; after you let go it turns back to face front
         let rot = 0, vel = 0, drag = false, lastPX = 0, rest = 0;
-        const onDown = (e: PointerEvent) => { drag = true; lastPX = e.clientX; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add("grab"); };
+        const onDown = (e: PointerEvent) => { if ((e.target as HTMLElement).closest(".emote")) return; /* the stage captures the pointer to drag-spin, which would swallow the button click */ drag = true; lastPX = e.clientX; vel = 0; el.setPointerCapture(e.pointerId); el.classList.add("grab"); };
         const onDrag = (e: PointerEvent) => { if (!drag) return; const d = e.clientX - lastPX; lastPX = e.clientX; rot += d * 0.012; vel = d * 0.012 * 60; };
         const onUp = () => { drag = false; rest = 0; el.classList.remove("grab"); };
         el.addEventListener("pointerdown", onDown); el.addEventListener("pointermove", onDrag); el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onUp);
@@ -136,7 +136,7 @@ export function Holo() {
       <div className="holo-stage" ref={stage}>
         <img className="holo-still" src="img/me-portrait.webp" alt="Painted portrait of Shrayash" />
         <div className="holo-base" aria-hidden="true" />
-        {live && <button type="button" className="emote" onClick={() => { emote.current(next); setNext(next === "wave" ? "cheer" : "wave"); }} onPointerDown={(e) => e.stopPropagation()}>{next === "wave" ? "Wave" : "Cheer"}</button>}
+        {live && <button type="button" className="emote" onClick={() => { emote.current(next); setNext(next === "wave" ? "cheer" : "wave"); }}>{next === "wave" ? "Wave" : "Cheer"}</button>}
       </div>
       <div className="holo-col r">
         <div className="callout"><h4>Skills</h4><ul>{SKILLS.map((s) => <li key={s}>{s}</li>)}</ul></div>
