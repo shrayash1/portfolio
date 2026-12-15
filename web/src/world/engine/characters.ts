@@ -8,7 +8,7 @@ import type { Era } from "../story/types";
 import { retarget } from "./retarget";
 import type { PunchPose } from "./punch";
 
-export interface PoseWant { punch?: PunchPose; jump?: number; hurt?: number }
+export interface PoseWant { punch?: PunchPose; jump?: number; hurt?: number; wave?: { blend: number; t: number } }
 export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk";
 export interface Character {
   root: THREE.Group;
@@ -103,7 +103,7 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       if (current === actions.jog) current.timeScale = strideScale("jog", speed);
     },
     pose(k) { want = k; },
-    update: (dt) => { mixer.update(dt); if (want.punch || want.jump || want.hurt) applyPose(model, bones, want); },
+    update: (dt) => { mixer.update(dt); if (want.punch || want.jump || want.hurt || want.wave) applyPose(model, bones, want); },
   };
 }
 
@@ -157,6 +157,10 @@ function applyPose(model: THREE.Object3D, bones: Bones, k: PoseWant) {
     turnBone(model, bones.armL, X, -2.5 * j - 2 * h);
   }
   if (k.punch) applyPunch(model, bones, k.punch);
+  if (k.wave) { // a hello: the right arm up and out, the forearm swinging
+    const { blend: w, t } = k.wave, sw = Math.sin(t * 9);
+    aim(model, bones.armR, bones.foreR, D(-0.85, 0.5, 0.15), w); aim(model, bones.foreR, bones.handR, D(-0.25 - 0.55 * sw, 1, 0.25), w);
+  }
 }
 
 export async function loadPlayer(era: Era, onNote: (text: string) => void): Promise<Character> {

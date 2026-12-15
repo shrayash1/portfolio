@@ -41,6 +41,7 @@ html.lenis, html.lenis body { height: auto; }
   -webkit-mask-image: linear-gradient(180deg, #000 54%, transparent 54% 57%, #000 57% 64%, transparent 64% 68%, #000 68% 74%, transparent 74% 79%, #000 79% 85%, transparent 85% 90%, #000 90%);
   mask-image: linear-gradient(180deg, #000 54%, transparent 54% 57%, #000 57% 64%, transparent 64% 68%, #000 68% 74%, transparent 74% 79%, #000 79% 85%, transparent 85% 90%, #000 90%); }
 .mtn { position: absolute; left: -4%; width: 108%; bottom: 13vh; height: 42vh; }
+#mtn { left: -8%; width: 116%; } #mtnNear { left: -10%; width: 120%; } #city { left: -12%; width: 124%; }
 .city { position: absolute; left: -4%; width: 108%; bottom: 0; height: 25vh; }
 .haze { position: absolute; left: 0; right: 0; bottom: 0; height: 46vh; background: linear-gradient(180deg, transparent, rgba(23, 19, 26,.5)); }
 .shade { position: absolute; inset: 0; background: rgba(20, 14, 22,.24); }
@@ -116,7 +117,7 @@ section { position: relative; padding-block: clamp(90px, 13vw, 170px); }
 /* chapter title: a thin line, a big Nepali word, then the English name in spaced caps */
 .ch { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; margin: 0 auto clamp(48px, 7vw, 90px); }
 .ch-line { width: 1px; height: 56px; background: #ffe3c4; opacity: .6; transform-origin: top; }
-.ch-dv .lt { white-space: pre; }
+.ch-dv .lt { display: inline-block; white-space: pre; background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ch-dv { font-size: min(clamp(76px, 11vw, 170px), calc((100vw - 40px) / (var(--n, 8) * .56))); margin: 0; filter: drop-shadow(0 6px 24px rgba(18, 14, 20,.45)); }
 .ch-en { font: 600 .8rem/1 var(--sans); letter-spacing: .4em; color: #fff0dc; text-shadow: 0 1px 2px rgba(10, 8, 14,.7), 0 2px 14px rgba(10, 8, 14,.8); text-transform: uppercase; }
 .ch-en .dvs { font-size: 1.2em; }

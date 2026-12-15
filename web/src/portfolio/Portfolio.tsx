@@ -79,14 +79,16 @@ export function Portfolio() {
         gsap.to("#sun", { y: () => innerHeight * 0.34, ease: "none", scrollTrigger: { start: 0, end: () => max() * 0.8, scrub: true } });
         gsap.to("#skyDusk", { opacity: 1, ease: "none", scrollTrigger: { start: () => max() * 0.15, end: () => max() * 0.5, scrub: true } });
         gsap.to("#skyNight, #stars", { opacity: 1, ease: "none", scrollTrigger: { start: () => max() * 0.55, end: () => max() * 0.9, scrub: true } });
-        // parallax: the mountains and the city drift sideways at different speeds (their boxes have 4% spare on each side)
-        gsap.to("#mtn", { y: () => innerHeight * 0.05, x: () => -innerWidth * 0.03, ease: "none", scrollTrigger: { start: 0, end: () => max(), scrub: true } });
-        gsap.to("#city", { x: () => -innerWidth * 0.035, ease: "none", scrollTrigger: { start: 0, end: () => max(), scrub: true } });
+        // parallax: far mountains, near mountains and the city drift sideways at different speeds (their boxes are wider than the screen)
+        const drift = { start: 0, end: () => max(), scrub: 1 };
+        gsap.to("#mtn", { y: () => innerHeight * 0.05, x: () => -innerWidth * 0.03, ease: "none", scrollTrigger: drift });
+        gsap.to("#mtnNear", { y: () => innerHeight * 0.02, x: () => -innerWidth * 0.06, ease: "none", scrollTrigger: drift });
+        gsap.to("#city", { x: () => -innerWidth * 0.09, ease: "none", scrollTrigger: drift });
         // chapter titles: the line draws, the word rises out of a blur, the Nepali name fades in
         gsap.utils.toArray<HTMLElement>(".ch").forEach((ch) => {
           gsap.timeline({ scrollTrigger: { trigger: ch, start: "top 82%" } })
             .from(ch.querySelector(".ch-line"), { scaleY: 0, duration: 0.7, ease: "power2.out" })
-            .from(ch.querySelectorAll(".lt"), { opacity: 0, filter: "blur(12px)", duration: 0.8, ease: "power2.out", stagger: 0.07, clearProps: "filter" }, "-=.3")
+            .from(ch.querySelectorAll(".lt"), { y: "0.9em", opacity: 0, rotation: 6, duration: 0.85, ease: "power3.out", stagger: 0.06, clearProps: "transform,opacity" }, "-=.3")
             .from(ch.querySelector(".ch-en"), { opacity: 0, letterSpacing: "0.05em", duration: 0.9, ease: "power2.out" }, "-=.6");
         });
         gsap.utils.toArray<HTMLElement>(".rv").forEach((el) => gsap.from(el, { y: 36, opacity: 0, duration: 0.9, ease: "power3.out", clearProps: "transform,opacity", scrollTrigger: { trigger: el, start: "top 90%", once: true } }));
