@@ -582,3 +582,8 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .cl-dot span { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); white-space: nowrap; font: 600 10px/1 var(--pixel, monospace); letter-spacing: .08em; color: #ffe3c4; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
 @media (max-width: 900px) { .climber { display: none; } }
 @media (min-width: 901px) { footer > span:last-child { margin-right: 230px; } } /* clear of the fixed handheld */
+
+.holo-stage { position: relative; }
+.emote { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; padding: 8px 18px; border-radius: 999px; border: 1.5px solid rgba(255,226,168,.8); background: rgba(30,18,40,.55); color: #ffe2a8; font: 700 .8rem var(--sans, inherit); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: background .2s, transform .15s; }
+.emote:hover { background: rgba(255,170,90,.35); }
+.emote:active { transform: translateX(-50%) scale(.96); }

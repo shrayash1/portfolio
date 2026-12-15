@@ -7,6 +7,8 @@ const SKILLS = ["Unity and C#", "Game and level design", "UI/UX in Figma", "Vect
 export function Holo() {
   const stage = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
+  const [next, setNext] = useState<"wave" | "cheer">("wave");
+  const emote = useRef<(k: "wave" | "cheer") => void>(() => {});
 
   useEffect(() => {
     const el = stage.current;
@@ -88,7 +90,9 @@ export function Holo() {
         const onDrag = (e: PointerEvent) => { if (!drag) return; const d = e.clientX - lastPX; lastPX = e.clientX; rot += d * 0.012; vel = d * 0.012 * 60; };
         const onUp = () => { drag = false; rest = 0; el.classList.remove("grab"); };
         el.addEventListener("pointerdown", onDown); el.addEventListener("pointermove", onDrag); el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onUp);
-        let mx = 0, vis = true, raf = 0, last = performance.now(), t = 0, sv = 0, lastSY = scrollY;
+        let mx = 0, vis = true, raf = 0, last = performance.now(), t = 0, sv = 0, lastSY = scrollY, greeted = false;
+        let em: { kind: "wave" | "cheer"; t: number } | null = null; // the emote playing: waves hello once when first seen, then on the button
+        emote.current = (kind) => { em = { kind, t: 0 }; };
         const onMove = (e: PointerEvent) => { mx = (e.clientX / innerWidth - 0.5) * 2; };
         addEventListener("pointermove", onMove, { passive: true });
         const vio = new IntersectionObserver(([e]) => { vis = e.isIntersecting; }); vio.observe(el);
@@ -104,7 +108,9 @@ export function Holo() {
           const q = sweepAt ? Math.min(1, Math.max(0, (now - sweepAt) / 1600)) : 0; uP.value = q * q * (3 - 2 * q); // one 1.6s ease-in-out sweep
           if (q >= 1 && !done) { done = true; for (const mat of seen) { mat.onBeforeCompile = () => {}; mat.transparent = false; mat.needsUpdate = true; } } // finished: strip the neon shader for good
           if (!drag) { rot += vel * dt; vel *= 0.93; rest += dt; if (rest > 1.2) { const home = Math.round(rot / (Math.PI * 2)) * Math.PI * 2; rot += (home - rot) * Math.min(1, dt * 2); } }
-          // leans the way you scroll (by speed); the companion avatar does the waving
+          // leans the way you scroll (by speed); waves hello the first time it is seen, and emotes on the button
+          if (done && !greeted) { greeted = true; em = { kind: "wave", t: 0 }; }
+          if (em) { em.t += dt; if (em.t >= 3) { who.pose?.({ chin: 0.3 }); em = null; } else who.pose?.({ chin: 0.3, wave: { blend: Math.min(1, em.t / 0.4, (3 - em.t) / 0.4), t: em.t, kind: em.kind === "cheer" ? "cheer" : undefined } }); }
           sv += ((scrollY - lastSY) * 0.02 - sv) * 0.12; lastSY = scrollY;
           group.rotation.y = Math.PI + rot + mx * 0.1 + Math.max(-0.45, Math.min(0.45, sv));
           r1.rotation.z = t * 0.25; r2.rotation.z = -t * 0.4;
@@ -130,6 +136,7 @@ export function Holo() {
       <div className="holo-stage" ref={stage}>
         <img className="holo-still" src="img/me-portrait.webp" alt="Painted portrait of Shrayash" />
         <div className="holo-base" aria-hidden="true" />
+        {live && <button type="button" className="emote" onClick={() => { emote.current(next); setNext(next === "wave" ? "cheer" : "wave"); }} onPointerDown={(e) => e.stopPropagation()}>{next === "wave" ? "Wave" : "Cheer"}</button>}
       </div>
       <div className="holo-col r">
         <div className="callout"><h4>Skills</h4><ul>{SKILLS.map((s) => <li key={s}>{s}</li>)}</ul></div>
