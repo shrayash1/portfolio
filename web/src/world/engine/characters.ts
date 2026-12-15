@@ -163,9 +163,11 @@ function applyPose(model: THREE.Object3D, bones: Bones, k: PoseWant) {
     turnBone(model, bones.armL, X, -2.5 * j - 2 * h);
   }
   if (k.punch) applyPunch(model, bones, k.punch);
-  if (k.wave) { // a hello: the right arm up and out, the forearm swinging
-    const { blend: w, t } = k.wave, sw = Math.sin(t * 9);
-    aim(model, bones.armR, bones.foreR, D(-0.85, 0.5, 0.15), w); aim(model, bones.foreR, bones.handR, D(-0.25 - 0.55 * sw, 1, 0.25), w);
+  if (k.wave) { // a hello: elbow out and bent, forearm upright with the palm to the front, the hand swinging side to side
+    const { blend: w, t } = k.wave, sw = Math.sin(t * 8);
+    aim(model, bones.armR, bones.foreR, D(-0.8, -0.25, 0.3), w);
+    aim(model, bones.foreR, bones.handR, D(-0.2 + 0.5 * sw, 1, 0.25), w);
+    turnBone(model, bones.foreR, [0, 1, 0], -0.1 * w); // palm to the front (tuned by eye on the avatar)
   }
 }
 
