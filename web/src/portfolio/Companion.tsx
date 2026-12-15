@@ -36,7 +36,7 @@ export function Companion() {
         const fit = () => { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.right = w; cam.top = h; cam.updateProjectionMatrix(); };
         fit(); addEventListener("resize", fit);
 
-        let x = innerWidth / 2, y = -200, face = Math.PI, last = performance.now(), act = "", arrived = 0, raf = 0;
+        let x = innerWidth / 2, y = -200, shown = false, face = Math.PI, last = performance.now(), act = "", arrived = 0, raf = 0;
         let vis = !document.hidden;
         const onVis = () => { vis = !document.hidden; last = performance.now(); };
         document.addEventListener("visibilitychange", onVis);
@@ -49,6 +49,10 @@ export function Companion() {
           let best: HTMLElement | null = null, bd = 1e9;
           for (const s of document.querySelectorAll<HTMLElement>(".spot[data-act]")) { const d = Math.abs(s.getBoundingClientRect().top - mid); if (d < bd) { bd = d; best = s; } }
           if (!best) return;
+          // not before About: hidden above it, and it appears seated on the About title the first time that stop is in view
+          const ab = document.querySelector<HTMLElement>(".spot[data-act=sit-wave]")?.getBoundingClientRect();
+          if (!ab || ab.top > innerHeight * 0.8) { shown = false; el!.style.opacity = "0"; return; }
+          if (!shown) { shown = true; x = Math.min(innerWidth - 150, Math.max(140, ab.left)); y = Math.min(innerHeight - FOOT, Math.max(300, ab.top)); el!.style.opacity = "1"; }
           const b = best.getBoundingClientRect(), a = best.dataset.act ?? "";
           const sits = a === "sit" || a === "sit-wave";
           const onScreen = b.top > (sits ? 230 : 300) && b.top < innerHeight - FOOT;
@@ -71,7 +75,7 @@ export function Companion() {
           if (settled && a !== act) { act = a; arrived = 0; } else if (!settled) act = "";
           const t = arrived;
           if (settled && (a === "sit-wave" || a === "bye" || a === "hero") && t < 3.2) who.pose?.({ wave: { blend: Math.min(1, t / 0.4, (3.2 - t) / 0.4), t } });
-          else if (settled && a === "present" && t > 0.2) who.pose?.({ wave: { blend: Math.min(1, (t - 0.2) / 0.5), t, kind: "raise" } });
+          else if (settled && (a === "present" || a === "cheer") && t > 0.2) who.pose?.({ wave: { blend: Math.min(1, (t - 0.2) / 0.5), t, kind: a === "cheer" ? "cheer" : "raise" } });
           else who.pose?.({});
           // world position: pixels, y up; seated, the root sits a seat-height below the spot
           const wy = innerHeight - y - (seated ? SEAT * S : 0);

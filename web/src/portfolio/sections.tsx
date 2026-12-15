@@ -46,7 +46,6 @@ export function Hero({ painted }: { painted: boolean }) {
       </div>
       <div className="h-dv" aria-hidden="true"><span className="dv np grad">Namaste</span><span className="cap"><span className="dvs">नमस्ते</span> · CH.01</span></div>
       <div className="h-scroll" aria-hidden="true">SCROLL<i /></div>
-      <span className="spot" data-act="hero" style={{ left: "41%", top: "86%" }} aria-hidden="true" />
     </section>
   );
 }
@@ -152,7 +151,7 @@ export function Gameplay() {
   return (
     <section id="gameplay" data-ch="05" data-name="Gameplay">
       <div className="wrap">
-        <Chapter en="Gameplay" dv="खेलाइ" ch="CH.05" />
+        <Chapter en="Gameplay" dv="खेलाइ" ch="CH.05" spot="sit" />
         <p className="lead" style={{ marginBottom: 40 }}>A full playthrough of Super World Saga, all 24 levels, recorded by <a href="https://www.youtube.com/@AngryEmma" target="_blank" rel="noopener">Angry Emma</a> on YouTube.</p>
         <PlaythroughTV />
         <div className="jump">
@@ -241,6 +240,7 @@ export function Achievements() {
     <section id="certs" data-ch="08" data-name="Achievements">
       <div className="wrap">
         <Chapter en="Achievements" dv="उपलब्धि" ch="CH.08" />
+        <div className="spot-host" aria-hidden="true"><span className="spot" data-act="cheer" style={{ left: -86, top: 150 }} /></div>
         <div className="certs">
           <figure className="plaque rv"><img src="img/cert-google.jpg" alt="Google for Startups Startup School: Prompt to Prototype, certificate of completion awarded to Shrayash Pradhan on December 9, 2025" loading="lazy" /></figure>
           <div className="achs">

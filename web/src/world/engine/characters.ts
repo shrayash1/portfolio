@@ -8,7 +8,7 @@ import type { Era } from "../story/types";
 import { retarget } from "./retarget";
 import type { PunchPose } from "./punch";
 
-export interface PoseWant { punch?: PunchPose; jump?: number; hurt?: number; wave?: { blend: number; t: number; kind?: "raise" } }
+export interface PoseWant { punch?: PunchPose; jump?: number; hurt?: number; wave?: { blend: number; t: number; kind?: "raise" | "cheer" } }
 export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk";
 export interface Character {
   root: THREE.Group;
@@ -165,6 +165,11 @@ function applyPose(model: THREE.Object3D, bones: Bones, k: PoseWant) {
   if (k.punch) applyPunch(model, bones, k.punch);
   if (k.wave) { // a hello: elbow out and bent, forearm upright with the palm to the front, the hand swinging side to side
     const { blend: w, t } = k.wave, sw = Math.sin(t * 8);
+    if (k.wave.kind === "cheer") { // both arms up, hands swaying: a win
+      aim(model, bones.armR, bones.foreR, D(-0.5, 0.9, 0.1), w); aim(model, bones.foreR, bones.handR, D(-0.15 + 0.2 * sw, 1, 0.1), w);
+      aim(model, bones.armL, bones.foreL, D(0.5, 0.9, 0.1), w); aim(model, bones.foreL, bones.handL, D(0.15 - 0.2 * sw, 1, 0.1), w);
+      return;
+    }
     if (k.wave.kind === "raise") { // presenting something on an open palm, held out in front
       aim(model, bones.armR, bones.foreR, D(-0.45, -0.1, 0.8), w); aim(model, bones.foreR, bones.handR, D(-0.15, 0.55, 0.85), w);
       return;
