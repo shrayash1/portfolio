@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type { PoseWant } from "../world/engine/characters";
 
 const S = 120; // screen px per metre of avatar
 const SEAT = 0.5; // metres from the sitting clip's root up to the seat
@@ -66,6 +67,7 @@ export function Companion() {
           // who is visible: the sitting copy only while seated
           if (sit.root.visible !== seated) { sit.root.visible = seated; stand.root.visible = !seated; }
           const who = seated ? sit : stand;
+          const pose = (k: PoseWant) => who.pose?.({ ...k, chin: 0.45 }); // chin up: the clips leave the head hanging forward
           if (!seated) { if (settled && a === "talk") stand.play("talk"); else stand.setMotion(moving ? speed / S : 0); }
           // facing: a three-quarter turn toward the way it walks, the front when it stops
           const want = moving && Math.abs(dx) > 40 ? Math.PI + Math.sign(dx) * 0.9 : Math.PI;
@@ -74,9 +76,9 @@ export function Companion() {
           // pose for this stop once it has arrived
           if (settled && a !== act) { act = a; arrived = 0; } else if (!settled) act = "";
           const t = arrived;
-          if (settled && (a === "sit-wave" || a === "bye" || a === "hero") && t < 3.2) who.pose?.({ wave: { blend: Math.min(1, t / 0.4, (3.2 - t) / 0.4), t } });
-          else if (settled && (a === "present" || a === "cheer") && t > 0.2) who.pose?.({ wave: { blend: Math.min(1, (t - 0.2) / 0.5), t, kind: a === "cheer" ? "cheer" : "raise" } });
-          else who.pose?.({});
+          if (settled && (a === "sit-wave" || a === "bye" || a === "hero") && t < 3.2) pose({ wave: { blend: Math.min(1, t / 0.4, (3.2 - t) / 0.4), t } });
+          else if (settled && (a === "present" || a === "cheer") && t > 0.2) pose({ wave: { blend: Math.min(1, (t - 0.2) / 0.5), t, kind: a === "cheer" ? "cheer" : "raise" } });
+          else pose({});
           // world position: pixels, y up; seated, the root sits a seat-height below the spot
           const wy = innerHeight - y - (seated ? SEAT * S : 0);
           rig.position.set(x, wy, 0);

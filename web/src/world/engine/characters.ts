@@ -8,7 +8,7 @@ import type { Era } from "../story/types";
 import { retarget } from "./retarget";
 import type { PunchPose } from "./punch";
 
-export interface PoseWant { punch?: PunchPose; jump?: number; hurt?: number; wave?: { blend: number; t: number; kind?: "raise" | "cheer" } }
+export interface PoseWant { punch?: PunchPose; jump?: number; hurt?: number; chin?: number; wave?: { blend: number; t: number; kind?: "raise" | "cheer" } }
 export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk";
 export interface Character {
   root: THREE.Group;
@@ -107,7 +107,7 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
     pose(k) { want = k; },
     update: (dt) => {
       mixer.update(dt);
-      if (want.punch || want.jump || want.hurt || want.wave) applyPose(model, bones, want);
+      if (want.punch || want.jump || want.hurt || want.wave || want.chin) applyPose(model, bones, want);
       if (want.wave) for (const f of fingersR) f.quaternion.slerp(_id, want.wave.blend); // an open hand: the fingers straight, not curled like the idle fist
     },
   };
@@ -162,6 +162,7 @@ function applyPose(model: THREE.Object3D, bones: Bones, k: PoseWant) {
     turnBone(model, bones.armR, X, -2.5 * j - 2 * h); // both arms up on a hop or a stumble
     turnBone(model, bones.armL, X, -2.5 * j - 2 * h);
   }
+  if (k.chin) turnBone(model, bones.head, X, -k.chin); // head up (the idle and sitting clips hang it forward)
   if (k.punch) applyPunch(model, bones, k.punch);
   if (k.wave) { // a hello: elbow out and bent, forearm upright with the palm to the front, the hand swinging side to side
     const { blend: w, t } = k.wave, sw = Math.sin(t * 8);
