@@ -15,7 +15,9 @@ export function Chapter({ en, dv, ch }: { en: string; dv: string; ch: string }) 
       <header className="ch">
         <span className="ch-line" />
         {/* --n = longest word, so the title shrinks to fit narrow phones */}
-        <h2 className="ch-dv np grad" style={{ "--n": Math.max(...en.split(" ").map((w) => w.length)) } as CSSProperties}>{en}</h2>
+        <h2 className="ch-dv np grad" aria-label={en} style={{ "--n": Math.max(...en.split(" ").map((w) => w.length)) } as CSSProperties}>
+          {[...en].map((c, i) => <span key={i} className="lt" aria-hidden="true">{c}</span>)}
+        </h2>
         <span className="ch-en"><span className="dvs">{dv}</span> · {ch}</span>
       </header>
     </>

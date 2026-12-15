@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react";
 
-/** Fireflies drifting behind the cards. They fade in as the sky turns to night and drift with the scroll. */
+/** Night layer behind the cards: fireflies that drift with the scroll, and a shooting star now and then. Both fade in as the sky turns to night. */
 export function Fireflies({ count }: { count: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current;
     const ctx = cv?.getContext("2d");
     if (!cv || !ctx) return;
-    let w = 0, h = 0, raf = 0, lastY = scrollY, push = 0;
+    let w = 0, h = 0, raf = 0, lastY = scrollY, push = 0, nextStar = 4000;
+    const stars: { x: number; y: number; born: number }[] = [];
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const fl = Array.from({ length: count }, (_, i) => ({
       x: (i * 0.618034) % 1, y: (i * 0.381966 + 0.13) % 1, r: 1.2 + (i % 4) * 0.55,
@@ -23,6 +24,20 @@ export function Fireflies({ count }: { count: number }) {
       const night = Math.min(1, Math.max(0, (q - 0.4) / 0.35));
       push += ((scrollY - lastY) * 0.35 - push) * 0.1; lastY = scrollY;
       ctx.clearRect(0, 0, w, h);
+      // a shooting star now and then, once the sky is properly dark
+      if (night > 0.5 && !document.hidden && t > nextStar && stars.length < 2) {
+        nextStar = t + 3500 + Math.random() * 5000;
+        stars.push({ x: Math.random() * w * 0.7, y: Math.random() * h * 0.35, born: t });
+      }
+      for (let i = stars.length - 1; i >= 0; i--) {
+        const s = stars[i], a = (t - s.born) / 1000 / 0.9;
+        if (a >= 1) { stars.splice(i, 1); continue; }
+        const hx = s.x + a * 320, hy = s.y + a * 150, fade = Math.sin(a * Math.PI) * night;
+        const g = ctx.createLinearGradient(hx - 90, hy - 42, hx, hy);
+        g.addColorStop(0, "rgba(255,226,168,0)"); g.addColorStop(1, `rgba(255,236,190,${fade})`);
+        ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(hx - 90, hy - 42); ctx.lineTo(hx, hy); ctx.stroke();
+      }
       if (night > 0.01 && !document.hidden) {
         for (const f of fl) {
           const s = t / 1000;
