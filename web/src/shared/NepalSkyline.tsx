@@ -31,13 +31,13 @@ export function NepalSkyline({ ids = false }: { ids?: boolean }) {
           {/* pagoda temple */}
           <path d="M180,186 V160 H280 V186Z M168,160 L292,160 L262,140 L198,140Z M200,140 V128 H260 V140Z M188,128 L272,128 L248,110 L212,110Z M216,110 V100 H244 V110Z M204,100 L256,100 L238,86 L222,86Z M228,86 L232,86 L230,68Z" />
           {/* stupa */}
-          <path d="M640,188 Q720,92 800,188Z M708,120 H732 V102 H708Z M711,102 L729,102 L723,64 L717,64Z" />
-          <circle cx="720" cy="58" r="5" />
+          <path d="M640,188 Q720,92 800,188Z M708,150 H732 V132 H708Z M711,132 L729,132 L723,94 L717,94Z" />
+          <circle cx="720" cy="88" r="5" />
           {/* second pagoda */}
           <path d="M1100,186 V160 H1220 V186Z M1086,160 L1234,160 L1200,136 L1120,136Z M1124,136 V124 H1196 V136Z M1108,124 L1212,124 L1186,104 L1134,104Z M1140,104 V92 H1180 V104Z M1126,92 L1194,92 L1172,76 L1148,76Z M1158,76 L1162,76 L1160,56Z" />
         </g>
         {/* the stupa's eyes, in gold */}
-        <path d="M709,112 q5,-4 9,0 M722,112 q5,-4 9,0" stroke="#ffc857" strokeWidth={1.6} fill="none" />
+        <path d="M709,142 q5,-4 9,0 M722,142 q5,-4 9,0" stroke="#ffc857" strokeWidth={1.6} fill="none" />
       </svg>
       <div className="haze" />
     </>
