@@ -117,6 +117,10 @@ export function Experience() {
     <section id="experience" data-ch="03" data-name="Experience">
       <div className="wrap">
         <Chapter en="Experience" dv="अनुभव" ch="CH.03" />
+        <div className="drop" aria-hidden="true">
+          <span className="drop-shadow" id="dropShadow" />
+          <div className="drop-cart" id="dropCart"><div className="mcart"><div className="ml">SAVE FILE</div><div className="mp" /></div></div>
+        </div>
         <div className="tl" id="tl">
           <span className="tl-fill" id="tlFill" />
           <span className="tl-head" id="tlHead" />

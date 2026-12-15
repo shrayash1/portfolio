@@ -9,6 +9,7 @@ import { scrollToY, setSmoothScroller } from "../shared/scroll";
 import { Boot, CornerHandheld, Dock, TopBarAndRail, useWidgetsAway } from "./Chrome";
 import { About, Achievements, Contact, Experience, Gameplay, Hero, Stack } from "./sections";
 import { Games } from "./Games";
+import { Fireflies } from "./Fireflies";
 import { Art } from "./Art";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -41,7 +42,16 @@ export function Portfolio() {
       const l = lenis;
       setSmoothScroller({ scrollTo: (y) => l.scrollTo(y) });
       l.on("scroll", ScrollTrigger.update);
-      const loop = (t: number) => { l.raf(t); raf = requestAnimationFrame(loop); };
+      // the prayer flags flutter harder the faster you scroll (--wind 0..1), then settle
+      let wind = 0, shown = 0;
+      const root = document.documentElement;
+      const loop = (t: number) => {
+        l.raf(t);
+        const v = Math.min(Math.abs(l.velocity) / 30, 1);
+        wind += (v - wind) * (v > wind ? 0.18 : 0.03);
+        if (Math.abs(wind - shown) > 0.01) { shown = wind; root.style.setProperty("--wind", wind.toFixed(2)); }
+        raf = requestAnimationFrame(loop);
+      };
       raf = requestAnimationFrame(loop);
     }
     // in-page links go through the smooth scroller
@@ -98,6 +108,14 @@ export function Portfolio() {
         gsap.utils.toArray<HTMLElement>(".rv").forEach((el) => gsap.from(el, { y: 36, opacity: 0, duration: 0.9, ease: "power3.out", clearProps: "transform,opacity", scrollTrigger: { trigger: el, start: "top 90%", once: true } }));
         gsap.to("#sl1", { xPercent: -18, ease: "none", scrollTrigger: { trigger: ".slashes", start: "top bottom", end: "bottom top", scrub: true } });
         gsap.to("#sl2", { xPercent: 14, ease: "none", scrollTrigger: { trigger: ".slashes", start: "top bottom", end: "bottom top", scrub: true } });
+        // a save-file cartridge drops into Experience, bounces once and settles (desktop; scrubbed with the scroll)
+        if (!TOUCH && innerWidth > 900) {
+          gsap.timeline({ scrollTrigger: { trigger: "#experience", start: "top 85%", end: "top 25%", scrub: 0.6 } })
+            .fromTo("#dropCart", { y: -420, rotation: 38, opacity: 0 }, { y: 0, rotation: -7, opacity: 1, duration: 0.55, ease: "power2.in" })
+            .to("#dropCart", { y: -26, rotation: 5, duration: 0.16, ease: "power2.out" })
+            .to("#dropCart", { y: 0, rotation: -3, duration: 0.14, ease: "power2.in" })
+            .fromTo("#dropShadow", { opacity: 0, scale: 0.4 }, { opacity: 0.5, scale: 1, duration: 0.55, ease: "power2.in" }, 0);
+        }
         // the trail: a gold line draws down Experience with a glowing head, and each save lights up when the head reaches its dot
         const tlEl = document.getElementById("tl"), head = document.getElementById("tlHead");
         const saves = gsap.utils.toArray<HTMLElement>(".save");
@@ -167,6 +185,7 @@ export function Portfolio() {
           {STORM.map((s, i) => <span key={i} className="flag" style={s} />)}
         </div>
       )}
+      {MOTION.on && <Fireflies count={TOUCH ? 14 : 30} />}
       {booting && <Boot />}
       <TopBarAndRail />
       <Dock />

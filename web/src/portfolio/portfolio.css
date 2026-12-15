@@ -49,7 +49,7 @@ html.lenis, html.lenis body { height: auto; }
 /* prayer flags: strings above each chapter, and a gust of them after the hero */
 .flag { position: absolute; width: 24px; height: 30px; margin-left: -12px; background-color: var(--c); background-image: repeating-linear-gradient(180deg, transparent 0 6px, rgba(0,0,0,.13) 6px 7px);
   border-radius: 1px; transform-origin: 50% 0; rotate: var(--rot, 0deg); animation: flutter 2.2s ease-in-out var(--d, 0s) infinite alternate; box-shadow: 0 4px 8px rgba(18, 14, 20,.25); }
-@keyframes flutter { from { scale: .9 1; rotate: calc(var(--rot, 0deg) - 7deg); } to { scale: 1.05 1; rotate: calc(var(--rot, 0deg) + 7deg); } }
+@keyframes flutter { from { scale: calc(.9 - var(--wind, 0) * .25) 1; rotate: calc(var(--rot, 0deg) - 7deg * (1 + var(--wind, 0) * 3)); } to { scale: 1.05 1; rotate: calc(var(--rot, 0deg) + 7deg * (1 + var(--wind, 0) * 3)); } }
 .garland { position: relative; height: 96px; width: min(100%, 1000px); margin: 0 auto; pointer-events: none; }
 .garland svg { position: absolute; left: 0; top: 0; width: 100%; height: 80px; overflow: visible; }
 .hero-garland { position: absolute; left: 0; right: 0; top: 58px; width: auto; margin: 0; z-index: 3; }
@@ -564,3 +564,10 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .resume-btn:active, .ticket:active, .go:active, .insert:active, .eject:active, .filters button:active, .dock a:active, .mtoggle:active, .boot-skip:active { transform: scale(.96); transition-duration: .08s; }
 .h-art .h-flow { will-change: opacity; }
 @media (hover: hover) { .tcard, .ach, .sheet, .note { will-change: transform; } }
+
+/* fireflies behind the cards, and the save-file cartridge that drops into Experience */
+.fireflies { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+.drop { position: absolute; right: 6%; top: 22px; width: 84px; height: 110px; pointer-events: none; }
+.drop-cart { position: absolute; inset: 0; width: 84px; will-change: transform; }
+.drop-shadow { position: absolute; left: 6px; right: 6px; bottom: -8px; height: 12px; border-radius: 50%; background: rgba(0,0,0,.55); filter: blur(5px); opacity: 0; }
+@media (max-width: 900px) { .drop { display: none; } }
