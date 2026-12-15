@@ -80,6 +80,7 @@ export function Games() {
     <section id="work" data-ch="04" data-name="Games" style={{ paddingBottom: 0 }}>
       <div className="wrap">
         <Chapter en="Games" dv="खेल" ch="CH.04" />
+        <div className="spot-host" aria-hidden="true"><span className="spot" data-act="present" style={{ left: -86, top: 90 }} /></div>
         <p className="lead">Mobile and web games for kids and casual players, published on Google Play, the App Store and the web. {TOUCH ? "Pick a cartridge from the library" : "Scroll to pull each cartridge from the library"}, then insert it to play.</p>
       </div>
       <div className={`pin${TOUCH ? " nopin" : ""}`} ref={pinRef}>

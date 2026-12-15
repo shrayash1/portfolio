@@ -88,7 +88,7 @@ export function Holo() {
         const onDrag = (e: PointerEvent) => { if (!drag) return; const d = e.clientX - lastPX; lastPX = e.clientX; rot += d * 0.012; vel = d * 0.012 * 60; };
         const onUp = () => { drag = false; rest = 0; el.classList.remove("grab"); };
         el.addEventListener("pointerdown", onDown); el.addEventListener("pointermove", onDrag); el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onUp);
-        let mx = 0, vis = true, raf = 0, last = performance.now(), t = 0, sv = 0, lastSY = scrollY, hopT = -1;
+        let mx = 0, vis = true, raf = 0, last = performance.now(), t = 0, sv = 0, lastSY = scrollY;
         const onMove = (e: PointerEvent) => { mx = (e.clientX / innerWidth - 0.5) * 2; };
         addEventListener("pointermove", onMove, { passive: true });
         const vio = new IntersectionObserver(([e]) => { vis = e.isIntersecting; }); vio.observe(el);
@@ -104,10 +104,8 @@ export function Holo() {
           const q = sweepAt ? Math.min(1, Math.max(0, (now - sweepAt) / 1600)) : 0; uP.value = q * q * (3 - 2 * q); // one 1.6s ease-in-out sweep
           if (q >= 1 && !done) { done = true; for (const mat of seen) { mat.onBeforeCompile = () => {}; mat.transparent = false; mat.needsUpdate = true; } } // finished: strip the neon shader for good
           if (!drag) { rot += vel * dt; vel *= 0.93; rest += dt; if (rest > 1.2) { const home = Math.round(rot / (Math.PI * 2)) * Math.PI * 2; rot += (home - rot) * Math.min(1, dt * 2); } }
-          // reacts to the scroll: leans the way you scroll (by speed), and waves hello for a moment once the sweep finishes
+          // leans the way you scroll (by speed); the companion avatar does the waving
           sv += ((scrollY - lastSY) * 0.02 - sv) * 0.12; lastSY = scrollY;
-          if (done && hopT < 0) hopT = 0;
-          if (hopT >= 0 && hopT < 2.8) { hopT += dt; who.pose?.({ wave: { blend: Math.min(1, hopT / 0.4, (2.8 - hopT) / 0.4), t: hopT } }); } else if (hopT >= 2.8 && hopT < 99) { who.pose?.({}); hopT = 99; }
           group.rotation.y = Math.PI + rot + mx * 0.1 + Math.max(-0.45, Math.min(0.45, sv));
           r1.rotation.z = t * 0.25; r2.rotation.z = -t * 0.4;
           cone.material.opacity = 0.85 + Math.sin(t * 2) * 0.1;
