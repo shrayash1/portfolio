@@ -16,12 +16,6 @@ gsap.registerPlugin(ScrollTrigger);
 // dev only: lets tests step the animation clock by hand (gsap.ticker.tick()) in browsers that pause frames
 if (import.meta.env.DEV) Object.assign(window, { gsap, ScrollTrigger });
 
-// A gust of prayer flags that sweeps up the screen as the hero scrolls away.
-const FLAG_COLORS = ["#1e5bb8", "#f5f1e6", "#d8262e", "#2f9e44", "#f4c20d"];
-const STORM = Array.from({ length: 46 }, (_, i) => {
-  const w = 30 + (i % 5) * 12;
-  return { left: `${(i * 23.7) % 100}%`, top: 0, width: w, height: Math.round(w * 1.25), "--c": FLAG_COLORS[i % 5], "--rot": `${((i * 41) % 60) - 30}deg`, "--d": `${(i % 7) * -0.3}s` } as CSSProperties;
-});
 
 export function Portfolio() {
   useWidgetsAway();
@@ -79,10 +73,6 @@ export function Portfolio() {
         }
         // the handheld settles into the bottom-right corner once the hero is mostly gone (a timed fade, not tied to scroll speed, so it never flickers)
         ScrollTrigger.create({ trigger: "#hero", start: "bottom 65%", end: "max", onToggle: (self) => document.body.classList.toggle("hc-on", self.isActive) });
-        // prayer-flag gust after the hero
-        gsap.set(".storm .flag", { y: () => innerHeight * 1.2 });
-        gsap.timeline({ scrollTrigger: { trigger: "#hero", start: "bottom 90%", end: "bottom -30%", scrub: 1 } })
-          .to(".storm .flag", { y: () => -innerHeight * 1.4, rotation: "+=200", ease: "none", stagger: { each: 0.02, from: "random" } });
         // the sun sets and the sky turns from golden hour to dusk to night
         const max = () => ScrollTrigger.maxScroll(window);
         gsap.to("#sun", { y: () => innerHeight * 0.34, ease: "none", scrollTrigger: { start: 0, end: () => max() * 0.8, scrub: true } });
@@ -171,11 +161,6 @@ export function Portfolio() {
         <NepalSkyline ids />
         <div className="shade" />
       </div>
-      {MOTION.on && (
-        <div className="storm" aria-hidden="true">
-          {STORM.map((s, i) => <span key={i} className="flag" style={s} />)}
-        </div>
-      )}
       {MOTION.on && <Fireflies count={TOUCH ? 14 : 30} />}
       {booting && <Boot />}
       <TopBarAndRail />
