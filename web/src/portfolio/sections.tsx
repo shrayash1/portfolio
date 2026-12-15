@@ -46,6 +46,7 @@ export function Hero({ painted }: { painted: boolean }) {
       </div>
       <div className="h-dv" aria-hidden="true"><span className="dv np grad">Namaste</span><span className="cap"><span className="dvs">नमस्ते</span> · CH.01</span></div>
       <div className="h-scroll" aria-hidden="true">SCROLL<i /></div>
+      <span className="spot" data-act="hero" style={{ left: "41%", top: "86%" }} aria-hidden="true" />
     </section>
   );
 }

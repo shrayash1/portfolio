@@ -51,10 +51,11 @@ export function Companion() {
           if (!best) return;
           const b = best.getBoundingClientRect(), a = best.dataset.act ?? "";
           const sits = a === "sit" || a === "sit-wave";
-          const onScreen = b.top > 60 && b.top < innerHeight - FOOT;
-          const tx = b.left, ty = Math.min(innerHeight - FOOT, Math.max(120, b.top));
+          const onScreen = b.top > (sits ? 230 : 300) && b.top < innerHeight - FOOT;
+          const tx = Math.min(innerWidth - 150, Math.max(140, b.left)), ty = Math.min(innerHeight - FOOT, Math.max(300, b.top)); // feet kept low enough that the head clears the nav, and right of the social rail
           const dx = tx - x, dy = ty - y, dist = Math.hypot(dx, dy);
-          const speed = Math.min(520, dist * 4); // px/s
+          if (dist > 900) { x = tx - (dx / dist) * 700; y = ty - (dy / dist) * 700; } // far away: it has been walking all along, pick it up closer
+          const speed = Math.min(300, dist * 3); // px/s: a walking pace, never a jog
           const moving = dist > 14;
           if (moving) { const k = Math.min(1, (speed * dt) / dist); x += dx * k; y += dy * k; arrived = 0; } else arrived += dt;
           const settled = !moving && onScreen, seated = settled && sits;
@@ -69,7 +70,7 @@ export function Companion() {
           // pose for this stop once it has arrived
           if (settled && a !== act) { act = a; arrived = 0; } else if (!settled) act = "";
           const t = arrived;
-          if (settled && (a === "sit-wave" || a === "bye") && t < 3.2) who.pose?.({ wave: { blend: Math.min(1, t / 0.4, (3.2 - t) / 0.4), t } });
+          if (settled && (a === "sit-wave" || a === "bye" || a === "hero") && t < 3.2) who.pose?.({ wave: { blend: Math.min(1, t / 0.4, (3.2 - t) / 0.4), t } });
           else if (settled && a === "present" && t > 0.2) who.pose?.({ wave: { blend: Math.min(1, (t - 0.2) / 0.5), t, kind: "raise" } });
           else who.pose?.({});
           // world position: pixels, y up; seated, the root sits a seat-height below the spot
