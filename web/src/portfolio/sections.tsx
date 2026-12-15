@@ -8,7 +8,7 @@ import { Holo } from "./Holo";
 import { HeroFlow } from "./HeroFlow";
 
 /** Chapter title: prayer flags, a line, the English word in the Nepali style, then the Nepali word small. */
-export function Chapter({ en, dv, ch, spot }: { en: string; dv: string; ch: string; spot?: string }) {
+export function Chapter({ en, dv, ch }: { en: string; dv: string; ch: string }) {
   return (
     <>
       <Garland n={NARROW ? 9 : 15} />
@@ -17,7 +17,7 @@ export function Chapter({ en, dv, ch, spot }: { en: string; dv: string; ch: stri
         {/* --n = longest word, so the title shrinks to fit narrow phones */}
         <h2 className="ch-dv np grad" aria-label={en} style={{ "--n": Math.max(...en.split(" ").map((w) => w.length)) } as CSSProperties}>
           {[...en].map((c, i) => <span key={i} className="lt" aria-hidden="true">{c}</span>)}
-          {spot && <span className="spot" data-act={spot} style={{ right: 0, top: 0 }} />}
+          
         </h2>
         <span className="ch-en"><span className="dvs">{dv}</span> · {ch}</span>
       </header>
@@ -66,7 +66,7 @@ export function About() {
   return (
     <section id="about" data-ch="02" data-name="About">
       <div className="wrap">
-        <Chapter en="About" dv="परिचय" ch="CH.02" spot="sit-wave" />
+        <Chapter en="About" dv="परिचय" ch="CH.02" />
         <div className="about">
           <div className="sheet rv">
             <span className="stampp">PLAYER 1</span>
@@ -127,7 +127,6 @@ export function Experience() {
         <div className="tl" id="tl">
           <span className="tl-fill" id="tlFill" />
           <span className="tl-head" id="tlHead" />
-          <span className="spot" data-act="talk" style={{ left: -78, top: 70 }} />
           {SAVES.map((s) => (
             <article key={s.co} className="save rv">
               <div>
@@ -151,7 +150,7 @@ export function Gameplay() {
   return (
     <section id="gameplay" data-ch="05" data-name="Gameplay">
       <div className="wrap">
-        <Chapter en="Gameplay" dv="खेलाइ" ch="CH.05" spot="sit" />
+        <Chapter en="Gameplay" dv="खेलाइ" ch="CH.05" />
         <p className="lead" style={{ marginBottom: 40 }}>A full playthrough of Super World Saga, all 24 levels, recorded by <a href="https://www.youtube.com/@AngryEmma" target="_blank" rel="noopener">Angry Emma</a> on YouTube.</p>
         <PlaythroughTV />
         <div className="jump">
@@ -220,7 +219,6 @@ export function Stack() {
           }}
           onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}
         >
-          <span className="spot" data-act="sit" style={{ left: "82%", top: 0 }} aria-hidden="true" />
           <span className="logo" aria-hidden="true">SP</span>
           {STACK.map(([t, bg, fg, shape, x, y, r]) => (
             <span key={t} role="listitem" className={`stk ${shape}`} style={{ "--x": `${x}%`, "--y": `${y}%`, "--r": `${r}deg`, "--bgc": bg, "--fg": fg } as CSSProperties}>{t}</span>
@@ -240,7 +238,6 @@ export function Achievements() {
     <section id="certs" data-ch="08" data-name="Achievements">
       <div className="wrap">
         <Chapter en="Achievements" dv="उपलब्धि" ch="CH.08" />
-        <div className="spot-host" aria-hidden="true"><span className="spot" data-act="cheer" style={{ left: -86, top: 150 }} /></div>
         <div className="certs">
           <figure className="plaque rv"><img src="img/cert-google.jpg" alt="Google for Startups Startup School: Prompt to Prototype, certificate of completion awarded to Shrayash Pradhan on December 9, 2025" loading="lazy" /></figure>
           <div className="achs">
@@ -275,7 +272,6 @@ export function Contact() {
     <section id="contact" data-ch="09" data-name="Contact">
       <div className="wrap">
         <Chapter en="Contact" dv="सम्पर्क" ch="CH.09" />
-        <div className="spot-host" aria-hidden="true"><span className="spot" data-act="bye" style={{ left: -86, top: 150 }} /></div>
         <h2 className="contact-h" aria-label="Let's build something together: a game, an app or a world.">Let's build <em aria-hidden="true">{BUILD[word]}</em></h2>
         <div className="cgrid">
           <div>

@@ -56,7 +56,6 @@ export function Art() {
     <section id="art" data-ch="06" data-name="Art">
       <div className="wrap">
         <Chapter en="Art" dv="कला" ch="CH.06" />
-        <div className="spot-host" aria-hidden="true"><span className="spot" data-act="present" style={{ left: -86, top: 150 }} /></div>
         <p className="lead" style={{ marginBottom: 34 }}>Vector portraits, paintings and hand-painted decor. More on my Instagram, <a href="https://www.instagram.com/shr_vector_arts/" target="_blank" rel="noopener">@shr_vector_arts</a>.</p>
         <div className="gallery" ref={galleryRef}>
           <span className="bigword" aria-hidden="true">SHR_VECTOR_ARTS</span>

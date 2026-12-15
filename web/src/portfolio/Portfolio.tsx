@@ -11,7 +11,6 @@ import { About, Achievements, Contact, Experience, Gameplay, Hero, Stack } from 
 import { Games } from "./Games";
 import { Fireflies } from "./Fireflies";
 import { Climber } from "./Climber";
-import { Companion } from "./Companion";
 import { Art } from "./Art";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -169,7 +168,6 @@ export function Portfolio() {
       </div>
       {MOTION.on && <Fireflies count={TOUCH ? 14 : 30} />}
       {MOTION.on && !TOUCH && <Climber />}
-      {MOTION.on && !TOUCH && innerWidth > 900 && <Companion />}
       {booting && <Boot />}
       <TopBarAndRail />
       <Dock />
