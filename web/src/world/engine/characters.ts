@@ -77,6 +77,8 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   const actions = Object.fromEntries(ALL.map((n, i) => [n, clips[i] ? mixer.clipAction(clips[i]) : null]).filter(([, a]) => a)) as Record<Motion, THREE.AnimationAction>;
   let tired = false, want: PoseWant = {};
   const bones: Record<string, THREE.Object3D | undefined> = {}; model.traverse((o) => { for (const [n, re] of ARM) if (!bones[n] && re.test(o.name)) bones[n] = o; });
+  const fingersR: THREE.Object3D[] = []; // the right hand's four fingers (the thumb keeps its clip pose)
+  bones.handR?.traverse((o) => { if (/index|middle|ring|pinky/i.test(o.name)) fingersR.push(o); });
   let current = loop ? mixer.clipAction(loop) : actions.idle; current.play();
   const play = (name: Motion) => {
     const next = actions[name];
@@ -103,14 +105,18 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       if (current === actions.jog) current.timeScale = strideScale("jog", speed);
     },
     pose(k) { want = k; },
-    update: (dt) => { mixer.update(dt); if (want.punch || want.jump || want.hurt || want.wave) applyPose(model, bones, want); },
+    update: (dt) => {
+      mixer.update(dt);
+      if (want.punch || want.jump || want.hurt || want.wave) applyPose(model, bones, want);
+      if (want.wave) for (const f of fingersR) f.quaternion.slerp(_id, want.wave.blend); // an open hand: the fingers straight, not curled like the idle fist
+    },
   };
 }
 
 // code-made jump/punch/hurt poses on the avatar's bones, after the mixer (works on both rigs; the rig faces +z, its left is +x)
 const ARM: [string, RegExp][] = [["armR", /(^upperarm_r|RightArm)$/], ["foreR", /(^lowerarm_r|RightForeArm)$/], ["handR", /(^hand_r|RightHand)$/], ["armL", /(^upperarm_l|LeftArm)$/], ["foreL", /(^lowerarm_l|LeftForeArm)$/], ["handL", /(^hand_l|LeftHand)$/], ["spine", /(^spine_02|Spine1)$/], ["spine0", /(^spine_01|Spine)$/], ["head", /(^head|Head)$/]];
 type Bones = Record<string, THREE.Object3D | undefined>;
-const _q = new THREE.Quaternion(), _m = new THREE.Quaternion(), _ax = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _pw = new THREE.Quaternion();
+const _id = new THREE.Quaternion(), _q = new THREE.Quaternion(), _m = new THREE.Quaternion(), _ax = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _pw = new THREE.Quaternion();
 /** Turns `b` by the world rotation `r` (its parent's rotation is unchanged): local = inv(parent) * r * parent * local. */
 function turnWorld(b: THREE.Object3D, r: THREE.Quaternion) {
   if (!b.parent) return;
