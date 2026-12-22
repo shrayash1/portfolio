@@ -43,3 +43,9 @@ it("polaroids: a landscape photo gets a 4:3 frame; three fan out smaller, and st
   expect(css).toMatch(/@media \(max-width: 480px\) \{ \.polaroids\.three \.polaroid img \{ height: min\([0-9]+vh/);
   expect(css).toMatch(/@media \(max-height: 420px\) \{ \.moment-body\.has-photos \.polaroids\.three \.polaroid img \{ height: [0-9]+vh/);
 });
+
+it("the HUD's two rows and the minimap hang from the shared safe edges, which follow a pinch-zoom (nothing can be cut off at a side)", () => {
+  for (const [row, edge] of [["top", "top: var(--st)"], ["bottom", "bottom: var(--sb)"]]) expect(css).toMatch(new RegExp(`\\.hud-${row} \\{ ${edge.replace(/[()]/g, "\\$&")}`));
+  expect(css).toMatch(/\.hud-top, \.hud-bottom \{ position: absolute; left: var\(--sl\); right: var\(--sr\)/);
+  for (const [v, side] of [["--sl", "--vl"], ["--sr", "--vr"], ["--st", "--vt"], ["--sb", "--vb"]]) expect(css).toMatch(new RegExp(`${v}: calc\\(var\\(${side}, 0px\\)`));
+});

@@ -10,6 +10,9 @@
   --pixel: "Press Start 2P", monospace;
   --deva: "Noto Serif Devanagari", serif;
   color-scheme: dark;
+  /* the safe edges everything on screen keeps to: the notch, plus what a pinch-zoom has pushed out of view (--v*, set in Hud.tsx) */
+  --sl: calc(var(--vl, 0px) + max(16px, env(safe-area-inset-left, 0px))); --sr: calc(var(--vr, 0px) + max(16px, env(safe-area-inset-right, 0px)));
+  --st: calc(var(--vt, 0px) + 14px + env(safe-area-inset-top, 0px)); --sb: calc(var(--vb, 0px) + 16px + env(safe-area-inset-bottom, 0px));
 }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
@@ -75,43 +78,98 @@ html.still { .tiles li, .tiles li::after { animation: none !important; } .tile, 
 .tile:disabled { cursor: not-allowed; opacity: .55; }
 .tile:disabled .label { color: var(--ink); }
 
-/* in-game HUD */
+/* in-game HUD: a row of slots at the top (objective · notes · buttons) and one at the bottom (stick or keys · words · actions),
+   both inside the safe edges. Things in a slot push each other along, so nothing overlaps or leaves the screen at any size. */
 .hud { position: fixed; inset: 0; z-index: 2; pointer-events: none; font-size: 14px; }
-.hud > * { position: absolute; }
-.card { left: max(16px, env(safe-area-inset-left, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 4px; text-shadow: 0 1px 3px rgba(23, 19, 26, .85), 0 0 18px rgba(23, 19, 26, .6); transition: opacity .8s; padding: 10px 28px 10px 0; background: linear-gradient(90deg, rgba(23, 19, 26, .45), transparent); }
+.hud *, .hud *::before { box-sizing: border-box; }
+.hud-top, .hud-bottom { position: absolute; left: var(--sl); right: var(--sr); display: grid; gap: 10px 14px; min-width: 0; overflow-wrap: anywhere; }
+.hud-top { top: var(--st); grid-template: auto auto 1fr / minmax(0, 1fr) fit-content(36%) minmax(max-content, 1fr); align-items: start; }
+.hud-bottom { bottom: var(--sb); grid-template-columns: minmax(0, 1fr) minmax(0, min(560px, 40%)) minmax(max-content, 1fr); align-items: end; }
+.hud-top > .objective { grid-area: 1 / 1; justify-self: start; } .hud-top > .card { grid-area: 2 / 1; justify-self: start; }
+.hud-mid { grid-area: 1 / 2 / 4 / 3; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.hud-right { grid-area: 1 / 3 / 4 / 4; justify-self: end; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+.hud-left { grid-area: 1 / 1; min-width: 0; }
+.hud-centre { grid-area: 1 / 2; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.touchbtns { grid-area: 1 / 3; justify-self: end; }
+.glyph { width: 24px; height: 24px; display: block; flex: none; }
+
+.card { display: flex; flex-direction: column; gap: 4px; max-width: 100%; text-shadow: 0 1px 3px rgba(23, 19, 26, .85), 0 0 18px rgba(23, 19, 26, .6); transition: opacity .8s; padding: 10px 28px 10px 0; }
 .card b { font: 600 clamp(34px, 6vw, 46px)/.9 var(--display); text-transform: uppercase; border-top: 4px solid var(--ink); padding-top: 6px; }
 .card.gone { opacity: 0; }
-.objective { right: max(16px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); max-width: min(280px, 46vw); display: flex; flex-direction: column; gap: 6px; }
-.objective .opt { font-size: 12px; color: rgba(255, 246, 230, .6); }
-.meter { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--line); }
-.meter .bar { height: 8px; min-width: 72px; border-radius: 4px; background: rgba(255, 246, 230, .14); overflow: hidden; }
+.objective { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 7px 10px; max-width: min(400px, 100%); padding: 10px 18px 11px 12px; font-size: 15px; font-weight: 600; line-height: 1.35; }
+.objective .glyph { width: 20px; height: 20px; justify-self: center; } .objective .g-bang { width: 22px; height: 22px; color: var(--accent); }
+.objective .head { font: 600 22px/1 var(--display); letter-spacing: .05em; text-transform: uppercase; color: var(--accent); padding-top: 2px; }
+.objective .opt { font-size: 13px; font-weight: 400; color: rgba(255, 246, 230, .85); }
+.meter { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--line); }
+.meter .bar { height: 8px; min-width: 40px; border-radius: 4px; background: rgba(255, 246, 230, .14); overflow: hidden; }
 .meter .bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), #ff6b5a); box-shadow: 0 0 10px rgba(255, 179, 71, .55); transition: width .8s cubic-bezier(.2, .8, .2, 1); }
 .meter b { font: 600 20px/1 var(--display); min-width: 2.2ch; text-align: right; }
-.note { left: 50%; transform: translateX(-50%); top: calc(14px + env(safe-area-inset-top, 0px)); border-color: var(--accent); }
-.toast { left: 50%; top: calc(16vh + env(safe-area-inset-top, 0px)); transform: translateX(-50%); white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; padding: 8px 16px; border-radius: 999px; background: var(--panel); border: 1px solid var(--accent); font: 600 18px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); animation: toast-in .25s ease-out; }
-@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+.note { border-color: var(--accent); text-align: center; }
+.toast { max-width: 100%; padding: 8px 16px; border-radius: 18px; background: var(--panel); border: 1px solid var(--accent); font: 600 18px/1.1 var(--display); letter-spacing: .06em; text-align: center; text-transform: uppercase; text-wrap: balance; color: var(--accent); animation: toast-in .25s ease-out; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
 html.still { .toast { animation: none; } }
-/* toasts have their own slot: under the objective panel (and its meter), clear of the gauges, the minimap and the touch
-   buttons, at every width */
-.toast { top: calc(max(26vh, 170px) + env(safe-area-inset-top, 0px)); }
-@media (hover: none), (max-width: 640px) { .toast { top: calc(284px + env(safe-area-inset-top, 0px)); font-size: 15px; padding: 7px 14px; max-width: calc(100vw - 48px); } }
-@media (max-height: 500px) { .toast { top: calc(14px + env(safe-area-inset-top, 0px)); max-width: 34vw; font-size: 13px; } }
-.prompt { left: 50%; bottom: 25%; transform: translateX(-50%); display: flex; align-items: center; white-space: nowrap; max-width: calc(100vw - 32px); background: var(--panel); border: 1px solid var(--accent); border-radius: 999px; padding: 10px 18px; font-weight: 600; backdrop-filter: blur(6px); }
-.dialogue { left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(720px, 92vw); padding: 10px 16px; }
+.prompt { max-width: 100%; margin-bottom: 4vh; display: flex; align-items: center; background: var(--panel); border: 1px solid var(--accent); border-radius: 22px; padding: 10px 18px; font-weight: 600; backdrop-filter: blur(6px); }
+.dialogue { width: 100%; padding: 10px 16px; }
 .dialogue .who { font: 600 24px/1 var(--display); text-transform: uppercase; color: var(--accent); }
 .dialogue p { margin: 4px 0 6px; font-size: 16px; line-height: 1.5; }
 .dialogue .next { display: block; text-align: right; font-size: 12px; opacity: .85; }
-.help { left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); font-size: 12px; line-height: 1.6; max-width: min(460px, calc(100vw - 32px)); padding: 8px 12px; }
-.help b { color: var(--accent); }
-.dialogue ~ .help { display: none; }
 .dialogue.you p, .thought { font-style: italic; }
 .dialogue.you p { margin-top: 0; }
-.thought { left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(560px, 90vw); text-align: center; font-size: 17px; line-height: 1.45; text-shadow: 0 1px 4px rgba(23, 19, 26, .95), 0 0 18px rgba(23, 19, 26, .8); }
+.thought { max-width: 100%; text-align: center; text-wrap: balance; font-size: 17px; line-height: 1.45; text-shadow: 0 1px 4px rgba(23, 19, 26, .95), 0 0 18px rgba(23, 19, 26, .8); }
 .endcard { background: rgba(19, 15, 21, .78); z-index: 7; }
-.touchbtns { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); display: none; flex-direction: column; gap: 12px; pointer-events: auto; }
-.tbtn { min-width: 64px; min-height: 64px; border-radius: 50%; background: var(--panel); border: 2px solid var(--line); backdrop-filter: blur(6px); font: 600 18px/1 var(--display); text-transform: uppercase; touch-action: manipulation; }
-.tbtn.talk { border-color: var(--accent); width: 84px; height: 84px; padding: 0; font-size: 16px; letter-spacing: .02em; }
-.tbtn:active { background: var(--ink); color: var(--night); }
+
+/* the keys, as key caps */
+.help { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px 6px 7px; border-radius: 9px; background: var(--panel); backdrop-filter: blur(6px); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.chip kbd { min-width: 22px; margin: 0; padding: 4px 5px; border: 1.5px solid rgba(255, 246, 230, .85); border-radius: 5px; background: rgba(23, 19, 26, .45); color: var(--ink); font: 700 11px/1 var(--body); text-align: center; }
+.chip kbd:last-of-type, .chip .glyph { margin-right: 4px; } .chip .glyph { width: 22px; height: 22px; }
+
+/* round buttons */
+.tbtn { display: grid; place-items: center; min-width: 64px; min-height: 64px; border-radius: 50%; background: var(--panel); border: 2px solid var(--line); backdrop-filter: blur(6px); font: 600 18px/1 var(--display); text-transform: uppercase; touch-action: manipulation; cursor: pointer; }
+.tbtn:active, .tbtn[aria-pressed="true"] { background: var(--ink); color: var(--night); }
+.pausebtn, .fullbtn, .mapbtn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; }
+.touchbtns { display: flex; gap: 14px; pointer-events: auto; }
+.tbtn.act { min-height: 0; padding: 0; border: 0; border-radius: 12px; background: none; backdrop-filter: none; color: inherit; gap: 6px; font: 600 13px/1 var(--body); text-transform: none; }
+.act i { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--panel); border: 2px solid rgba(255, 246, 230, .5); backdrop-filter: blur(6px); transition: transform .1s ease-out; }
+.act .glyph { width: 36px; height: 36px; }
+.act span { padding: 4px 10px; border-radius: 9px; background: var(--panel); }
+.act:active i, .act[aria-pressed="true"] i { background: var(--ink); color: var(--night); border-color: var(--ink); } .act:active i { transform: scale(.94); }
+@media (hover: hover) { .act:hover i, .pausebtn:hover, .fullbtn:hover, .mapbtn:hover { border-color: var(--accent); } }
+.tbtn.talk { border-color: var(--accent); width: 72px; height: 72px; padding: 0; font-size: 14px; letter-spacing: .02em; place-content: center; } .talk .glyph { justify-self: center; }
+.ring, .lookhint, .talk, .touchbtns.drive, .mapbtn { display: none; }
+
+/* the stick: a ring with four small arrows; the knob follows the thumb */
+.ring { position: relative; width: 124px; height: 124px; border-radius: 50%; border: 2px solid rgba(255, 246, 230, .45); background: rgba(23, 19, 26, .35); }
+.ring svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: rgba(255, 246, 230, .8); }
+.ring i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(255, 246, 230, .8); }
+.lookhint { font-size: 12px; text-align: center; text-shadow: 0 1px 3px rgba(23, 19, 26, .9); }
+
+/* a dialogue takes the middle: as wide as reads well, the Next button beside it on touch screens */
+.hud.busy .hud-bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 720px) minmax(max-content, 1fr); }
+.hud.busy .help, .hud.busy .ring, .hud.busy .lookhint { display: none; } /* the joystick steps aside while someone talks or a card is up */
+.hud.cinema .card, .hud.cinema .help, .hud.cinema .lookhint, .hud.cinema .touchbtns, .hud.cinema .ring, .hud.cinema .fullbtn { display: none; }
+.hud.cinema .hud-bottom { bottom: calc(12vh + 14px); } /* above the film's black bar */
+@media (hover: hover) { .hud.cinema .pausebtn { display: none; } }
+
+@media (hover: none) {
+  .help, .act span, .prompt kbd, .dialogue .next { display: none; }
+  .ring, .lookhint { display: block; } .talk, .mapbtn { display: grid; }
+  .touchbtns, .touchbtns.drive { display: grid; grid-template-columns: auto auto; gap: 12px; align-items: end; justify-items: end; }
+  .touchbtns .a-run, .touchbtns .a-cam { grid-area: 1 / 2; } .touchbtns .talk { grid-area: 1 / 1; }
+  .hud.busy .talk { grid-area: auto; } .hud.busy .touchbtns { grid-template-columns: auto; }
+}
+/* a portrait phone (or a narrow window): notes go under the objective, words above the controls */
+@media (max-width: 640px) {
+  .hud-top { grid-template: auto auto auto 1fr / minmax(0, 1fr) auto; } .hud-top > .card { grid-area: 3 / 1; } .hud-mid { grid-area: 2 / 1; align-items: flex-start; } .hud-right { grid-area: 1 / 2 / 5 / 3; }
+  .hud-bottom, .hud.busy .hud-bottom { grid-template-columns: minmax(0, 1fr) auto; } .hud-centre { grid-area: 1 / 1 / 2 / 3; } .hud-left { grid-area: 2 / 1; } .touchbtns { grid-area: 2 / 2; }
+  .hud.busy .hud-centre { grid-area: 1 / 1; } .hud.busy .touchbtns { grid-area: 1 / 2; }
+  .thought { font-size: 15px; } .toast { font-size: 15px; padding: 7px 14px; } .prompt { margin-bottom: 0; }
+}
+/* short landscape phones: no title card, tighter lines */
+@media (max-height: 500px) {
+  .card, .objective .g-info, .objective .opt { display: none; } .prompt { margin-bottom: 0; padding: 7px 14px; }
+  .dialogue p { font-size: 14px; margin: 2px 0 4px; } .thought { font-size: 14px; } .toast { font-size: 13px; padding: 6px 12px; }
+}
 
 /* pause */
 .scrim { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(19, 15, 21, .55); padding: 16px; overflow-y: auto; touch-action: pan-y; }
@@ -122,40 +180,6 @@ html.still { .toast { animation: none; } }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--night); }
 .volume { width: min(240px, 70vw); min-height: 44px; accent-color: var(--accent); cursor: pointer; }
 .volume:disabled { opacity: 0.4; cursor: default; }
-
-.pausebtn, .ring, .lookhint { display: none; }
-.pausebtn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; font-size: 16px; right: max(14px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); pointer-events: auto; }
-.ring { left: 24px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); width: 112px; height: 112px; border-radius: 50%; border: 2px solid rgba(255, 246, 230, .35); background: rgba(23, 19, 26, .35); }
-.ring i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 246, 230, .8); }
-.lookhint { right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(176px + env(safe-area-inset-bottom, 0px)); font-size: 12px; opacity: .8; text-shadow: 0 1px 3px rgba(23, 19, 26, .9); }
-
-/* keyboard hint on mouse devices, touch hint and buttons on touch ones */
-.help .touch { display: none; }
-@media (hover: none) {
-  .help .keys { display: none; }
-  .help .touch { display: inline; }
-  .touchbtns { display: flex; }
-  .prompt kbd, .dialogue .next kbd { display: none; }
-  .prompt { bottom: 32%; }
-}
-@media (hover: none), (max-width: 640px) {
-  .help { display: none; }
-  .pausebtn { display: block; } .ring { display: block; } .lookhint { display: block; }
-  .objective { right: auto; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(132px + env(safe-area-inset-top, 0px)); max-width: 56vw; font-size: 13px; padding: 8px 12px; }
-  .dialogue { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 32px - 88px); left: max(16px, env(safe-area-inset-left, 0px)); transform: none; }
-  .thought { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 32px - 88px); left: max(16px, env(safe-area-inset-left, 0px)); transform: none; font-size: 15px; }
-  .label { font-size: 9px; }
-}
-
-/* short landscape phones: shrink the title card and objective so nothing overlaps the dialogue */
-@media (max-height: 500px) {
-  .card { display: none; }
-  .objective { top: calc(14px + env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); max-width: 40vw; }
-  .dialogue { width: min(560px, calc(100vw - 260px)); left: 50%; transform: translateX(-50%); }
-  .dialogue p { font-size: 14px; margin: 2px 0 4px; }
-  .thought { bottom: 70px; width: min(520px, calc(100vw - 260px)); left: 50%; transform: translateX(-50%); }
-  .lookhint { bottom: 110px; }
-}
 
 /* Cinematic moment card + sequence overlay */
 .moment { z-index: 8; }
@@ -185,8 +209,6 @@ html.still { .toast { animation: none; } }
 .skiphint { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 3vh; font-size: 11px; opacity: .6; transform: translateY(50%); }
 html.still { .caps i, .rec i, .moment.launch { animation: none; } }
 
-.hud.cinema .card, .hud.cinema .help, .hud.cinema .lookhint, .hud.cinema .touchbtns, .hud.cinema .ring { display: none; }
-
 /* the lab PC's mini game: a monitor floating over the dimmed world */
 .minigame { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; background: rgba(10, 8, 12, .6); backdrop-filter: blur(3px); }
 .mg-monitor { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 14px 10px; border-radius: 14px; background: #15171c; border: 1px solid #2b2f35; box-shadow: 0 24px 60px rgba(0, 0, 0, .6), 0 0 48px rgba(90, 180, 255, .18); }
@@ -200,15 +222,14 @@ html.still { .caps i, .rec i, .moment.launch { animation: none; } }
 @keyframes seqtitle { 0% { opacity: 0; transform: translateY(6px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 html.still { .seqtitle { animation: none; } }
 
-/* while someone is talking (or a card or the mini game is up), the touch joystick steps aside so it never covers the text */
-.hud.busy .ring, .hud.busy .lookhint { display: none; }
-
 /* narrow phones: a compact objective panel; the optional line collapses */
 @media (max-width: 480px) {
-  .objective { max-width: 50vw; font-size: 11px; line-height: 1.3; padding: 6px 10px; gap: 3px; top: calc(112px + env(safe-area-inset-top, 0px)); }
+  .objective { max-width: 100%; font-size: 12px; line-height: 1.3; padding: 8px 12px 8px 9px; gap: 5px 7px; grid-template-columns: 18px minmax(0, 1fr); }
+  .objective .g-info { display: none; }
   .objective .opt { display: none; }
+  .objective .glyph { width: 17px; height: 17px; } .objective .g-bang { width: 18px; height: 18px; } .objective .head { font-size: 18px; }
   .meter { gap: 6px; padding-top: 4px; }
-  .meter .bar { min-width: 40px; height: 6px; }
+  .meter .bar { min-width: 24px; height: 6px; }
   .meter b { font-size: 16px; }
 }
 
@@ -318,21 +339,23 @@ html.still { .polaroid, .polaroid:nth-child(2), .polaroids.three .polaroid { tra
 html.still { .quiz-option.locked { animation: none; } }
 
 /* Ch.8: the corner minimap, and a moment card's small tag ("Side quest found") */
-.gamehost .minimap { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 160px; height: 160px; border-radius: 50%; overflow: hidden; border: 2px solid var(--line); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); pointer-events: auto; cursor: pointer; z-index: 2; } /* a tap opens the full map */
+.gamehost .minimap { position: fixed; right: calc(var(--sr) + 56px); top: var(--st); width: 160px; height: 160px; border-radius: 50%; overflow: hidden; border: 2px solid var(--line); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); pointer-events: auto; cursor: pointer; z-index: 2; } /* a tap opens the full map */
+.hud.map .hud-right { padding-left: 176px; }
 .gamehost .minimap[hidden] { display: none; }
 .gamehost .minimap canvas { position: static; inset: auto; width: 100%; height: 100%; display: block; } /* not the full-screen rule for the game's own canvas */
-@media (hover: none) { .gamehost .minimap { width: 116px; height: 116px; bottom: auto; top: calc(100px + env(safe-area-inset-top, 0px)); } } /* under the pause button, clear of the joystick and the buttons */
+@media (hover: none) { .gamehost .minimap { width: 116px; height: 116px; } .hud.map .hud-right { padding-left: 132px; } }
+@media (max-width: 640px) { .gamehost .minimap { right: var(--sr); top: calc(var(--st) + 156px); } .hud.map .hud-right { padding-left: 0; min-width: 120px; align-items: flex-end; } }
 .momenttag { color: var(--accent); letter-spacing: .14em; }
 
 /* Ch.8: the wanted stars (top centre), blinking while the police search */
-.wanted { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); font: 700 26px/1 var(--display); letter-spacing: .12em; color: #ffd23f; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); pointer-events: none; z-index: 3; }
+.wanted { white-space: nowrap; font: 700 26px/1 var(--display); letter-spacing: .12em; color: #ffd23f; text-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
 .wanted i { font-style: normal; color: rgba(255, 246, 230, .25); }
 .wanted.searching { animation: wanted-blink .8s steps(2, jump-none) infinite; }
 @keyframes wanted-blink { 50% { opacity: .35; } }
 html.still { .wanted.searching { animation: none; opacity: .7; } }
 
 /* Ch.8: the gauges (speed, tach, gear) at the bottom centre while driving; compact on phones */
-.gauges { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); pointer-events: auto; z-index: 3; }
+.gauges { max-width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; padding: 8px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); pointer-events: auto; z-index: 3; }
 .gauge-speed { display: flex; align-items: baseline; gap: 4px; background: none; border: 0; color: inherit; cursor: pointer; padding: 0; }
 .gauge-speed b { font: 700 30px/1 var(--display); min-width: 2.2ch; text-align: right; }
 .gauge-speed small, .gauge-tach small { font-size: 11px; opacity: .75; text-transform: uppercase; letter-spacing: .08em; }
@@ -340,7 +363,7 @@ html.still { .wanted.searching { animation: none; opacity: .7; } }
 .gauge-tach i { display: block; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #5eead4, var(--accent)); }
 .gauge-tach.red i { background: linear-gradient(90deg, var(--accent), #ff4b4b); }
 .gauge-gear { font: 700 26px/1 var(--display); min-width: 1.2ch; text-align: center; color: var(--accent); }
-@media (hover: none) { .gauges { bottom: auto; top: calc(48px + env(safe-area-inset-top, 0px)); gap: 8px; padding: 5px 10px; } .gauge-speed b { font-size: 22px; } .gauge-tach { width: 64px; } .gauge-gear { font-size: 20px; } }
+@media (hover: none) { .gauges { gap: 4px 8px; padding: 5px 10px; } .gauge-speed b { font-size: 22px; } .gauge-tach { width: 64px; } .gauge-gear { font-size: 20px; } }
 
 /* Ch.8: the full map (the game paused under it); a Map button on phones */
 .worldmap { box-sizing: border-box; position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10, 8, 6, .72); padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); }
@@ -365,13 +388,7 @@ html.still { .wanted.searching { animation: none; opacity: .7; } }
   .worldmap-todo ul { grid-template-columns: 1fr; }
   .worldmap-legend { align-content: start; }
 }
-.tbtn.mapbtn { display: none; position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(226px + env(safe-area-inset-top, 0px)); min-width: 56px; min-height: 44px; border-radius: 12px; font-size: 15px; pointer-events: auto; z-index: 2; }
-@media (hover: none) { .tbtn.mapbtn { display: block; } .worldmap-keys { display: none; } }
-/* full screen: the top-right corner (the objective panel steps left of it); on touch it sits left of the pause button */
-.tbtn.fullbtn { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; border-radius: 12px; font-size: 20px; pointer-events: auto; z-index: 2; }
-@media (hover: hover) and (min-width: 641px) and (min-height: 501px) { .objective { right: calc(max(16px, env(safe-area-inset-right, 0px)) + 52px); } }
-@media (hover: none), (max-width: 640px) { .tbtn.fullbtn { right: calc(max(14px, env(safe-area-inset-right, 0px)) + 52px); } }
-.hud.cinema .tbtn.fullbtn { display: none; }
+@media (hover: none) { .worldmap-keys { display: none; } }
 
 /* Ch.8: the car's condition beside the gauges (green, amber, red and pulsing when critical) */
 .gauge-car { display: grid; gap: 3px; width: 70px; }
@@ -386,11 +403,10 @@ html.still { .gauge-car.crit { animation: none; } }
 @media (hover: none) { .gauge-car { width: 44px; } .gauge-car small { font-size: 9px; } }
 
 /* sprint stamina: a slim bar over the player while it drains or refills (fades in; gone when full) */
-.stamina { position: fixed; left: 50%; bottom: calc(22vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 120px; height: 7px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; pointer-events: none; z-index: 3; animation: toast-in .25s ease-out; }
+.stamina { width: 120px; height: 7px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; animation: toast-in .25s ease-out; }
 .stamina i { display: block; height: 100%; background: linear-gradient(90deg, #5eead4, #a3e635); border-radius: inherit; transition: width .15s linear; }
 .stamina.tired i { background: linear-gradient(90deg, #ff6b4a, #ffb347); animation: stamina-pulse .8s ease-in-out infinite; }
 @keyframes stamina-pulse { 50% { opacity: .55; } }
-@media (hover: none) { .stamina { bottom: calc(30vh + env(safe-area-inset-bottom, 0px)); width: 96px; } }
 
 /* film-style chapter intro (capable devices): a canvas over everything until it ends or is skipped */
 .film { position: fixed; inset: 0; z-index: 7; background: #0c0a0e; cursor: pointer; }

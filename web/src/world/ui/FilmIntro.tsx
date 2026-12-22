@@ -13,12 +13,14 @@ export default function FilmIntro({ spec: base, closing, onDone }: { spec: FilmS
   useEffect(() => {
     const c = cv.current!, ctx = c.getContext("2d");
     if (!ctx) { done.current(); return; }
-    const dpr = Math.min(devicePixelRatio || 1, 1.5), w = (c.width = Math.round(innerWidth * dpr)), h = (c.height = Math.round(innerHeight * dpr));
-    const film = buildFilm(spec, w, h, offscreen);
+    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    let film: ReturnType<typeof buildFilm>, at = "";
+    const fit = () => { const now = `${innerWidth}x${innerHeight}`; if (now === at) return; at = now; film = buildFilm(spec, (c.width = Math.round(innerWidth * dpr)), (c.height = Math.round(innerHeight * dpr)), offscreen); }; // (the window goes full screen as the film starts)
+    fit();
     let raf = 0, over = false;
     const end = () => { if (over) return; over = true; cancelAnimationFrame(raf); done.current(); };
     const t0 = performance.now();
-    const tick = () => { const t = (performance.now() - t0) / 1000; drawFilm(ctx, film, t); if (t >= spec.duration) end(); else raf = requestAnimationFrame(tick); };
+    const tick = () => { const t = (performance.now() - t0) / 1000; fit(); drawFilm(ctx, film, t); if (t >= spec.duration) end(); else raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") end(); };
     addEventListener("keydown", k);

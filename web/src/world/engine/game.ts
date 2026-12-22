@@ -87,7 +87,13 @@ export class Game {
   private wp: Waypoint | null = null; markersOn = true; // the "where to go" marker
   private map: Minimap | null = null; private ride: DriveView | null = null; // the corner map; the vehicle the player rides, if any
   private t = 0; private last = 0; private raf = 0; private paused = false; private disposed = false;
-  private onResize = () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.r.resize(); if (this.paused) this.render(); };
+  private onResize = () => { if (this.paused) this.render(); };
+  private fitted = "";
+  /** The picture's size and the camera's shape follow the window. Checked at every frame: a chapter starts by going full screen, and a resize missed while it loads would stretch everything. */
+  private fit() {
+    const at = `${innerWidth}x${innerHeight}`; if (at === this.fitted) return;
+    this.fitted = at; this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.r.resize();
+  }
   private onWheel = (e: WheelEvent) => { this.dist = THREE.MathUtils.clamp(this.dist + e.deltaY * 0.004, 2.6, 9); };
 
   constructor(private opts: { host: HTMLElement; onPause?: () => void; onComplete?: () => void }) {}
@@ -184,7 +190,7 @@ export class Game {
     this.step(dt); this.render();
   };
 
-  private render() { this.r.render(this.scene, this.camera); }
+  private render() { this.fit(); this.r.render(this.scene, this.camera); }
 
   /** A story sound; never from a disposed game. */
   /** Tired: bent over, hands toward the knees when standing (a lean while walking), breathing hard (a soft sound and a
@@ -268,6 +274,7 @@ export class Game {
 
   /** The touch Brake button (held) and Horn button. */
   brake(on: boolean) { this.input?.setBrake(on); }
+  run(on: boolean) { this.input?.setRun(on); }
   horn() { this.input?.honk(); }
   camToggle() { this.input?.toggleCam(); }
   hop() { this.input?.hop(); }

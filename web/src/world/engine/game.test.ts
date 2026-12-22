@@ -829,3 +829,12 @@ describe("Game sound hooks", () => {
     g.dispose();
   });
 });
+
+it("going full screen while the chapter loads: the camera takes the new shape (nothing is stretched)", async () => {
+  const g = new Game({ host: { append() {} } as unknown as HTMLElement }), was = [innerWidth, innerHeight];
+  const loading = g.start({ ...chapter });
+  vi.stubGlobal("innerWidth", 1920); vi.stubGlobal("innerHeight", 1080);
+  await loading;
+  expect((g as unknown as { camera: THREE.PerspectiveCamera }).camera.aspect).toBeCloseTo(16 / 9);
+  g.dispose(); vi.stubGlobal("innerWidth", was[0]); vi.stubGlobal("innerHeight", was[1]);
+});
