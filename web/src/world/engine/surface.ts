@@ -9,10 +9,10 @@ float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); r
 `;
 
 /** A walked-on surface: a kit picture every `size` metres, its joints cut by a bump, dry and rough, with trodden dust and darker worn patches. */
-export function paving(file: string, size: number, color: number, bump = 1.5) {
+export function paving(file: string | THREE.Texture, size: number, color: number, bump = 1.5) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 1, envMapIntensity: 0.6 });
   if (typeof document === "undefined") return m;
-  m.map = m.bumpMap = load(file); m.bumpScale = bump;
+  m.map = m.bumpMap = typeof file === "string" ? load(file) : file; m.bumpScale = bump;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>\n  vMapUv = vBumpMapUv = position.xz / ${size.toFixed(2)};`);
     sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "void main() {").replace("#include <map_fragment>", `#include <map_fragment>
@@ -21,7 +21,7 @@ export function paving(file: string, size: number, color: number, bump = 1.5) {
   diffuseColor.rgb = mix(diffuseColor.rgb * mix(.72, 1.12, worn), vec3(.26, .175, .115), .32 * smoothstep(.45, .8, vn(wp * .9 + 5.))) * (.8 + .4 * grit);`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  normal = normalize(mix(nonPerturbedNormal, normal, mix(.25, 1., near)));");
   };
-  m.customProgramCacheKey = () => `paving${file}${size}`;
+  m.customProgramCacheKey = () => `paving${size}`;
   return m;
 }
 
@@ -113,7 +113,7 @@ export function brickFronts(walls: THREE.Mesh, grime = true) { // (no grime on a
     sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tBrick, tPlaster; varying vec3 vAt;\nvoid main() {")
       .replace("#include <color_fragment>", `float isBrick = step(2.25, vColor.r / max(vColor.g, .001)), isPaint = 1. - step(.97, min(vColor.r, min(vColor.g, vColor.b)));
   if (isPaint > .5) diffuseColor.rgb = mix(vec3(1.), texture2D(tPlaster, vNormalMapUv * .5).rgb / vec3(.43, .34, .21), .5) * .8;
-  diffuseColor.rgb = mix(diffuseColor.rgb * vColor, vColor * .4 * pow(texture2D(tBrick, vNormalMapUv).rgb / vec3(.155, .07, .053), vec3(1.5)), isBrick);
+  diffuseColor.rgb = mix(diffuseColor.rgb * vColor, vColor * .4 * pow(texture2D(tBrick, vNormalMapUv).rgb / vec3(.155, .07, .053), vec3(1.5)) * vec3(1.12, .84, .72), isBrick);
   float along = vAt.x + vAt.z, dirt = vn(vec2(along * .7, vAt.y * .5)) * .6 + vn(vec2(along * 3.1, vAt.y * .8)) * .4;
   diffuseColor.rgb *= ${grime ? "mix(.5, 1., smoothstep(-.3, 1.5, vAt.y - dirt * 1.1)) * " : ""}mix(.78, 1.08, dirt);`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  normal = normalize(mix(nonPerturbedNormal, normal, isBrick));");

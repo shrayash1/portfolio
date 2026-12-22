@@ -32,7 +32,7 @@ const MEM = memories(1, [
 export const chapter1: ChapterScene = {
   id: 1,
   time: "golden",
-  sky: { golden: { az: 158, elev: 24, hemi: 1.05, exp: 0.76, dens: 0.0045, fog: 0xf3b988, dome: 0.26, clouds: 0.8 } }, // the sun a little across the street: it lights the left row and the lane, and the far end melts into gold
+  sky: { golden: { az: 170, elev: 19, si: 8, sun: 0xffb872, hemi: 0.95, exp: 0.8, dens: 0.0068, fog: 0xf2c48e, dome: 0.26, clouds: 0.8 } }, // the sun low over the far end: long shadows down the lane towards you, and the temple melts into gold
   ambience: AMB1,
   colliders: [],
   async build(scene) {
@@ -88,7 +88,7 @@ export const chapter1: ChapterScene = {
   interactables: [
     ...MEM.interactables,
     {
-      id: "tea-shop", label: "Talk to the tea-shop owner", position: [-3.6, 0.16, TEA_Z], radius: 2.5,
+      id: "tea-shop", label: "Talk to the tea-shop owner", position: [-3.0, 0.16, TEA_Z], radius: 2.5,
       dialogue: [
         { who: "Tea-shop owner", text: "Running late again? Go on, but they say the cyber café got a new game this week…" },
         { who: "You", text: "Just a quick look, dai. I promise." },
@@ -120,9 +120,11 @@ export const chapter1: ChapterScene = {
     { id: "t-stupa", label: "", position: [-2, 0.01, -30], radius: 5, auto: true, thought: "The stupa's eyes watch over the whole street. Feels like they're watching me too." },
   ],
   npcs: [
-    { url: NPC("male-32"), position: [-3.6, 0.16, TEA_Z], rotationY: Math.PI / 2, motion: "talk" }, // the tea-shop dai
+    { url: NPC("male-32"), position: [-4.2, 0.16, TEA_Z + 0.05], rotationY: -Math.PI / 2, motion: "talk" }, // the tea-shop dai
     { url: NPC("male-15"), position: [-3.9, 0.16, -42], rotationY: Math.PI / 2, motion: "walk", patrol: { axis: "z", range: 8 } },
     { url: NPC("female-08"), position: [3.8, 0.16, -26], rotationY: -Math.PI / 2, motion: "walk", patrol: { axis: "z", range: 6 } },
+    { url: NPC("male-06"), position: [-2.3, 0.01, -22], rotationY: Math.PI / 2, motion: "walk", patrol: { axis: "z", range: 5 } },
+    { url: NPC("female-09"), position: [2.35, 0.01, -50], rotationY: -Math.PI / 2, motion: "walk", patrol: { axis: "z", range: 7 } },
     { url: NPC("male-10"), position: [3.7, 0.16, -8.7], rotationY: -Math.PI / 2, motion: "idle" },
     { url: NPC("male-05"), position: [2.3, 0.16, GATE_Z - 1.2], rotationY: Math.PI, motion: "idle" }, // the school friend
     { url: NPC("female-31"), position: [-2.6, 0.16, GATE_Z - 0.8], rotationY: 0, motion: "idle" }, // a teacher at the gate, facing the street

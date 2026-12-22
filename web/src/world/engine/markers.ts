@@ -45,7 +45,7 @@ export function edgePoint(nx: number, ny: number, behind: boolean, w: number, h:
 
 /** The marker: a glowing chevron sprite in the world (always on top), a distance label and an edge arrow in the DOM. */
 export class Waypoint {
-  private sprite: THREE.Sprite;
+  private sprite: THREE.Sprite; private beam: THREE.Mesh;
   private label: HTMLDivElement; private arrow: HTMLDivElement;
   private v = new THREE.Vector3(); private c = new THREE.Vector3();
   constructor(scene: THREE.Scene, private host: HTMLElement) {
@@ -60,6 +60,11 @@ export class Waypoint {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
     this.sprite.renderOrder = 999; this.sprite.visible = false; scene.add(this.sprite);
+    const bg = new THREE.CylinderGeometry(0.1, 0.3, 4.6, 14, 6, true).translate(0, 2.3, 0), bp = bg.getAttribute("position"), bc = new Float32Array(bp.count * 3); // a shaft of light on the spot, fading upward
+    for (let i = 0; i < bp.count; i++) { const k = (1 - bp.getY(i) / 4.6) ** 2; bc.set([1 * k, 0.72 * k, 0.32 * k], i * 3); }
+    bg.setAttribute("color", new THREE.BufferAttribute(bc, 3));
+    this.beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    this.beam.visible = false; scene.add(this.beam);
     this.label = document.createElement("div"); this.label.className = "wp-label"; this.label.hidden = true;
     this.arrow = document.createElement("div"); this.arrow.className = "wp-arrow"; this.arrow.hidden = true; this.arrow.innerHTML = "<i></i><b></b>";
     host.append(this.label, this.arrow);
@@ -68,6 +73,7 @@ export class Waypoint {
   update(target: THREE.Vector3 | null, player: THREE.Vector3, camera: THREE.Camera, t: number, busy: boolean, enabled: boolean) {
     const dist = target ? Math.hypot(target.x - player.x, target.z - player.z) : 0;
     if (!target || !markerShown({ dist, busy, enabled })) { this.hide(); return; }
+    this.beam.visible = dist > 5; this.beam.position.set(target.x, Math.max(0, target.y - 1.2), target.z); (this.beam.material as THREE.MeshBasicMaterial).opacity = 0.42 + 0.1 * Math.sin(t * 2.4);
     const y = target.y + 2.1 + Math.sin(t * 2.4) * 0.12;
     this.sprite.position.set(target.x, y, target.z);
     this.sprite.scale.setScalar(THREE.MathUtils.clamp(this.c.copy(camera.position).distanceTo(this.sprite.position) * 0.045, 0.35, 3)); // about the same size on screen
@@ -75,7 +81,7 @@ export class Waypoint {
     const w = innerWidth, h = innerHeight, touch = typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
     const behind = this.v.set(target.x, y, target.z).applyMatrix4(camera.matrixWorldInverse).z > 0;
     this.v.set(target.x, y, target.z).project(camera);
-    const p = edgePoint(this.v.x, this.v.y, behind, w, h, { top: 130, right: 24, left: 24, bottom: touch ? 180 : 90 });
+    const p = edgePoint(this.v.x, this.v.y, behind, w, h, { top: 130, right: 24, left: 24, bottom: touch ? 180 : 150 });
     const text = `${Math.round(dist)} m`;
     if (p.onScreen) {
       this.arrow.hidden = true; this.label.hidden = false; this.label.textContent = text;
@@ -88,6 +94,6 @@ export class Waypoint {
     }
   }
 
-  hide() { this.sprite.visible = false; this.label.hidden = true; this.arrow.hidden = true; }
-  dispose() { this.label.remove(); this.arrow.remove(); this.sprite.removeFromParent(); void this.host; }
+  hide() { this.sprite.visible = this.beam.visible = false; this.label.hidden = true; this.arrow.hidden = true; }
+  dispose() { this.label.remove(); this.arrow.remove(); this.sprite.removeFromParent(); this.beam.removeFromParent(); void this.host; }
 }

@@ -32,11 +32,11 @@ describe("chapter 1", () => {
     expect(chapter1.interactables.find((i) => i.id === "school-gate")?.completes).toBe("walk-to-school");
   });
 
-  it("places six different CC0 Mesh2Motion people", () => {
-    expect(chapter1.npcs).toHaveLength(6);
-    expect(chapter1.npcs.filter((n) => n.motion === "walk")).toHaveLength(2);
-    expect(chapter1.npcs.map((n) => n.motion).sort()).toEqual(["idle", "idle", "idle", "talk", "walk", "walk"]);
-    expect(new Set(chapter1.npcs.map((n) => n.url))).toEqual(new Set(["male-32", "male-15", "female-08", "male-10", "male-05", "female-31"].map((n) => `journey/npcs/${n}.glb`)));
+  it("places eight different CC0 Mesh2Motion people", () => {
+    expect(chapter1.npcs).toHaveLength(8);
+    expect(chapter1.npcs.filter((n) => n.motion === "walk")).toHaveLength(4);
+    expect(chapter1.npcs.map((n) => n.motion).sort()).toEqual(["idle", "idle", "idle", "talk", "walk", "walk", "walk", "walk"]);
+    expect(new Set(chapter1.npcs.map((n) => n.url))).toEqual(new Set(["male-32", "male-15", "female-08", "male-10", "male-05", "female-31", "male-06", "female-09"].map((n) => `journey/npcs/${n}.glb`)));
   });
 
   it("walks on the sidewalks and the road", () => {

@@ -26,7 +26,8 @@ export function tint(geo: THREE.BufferGeometry, color: number): THREE.BufferGeom
 }
 
 // flat or far things that never need to cast a shadow (each caster is drawn again in the shadow pass)
-const NO_CAST = ["ground", "road", "mountain", "snow", "far1", "far2", "far3", "hill", "hill2", "flat", "far", "glow", "pool", "foam", "k-floor", "k-boards", "k-screen", "k-glow", "k-glass", "win", "signs", "lamp", "pane", "lake", "peaks", "ground3d"];
+const NO_CAST = ["ground", "road", "lane", "mountain", "snow", "far1", "far2", "far3", "hill", "hill2", "flat", "far", "glow", "pool", "foam", "k-floor", "k-boards", "k-screen", "k-glow", "k-glass", "win", "signs", "lamp", "pane", "lake", "peaks", "ground3d"];
+const UNDER = ["ground", "road", "lane", "sidewalk", "walk", "terrain", "ground3d", "flat", "k-floor", "k-boards"];
 const NO_RECEIVE = ["mountain", "snow", "bulb", "far", "glow", "k-glow", "k-screen", "lamp"];
 
 // one mesh per material, added to the scene; the buckets are emptied. "key@area" merges apart from "key" (so a far-off
@@ -38,6 +39,7 @@ export function mergeBuckets(scene: THREE.Object3D, mats: Record<string, THREE.M
     const mesh = new THREE.Mesh(mergeGeometries(buckets[key])!, mats[key] ?? mats[base]);
     mesh.castShadow = !NO_CAST.includes(base);
     mesh.receiveShadow = !NO_RECEIVE.includes(base);
+    if (UNDER.includes(base)) mesh.renderOrder = 1; // drawn after what stands on it, so hidden ground is never shaded
     scene.add(mesh); out[key] = mesh;
     delete buckets[key];
   }

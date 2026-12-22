@@ -245,11 +245,6 @@ function campSign(g: CanvasRenderingContext2D) {
 
 // ---------- the scene ----------
 const BOX = new THREE.BoxGeometry(1, 1, 1);
-function softBlob(detail: number) { // an icosahedron with sphere normals and a lumpy surface: leaves, tufts of shrub
-  const g = new THREE.IcosahedronGeometry(1, detail), p = g.getAttribute("position"), n = g.getAttribute("normal"), v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(1 + 0.15 * Math.sin(3.1 * v.x + 1.7 * v.y) * Math.cos(2.3 * v.z)); p.setXYZ(i, v.x, v.y, v.z); }
-  return g;
-}
 /** A terrain mesh on a grid that is fine near the trail and coarse far out (one draw call for the whole valley). */
 function gridField(xs: number[], zs: number[], h: (x: number, z: number) => number, color: (y: number, steep: number, x: number, z: number) => number) {
   const pos: number[] = [], idx: number[] = [], nx = xs.length;
@@ -410,6 +405,7 @@ export function buildBreak(scene: THREE.Scene) {
     }
     for (const e of edgeStones) (e.frost ? snowy : rocks).push(e);
     const far = (k: string) => (k === "pine" || k === "deadtree" ? 150 : k === "boulder" ? 110 : 50); // drawn near you only (like Ch.8's)
+    for (const l of [rocks, snowy]) l.sort((a, b) => b.z - a.z); // nearest first as you climb: the ones behind are then never shaded
     const near1 = placeNatureNear(scene, hills, rocks, false, far), near2 = placeNatureNear(scene, hills, snowy, true, far);
     cullNature = (x, z) => { near1(x, z); near2(x, z); };
   }
@@ -531,7 +527,10 @@ export function buildBreak(scene: THREE.Scene) {
   });
   leaves.count = li; leavesFar.count = lf; flowers.count = fi;
   for (const m of [trunks, leaves]) { m.castShadow = true; m.receiveShadow = true; }
-  leavesFar.receiveShadow = true; flowers.receiveShadow = true;
+  for (const m of [leaves, leavesFar, flowers, trunks]) { // nearest first, as above
+    const a = m.instanceMatrix.array, c = m.instanceColor!.array, A = a.slice(), C = c.slice(), order = Array.from({ length: m.count }, (_, i) => i).sort((i, j) => A[j * 16 + 14] - A[i * 16 + 14]);
+    order.forEach((from, to) => { for (let k = 0; k < 16; k++) a[to * 16 + k] = A[from * 16 + k]; for (let k = 0; k < 3; k++) c[to * 3 + k] = C[from * 3 + k]; });
+  }
   scene.add(trunks, leaves, leavesFar, flowers);
 
   // the checkpoints: a small cairn beside the trail with a pole of flags (the mid-bridge one is the bridge's own flags)
