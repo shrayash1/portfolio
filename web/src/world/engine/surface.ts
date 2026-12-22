@@ -1,9 +1,13 @@
 import * as THREE from "three";
+import { qualityNow } from "./renderer";
 
 // Realistic surfaces from the kits' own pictures, laid in world space (merged geometry has no useful UVs).
 const load = (file: string, srgb = true) => {
   const t = new THREE.TextureLoader().load(`journey/${file}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 };
+/** Photographed masonry (ambientCG, CC0; web/public/journey/CREDITS.txt): `c` its colour, `n` its normal in red and green, its height in blue. */
+const kept = new Map<string, { c: THREE.Texture; n: THREE.Texture }>();
+const real = (name: string) => { let t = kept.get(name); if (!t) kept.set(name, (t = { c: load(`real/${name}`), n: load(`real/${name}-n`, false) })); return t; };
 const NOISE = `float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
 `;
@@ -111,24 +115,58 @@ export function plaster(color: number) {
   m.customProgramCacheKey = () => "plaster"; return m;
 }
 
-/** The village kit's walls: houses painted in a brick colour get real, thin Newari bricks instead of big stones, other paints go on plaster; every wall gets grime near the ground. */
+/** The village kit's walls, in real masonry (ambientCG, laid in world space): a brick colour gets old red brick, a paint gets plaster in that paint, peeled down to the brick in places, bare stone gets rubble; every wall gets grime near the ground. */
 export function brickFronts(walls: THREE.Mesh, grime = true) { // (no grime on a slope: it goes by height)
   if (typeof document === "undefined") return;
-  const m = walls.material as THREE.MeshStandardMaterial, brick = load("downtown/brick"), pic = load("village/plaster");
-  m.normalMap = load("downtown/brick-n", false);
+  const m = walls.material as THREE.MeshStandardMaterial, b = real("brick"), p = real("peel"), r = real("rubble"), flat = qualityNow === "lite";
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.tBrick = { value: brick }; sh.uniforms.tPlaster = { value: pic };
-    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt;\nvoid main() {")
-      .replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = position; vNormalMapUv = (abs(normal.x) > .5 ? position.zy : abs(normal.y) > .5 ? position.xz : position.xy) / 1.3;");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tBrick, tPlaster; varying vec3 vAt;\nvoid main() {")
-      .replace("#include <color_fragment>", `float isBrick = step(2.25, vColor.r / max(vColor.g, .001)), isPaint = 1. - step(.97, min(vColor.r, min(vColor.g, vColor.b)));
-  if (isPaint > .5) diffuseColor.rgb = mix(vec3(1.), texture2D(tPlaster, vNormalMapUv * .5).rgb / vec3(.43, .34, .21), .5) * .8;
-  diffuseColor.rgb = mix(diffuseColor.rgb * vColor, vColor * .4 * pow(texture2D(tBrick, vNormalMapUv).rgb / vec3(.155, .07, .053), vec3(1.5)) * vec3(1.12, .84, .72), isBrick);
+    Object.assign(sh.uniforms, { tB: { value: b.c }, tP: { value: p.c }, tR: { value: r.c } }, flat ? {} : { tBn: { value: b.n }, tPn: { value: p.n }, tRn: { value: r.n } });
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vNw;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = position; vNw = normal;");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `uniform sampler2D tB, tP, tR${flat ? "" : ", tBn, tPn, tRn"}; varying vec3 vAt, vNw; vec2 relief = vec2(0.);\nvoid main() {`)
+      .replace("#include <color_fragment>", `vec3 fw = abs(vNw); vec2 q = fw.x > .5 ? vAt.zy : fw.y > .5 ? vAt.xz : vAt.xy, gx = dFdx(q), gy = dFdy(q);
+  if (vColor.r > 2.25 * max(vColor.g, .001)) { // brick
+    float k = 1. / 1.25; vec3 t = textureGrad(tB, q * k, gx * k, gy * k).rgb; float mortar = 1. - smoothstep(.2, .5, (t.r - t.b) / max(t.r, .01));
+    diffuseColor.rgb = t * mix(vec3(1.5, 1.02, .8), vec3(.62, .48, .36), mortar) * mix(.8, 1.16, vn(q * .6)) * clamp(vColor.r / .3, .8, 1.2);
+    ${flat ? "" : "relief = (textureGrad(tBn, q * k, gx * k, gy * k).xy * 2. - 1.) * 1.1;"}
+  } else if (min(vColor.r, min(vColor.g, vColor.b)) < .97) { // painted plaster
+    float k = 1. / 2.4; vec3 t = textureGrad(tP, q * k, gx * k, gy * k).rgb; float bare = smoothstep(.1, .3, (t.r - t.g) / max(t.r, .01)) * smoothstep(.56, .68, vn(q * .37 + 3.) * .7 + vn(q * 1.9) * .3 + .16 * (1. - smoothstep(0., 2., vAt.y)));
+    diffuseColor.rgb = mix(vColor * .84 * mix(1., dot(t, vec3(.333)) / .14, .3) * mix(.86, 1.08, vn(q * .5)), t * vec3(1.5, 1.05, .85), bare);
+    ${flat ? "" : "relief = (textureGrad(tPn, q * k, gx * k, gy * k).xy * 2. - 1.) * mix(.22, 1., bare);"}
+  } else { // rubble stone
+    float k = 1. / 2.5; vec3 t = textureGrad(tR, q * k, gx * k, gy * k).rgb; diffuseColor.rgb = mix(vec3(dot(t, vec3(.333))), t, .62) * vec3(1.12, 1.02, .94) * mix(.82, 1.12, vn(q * .8));
+    ${flat ? "" : "relief = (textureGrad(tRn, q * k, gx * k, gy * k).xy * 2. - 1.) * 1.1;"}
+  }
   float along = vAt.x + vAt.z, dirt = vn(vec2(along * .7, vAt.y * .5)) * .6 + vn(vec2(along * 3.1, vAt.y * .8)) * .4;
-  diffuseColor.rgb *= ${grime ? "mix(.5, 1., smoothstep(-.3, 1.5, vAt.y - dirt * 1.1)) * " : ""}mix(.78, 1.08, dirt);`)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  normal = normalize(mix(nonPerturbedNormal, normal, isBrick));");
+  diffuseColor.rgb *= ${grime ? "mix(.5, 1., smoothstep(-.3, 1.5, vAt.y - dirt * 1.1)) * " : ""}mix(.8, 1.08, dirt);`)
+      .replace("#include <normal_fragment_maps>", `{ vec3 T = fw.x > .5 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), B = fw.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); normal = normalize((viewMatrix * vec4(normalize(vNw) + T * relief.x + B * relief.y, 0.)).xyz); }`);
   };
-  m.customProgramCacheKey = () => "brickFronts" + grime; m.needsUpdate = true;
+  m.customProgramCacheKey = () => "brickFronts" + grime + flat; m.needsUpdate = true;
+}
+
+/** Hand-laid flagstones: courses `deep` metres deep across x, every stone its own width (about `wide`) and its own of 49 photographed stones (ambientCG), slightly raised, its joints sunk; dust and wear on top. On a kerb's side the same stones stand upright. */
+export function flagstones(wide: number, deep: number, color = 0xffffff) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.94, envMapIntensity: 0.6 });
+  if (typeof document === "undefined") return m;
+  const t = real("flag"), flat = qualityNow === "lite";
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { tC: { value: t.c } }, flat ? {} : { tN: { value: t.n } });
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vNw;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vNw = mat3(modelMatrix) * normal;");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `uniform sampler2D tC${flat ? "" : ", tN"}; varying vec3 vAt, vNw; vec2 relief = vec2(0.);
+float cut(float i, float r) { return i + .46 * (h2(vec2(i, r) + .37) - .5); }
+void main() {`).replace("#include <map_fragment>", `vec3 fw = abs(vNw); vec2 wp = fw.y > .5 ? vAt.xz : vec2(fw.x > .5 ? vAt.z : vAt.x, vAt.y + .1), gx = dFdx(wp), gy = dFdy(wp), p = wp + (vec2(vn(wp * .7), vn(wp * .7 + 9.)) - .5) * .18; float px = length(gx) + length(gy);
+  float row = floor(p.y / ${deep.toFixed(2)}), u = p.x / ${wide.toFixed(2)} + h2(vec2(row, 1.7)) * 3., i = floor(u); if (u < cut(i, row)) i -= 1.; else if (u > cut(i + 1., row)) i += 1.;
+  float b0 = cut(i, row), b1 = cut(i + 1., row); vec2 id = vec2(i * 1.31 + .7, row), size = vec2((b1 - b0) * ${wide.toFixed(2)}, ${deep.toFixed(2)}), at = vec2((u - b0) / (b1 - b0), fract(p.y / ${deep.toFixed(2)}));
+  float pick = h2(id), tone = h2(id + 4.1); vec2 cell = floor(vec2(pick * 7., fract(pick * 53.) * 7.)), turn = step(.5, vec2(fract(pick * 17.), fract(pick * 29.))) * 2. - 1.;
+  vec2 k = turn / size / 7.; vec2 uv = (cell + (at - .5) * turn * .96 + .5) / 7.;
+  vec3 stone = textureGrad(tC, uv, gx * k, gy * k).rgb; ${flat ? "" : "vec3 nh = textureGrad(tN, uv, gx * k, gy * k).xyz; relief = (nh.xy * 2. - 1.) * turn * 1.15 + (vec2(fract(pick * 71.), fract(pick * 91.)) - .5) * .05;"}
+  float near = 1. - smoothstep(.25, .7, px * 40.), edge = min(min(at.x, 1. - at.x) * size.x, min(at.y, 1. - at.y) * size.y);
+  stone *= mix(vec3(.78, .76, .77), vec3(1.42, 1.32, 1.22), tone) * mix(vec3(1.), vec3(1.16, 1., .8), step(.8, fract(pick * 37.)));
+  stone *= mix(.42, 1., smoothstep(.002, .02 + px, edge)); // the joints
+  float worn = vn(wp * vec2(.6, .35)) * .6 + vn(wp * 2.3) * .4;
+  diffuseColor.rgb *= mix(stone * mix(.84, 1.12, worn), vec3(.2, .15, .105), .3 * smoothstep(.5, .85, vn(wp * .9 + 5.))) * (.86 + .28 * mix(.5, vn(wp * 40.), near));`)
+      .replace("#include <normal_fragment_maps>", "{ vec3 T = fw.x > .5 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), B = fw.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); normal = normalize((viewMatrix * vec4(normalize(vNw) + T * relief.x + B * relief.y, 0.)).xyz); }");
+  };
+  m.customProgramCacheKey = () => `flag${wide}-${deep}${flat}`; return m;
 }
 
 /** A tree crown (radius 1) of `cards` leaf cards from the nature kit's picture around a dark core (left out of small or distant ones), shaded as one round mass. */
@@ -178,12 +216,12 @@ export function stream(color: number) {
 }
 
 /** Snow peaks on the horizon as one ridged range (x, z, height, foot radius each), pale with distance (no fog: it would swallow them). */
-export function snowRange(peaks: [number, number, number, number][], half = 1000, z0 = -720, z1 = -430) {
+export function snowRange(peaks: [number, number, number, number][], half = 1000, z0 = -720, z1 = -430, air = 0xe9c3a4, stone = 0x8f8aa6) {
   const g = new THREE.PlaneGeometry(half * 2, z1 - z0, 220, 26).rotateX(-Math.PI / 2).translate(0, 0, (z0 + z1) / 2), p = g.getAttribute("position"), col = new Float32Array(p.count * 3);
   const h = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
   const n = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, k = y - j, u = f * f * (3 - 2 * f), v = k * k * (3 - 2 * k); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
   const ridge = (x: number, y: number) => { let a = 0.5, s = 0; for (let o = 0; o < 4; o++) { s += a * (1 - Math.abs(2 * n(x, y) - 1)); x *= 2.1; y *= 2.1; a *= 0.5; } return s; };
-  const rock = new THREE.Color(0x8f8aa6), snow = new THREE.Color(0xf6efec), haze = new THREE.Color(0xe9c3a4), c = new THREE.Color();
+  const rock = new THREE.Color(stone), snow = new THREE.Color(0xf6efec), haze = new THREE.Color(air), c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i); let y = 0;
     for (const [px, pz, ph, pr] of peaks) y = Math.max(y, ph * Math.pow(Math.max(0, 1 - Math.hypot(x - px, (z - pz) * 1.3) / (pr * 1.5)), 1.35));

@@ -32,7 +32,7 @@ const MEM = memories(1, [
 export const chapter1: ChapterScene = {
   id: 1,
   time: "golden",
-  sky: { golden: { az: 170, elev: 19, si: 8, sun: 0xffb872, hemi: 0.95, exp: 0.8, dens: 0.0068, fog: 0xf2c48e, dome: 0.26, clouds: 0.8 } }, // the sun low over the far end: long shadows down the lane towards you, and the temple melts into gold
+  sky: { golden: { az: 160, elev: 33, si: 9.5, sun: 0xffc88e, hemi: 0.8, exp: 0.7, dens: 0.0014, fog: 0xa8c4e2, dome: 0.32, clouds: 0.3, amb: 0.6, blue: 1 } }, // a clear afternoon: warm sun from ahead on the right, long shadows across the stones, blue ridges behind the temple
   ambience: AMB1,
   colliders: [],
   async build(scene) {

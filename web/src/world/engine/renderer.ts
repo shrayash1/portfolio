@@ -25,25 +25,31 @@ export function initialQuality(): Quality {
 /** The quality the renderer runs at now (for materials picked at load: a car's clearcoat only on High/Ultra). */
 export let qualityNow: Quality = "standard";
 
+/** The lens: light shafts from the sun between the buildings, a hair of colour fringing and falloff at the corners, a gentle warm-light cool-shadow grade. */
 const FILMIC = {
-  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, amt: { value: 0.6 }, res: { value: new THREE.Vector2(1, 1) }, tm: { value: 0 } },
+  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, amt: { value: 0.6 }, res: { value: new THREE.Vector2(1, 1) }, tm: { value: 0 }, sun: { value: new THREE.Vector3() } }, // sun: where it is on the screen, and how strongly it shines into the lens
   vertexShader: "varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}",
-  // ported from looktest style-options `filmic` (bloom loop dropped: UnrealBloomPass already glows bright spots)
-  fragmentShader: `precision highp float;varying vec2 vUv;uniform sampler2D tDiffuse;uniform vec2 res;uniform float amt,tm;
+  fragmentShader: `precision highp float;varying vec2 vUv;uniform sampler2D tDiffuse;uniform vec2 res;uniform vec3 sun;uniform float amt,tm;
 float L(vec3 c){return dot(c,vec3(.299,.587,.114));}
 void main(){
-  vec3 o=texture2D(tDiffuse,vUv).rgb,c=o;
-  float l=L(c);
-  c=mix(c,c*vec3(1.09,1.0,.88),smoothstep(.35,1.,l));
-  c+=vec3(-.012,.008,.03)*(1.-l);
-  c=mix(c,c*c*(3.-2.*c),.55);
-  c=mix(vec3(L(c)),c,.94);
-  float v=smoothstep(.95,.3,length((vUv-.5)*vec2(1.25,1.)));
-  c*=mix(.62,1.,v);
-  c+=(fract(sin(dot(vUv*res+tm,vec2(12.9898,78.233)))*43758.5453)-.5)*.045;
-  gl_FragColor=vec4(mix(o,c,amt),1.);
+  vec2 r=vUv-.5;float e=dot(r,r);vec2 f=r*e*.0045*amt;
+  vec3 c=vec3(texture2D(tDiffuse,vUv+f).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-f).b);
+  float n=fract(sin(dot(vUv*res+tm,vec2(12.9898,78.233)))*43758.5453),l=L(c);
+  if(sun.z>.01){
+    vec2 d=(sun.xy-vUv);d*=min(1.,.75/max(length(d),.001));float s=0.;
+    for(int i=0;i<12;i++){vec2 p=vUv+d*(float(i)+n)/12.;vec3 t=texture2D(tDiffuse,clamp(p,.002,.998)).rgb;s+=smoothstep(.6,.95,L(t))*smoothstep(-.05,.1,t.b-t.r*.8)*(1.-float(i)/14.);}
+    c+=vec3(1.,.8,.52)*s/12.*sun.z*.55*(1.-l)*amt;
+  }
+  vec3 g=mix(c,c*vec3(1.05,1.,.94),smoothstep(.35,1.,l));
+  g=mix(g,g*g*(3.-2.*g),.22);
+  g=mix(vec3(L(g)),g,1.1);
+  g*=1.-.42*smoothstep(.16,.6,e);
+  g+=(n-.5)*.012;
+  gl_FragColor=vec4(mix(c,g,amt),1.);
 }`,
 };
+
+const DIR = new THREE.Vector3(), P = new THREE.Vector3();
 
 const NO_WEBGL =
   "3D graphics are turned off in this browser. Turn on hardware acceleration: Chrome or Edge → Settings → System → \u201cUse graphics acceleration when available\u201d, then restart the browser. Or open this link in a normal Chrome, Edge or Safari window. You can test 3D support at get.webgl.org.";
@@ -134,7 +140,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   }
 
   function setQuality(q: Quality) {
-    if (isHigh(q) !== isHigh(quality)) materialsDirty = true;
+    if (isHigh(q) !== isHigh(quality) || (q === "lite") !== (quality === "lite")) materialsDirty = true;
     quality = q; qualityNow = q;
     r.shadowMap.enabled = q !== "lite";
     // ponytail: Ultra = higher pixel ratio only; denser per-light shadow maps are scene-owned, add if wanted
@@ -172,6 +178,8 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
         filmic.uniforms.amt.value = look;
         filmic.uniforms.res.value.set(innerWidth, innerHeight);
         filmic.uniforms.tm.value = Math.random() * 100;
+        const sun = scene.userData.sun as THREE.Vector3 | null | undefined, at = filmic.uniforms.sun.value as THREE.Vector3; at.set(0, 0, 0);
+        if (sun) { const facing = camera.getWorldDirection(DIR).dot(sun); if (facing > 0.25) { P.copy(sun).multiplyScalar(500).add(camera.position).project(camera); at.set(P.x * 0.5 + 0.5, P.y * 0.5 + 0.5, THREE.MathUtils.smoothstep(facing, 0.25, 0.8)); } }
       }
       composer.render();
     },

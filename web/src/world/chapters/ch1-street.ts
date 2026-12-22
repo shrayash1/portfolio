@@ -1,10 +1,10 @@
-import { bicycleGeometry, bikeMaterial } from "../engine/bikes";
 import * as THREE from "three";
 import { buildVillage, houseBox, villageNow, type House, type VillageSet } from "../engine/kit-village";
 import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
-import { brickFronts, detailed, paving, plaster, snowRange, terrain } from "../engine/surface";
+import { bicycleGeometry, bikeMaterial } from "../engine/bikes";
+import { brickFronts, detailed, flagstones, plaster, snowRange, terrain } from "../engine/surface";
 import { pagoda, tiles } from "../engine/pagoda";
 import { fitFont, canvasTexture, desk, monitor, chair, kitMats } from "../engine/kit";
 import { lampPost, lampHead } from "../engine/kit-props";
@@ -61,25 +61,6 @@ const shopSigns = () => canvasTexture(1024, 1280, (c) => SHOPS.forEach(([np, en,
   c.fillStyle = ink; c.textAlign = "center"; c.textBaseline = "middle"; fitFont(c, np, 940, 74, "600", '"Noto Serif Devanagari", "Nirmala UI", sans-serif'); c.fillText(np, 512, y + 64); fitFont(c, en, 900, 34); c.fillText(en, 512, y + 122);
   c.fillStyle = "rgba(60,40,20,.10)"; for (let k = 0; k < 26; k++) c.fillRect((k * 397) % 1024, y + ((k * 53) % 90), 3 + (k % 5), 40 + (k * 31) % 70); // rain streaks
 }));
-const slabs = () => { // the lane's stone slabs: uneven rows, worn edges, dirt in the joints
-  const S = 1024, t = canvasTexture(S, S, (c) => {
-    c.fillStyle = "#6d5742"; c.fillRect(0, 0, S, S);
-    const r = seeded(77); let y = 0;
-    for (const h of [138, 176, 120, 160, 142, 168, 120]) {
-      const n = 5 + Math.floor(r() * 2), cuts = Array.from({ length: n }, (_, k) => ((k + 0.22 * (r() - 0.5)) / n) * S), off = r() * S;
-      for (let k = 0; k < n; k++) {
-        const x = cuts[k], w = (k + 1 < n ? cuts[k + 1] : S + cuts[0]) - x, L = 56 + r() * 18, hue = 22 + r() * 12, sat = 16 + r() * 13;
-        for (const dx of [off, off - S]) {
-          c.fillStyle = `hsl(${hue},${sat}%,${L}%)`; c.beginPath(); c.roundRect(x + dx + 2, y + 2, w - 4, h - 4, 5); c.fill();
-          c.strokeStyle = `hsla(${hue},${sat}%,${L + 9}%,.4)`; c.lineWidth = 2; c.stroke();
-          for (let q = 0; q < 60; q++) { const a = (q * 0.618) % 1, b = (q * 0.367 + k * 0.13) % 1; c.fillStyle = q % 3 ? "rgba(70,50,34,.13)" : "rgba(255,240,214,.13)"; c.beginPath(); c.ellipse(x + dx + 12 + a * (w - 24), y + 12 + b * (h - 24), 2 + (q % 7) * 2, 1.5 + (q % 4), q, 0, 7); c.fill(); }
-        }
-      }
-      y += h;
-    }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
-};
 const slats = () => canvasTexture(128, 512, (c) => { // a rolled steel shutter: curved slats, rust runs, a dusty foot
   for (let y = 0; y < 512; y++) { const k = (y % 18) / 18, v = Math.round(150 + 95 * Math.sin(k * Math.PI)); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(0, y, 128, 1); }
   for (let k = 0; k < 16; k++) { c.fillStyle = `rgba(110,62,30,${0.06 + (k % 4) * 0.04})`; c.fillRect((k * 53) % 128, (k * 131) % 400, 2 + (k % 3) * 2, 40 + (k * 37) % 90); }
@@ -111,7 +92,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     brickA: M(0x9a4632), brickB: M(0xb0583a), brickC: M(0x8a3e2e), plaster: M(0xd9c4a3), plaster2: M(0x8d9296, { map: slats(), roughness: 0.55, metalness: 0.25 }),
     trim: M(0x6e3a26), wood: M(0x4a2a18, { roughness: 0.7 }), glass: M(0x1c1612, { roughness: 0.35, emissive: 0xffa04a, emissiveIntensity: 0 }),
     roof: tiles(), tank: M(0x1d1f24, { roughness: 0.5 }), concrete: M(0x9a948a),
-    road: paving("village/brick", 1.7, 0xd8b49a, 4), lane: paving(slabs(), 4.2, 0xf2dcc0, 3), sidewalk: paving("downtown/concrete", 2.6, 0xe6d3b4), cream: plaster(0xd3c6a4), blueBand: plaster(0x2c5a92), steel: M(0xb9bcc2, { roughness: 0.35, metalness: 0.8 }),
+    road: flagstones(0.92, 0.56), lane: flagstones(0.92, 0.56), sidewalk: flagstones(0.7, 0.7, 0xf0e8de), cream: plaster(0xd3c6a4), blueBand: plaster(0x2c5a92), steel: M(0xb9bcc2, { roughness: 0.35, metalness: 0.8 }),
     far1: M(0x8a5a48), far2: M(0x9a7a72), far3: M(0xa896a4), hill: terrain(0x7d8a5c, 0x3f5638, 26), hill2: terrain(0x8f95a6, 0x6f7f88, 60), ground: terrain(0xa88f6c, 0x7c7a4c, 9), white: plaster(0xdcd6ca), gold: M(0xd9a937, { roughness: 0.35, metalness: 0.75 }),
     wire: M(0x1b1416, { roughness: 0.6 }), shutterB: M(0x3a6a9a, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterG: M(0x3f7a52, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterR: M(0xa83a2e, { map: slats(), roughness: 0.55, metalness: 0.25 }), awning: M(0xffffff, { map: stripes(), side: THREE.DoubleSide }), sign: M(0xffffff, { map: shopSigns(), roughness: 0.6 }),
     leaf: M(0x4f7d45), bark: M(0x5a3a22),
@@ -376,7 +357,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     const x = -900 + i * 140 + (rnd() - 0.5) * 80, z = -480 - rnd() * 150, h = 240 + rnd() * 200, r = 150 + rnd() * 90;
     rnd(); rnd(); peaks.push([x, z, h * 0.36, r]); // (two spare draws: the layout keeps its numbers)
   }
-  const range = snowRange(peaks); range.scale.y = 2.2; scene.add(range); // tall enough to show between the roofs
+  for (const [k, sy, air, stone] of [[0, 1.75, 0xa9c0e4, 0x5f7499], [1, 2.7, 0xc3d3ee, 0x8ea0c4]] as const) { const range = snowRange(peaks.map(([x, z, h, r], i) => [x + k * 70, z, h * (0.62 + 0.38 * Math.abs(Math.sin(i * 2.3 + k))), r * 1.35]), 1000, -720, -430, air, stone); range.scale.y = sy; range.position.z = -k * 260; scene.add(range); } // two blue ridges, one behind the other, just over the temple
 
   // utility poles + tangled power lines
   const poles: THREE.Vector3[] = [];
