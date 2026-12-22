@@ -181,7 +181,7 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   // the door: a solid wooden door with a steel handle, a mat
   c("k-in", rbox(0.06, 2.18, 1.36, 0.01), 0x7a5232, IX1 + 0.12, 1.1, DOOR_Z);
   c("k-in-metal", BOX, 0xb9bec6, IX1 + 0.06, 1.0, DOOR_Z + 0.5, 0, 0, 0, 0.05, 0.03, 0.14);
-  c("k-floor", BOX, 0x4a4f57, IX1 - 0.6, 0.024, DOOR_Z, 0, 0, 0, 1.0, 0.006, 1.4);
+  c("k-in", BOX, 0x4a4f57, IX1 - 0.6, 0.024, DOOR_Z, 0, 0, 0, 1.0, 0.006, 1.4);
 
   // the interns' desks under the windows; a frog figurine, flash cards, a phone on a stand
   INTERN_X.forEach((x) => { desk(x, DESK_Z); monitor(x, DESK_Z); chair(x, INTERN_Z); });

@@ -267,7 +267,7 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   glaze(DOOR_Z, 1.8, 0, 2.4, 2); // the glass double door
   c("k-in-metal", BOX, 0x2b2f35, gx, 1.0, DOOR_Z, 0, 0, 0, 0.09, 0.12, 1.8); // kick rail
   for (const dx of [-0.12, 0.12]) for (const dz of [-0.14, 0.14]) c("k-in-metal", BOX, 0x9ea4ac, gx + dx, 1.05, DOOR_Z + dz, 0, 0, 0, 0.03, 0.4, 0.03); // pull handles, both sides
-  c("k-floor", BOX, 0x4a4f57, IX1 - 0.7, 0.024, DOOR_Z, 0, 0, 0, 1.2, 0.006, 1.8); // door mat
+  c("k-in", BOX, 0x4a4f57, IX1 - 0.7, 0.024, DOOR_Z, 0, 0, 0, 1.2, 0.006, 1.8); // door mat
 
   // the desks: two rows of three, your desk at the window end of row A
   for (const row of [ROW_A, ROW_B]) for (const x of DESK_X) { desk(x, row); monitor(x, row, 0, !(row === ROW_A && x === HERO_X)); chair(x, row + 0.75); }
@@ -409,7 +409,7 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
     const at = (d: number) => fx + out * d; // d metres out from the facade
     if (!kit) c("vc", rbox(D, h, w - 0.12, 0.08), body, fx - out * D / 2, h / 2, cz);
     else { // the kit house (6 m deep, whole 2 m modules wide) under a code-made roof slab that tops it out at the old roof line
-      kitHouses.push({ x: fx - out * 3, y: 0, z: cz, ry, w: nm, d: 3, floors, paint: body, modern: true, shop: true, doorAt: -1 }); // no kit door: the shopfront is the way in
+      kitHouses.push({ x: fx - out * 3, y: 0, z: side > 0 ? cz : z1 <= bz0 ? z1 - nm : z0 + nm, ry, w: nm, d: 3, floors, paint: body, modern: true, shop: true, blind: true, doorAt: -1 }); // (whole modules can be wider than the plot: beside the office they grow away from it) // no kit door: the shopfront is the way in
       c("vc", rbox(6, h - hk + 0.05, w - 0.12, 0.05), body, fx - out * 3, (hk + h) / 2 + 0.02, cz);
     }
     const trim = new THREE.Color(body).multiplyScalar(0.78).getHex();

@@ -38,6 +38,53 @@ export function terrain(color: number, other: number, size: number) {
   m.customProgramCacheKey = () => "terrain" + size; return m;
 }
 
+const WALL = `vec3 c0 = 1. - abs(vRoom); float hi = 1. - vRoom.y;
+  float shut = mix(mix(.62, 1., smoothstep(0., .16, c0.x)), 1., vFace.x) * mix(mix(.62, 1., smoothstep(0., .2, c0.z)), 1., vFace.z) * mix(mix(.6, 1., smoothstep(0., .22, vRoom.y)) * mix(.74, 1., smoothstep(0., .16, hi)), 1., vFace.y);
+  vec2 q = vFace.x > .5 ? vAt.zy : vFace.y > .5 ? vAt.xz : vAt.xy; float px = length(fwidth(q));
+  if (vFace.y > .5) { vec2 t = abs(fract(q / .6) - .5); diffuseColor.rgb *= (1. - .3 * smoothstep(.487 - px, .497, max(t.x, t.y)) * (1. - smoothstep(.02, .09, px))) * mix(.95, 1.03, h2(floor(q / .6))); }
+  else diffuseColor.rgb *= mix(vec3(1.), texture2D(tPlaster, q / 2.2).rgb / vec3(.43, .34, .21), .3) * (.93 + .12 * vn(q * .8));
+  diffuseColor.rgb *= shut;`;
+const FLOOR = `vec3 c0 = 1. - abs(vRoom); vec2 q = vAt.xz; float px = length(fwidth(q)), keep = 1. - smoothstep(.02, .1, px);
+  if (diffuseColor.r > diffuseColor.b * 1.8) { // a warm colour: planks
+    float row = floor(q.x / .17), run = q.y / 1.6 + h2(vec2(row, 3.)), id = h2(vec2(row, floor(run))), a = fract(q.x / .17), b = fract(run), gap = min(min(a, 1. - a) * .17, min(b, 1. - b) * 1.6);
+    diffuseColor.rgb *= mix(.74, 1.2, id) * mix(1., mix(.8, 1.14, vn(vec2(q.x * 70., q.y * 3.5) + id * 40.)), 1. - smoothstep(.004, .02, px)) * (1. - .6 * keep * (1. - smoothstep(.0015, .003 + px, gap)));
+  } else { // a cool one: stone tiles
+    vec2 t = abs(fract(q / .6) - .5); diffuseColor.rgb *= mix(.93, 1.05, h2(floor(q / .6))) * (.9 + .16 * vn(q * 7.)) * (1. - .32 * keep * smoothstep(.49 - px, .497, max(t.x, t.y)));
+  }
+  diffuseColor.rgb *= mix(.6, 1., smoothstep(0., .13, c0.x)) * mix(.6, 1., smoothstep(0., .16, c0.z));`;
+const LAND = (step: number) => `vec3 c0 = diffuseColor.rgb; vec2 q = vAt.xz; float px = length(fwidth(q)), big = vn(q * .035) * .6 + vn(q * .13) * .4,
+    grass = smoothstep(.02, .22, (c0.g - max(c0.r, c0.b)) / max(c0.g, .001)), fine = mix(.5, vn(q * vec2(21., 27.)), 1. - smoothstep(.25, .7, px * 27.)), mid = mix(.5, vn(q * 1.7), 1. - smoothstep(.25, .7, px * 1.7));
+  c0 = mix(c0, c0 * vec3(1.3, .96, .72), grass * smoothstep(.4, .7, big) * .8); // dry patches
+  c0 = mix(c0, c0 * vec3(1.3, .88, .75), grass * smoothstep(.6, .9, mid) * .6 * (1. - smoothstep(.1, .5, px))); // bare earth showing
+  ${step ? `float lv = vAt.y / ${step.toFixed(1)} + vn(q * .02) * 1.5, fw = fwidth(lv), slope = smoothstep(.985, .93, vFace.y) * grass; // terraced fields
+  c0 *= 1. - .42 * slope * (1. - smoothstep(.12, .3 + fw, fract(lv))) * (1. - smoothstep(.4, 1., fw)); c0 = mix(c0, c0 * vec3(1.25, 1.02, .72), slope * step(.55, h2(vec2(floor(lv), floor(q.x / 38.)))) * .7);` : ""}
+  diffuseColor.rgb = c0 * (.72 + .3 * mid + .3 * fine);`;
+
+export const BRICK = [0x9a4632, 0x9a3b2b]; // painted in exactly these, a "paint" wall is laid in bricks
+const glsl = (hex: number) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`; };
+const PAINT = `bool brick = ${BRICK.map((h) => `distance(diffuseColor.rgb, ${glsl(h)}) < .002`).join(" || ")};
+  vec2 q = vFace.x > max(vFace.y, vFace.z) ? vAt.zy : vFace.y > vFace.z ? vAt.xz : vAt.xy; float px = length(fwidth(q)), up = step(max(vFace.x, vFace.z), vFace.y);
+  diffuseColor.rgb *= (.88 + .17 * vn(q * .7) + .07 * mix(.5, vn(q * 19.), 1. - smoothstep(.25, .7, px * 19.))) * (1. - .13 * (1. - up) * smoothstep(.55, .9, vn(vec2(q.x * 2.4, q.y * .2))));
+  if (brick && up < .5) {
+    float row = floor(q.y / .075); vec2 b = vec2(q.x / .23 + .5 * mod(row, 2.), q.y / .075), f = fract(b); float keep = 1. - smoothstep(.015, .06, px), gap = min(min(f.x, 1. - f.x) * .23, min(f.y, 1. - f.y) * .075);
+    diffuseColor.rgb *= mix(1., mix(.68, 1.3, h2(floor(b))), .35 + .65 * keep) * mix(.8, 1.15, vn(q * 1.3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .36, .3), .75 * keep * (1. - smoothstep(.003, .006 + px, gap)));
+  }`;
+
+/** Close-up detail on a plain or vertex-coloured material, its colour kept: a room's "wall" (plaster, a tiled ceiling, dark corners) and "floor" (planks or tiles),
+ *  both placed by the aRoom attribute (see room() in kit.ts), "paint" (weathered walls and props) and "land" (dry patches, bare earth; `step`: terraced fields every so many metres of height). */
+export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall" | "floor" | "land" | "paint", step = 0): M {
+  if (typeof document === "undefined") return m;
+  const pic = kind === "wall" ? load("village/plaster") : null, inside = kind === "wall" || kind === "floor", shader = { wall: WALL, floor: FLOOR, paint: PAINT, land: LAND(step) }[kind];
+  m.onBeforeCompile = (sh) => {
+    if (pic) sh.uniforms.tPlaster = { value: pic };
+    sh.vertexShader = sh.vertexShader.replace("void main() {", `${inside ? "attribute vec3 aRoom; varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;\nvoid main() {`)
+      .replace("#include <uv_vertex>", `#include <uv_vertex>\n  vAt = ${kind === "paint" ? "position" : "(modelMatrix * vec4(position, 1.)).xyz"}; vFace = abs(normal);${inside ? " vRoom = aRoom;" : ""}`);
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `${pic ? "uniform sampler2D tPlaster; " : ""}${inside ? "varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;\nvoid main() {`)
+      .replace("#include <color_fragment>", `#include <color_fragment>\n  { ${shader} }`);
+  };
+  m.customProgramCacheKey = () => `detailed${kind}${step}`; return m;
+}
+
 /** A painted plaster wall: the kit's plaster picture in world space, damp grime at the foot and rain streaks from above. */
 export function plaster(color: number) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.92, envMapIntensity: 0.7 });
@@ -55,7 +102,7 @@ export function plaster(color: number) {
 }
 
 /** The village kit's walls: houses painted in a brick colour get real, thin Newari bricks instead of big stones, other paints go on plaster; every wall gets grime near the ground. */
-export function brickFronts(walls: THREE.Mesh) {
+export function brickFronts(walls: THREE.Mesh, grime = true) { // (no grime on a slope: it goes by height)
   if (typeof document === "undefined") return;
   const m = walls.material as THREE.MeshStandardMaterial, brick = load("downtown/brick"), pic = load("village/plaster");
   m.normalMap = load("downtown/brick-n", false);
@@ -68,10 +115,38 @@ export function brickFronts(walls: THREE.Mesh) {
   if (isPaint > .5) diffuseColor.rgb = mix(vec3(1.), texture2D(tPlaster, vNormalMapUv * .5).rgb / vec3(.43, .34, .21), .5) * .8;
   diffuseColor.rgb = mix(diffuseColor.rgb * vColor, vColor * .4 * pow(texture2D(tBrick, vNormalMapUv).rgb / vec3(.155, .07, .053), vec3(1.5)), isBrick);
   float along = vAt.x + vAt.z, dirt = vn(vec2(along * .7, vAt.y * .5)) * .6 + vn(vec2(along * 3.1, vAt.y * .8)) * .4;
-  diffuseColor.rgb *= mix(.5, 1., smoothstep(-.3, 1.5, vAt.y - dirt * 1.1)) * mix(.78, 1.08, dirt);`)
+  diffuseColor.rgb *= ${grime ? "mix(.5, 1., smoothstep(-.3, 1.5, vAt.y - dirt * 1.1)) * " : ""}mix(.78, 1.08, dirt);`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  normal = normalize(mix(nonPerturbedNormal, normal, isBrick));");
   };
-  m.customProgramCacheKey = () => "brickFronts"; m.needsUpdate = true;
+  m.customProgramCacheKey = () => "brickFronts" + grime; m.needsUpdate = true;
+}
+
+/** A tree crown (radius 1) of `cards` leaf cards from the nature kit's picture around a dark core (left out of small or distant ones), shaded as one round mass. */
+export function leafCrown(cards: number, core = true) {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3();
+  const vert = (n: THREE.Vector3, tu: number, tv: number, c: number) => { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(tu, tv); col.push(c, c, c); };
+  for (let i = 0; i < cards; i++) {
+    const y = 1 - ((i + 0.5) / cards) * 1.75, r = Math.sqrt(Math.max(0, 1 - y * y)), t = i * 2.39996; v.set(Math.cos(t) * r, y, Math.sin(t) * r);
+    const roll = i * 1.7, size = 0.62 + 0.16 * Math.sin(i * 5.1); a.set(-Math.sin(t), 0.25 * Math.sin(i * 3.3), Math.cos(t)).normalize(); b.crossVectors(v, a).normalize();
+    const u = a.clone().multiplyScalar(Math.cos(roll)).addScaledVector(b, Math.sin(roll)), w = new THREE.Vector3().crossVectors(v, u).addScaledVector(v, 0.45 * Math.cos(i * 2.1)).normalize();
+    for (const [s, q] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { p.copy(v).multiplyScalar(0.74 + 0.1 * Math.sin(i * 7.7)).addScaledVector(u, s * size).addScaledVector(w, q * size); vert(v, s / 2 + 0.5, q / 2 + 0.5, 0.62 + 0.42 * (y * 0.5 + 0.5)); }
+  }
+  const heart = new THREE.IcosahedronGeometry(0.74, 0).getAttribute("position");
+  if (core) for (let i = 0; i < heart.count; i++) { p.fromBufferAttribute(heart, i); v.copy(p).normalize(); vert(v, 0.41, 0.4, 0.34); }
+  const g = new THREE.BufferGeometry();
+  for (const [k, d, n] of [["position", pos, 3], ["normal", nor, 3], ["uv", uv, 2], ["color", col, 3]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(d, n));
+  return g;
+}
+/** The cards' material: the picture gives only the outline (`file`: leaves, or bush for petals); the colour is the instance's. */
+export function leafMat(file = "leaves") {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, envMapIntensity: 0.6, side: THREE.DoubleSide, alphaTest: 0.4 });
+  if (typeof document === "undefined") return m;
+  m.map = new THREE.TextureLoader().load(`journey/nature/${file}.png`);
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;")
+      .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;"); // (both sides lit as the round crown)
+  };
+  m.customProgramCacheKey = () => "leafMat"; return m;
 }
 
 /** Snow peaks on the horizon as one ridged range (x, z, height, foot radius each), pale with distance (no fog: it would swallow them). */

@@ -91,7 +91,7 @@ export const chapterBreak: ChapterScene = {
   ambience: AMB5,
   // a clear, crisp mountain morning (the valley is long: thin haze, so Api reads), and a sunrise from the east for the camp
   sky: {
-    morning: { az: 120, elev: 32, si: 4.6, hemi: 0.5, fog: 0xc8d4e0, dens: 0.0007, exp: 0.58 },
+    morning: { az: 120, elev: 32, si: 4.6, hemi: 0.5, fog: 0xc8d4e0, dens: 0.0007, exp: 0.58, clouds: 0.6 },
     golden: { az: 95, elev: 5, sun: 0xffb07a, si: 4.2, hemi: 0.42, fog: 0xe6c4ae, dens: 0.0008, exp: 0.66 },
     dusk: { fog: 0x4a4466, dens: 0.0009, exp: 1.0 }, // never the shared dusk fog (≈3.7× this): no whiteout at Api; altitude still scales it
   },

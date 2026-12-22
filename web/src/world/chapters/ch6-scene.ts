@@ -114,9 +114,9 @@ export function buildStudio(scene: THREE.Scene) {
   for (const x of DESK_X) for (const row of [ROW_A, ROW_B]) { desk(x, row); monitor(x, row); chair(x, row + 0.75); }
   [0xe8603a, 0x2ab0a0, 0xf2c230, 0x7a5cff].forEach((col, k) => c("k-floor", BOX, col, 0, 0.023 + k * 0.0005, 3.8 - k * 1.9, 0, 0, 0, 2.2, 0.002, 1.7));
   for (const x of DESK_X) for (const row of [ROW_A, ROW_B]) { // a pendant lamp over each desk
-    c("k-in-metal", BOX, 0x2b2f35, x, OFFICE.h - 0.4, row - 0.1, 0, 0, 0, 0.012, 0.8, 0.012);
-    c("k-in", new THREE.CylinderGeometry(0.16, 0.24, 0.22, 20, 1, true), [0xe8603a, 0x2ab0a0, 0xf2c230, 0x7a5cff][DESK_X.indexOf(x)], x, OFFICE.h - 0.9, row - 0.1);
-    c("k-glow", new THREE.SphereGeometry(0.07, 10, 6), 0xfff1d6, x, OFFICE.h - 0.95, row - 0.1);
+    c("k-in-metal", BOX, 0x2b2f35, x, OFFICE.h - 0.15, row - 0.1, 0, 0, 0, 0.012, 0.3, 0.012);
+    c("k-in", new THREE.CylinderGeometry(0.16, 0.24, 0.22, 20, 1, true), [0xe8603a, 0x2ab0a0, 0xf2c230, 0x7a5cff][DESK_X.indexOf(x)], x, OFFICE.h - 0.4, row - 0.1);
+    c("k-glow", new THREE.SphereGeometry(0.07, 10, 6), 0xfff1d6, x, OFFICE.h - 0.45, row - 0.1);
   }
   c("k-in", rbox(0.2, 0.28, 0.2, 0.03), 0xf2c230, DESK_X[1] + 0.5, 0.9, ROW_A + 0.05); // desk toys: a yellow cube, a mug
   c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), 0xe8603a, DESK_X[2] - 0.45, 0.8, ROW_A + 0.1);

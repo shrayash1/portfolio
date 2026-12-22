@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { detailed } from "./surface";
 import type { Plant } from "./kit-nature";
 import { put, rbox, tint, seeded } from "./build";
 import { furnish, interiorNow } from "./kit-interior";
@@ -71,13 +72,18 @@ const BOX = new THREE.BoxGeometry(1, 1, 1), DARK = 0x1d2026, FABRIC = 0x2c4566, 
 
 /** Draws the room (walls in the inside colour, floor, skirting, ceiling lamps) and returns its colliders. shell() dresses the outside.
  *  `holes` are window openings cut through the drawn walls only (see carve). */
+const placed = (g: THREE.BufferGeometry, r: RoomSpec, c: THREE.Vector3, s: THREE.Vector3) => { // where each corner sits in the room, -1..1 across and 0..1 up: the wall and floor materials darken toward the edges
+  const p = g.getAttribute("position"), a = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) a.set([((c.x + p.getX(i) * s.x - r.x) * 2) / r.w, (c.y + p.getY(i) * s.y) / r.h, ((c.z + p.getZ(i) * s.z - r.z) * 2) / r.d], i * 3);
+  return g.setAttribute("aRoom", new THREE.BufferAttribute(a, 3));
+};
 export function room(r: RoomSpec, o: { wall?: number; floor?: number; holes?: THREE.Box3[] } = {}): THREE.Box3[] {
   const boxes = roomBoxes(r), s = new THREE.Vector3(), c = new THREE.Vector3(), wall = o.wall ?? 0xd6cab4;
   for (const b0 of carve(boxes, o.holes ?? [])) {
     const b = b0.clone(); if (b.min.y < 1e-6) b.min.y = -0.05; // walls sink 5 cm below the floor: no sunlit sliver under them (the drawn copies only; colliders stay as they are)
-    b.getSize(s); b.getCenter(c); put("k-in", tint(BOX, wall), c.x, c.y, c.z, 0, 0, 0, s.x, s.y, s.z); }
+    b.getSize(s); b.getCenter(c); put("k-wall", placed(tint(BOX, wall), r, c, s), c.x, c.y, c.z, 0, 0, 0, s.x, s.y, s.z); }
   for (const [side, dx] of [["w", -r.w / 2 + 0.015], ["e", r.w / 2 - 0.015]] as [Side, number][]) if (r.door.side !== side) put("k-in", tint(BOX, 0x6b5a48), r.x + dx, 0.06, r.z, 0, 0, 0, 0.03, 0.12, r.d); // skirting, east and west too
-  put("k-floor", tint(new THREE.PlaneGeometry(r.w, r.d), o.floor ?? 0x5c6066), r.x, 0.021, r.z, 0, -Math.PI / 2);
+  put("k-boards", placed(tint(new THREE.PlaneGeometry(r.w, r.d).rotateX(-Math.PI / 2), o.floor ?? 0x5c6066), r, c.set(r.x, 0.021, r.z), s.set(1, 1, 1)), r.x, 0.021, r.z);
   for (const dz of [-r.d / 2 + 0.015, r.d / 2 - 0.015]) put("k-in", tint(BOX, 0x6b5a48), r.x, 0.06, r.z + dz, 0, 0, 0, r.w, 0.12, 0.03); // skirting
   // two rows of ceiling light panels, each in a metal trim
   const n = Math.max(1, Math.round(r.w / 3));
@@ -251,9 +257,10 @@ export function kitMats(): Record<string, THREE.Material> {
   const code = canvasTexture(256, 148, codeScreen);
   return {
     // shared outdoor vertex-coloured materials
-    vc: V(), "vc-metal": V({ roughness: 0.35, metalness: 0.75 }), flat: V({ roughness: 0.9 }), far: V({ roughness: 1 }),
+    vc: detailed(V(), "paint"), "vc-metal": V({ roughness: 0.35, metalness: 0.75 }), flat: detailed(V({ roughness: 0.9 }), "land"), far: detailed(V({ roughness: 1 }), "land"),
     // inside: the sky's image light is turned down, so the room reads darker than outdoors and its lamps and screens show
     "k-in": V({ roughness: 0.8, envMapIntensity: 0.35 }),
+    "k-wall": detailed(V({ roughness: 0.88, envMapIntensity: 0.35 }), "wall"), "k-boards": detailed(V({ roughness: 0.42, envMapIntensity: 0.35 }), "floor"), // the room itself
     "k-in-metal": V({ roughness: 0.4, metalness: 0.7, envMapIntensity: 0.4 }),
     "k-floor": V({ roughness: 0.42, envMapIntensity: 0.35 }),
     "k-screen": new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.2, emissive: 0xffffff, emissiveMap: code, emissiveIntensity: 0.9, envMapIntensity: 0.3 }),

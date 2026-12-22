@@ -330,7 +330,7 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
   shed(LIBRARY, R_LIB, 1.9);
   {
     // shelves of books along the west wall, a low shelf on the north wall, the reading table, the librarian's desk
-    const BOOKS = [0x8c2f2a, 0x1f4e8c, 0x2f6b3a, 0xc9a24a, 0x5b2a86, 0x3a3d42, 0xb8875a, 0x9a4632];
+    const BOOKS = [0x8c2f2a, 0x1f4e8c, 0x2f6b3a, 0xc9a24a, 0x5b2a86, 0x3a3d42, 0xb8875a, 0x9a4634];
     const shelf = (x: number, z: number, ry: number, len: number, h: number) => {
       const s = { x, z, ry }, rows = Math.round(h / 0.42);
       const [bx, bz] = at(s, 0, -0.19); c("vc", BOX, 0x5e4128, bx, h / 2, bz, ry, 0, 0, len, h, 0.03);

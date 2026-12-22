@@ -73,7 +73,8 @@ export function WorldApp() {
       if (game.current !== g) return; // left or switched chapter while loading
       if (!el.querySelector("canvas")) setFailed(true); // no WebGL: the note says why
       else { g.setQuality(live.current.quality); g.setLook(live.current.look); if (live.current.time !== "auto") g.setTime(live.current.time); } // Auto: the chapter's own time, already lit
-    }).catch(() => {
+    }).catch((e) => {
+      console.error(e);
       if (game.current === g) { store.set({ loading: false }); setFailed(true); } // a load error must not leave the loading screen up forever
     });
     return () => {

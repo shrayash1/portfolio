@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { detailed } from "../engine/surface";
 import { put as rawPut, rbox, tint, mergeBuckets } from "../engine/build";
 import { room, desk, chair, canvasTexture, poster, fitFont, kitMats, type RoomSpec } from "../engine/kit";
 import { light, makeLoop, type Loop } from "../engine/traffic";
@@ -311,9 +312,9 @@ const fenceRun = (geo: THREE.BufferGeometry) => geo.clone().scale(4, 4, 4);
 export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const mats: Record<string, THREE.Material> = {
     ...kitMats(),
-    road: kits.downtown ? new THREE.MeshStandardMaterial({ map: groundTex("asphalt"), color: 0xb4b4b4, roughness: 0.95 }) : new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.95 }),
-    walk: kits.downtown ? new THREE.MeshStandardMaterial({ map: groundTex("concrete"), color: 0xf2efe8, roughness: 0.9 }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
-    ground: new THREE.MeshStandardMaterial({ color: 0x5f6d3c, roughness: 1 }),
+    road: kits.downtown ? detailed(new THREE.MeshStandardMaterial({ map: groundTex("asphalt"), color: new THREE.Color(1.9, 1.86, 1.8), roughness: 0.97 }), "land") : new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.95 }),
+    walk: kits.downtown ? detailed(new THREE.MeshStandardMaterial({ map: groundTex("concrete"), color: 0xe2ddd2, roughness: 0.92 }), "land") : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+    ground: detailed(new THREE.MeshStandardMaterial({ color: 0x55663a, roughness: 1 }), "land"),
     win: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.4, emissive: 0xffc27a, emissiveIntensity: 0 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffc070, emissiveIntensity: 0.4 }),
   };
@@ -405,9 +406,14 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     put("vc", tint(BOX, 0xf2efe6), x, 2.2 + fl * 3, WUST.z1 + 0.02, 0, 0, 0, 1.3, 2.1, 0.08);
     put("win", tint(new THREE.PlaneGeometry(1.0, 1.8), 0x2b3540), x, 2.2 + fl * 3, WUST.z1 + 0.07);
   }
-  put("vc", tint(BOX, 0x3a2418), WUST_DOOR[0], 1.5, WUST.z1 + 0.03, 0, 0, 0, 2.2, 2.8, 0.1); // the door
+  put("vc", tint(BOX, 0xf2efe6), WUST_DOOR[0], 1.95, WUST.z1 + 0.02, 0, 0, 0, 2.9, 3.6, 0.1); // the door: a white frame, two panelled leaves, a glass light above
+  put("win", tint(new THREE.PlaneGeometry(2.3, 0.55), 0x2b3540), WUST_DOOR[0], 3.3, WUST.z1 + 0.08);
+  for (const s of [-1, 1]) {
+    put("vc", tint(BOX, 0x4a2c1c), WUST_DOOR[0] + s * 0.58, 1.65, WUST.z1 + 0.07, 0, 0, 0, 1.12, 2.5, 0.08); put("vc-metal", tint(BOX, 0xc9a75a), WUST_DOOR[0] + s * 0.1, 1.55, WUST.z1 + 0.14, 0, 0, 0, 0.03, 0.4, 0.05);
+    put("win", tint(new THREE.PlaneGeometry(0.72, 0.95), 0x2b3540), WUST_DOOR[0] + s * 0.6, 2.2, WUST.z1 + 0.12); put("vc", tint(BOX, 0x5e3a26), WUST_DOOR[0] + s * 0.6, 1.0, WUST.z1 + 0.115, 0, 0, 0, 0.72, 0.75, 0.03);
+  }
   put("vc", tint(BOX, 0xf2efe6), 0, 0.3, -33.4, 0, 0, 0, 18, 0.3, 3.4); // the portico's steps and floor
-  for (const [x, z] of COLUMNS) put("vc", tint(new THREE.CylinderGeometry(0.32, 0.38, 6.2, 14), 0xf6f3ea), x, 0.45 + 3.1, z);
+  for (const [x, z] of COLUMNS) { put("vc", tint(new THREE.CylinderGeometry(0.32, 0.38, 6.2, 14), 0xdcd6c8), x, 0.45 + 3.1, z); put("vc", tint(BOX, 0xcfc8b8), x, 0.56, z, 0, 0, 0, 0.95, 0.24, 0.95); put("vc", tint(BOX, 0xcfc8b8), x, 6.42, z, 0, 0, 0, 0.9, 0.2, 0.9); } // on square bases, under square caps
   put("vc", tint(BOX, 0xf2efe6), 0, 6.95, -33.2, 0, 0, 0, 18, 0.9, 3.2); // the entablature
   const ped = new THREE.Shape([new THREE.Vector2(-9.2, 0), new THREE.Vector2(9.2, 0), new THREE.Vector2(0, 2.6)]);
   put("vc", tint(new THREE.ExtrudeGeometry(ped, { depth: 3.0, bevelEnabled: false }), 0xf2efe6), 0, 7.4, -34.7);

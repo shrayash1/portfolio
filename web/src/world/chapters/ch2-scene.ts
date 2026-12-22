@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { detailed } from "../engine/surface";
 import { put, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
 import { room, shell, desk, monitor, heroScreen, chair, plant, windowLight, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, roadCut, grassRock, wave } from "../engine/nature";
@@ -44,8 +45,9 @@ export function buildCampus(scene: THREE.Scene) {
   const rnd = seeded(11);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const mats: Record<string, THREE.Material> = {
-    ground: new THREE.MeshStandardMaterial({ color: 0x62874a, roughness: 1 }),
-    terrain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+    ground: detailed(new THREE.MeshStandardMaterial({ color: 0x4f6a3a, roughness: 1 }), "land"),
+    terrain: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), "land"),
+    far: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "land", 5), // the valley rim: terraced fields
     pool: new THREE.MeshStandardMaterial({ color: 0x2b6470, roughness: 0.05, metalness: 0.25 }),
     bike: bikeMaterial(),
   };
@@ -53,8 +55,8 @@ export function buildCampus(scene: THREE.Scene) {
   // ---------- campus ----------
   put("ground", new THREE.PlaneGeometry(1400, 1400), 200, 0, 0, 0, -Math.PI / 2); // reaches the falls too
   // the lawn inside the compound: patchy greens, not one flat colour
-  put("flat", heightfield(0, (WALL_S - 17.2) / 2, WALL_X * 2, WALL_S + 17.2, 36, 74, () => 0.005, (_y, _s, x, z) =>
-    new THREE.Color(0x55823f).lerp(new THREE.Color(0x7c9a52), wave(x * 5, z * 5, 3)).lerp(new THREE.Color(0x4a7239), 0.35 * wave(z * 11, x * 9, 8)).getHex()), 0, 0, 0);
+  put("terrain", heightfield(0, (WALL_S - 17.2) / 2, WALL_X * 2, WALL_S + 17.2, 36, 74, () => 0.005, (_y, _s, x, z) =>
+    new THREE.Color(0x4c6a38).lerp(new THREE.Color(0x71834a), wave(x * 5, z * 5, 3)).lerp(new THREE.Color(0x4a7239), 0.35 * wave(z * 11, x * 9, 8)).getHex()), 0, 0, 0);
   const PATH_S = 40.5; // the main path runs from the college past the spawn, the expo and the court
   c("flat", BOX, 0x9d958a, 0, Y / 2, (PATH_S - 17) / 2, 0, 0, 0, 3, Y, PATH_S + 17); // main path, college → the south lawn
   c("flat", BOX, 0x9d958a, -2.6, Y / 2, LAB.z, 0, 0, 0, 2.2, Y, 2.2); // to the lab door
@@ -170,7 +172,7 @@ export function buildCampus(scene: THREE.Scene) {
   }
 
   // the lawn: broad-leaf trees (clear of the canteen, the library, the tent and the court) and a bench
-  for (const [x, z, s] of [[-4.2, 12.3, 0.9], [3.4, 16.6, 0.9], [5.5, 12.5, 1.1], [6.5, -2.5, 1], [9.5, -11, 1.2], [-2.8, -12.5, 0.85], [12, -4, 0.95], [12.6, 37.5, 1.15], [4.4, 41.6, 1.0], [-13.2, 42, 0.9], [-1.0, 42.4, 0.85]]) { broadleaf("vc", x, 0, z, s, rnd); solidPost(x, z, 0.22 * s); } // trunks: solid
+  for (const [x, z, s] of [[-7.4, 13.6, 0.9], [5.6, 18.4, 0.9], [5.5, 12.5, 1.1], [6.5, -2.5, 1], [9.5, -11, 1.2], [-2.8, -12.5, 0.85], [12, -4, 0.95], [12.6, 37.5, 1.15], [4.4, 41.6, 1.0], [-13.2, 42, 0.9], [-1.0, 42.4, 0.85]]) { broadleaf("vc", x, 0, z, s, rnd); solidPost(x, z, 0.22 * s); } // trunks: solid
   c("vc", rbox(1.8, 0.08, 0.45, 0.02), 0x7a5232, -4.6, 0.45, 10.5, Math.PI / 2); solidBox(-4.85, 9.6, -4.35, 11.4, 0.5);
   for (const dz of [-0.7, 0.7]) c("vc-metal", BOX, 0x9ea4ac, -4.6, 0.22, 10.5 + dz, 0, 0, 0, 0.45, 0.44, 0.06);
 

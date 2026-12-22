@@ -122,6 +122,11 @@ const shopSigns = () => canvasTexture(1024, 1280, (c) => SHOPS.forEach(([np, en,
   c.fillStyle = ink; c.textAlign = "center"; c.textBaseline = "middle"; fitFont(c, np, 940, 74, "600", '"Noto Serif Devanagari", "Nirmala UI", sans-serif'); c.fillText(np, 512, y + 64); fitFont(c, en, 900, 34); c.fillText(en, 512, y + 122);
   c.fillStyle = "rgba(60,40,20,.10)"; for (let k = 0; k < 26; k++) c.fillRect((k * 397) % 1024, y + ((k * 53) % 90), 3 + (k % 5), 40 + (k * 31) % 70); // rain streaks
 }));
+const slats = () => canvasTexture(128, 512, (c) => { // a rolled steel shutter: curved slats, rust runs, a dusty foot
+  for (let y = 0; y < 512; y++) { const k = (y % 18) / 18, v = Math.round(150 + 95 * Math.sin(k * Math.PI)); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(0, y, 128, 1); }
+  for (let k = 0; k < 16; k++) { c.fillStyle = `rgba(110,62,30,${0.06 + (k % 4) * 0.04})`; c.fillRect((k * 53) % 128, (k * 131) % 400, 2 + (k % 3) * 2, 40 + (k * 37) % 90); }
+  const g = c.createLinearGradient(0, 380, 0, 512); g.addColorStop(0, "rgba(90,66,44,0)"); g.addColorStop(1, "rgba(90,66,44,.55)"); c.fillStyle = g; c.fillRect(0, 380, 128, 132);
+});
 const stripes = () => canvasTexture(64, 512, (c) => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? "#d9cbab" : "#a8382a"; c.fillRect(0, i * 32, 64, 32); } c.fillStyle = "rgba(50,35,20,.16)"; for (let k = 0; k < 30; k++) c.fillRect((k * 29) % 64, (k * 173) % 512, 22, 5 + (k * 7) % 16); });
 
 export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null, village: VillageSet | null = villageNow()) {
@@ -150,7 +155,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     roof: M(0x5a2a1c), tank: M(0x1d1f24, { roughness: 0.5 }), concrete: M(0x9a948a),
     road: paving("village/brick", 1.7, 0xd8b49a, 4), sidewalk: paving("downtown/concrete", 2.6, 0xe6d3b4), cream: plaster(0xd3c6a4), blueBand: plaster(0x2c5a92), steel: M(0xb9bcc2, { roughness: 0.35, metalness: 0.8 }),
     far1: M(0x8a5a48), far2: M(0x9a7a72), far3: M(0xa896a4), hill: terrain(0x7d8a5c, 0x3f5638, 26), hill2: terrain(0x8f95a6, 0x6f7f88, 60), ground: terrain(0xa88f6c, 0x7c7a4c, 9), white: plaster(0xdcd6ca), gold: M(0xd9a937, { roughness: 0.35, metalness: 0.75 }),
-    wire: M(0x1b1416, { roughness: 0.6 }), shutterB: M(0x3a6a9a), shutterG: M(0x3f7a52), shutterR: M(0xa83a2e), awning: M(0xffffff, { map: stripes(), side: THREE.DoubleSide }), sign: M(0xffffff, { map: shopSigns(), roughness: 0.6 }),
+    wire: M(0x1b1416, { roughness: 0.6 }), shutterB: M(0x3a6a9a, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterG: M(0x3f7a52, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterR: M(0xa83a2e, { map: slats(), roughness: 0.55, metalness: 0.25 }), awning: M(0xffffff, { map: stripes(), side: THREE.DoubleSide }), sign: M(0xffffff, { map: shopSigns(), roughness: 0.6 }),
     leaf: M(0x4f7d45), bark: M(0x5a3a22),
     bulb: M(0xfff1c8, { emissive: 0xffd28a, emissiveIntensity: 0 }),
     vc: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }),
@@ -318,6 +323,12 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
       for (const f of [-1, 1]) { put("wood", BOX, x, 2.1, GZ + f * 0.76, 0, 0, 0, 0.8, 1.25, 0.08); put("glass", BOX, x, 2.05, GZ + f * 0.79, 0, 0, 0, 0.5, 0.9, 0.06); put("gold", new THREE.CylinderGeometry(0.15, 0.08, 0.09, 12), x, 1.66, GZ + f * 0.86); put("bulb", new THREE.SphereGeometry(0.045, 8, 6), x, 1.75, GZ + f * 0.86, 0, 0, 0, 1, 1.7, 1); put("wood", BOX, x, 2.82, GZ + f * 0.8, 0, 0, 0, 1.05, 0.14, 0.2); } // a lamp niche
       for (const f of [-1, 1]) put("wood", BOX, x - s * 1.05, 3.75, GZ + f * 0.5, 0, 0, s * 0.8, 0.12, 1.1, 0.14); // struts
       colliders.push(new THREE.Box3(new THREE.Vector3(x - 0.85, 0, GZ - 0.85), new THREE.Vector3(x + 0.85, 4.4, GZ + 0.85)));
+      const leaf = Math.abs(x) - 0.75, mid = (s * leaf) / 2; // a closed leaf of thick planks, cross rails and brass bosses
+      for (let k = 0; k < 7; k++) put("wood", BOX, (s * leaf * (k + 0.5)) / 7, 2.1, GZ - (k % 2) * 0.015, 0, 0, 0, leaf / 7 - 0.015, 4.2, 0.09);
+      put("wood", BOX, mid, 2.12, GZ + 0.05, 0, 0, 0, leaf, 4.3, 0.04); // backed, so no light shows between the planks
+      for (const y of [0.55, 2.1, 3.65]) { put("wood", BOX, mid, y, GZ - 0.08, 0, 0, 0, leaf - 0.06, 0.2, 0.07); for (let k = 0; k < 5; k++) put("gold", new THREE.SphereGeometry(0.05, 6, 4), (s * leaf * (k + 0.5)) / 5, y, GZ - 0.12); }
+      put("gold", new THREE.TorusGeometry(0.13, 0.022, 6, 14), s * 0.22, 1.45, GZ - 0.14); // its ring
+      colliders.push(new THREE.Box3(new THREE.Vector3(Math.min(0, s * leaf), 0, GZ - 0.15), new THREE.Vector3(Math.max(0, s * leaf), 4.2, GZ + 0.15)));
     }
     brick(new THREE.BoxGeometry(WALK * 2 - 1.4, 1.5, 1.1), 0, 5.35, GZ, BRICK.brickB); // the room over the gate
     for (const [y, h, d] of [[4.4, 0.24, 1.6], [4.62, 0.14, 1.3], [6.1, 0.16, 1.5]]) put("wood", BOX, 0, y, GZ, 0, 0, 0, WALK * 2 - 0.4, h, d);

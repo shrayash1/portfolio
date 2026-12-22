@@ -177,7 +177,7 @@ export const chapter2: ChapterScene = {
   time: "morning",
   ambience: AMB2,
   // a clearer, crisper morning than the shared preset: less haze, less flat fill light, so the campus has contrast
-  sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58 } },
+  sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58, clouds: 0.7 } },
   colliders: [...BASE_COLLIDERS],
   async build(scene) {
     const natureSet = natureNow(); // the CC0 nature kit's trees, if in (else the chapter's own); built without waiting

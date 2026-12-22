@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { brickFronts, detailed, leafCrown, leafMat } from "../engine/surface";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { wave } from "../engine/nature";
@@ -56,6 +57,7 @@ export function land(x: number, z: number) {
   let h = floorY(z)
     + smooth(13, 78, d) * (36 + 30 * wave(x, z, 3))
     + smooth(70, 280, d) * (150 + 90 * wave(x * 0.6, z * 0.6, 5))
+    + smooth(22, 68, z) * (44 + 26 * wave(x, z, 3)) // a wooded hill closes the valley behind the hamlet
     + 1.3 * (wave(x * 4, z * 4, 9) - 0.5);
   // the massif: a broad wall of snow and ice with several summits, rising from the moraine to a crest ~760 m north
   const ridge = 0.55 + 0.25 * Math.sin(x * 0.0105 + 1.1) + 0.2 * (1 - Math.abs(Math.sin(x * 0.026 + 0.4)));
@@ -151,9 +153,9 @@ export const SIGN: [number, number] = [5.3, CAMP.z + 6.5];
 export const HAMLET: House[] = (() => {
   const spots: Omit<House, "y">[] = [
     { x: -7.2, z: 4.2, ry: Math.PI / 2, w: 2, d: 2, floors: 2, paint: PAINTS.whitewash, tin: 0x2f6aa8 }, // the teahouse: whitewashed upstairs, a blue tin roof
-    { x: -16, z: 6, ry: Math.PI / 2, w: 2, d: 2, floors: 2, paint: PAINTS.ochre, tin: 0x9a3a2c },
+    { x: -16, z: 6, ry: Math.PI / 2, w: 3, d: 2, floors: 2, paint: PAINTS.ochre, tin: 0x9a3a2c },
     { x: -15.5, z: -5, ry: Math.PI / 2, w: 2, d: 1, floors: 2, paint: PAINTS.blue },
-    { x: -15, z: 16, ry: Math.PI / 2, w: 2, d: 2, floors: 3, paint: PAINTS.pink, modern: true },
+    { x: -15, z: 16, ry: Math.PI / 2, w: 3, d: 2, floors: 2, paint: PAINTS.pink, modern: true },
   ];
   return spots.map((s) => { const [x0, z0, x1, z1] = houseBox({ ...s, y: 0 }); return { ...s, y: Math.min(terrain(x0, z0), terrain(x1, z0), terrain(x0, z1), terrain(x1, z1), terrain(s.x, s.z)) - 0.05 }; });
 })();
@@ -299,7 +301,7 @@ export function buildBreak(scene: THREE.Scene) {
   const edgeStones: (Plant & { frost: boolean })[] = []; let cullNature = (_x: number, _z: number) => {}; // (the hills kit's pieces near you: see the climb below)
   const rnd = seeded(41);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
-  const mats: Record<string, THREE.Material> = { ground3d: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }) };
+  const mats: Record<string, THREE.Material> = { ground3d: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }), "land") };
 
   // ---------- the study ----------
   room(ROOM, { wall: 0xd9cdb8, floor: 0x7a5a3e });
@@ -454,7 +456,7 @@ export function buildBreak(scene: THREE.Scene) {
   {
     const tx = -7.2, tz = 4.2;
     const kitV = villageNow(); // the hamlet from the village kit (the teahouse among it); else the teahouse of its own
-    if (kitV) buildVillage(scene, kitV, HAMLET);
+    if (kitV) brickFronts(buildVillage(scene, kitV, HAMLET).find((m) => m.name === "village-stone")!, false);
     { // stacked firewood (logs in rows, ends out) and the yard's water tap (a concrete post, a pipe, a bucket)
       const [wx, wz] = WOODPILE, wy = terrain(wx, wz);
       for (let row = 0; row < 4; row++) for (let k = 0; k < 6 - (row % 2); k++) c("vc", new THREE.CylinderGeometry(0.09, 0.09, 1.1, 6), lerpHex(0x6a4a30, 0x8a6a48, wave(k, row, 7)), wx, wy + 0.1 + row * 0.17, wz - 0.85 + k * 0.33 + (row % 2) * 0.16, 0, 0, Math.PI / 2);
@@ -469,8 +471,11 @@ export function buildBreak(scene: THREE.Scene) {
     if (!kitV) c("vc", BOX, 0x1e2228, tx + 2.63, 1.6, tz + 1.1, 0, 0, 0, 0.05, 0.7, 0.9); // a window
     c("vc", rbox(0.4, 0.08, 2.0, 0.02), 0x7a5232, tx + 3.4, 0.45, tz + 0.4); for (const dz of [-0.8, 0.8]) c("vc", BOX, 0x5a3a22, tx + 3.4, 0.22, tz + 0.4 + dz, 0, 0, 0, 0.3, 0.44, 0.08); // a bench
     for (let k = 0; k < 9; k++) c("vc", new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), 0x7a5a3a, tx - 2.8, 0.1 + Math.floor(k / 3) * 0.14, tz - 1 + (k % 3) * 0.15, 0, 0, Math.PI / 2); // firewood
-    for (let z = -2.4; z < 7; z += 0.42) c("vc", rbox(0.5, 0.75 + (rnd() - 0.5) * 0.1, 0.4, 0.04), lerpHex(0x7a756c, 0x9a958c, rnd()), 2.1, 0.37, z, (rnd() - 0.5) * 0.1); // the mani wall
-    for (let z = -2.4; z < 7; z += 0.84) c("vc", BOX, 0xe8e4da, 2.1, 0.77, z, 0, 0, 0, 0.52, 0.06, 0.4); // its white cap stones
+    for (let z = -2.4; z < 7; z += 0.42) { // the mani wall: courses of flat dry stones, one stone leaning on the next
+      const top = 0.75 + (rnd() - 0.5) * 0.1, tone = rnd(), turn = (rnd() - 0.5) * 0.1;
+      for (let k = 0; k < 6; k++) { const w = wave(z * 9, k * 7, 5); c("vc", BOX, lerpHex(lerpHex(0x4c4842, 0x6e675d, tone), lerpHex(0x5d5348, 0x85796a, tone), w), 2.1 + (w - 0.5) * 0.07, (k + 0.5) * top / 6, z + (k % 2) * 0.14, turn + (w - 0.5) * 0.22, 0, (w - 0.5) * 0.05, 0.5 + (w - 0.5) * 0.12, top / 6 - 0.012, 0.4 + (w - 0.5) * 0.1); }
+    }
+    for (let z = -2.4; z < 7; z += 0.84) c("vc", BOX, lerpHex(0x8b8478, 0xa9a294, wave(z * 5, 1, 3)), 2.1, 0.79, z, (wave(z * 3, 4, 3) - 0.5) * 0.2, 0, 0, 0.62, 0.07, 0.72); // its cap slabs
     poster(scene, tx + 2.66, 2.3, tz - 0.6, Math.PI / 2, 1.6, 0.56, canvasTexture(320, 112, teaSign), 0.15);
     flagLines.push({ a: V(tx + 2.6, villageNow() ? 6.6 : 3.3, tz + 2), b: V(2.1, 3.0, -1.5), sag: 0.6 });
     if (villageNow()) flagLines.push(...roofLines(HAMLET)); // prayer flags strung roof to roof
@@ -493,28 +498,31 @@ export function buildBreak(scene: THREE.Scene) {
     if (snowAt(y, x, z) > 0.3) continue; // only on the bare patches
     shrubs.push({ x, y, z, s: 0.3 + rnd() * 0.45 });
   }
+  const own = trees.length, south = seeded(53); // the wooded hill behind the hamlet (its own numbers: the layout's stay)
+  for (let k = 0; k < 1500 && trees.length < own + 70; k++) { const x = (south() - 0.5) * 90, z = 15 + south() * 40, y = terrain(x, z); if (y > SNOW_START - 1 || Math.hypot(x + 14, z - 9) < 13 || Math.hypot(x, z - 8) < 9) continue; trees.push({ x, y, z, s: 0.9 + south() * 0.6 }); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), col = new THREE.Color();
   const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 1, 1, 7, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.9 }), trees.length);
   // crowns near the trail are round and cast shadows; distant ones are low-detail and don't (the shadow pass draws every caster)
   const nearT = trees.map((t) => !!nearest(t.x, t.z, 9));
-  const leafMat = new THREE.MeshStandardMaterial({ roughness: 0.75 });
-  const leaves = new THREE.InstancedMesh(softBlob(1), leafMat, nearT.filter(Boolean).length * 3);
-  const leavesFar = new THREE.InstancedMesh(softBlob(0), leafMat, nearT.filter((n) => !n).length * 3 + shrubs.length);
-  const flowers = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0x400010, emissiveIntensity: 0.25 }), trees.length * 5);
-  const GREENS = [0x26402a, 0x2f4a2a, 0x3a5a30, 0x2c4630, 0x34522c].map((h) => new THREE.Color(h)), REDS = [0xc8182e, 0xd8283e, 0xe84a62, 0xb01828, 0xf06a8a].map((h) => new THREE.Color(h));
+  const foliage = leafMat();
+  const leaves = new THREE.InstancedMesh(leafCrown(30), foliage, nearT.filter(Boolean).length * 3);
+  const leavesFar = new THREE.InstancedMesh(leafCrown(11, false), foliage, nearT.filter((n) => !n).length * 3 + shrubs.length);
+  const flowers = new THREE.InstancedMesh(leafCrown(4, false), leafMat("bush"), trees.length * 5);
+  const GREENS = [0x3d5c34, 0x4a6c36, 0x587c3a, 0x456238, 0x527236].map((h) => new THREE.Color(h)), REDS = [0xc8182e, 0xd8283e, 0xe84a62, 0xb01828, 0xf06a8a].map((h) => new THREE.Color(h));
   let li = 0, lf = 0, fi = 0;
   const crown = (near: boolean, m: THREE.Matrix4, c: THREE.Color) => { if (near) { leaves.setMatrixAt(li, m); leaves.setColorAt(li++, c); } else { leavesFar.setMatrixAt(lf, m); leavesFar.setColorAt(lf++, c); } };
   trees.forEach((t, i) => {
-    const h = (2.0 + rnd() * 1.6) * t.s, lean = (rnd() - 0.5) * 0.35;
-    m4.compose(p3.set(t.x, t.y - 0.1, t.z), q.setFromEuler(e.set(lean, rnd() * 6, (rnd() - 0.5) * 0.35)), s3.set(0.2 * t.s, h, 0.2 * t.s)); trunks.setMatrixAt(i, m4);
-    trunks.setColorAt(i, col.setHex(lerpHex(0x4a3a2e, 0x6a5848, rnd())));
+    const rn = i < own ? rnd : south;
+    const h = (2.0 + rn() * 1.6) * t.s, lean = (rn() - 0.5) * 0.35;
+    m4.compose(p3.set(t.x, t.y - 0.1, t.z), q.setFromEuler(e.set(lean, rn() * 6, (rn() - 0.5) * 0.35)), s3.set(0.2 * t.s, h, 0.2 * t.s)); trunks.setMatrixAt(i, m4);
+    trunks.setColorAt(i, col.setHex(lerpHex(0x4a3a2e, 0x6a5848, rn())));
     for (let k = 0; k < 3; k++) {
-      const a = rnd() * 6.28, o = k ? (0.6 + rnd() * 0.5) * t.s : 0, cy = t.y + h * (0.85 + rnd() * 0.25), cx = t.x + Math.cos(a) * o, cz = t.z + Math.sin(a) * o, r = (1.1 + rnd() * 0.6) * t.s;
-      m4.compose(p3.set(cx, cy, cz), q.setFromEuler(e.set(0, rnd() * 6, 0)), s3.set(r, r * 0.72, r)); crown(nearT[i], m4, GREENS[Math.floor(rnd() * GREENS.length)]);
+      const a = rn() * 6.28, o = k ? (0.6 + rn() * 0.5) * t.s : 0, cy = t.y + h * (0.85 + rn() * 0.25), cx = t.x + Math.cos(a) * o, cz = t.z + Math.sin(a) * o, r = (1.1 + rn() * 0.6) * t.s;
+      m4.compose(p3.set(cx, cy, cz), q.setFromEuler(e.set(0, rn() * 6, 0)), s3.set(r, r * 0.72, r)); crown(nearT[i], m4, GREENS[Math.floor(rn() * GREENS.length)]);
       if (k < 2) for (let f = 0; f < (k ? 1 : nearT[i] ? 3 : 2); f++) { // blossoms on the crown's surface
-        const u = rnd() * 6.28, v = 0.2 + rnd() * 0.9, fx = cx + Math.cos(u) * Math.cos(v) * r * 0.95, fz = cz + Math.sin(u) * Math.cos(v) * r * 0.95, fy = cy + Math.sin(v) * r * 0.68;
-        const fs = (0.13 + rnd() * 0.08) * t.s;
-        m4.compose(p3.set(fx, fy, fz), q.setFromEuler(e.set(rnd() * 3, rnd() * 3, 0)), s3.set(fs, fs, fs)); flowers.setMatrixAt(fi, m4); flowers.setColorAt(fi++, REDS[Math.floor(rnd() * REDS.length)]);
+        const u = rn() * 6.28, v = 0.2 + rn() * 0.9, fx = cx + Math.cos(u) * Math.cos(v) * r * 0.95, fz = cz + Math.sin(u) * Math.cos(v) * r * 0.95, fy = cy + Math.sin(v) * r * 0.68;
+        const fs = (0.2 + rn() * 0.12) * t.s;
+        m4.compose(p3.set(fx, fy, fz), q.setFromEuler(e.set(rn() * 3, rn() * 3, 0)), s3.set(fs, fs, fs)); flowers.setMatrixAt(fi, m4); flowers.setColorAt(fi++, REDS[Math.floor(rn() * REDS.length)]);
       }
     }
   });
