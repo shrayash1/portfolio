@@ -324,7 +324,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     const x = -900 + i * 140 + (rnd() - 0.5) * 80, z = -480 - rnd() * 150, h = 240 + rnd() * 200, r = 150 + rnd() * 90;
     rnd(); rnd(); peaks.push([x, z, h * 0.36, r]); // (two spare draws: the layout keeps its numbers)
   }
-  scene.add(snowRange(peaks));
+  const range = snowRange(peaks); range.scale.y = 2.2; scene.add(range); // tall enough to show between the roofs
 
   // utility poles + tangled power lines
   const poles: THREE.Vector3[] = [];

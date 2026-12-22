@@ -16,8 +16,10 @@ export function paving(file: string, size: number, color: number, bump = 1.5) {
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>\n  vMapUv = vBumpMapUv = position.xz / ${size.toFixed(2)};`);
     sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "void main() {").replace("#include <map_fragment>", `#include <map_fragment>
-  vec2 wp = vMapUv * ${size.toFixed(2)}; float worn = vn(wp * vec2(.6, .35)) * .6 + vn(wp * 2.3) * .4, grit = vn(wp * 38.) * .6 + vn(wp * 90.) * .4;
-  diffuseColor.rgb = mix(diffuseColor.rgb * mix(.72, 1.12, worn), vec3(.26, .175, .115), .32 * smoothstep(.45, .8, vn(wp * .9 + 5.))) * (.8 + .4 * grit);`);
+  vec2 wp = vMapUv * ${size.toFixed(2)}; float worn = vn(wp * vec2(.6, .35)) * .6 + vn(wp * 2.3) * .4, px = length(fwidth(wp)), near = 1. - smoothstep(.25, .7, px * 38.),
+    grit = mix(.5, vn(wp * 38.), near) * .6 + mix(.5, vn(wp * 90.), 1. - smoothstep(.25, .7, px * 90.)) * .4; // (fades out before it is finer than a pixel, or it would sparkle)
+  diffuseColor.rgb = mix(diffuseColor.rgb * mix(.72, 1.12, worn), vec3(.26, .175, .115), .32 * smoothstep(.45, .8, vn(wp * .9 + 5.))) * (.8 + .4 * grit);`)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  normal = normalize(mix(nonPerturbedNormal, normal, mix(.25, 1., near)));");
   };
   m.customProgramCacheKey = () => `paving${file}${size}`;
   return m;
@@ -31,7 +33,7 @@ export function terrain(color: number, other: number, size: number) {
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = position;");
     sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform vec3 other; varying vec3 vAt;\nvoid main() {")
       .replace("#include <color_fragment>", `vec2 q = vec2(vAt.x + vAt.y * .4, vAt.z + vAt.y * .9) / ${size.toFixed(1)}; float k = vn(q) * .5 + vn(q * 2.7) * .3 + vn(q * 9.) * .2;
-  diffuseColor.rgb = mix(diffuseColor.rgb, other, smoothstep(.38, .62, k)) * (.72 + .5 * vn(q * 31.));`);
+  diffuseColor.rgb = mix(diffuseColor.rgb, other, smoothstep(.38, .62, k)) * (.72 + .5 * mix(.5, vn(q * 31.), 1. - smoothstep(.25, .7, length(fwidth(q)) * 31.)));`);
   };
   m.customProgramCacheKey = () => "terrain" + size; return m;
 }

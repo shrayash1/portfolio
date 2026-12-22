@@ -138,7 +138,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     quality = q; qualityNow = q;
     r.shadowMap.enabled = q !== "lite";
     // ponytail: Ultra = higher pixel ratio only; denser per-light shadow maps are scene-owned, add if wanted
-    for (const t of [composer.renderTarget1, composer.renderTarget2]) { const n = isHigh(q) ? 4 : 0; if (t.samples !== n) { t.samples = n; t.dispose(); } } // smooth edges on High and Ultra; Standard gets the cheap FXAA pass (the canvas's own antialiasing never reaches a post-processed picture)
+    for (const t of [composer.renderTarget1, composer.renderTarget2]) { const n = q === "ultra" ? 4 : 0; if (t.samples !== n) { t.samples = n; t.dispose(); } } // smooth edges on Ultra; Standard and High get the cheap FXAA pass (the canvas's own antialiasing never reaches a post-processed picture)
     applyAO();
     resize();
   }
@@ -165,7 +165,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
       }
       if (quality === "lite") return r.render(scene, camera);
       if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera);
-      if (fxaa) { fxaa.enabled = !isHigh(quality); const k = r.getPixelRatio(); fxaa.uniforms.resolution.value.set(1 / (innerWidth * k), 1 / (innerHeight * k)); }
+      if (fxaa) { fxaa.enabled = quality !== "ultra"; const k = r.getPixelRatio(); fxaa.uniforms.resolution.value.set(1 / (innerWidth * k), 1 / (innerHeight * k)); }
       if (filmic) {
         filmic.enabled = look > 0;
         filmic.uniforms.amt.value = look;
