@@ -5,6 +5,7 @@ import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 
 export type Quality = "lite" | "standard" | "high" | "ultra";
 export const QUALITIES: Quality[] = ["lite", "standard", "high", "ultra"];
@@ -90,7 +91,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   let materialsDirty = false;
   let built: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
   let aoOn = true, aoPass: { enabled: boolean } | null = null;
-  let filmic: ShaderPass | null = null;
+  let filmic: ShaderPass | null = null, fxaa: ShaderPass | null = null;
   const applyAO = () => { if (aoPass) aoPass.enabled = aoOn && quality !== "standard"; }; // Standard skips AO (the heaviest extra)
 
   // passes need the scene and camera, so they are built on first render (and rebuilt if either changes)
@@ -113,6 +114,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     }
     composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.6, 0.86));
     composer.addPass(new OutputPass());
+    fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa);
     filmic = new ShaderPass(FILMIC); // after the output pass: it grades display colours
     composer.addPass(filmic);
     built = { scene, camera };
@@ -136,6 +138,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     quality = q; qualityNow = q;
     r.shadowMap.enabled = q !== "lite";
     // ponytail: Ultra = higher pixel ratio only; denser per-light shadow maps are scene-owned, add if wanted
+    for (const t of [composer.renderTarget1, composer.renderTarget2]) { const n = isHigh(q) ? 4 : 0; if (t.samples !== n) { t.samples = n; t.dispose(); } } // smooth edges on High and Ultra; Standard gets the cheap FXAA pass (the canvas's own antialiasing never reaches a post-processed picture)
     applyAO();
     resize();
   }
@@ -162,6 +165,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
       }
       if (quality === "lite") return r.render(scene, camera);
       if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera);
+      if (fxaa) { fxaa.enabled = !isHigh(quality); const k = r.getPixelRatio(); fxaa.uniforms.resolution.value.set(1 / (innerWidth * k), 1 / (innerHeight * k)); }
       if (filmic) {
         filmic.enabled = look > 0;
         filmic.uniforms.amt.value = look;

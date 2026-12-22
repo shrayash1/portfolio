@@ -32,6 +32,7 @@ const MEM = memories(1, [
 export const chapter1: ChapterScene = {
   id: 1,
   time: "golden",
+  sky: { golden: { az: 158, elev: 24, hemi: 1.05, exp: 0.76, dens: 0.0045, fog: 0xf3b988, dome: 0.26, clouds: 0.8 } }, // the sun a little across the street: it lights the left row and the lane, and the far end melts into gold
   ambience: AMB1,
   colliders: [],
   async build(scene) {
@@ -58,7 +59,7 @@ export const chapter1: ChapterScene = {
   },
   setLamps(level) {
     if (!street) return;
-    street.glass.emissiveIntensity = level * 2.2;
+    street.glass.emissiveIntensity = level * 1.2;
     street.bulb.emissiveIntensity = level * 4;
   },
   update(t, dt) { MEM.update(t);

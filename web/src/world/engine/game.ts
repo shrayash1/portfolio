@@ -71,7 +71,7 @@ export class Game {
   private miniDone: ((won: boolean) => void) | null = null;
   private miniWon = false; // the goal was reached at some point in the open mini game session
   private npcs: { c: Character; spec: ChapterScene["npcs"][number]; rx: Reactable; av: AvoidState; ph: number }[] = [];
-  private landing = new Landing(); private groundY = NaN; private jumpK = 0; private lean = 0; private pitchK = 0; private camK = 0; private jump = new Jump(); private punchCd = 0; private puncher = new Puncher(); // hop and jab/cross, on foot
+  private landing = new Landing(); private groundY = NaN; private stepUp = 0; private jumpK = 0; private lean = 0; private pitchK = 0; private camK = 0; private jump = new Jump(); private punchCd = 0; private puncher = new Puncher(); // hop and jab/cross, on foot
   private vel = new THREE.Vector3();
   // fighting back (Ch.8): per fighter its state, where it started (it walks home after) and whether the toast was shown; the push on you, your tackle, your flinch
   private brawl = new Map<string, { b: Brawler; home: [number, number]; ret: boolean; told: boolean }>(); private shove = new THREE.Vector3(); private tackle = new Reaction(); private tk: ReactionPose = { dx: 0, dz: 0, tilt: 0 }; private hurtT = 0;
@@ -497,9 +497,10 @@ export class Game {
     if (talking || ride || fell) this.jump.cancel();
     else if (inp.jump && !this.jump.air && this.stamina.spend(JUMP_COST)) this.jump.start();
     if (this.jump.step(dt)) { this.cue("thunk", 0.25); this.landing.hit(); }
-    const ground = this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y, dg = ground - this.groundY;
-    this.groundY = Math.abs(dg) < 0.5 ? this.groundY + dg * (1 - Math.exp(-dt * 18)) : ground; // a step or a kerb is climbed, not teleported
-    p.y = this.groundY + this.jump.y;
+    const ground = this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y, dg = ground - this.groundY; this.groundY = ground;
+    if (Math.abs(dg) < 0.5 && Math.abs(dg) > Math.hypot(p.x - x0, p.z - z0) + 0.02) this.stepUp -= dg; // a step or a kerb is climbed, not teleported; a slope is followed exactly
+    this.stepUp *= Math.exp(-dt * 18); if (Math.abs(this.stepUp) < 1e-4) this.stepUp = 0;
+    p.y = ground + this.stepUp + this.jump.y;
     // punch: F / a click / the touch button; a short cone in front staggers whoever stands there (nobody is hurt)
     // the hit lands when the fist is fully out (PUNCH_HIT_AT into the 0.45 s jab/cross); a cue and the cooldown start on the press
     this.punchCd -= dt;

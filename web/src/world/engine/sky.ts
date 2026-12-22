@@ -9,7 +9,7 @@ export const TIMES = {
   dusk: { elev: -1.5, az: 230, sun: 0x9a7ac0, si: 0.5, hemi: 0.4, fog: 0x5b4870, dens: 0.0026, exp: 1.25, lamps: 1 },
 };
 
-export type Preset = (typeof TIMES)[TimeName];
+export type Preset = (typeof TIMES)[TimeName] & { dome?: number; clouds?: number }; // dome: how bright the sky itself is drawn (its light on the street stays); clouds 0..1
 /** A time-of-day preset with a chapter's own tweaks (fog, exposure, light) laid over it. */
 export const preset = (name: TimeName, over?: Partial<Preset>): Preset => ({ ...TIMES[name], ...over });
 
@@ -18,6 +18,20 @@ const SKY_PARAMS = { turbidity: 7, rayleigh: 2.2, mieCoefficient: 0.006, mieDire
 export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const sky = new Sky();
   sky.scale.setScalar(4500);
+  const look = { dome: { value: 1 }, clouds: { value: 0 } };
+  sky.material.onBeforeCompile = (sh) => { // soft high clouds, lit gold toward the sun
+    Object.assign(sh.uniforms, look);
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", `uniform float dome, clouds;
+float ch(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ch(i), ch(i + vec2(1, 0)), f.x), mix(ch(i + vec2(0, 1)), ch(i + 1.), f.x), f.y); }
+void main() {`).replace("gl_FragColor = vec4( retColor, 1.0 );", `vec3 cd = normalize(vWorldPosition - cameraPosition); vec3 skyC = retColor * dome;
+  if (clouds > 0. && cd.y > .01) {
+    vec2 cp = cd.xz / (cd.y + .12) * vec2(1.1, 1.9); float c = 0., a = .5; for (int i = 0; i < 5; i++) { c += a * cn(cp); cp = cp * 2.07 + 3.1; a *= .5; }
+    float cover = smoothstep(.62 - .3 * clouds, .86 - .2 * clouds, c) * smoothstep(.02, .2, cd.y), glow = pow(max(dot(cd, vSunDirection), 0.), 5.);
+    skyC = mix(skyC, mix(vec3(.62, .52, .56), vec3(1.5, 1.12, .74), glow) * (.75 + .5 * c), cover * .85);
+  }
+  gl_FragColor = vec4( skyC, 1.0 );`);
+  };
   scene.add(sky);
   Object.entries(SKY_PARAMS).forEach(([k, v]) => (sky.material.uniforms[k].value = v));
 
@@ -41,6 +55,7 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     const t = preset(name, over);
     sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - t.elev), THREE.MathUtils.degToRad(t.az));
     sky.material.uniforms.sunPosition.value.copy(sunDir);
+    look.dome.value = t.dome ?? 1; look.clouds.value = t.clouds ?? 0;
     sun.color.set(t.sun);
     sun.intensity = t.si;
     hemi.intensity = t.hemi;
@@ -62,9 +77,12 @@ export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   }
 
   // keep the shadow box around the player
+  const at = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), TEXEL = 80 / 2048;
   function followShadow(target: THREE.Vector3) {
-    sun.position.copy(target).addScaledVector(sunDir, 120);
-    sun.target.position.copy(target);
+    right.set(0, 1, 0).cross(sunDir).normalize(); up.crossVectors(sunDir, right); // moved in whole shadow pixels, so the edges stay still while you walk
+    at.copy(target).addScaledVector(right, Math.round(target.dot(right) / TEXEL) * TEXEL - target.dot(right)).addScaledVector(up, Math.round(target.dot(up) / TEXEL) * TEXEL - target.dot(up));
+    sun.position.copy(at).addScaledVector(sunDir, 120);
+    sun.target.position.copy(at);
   }
 
   return { setTime, followShadow, sunDir };
