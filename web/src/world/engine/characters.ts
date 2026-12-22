@@ -104,6 +104,7 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
     for (const [n, a] of every) { a.setEffectiveWeight(weight[n] / (sum || 1)); if (LOCO.has(n)) a.time = phase * a.getClip().duration; }
   };
   let lookYaw = 0, lookPitch = 0;
+  const clipPose: [THREE.Object3D, THREE.Quaternion][] = []; model.traverse((o) => { if ((o as THREE.Bone).isBone) clipPose.push([o, o.quaternion.clone()]); });
   // the foot bones: foot_l/foot_r on the Mesh2Motion rig, LeftFoot/RightFoot (any prefix) on the avatars
   const bone = (m: (n: string) => boolean) => { let b: THREE.Object3D | null = null; model.traverse((o) => { if (!b && m(o.name)) b = o; }); return b as THREE.Object3D | null; };
   const footL = bone((n) => n === "foot_l" || /LeftFoot$/.test(n)), footR = bone((n) => n === "foot_r" || /RightFoot$/.test(n));
@@ -120,7 +121,9 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
     },
     pose(k) { want = k; },
     update: (dt) => {
+      for (const [b, q] of clipPose) b.quaternion.copy(q); // undo last frame's code-made pose: the mixer rewrites a bone only when its clip moves it, so in a still clip a look would add up and spin
       blend(dt); mixer.update(dt);
+      for (const [b, q] of clipPose) q.copy(b.quaternion);
       const k = 1 - Math.exp(-dt * 5); lookYaw += ((want.look?.yaw ?? 0) - lookYaw) * k; lookPitch += ((want.look?.pitch ?? 0) - lookPitch) * k;
       if (Math.abs(lookYaw) > 0.01) { turnBone(model, bones.spine, [0, 1, 0], lookYaw * 0.25); turnBone(model, bones.head, [0, 1, 0], lookYaw * 0.75); }
       if (Math.abs(lookPitch) > 0.01) turnBone(model, bones.head, [1, 0, 0], -lookPitch);

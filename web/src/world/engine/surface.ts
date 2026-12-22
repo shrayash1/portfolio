@@ -38,18 +38,35 @@ export function terrain(color: number, other: number, size: number) {
   m.customProgramCacheKey = () => "terrain" + size; return m;
 }
 
-/** The village kit's walls: houses painted in a brick colour get real, thin Newari bricks instead of big stones; every wall gets grime near the ground. */
+/** A painted plaster wall: the kit's plaster picture in world space, damp grime at the foot and rain streaks from above. */
+export function plaster(color: number) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.92, envMapIntensity: 0.7 });
+  if (typeof document === "undefined") return m;
+  const pic = load("village/plaster");
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.tPlaster = { value: pic };
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vFace;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vFace = abs(mat3(modelMatrix) * normal);");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tPlaster; varying vec3 vAt, vFace;\nvoid main() {")
+      .replace("#include <color_fragment>", `vec2 q = vFace.x > max(vFace.y, vFace.z) ? vAt.zy : vFace.y > vFace.z ? vAt.xz : vAt.xy;
+  float side = 1. - step(max(vFace.x, vFace.z), vFace.y), along = vAt.x + vAt.z, foot = 1. - smoothstep(.1, 1.3, vAt.y - vn(vec2(along * 1.3, 0.)) * .7), streak = smoothstep(.55, .9, vn(vec2(along * 2.2, vAt.y * .16))) * side;
+  diffuseColor.rgb *= mix(vec3(1.), texture2D(tPlaster, q / 2.6).rgb / vec3(.43, .34, .21), .55) * (.86 + .24 * vn(q * .55)) * (1. - .38 * foot * side) * (1. - .16 * streak);`);
+  };
+  m.customProgramCacheKey = () => "plaster"; return m;
+}
+
+/** The village kit's walls: houses painted in a brick colour get real, thin Newari bricks instead of big stones, other paints go on plaster; every wall gets grime near the ground. */
 export function brickFronts(walls: THREE.Mesh) {
   if (typeof document === "undefined") return;
-  const m = walls.material as THREE.MeshStandardMaterial, brick = load("downtown/brick");
+  const m = walls.material as THREE.MeshStandardMaterial, brick = load("downtown/brick"), pic = load("village/plaster");
   m.normalMap = load("downtown/brick-n", false);
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.tBrick = { value: brick };
+    sh.uniforms.tBrick = { value: brick }; sh.uniforms.tPlaster = { value: pic };
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt;\nvoid main() {")
       .replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = position; vNormalMapUv = (abs(normal.x) > .5 ? position.zy : abs(normal.y) > .5 ? position.xz : position.xy) / 1.3;");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tBrick; varying vec3 vAt;\nvoid main() {")
-      .replace("#include <color_fragment>", `float isBrick = step(2.25, vColor.r / max(vColor.g, .001));
-  diffuseColor.rgb = mix(diffuseColor.rgb * vColor, vColor * .4 * texture2D(tBrick, vNormalMapUv).rgb / vec3(.155, .07, .053), isBrick);
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tBrick, tPlaster; varying vec3 vAt;\nvoid main() {")
+      .replace("#include <color_fragment>", `float isBrick = step(2.25, vColor.r / max(vColor.g, .001)), isPaint = 1. - step(.97, min(vColor.r, min(vColor.g, vColor.b)));
+  if (isPaint > .5) diffuseColor.rgb = mix(vec3(1.), texture2D(tPlaster, vNormalMapUv * .5).rgb / vec3(.43, .34, .21), .5) * .8;
+  diffuseColor.rgb = mix(diffuseColor.rgb * vColor, vColor * .4 * pow(texture2D(tBrick, vNormalMapUv).rgb / vec3(.155, .07, .053), vec3(1.5)), isBrick);
   float along = vAt.x + vAt.z, dirt = vn(vec2(along * .7, vAt.y * .5)) * .6 + vn(vec2(along * 3.1, vAt.y * .8)) * .4;
   diffuseColor.rgb *= mix(.5, 1., smoothstep(-.3, 1.5, vAt.y - dirt * 1.1)) * mix(.78, 1.08, dirt);`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  normal = normalize(mix(nonPerturbedNormal, normal, isBrick));");

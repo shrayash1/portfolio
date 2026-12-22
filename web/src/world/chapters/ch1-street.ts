@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { buildVillage, villageNow, type House, type VillageSet } from "../engine/kit-village";
+import { buildVillage, houseBox, villageNow, type House, type VillageSet } from "../engine/kit-village";
 import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
-import { brickFronts, paving, snowRange, terrain } from "../engine/surface";
+import { brickFronts, paving, plaster, snowRange, terrain } from "../engine/surface";
 import { fitFont, canvasTexture, desk, monitor, chair, kitMats } from "../engine/kit";
 import { lampPost, lampHead } from "../engine/kit-props";
 import { furnishPlain, furnish, counterRun } from "../engine/kit-interior";
@@ -112,6 +112,18 @@ export function farCity(put: typeof rawPut, r2: () => number, skip: (x: number, 
   }
 }
 
+// painted shop boards, one row each (made-up shops)
+const SHOPS: [string, string, string, string][] = [
+  ["गणेश किराना पसल", "GANESH GROCERY", "#1f3f73", "#f6efd9"], ["सगरमाथा स्टेशनरी", "SAGARMATHA STATIONERY", "#9c2a22", "#f8e9b8"], ["लक्ष्मी कपडा पसल", "LAXMI CLOTH SHOP", "#e3b23c", "#7a1d18"], ["न्यु हिमाल टेलर्स", "NEW HIMAL TAILORS", "#2c5c3e", "#f4ecd2"],
+  ["अन्नपूर्ण मिठाई", "ANNAPURNA SWEETS", "#efe6cf", "#a3261f"], ["शुभ फार्मेसी", "SHUBHA PHARMACY", "#e9efe6", "#1d6a45"], ["पाटन हार्डवेयर", "PATAN HARDWARE", "#33383f", "#f1c84a"], ["मैत्री फोटो स्टुडियो", "MAITRI PHOTO STUDIO", "#5a2a58", "#f3e6ee"],
+];
+const shopSigns = () => canvasTexture(1024, 1280, (c) => SHOPS.forEach(([np, en, bg, ink], i) => {
+  const y = i * 160; c.fillStyle = bg; c.fillRect(0, y, 1024, 160); c.strokeStyle = ink; c.lineWidth = 5; c.strokeRect(12, y + 12, 1000, 136);
+  c.fillStyle = ink; c.textAlign = "center"; c.textBaseline = "middle"; fitFont(c, np, 940, 74, "600", '"Noto Serif Devanagari", "Nirmala UI", sans-serif'); c.fillText(np, 512, y + 64); fitFont(c, en, 900, 34); c.fillText(en, 512, y + 122);
+  c.fillStyle = "rgba(60,40,20,.10)"; for (let k = 0; k < 26; k++) c.fillRect((k * 397) % 1024, y + ((k * 53) % 90), 3 + (k % 5), 40 + (k * 31) % 70); // rain streaks
+}));
+const stripes = () => canvasTexture(64, 512, (c) => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? "#d9cbab" : "#a8382a"; c.fillRect(0, i * 32, 64, 32); } c.fillStyle = "rgba(50,35,20,.16)"; for (let k = 0; k < 30; k++) c.fillRect((k * 29) % 64, (k * 173) % 512, 22, 5 + (k * 7) % 16); });
+
 export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null, village: VillageSet | null = villageNow()) {
   const FLOOR_H = 3.0; // the café's ceiling lamps hang from just under its first floor
   const kitHouses: House[] = []; // the painted houses: Quaternius's village kit (stone and plaster modules, dark-wood windows, shutters, doors), in Kathmandu colours
@@ -136,9 +148,9 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     brickA: M(0x9a4632), brickB: M(0xb0583a), brickC: M(0x8a3e2e), plaster: M(0xd9c4a3), plaster2: M(0x6f7378, { roughness: 0.5 }),
     trim: M(0x6e3a26), wood: M(0x4a2a18, { roughness: 0.7 }), glass: M(0x1c1612, { roughness: 0.35, emissive: 0xffa04a, emissiveIntensity: 0 }),
     roof: M(0x5a2a1c), tank: M(0x1d1f24, { roughness: 0.5 }), concrete: M(0x9a948a),
-    road: paving("village/brick", 1.7, 0xd8b49a, 4), sidewalk: paving("downtown/concrete", 2.6, 0xe6d3b4), cream: M(0xefe6cf), blueBand: M(0x2f5f9a), steel: M(0xb9bcc2, { roughness: 0.35, metalness: 0.8 }),
-    far1: M(0x8a5a48), far2: M(0x9a7a72), far3: M(0xa896a4), hill: terrain(0x7d8a5c, 0x3f5638, 26), hill2: terrain(0x8f95a6, 0x6f7f88, 60), ground: terrain(0xa88f6c, 0x7c7a4c, 9), white: M(0xf4efe6, { roughness: 0.7 }), gold: M(0xd9a937, { roughness: 0.35, metalness: 0.75 }),
-    wire: M(0x1b1416, { roughness: 0.6 }), shutterB: M(0x3a6a9a), shutterG: M(0x3f7a52), shutterR: M(0xa83a2e), awning: M(0xc8402e), sign: M(0x2a4a6a),
+    road: paving("village/brick", 1.7, 0xd8b49a, 4), sidewalk: paving("downtown/concrete", 2.6, 0xe6d3b4), cream: plaster(0xd3c6a4), blueBand: plaster(0x2c5a92), steel: M(0xb9bcc2, { roughness: 0.35, metalness: 0.8 }),
+    far1: M(0x8a5a48), far2: M(0x9a7a72), far3: M(0xa896a4), hill: terrain(0x7d8a5c, 0x3f5638, 26), hill2: terrain(0x8f95a6, 0x6f7f88, 60), ground: terrain(0xa88f6c, 0x7c7a4c, 9), white: plaster(0xdcd6ca), gold: M(0xd9a937, { roughness: 0.35, metalness: 0.75 }),
+    wire: M(0x1b1416, { roughness: 0.6 }), shutterB: M(0x3a6a9a), shutterG: M(0x3f7a52), shutterR: M(0xa83a2e), awning: M(0xffffff, { map: stripes(), side: THREE.DoubleSide }), sign: M(0xffffff, { map: shopSigns(), roughness: 0.6 }),
     leaf: M(0x4f7d45), bark: M(0x5a3a22),
     bulb: M(0xfff1c8, { emissive: 0xffd28a, emissiveIntensity: 0 }),
     vc: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }),
@@ -147,8 +159,8 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
 
   // ground, road, sidewalks
   put("ground", new THREE.PlaneGeometry(900, 900), 0, 0, -300, 0, -Math.PI / 2);
-  put("road", new THREE.PlaneGeometry(ROAD * 2, 120), 0, 0.01, -40, 0, -Math.PI / 2);
-  for (const s of [-1, 1]) put("sidewalk", rbox(WALK - ROAD, 0.16, 120, 0.04), s * (ROAD + (WALK - ROAD) / 2), 0.08, -40);
+  put("road", new THREE.PlaneGeometry(ROAD * 2, 122), 0, 0.01, -39, 0, -Math.PI / 2);
+  for (const s of [-1, 1]) put("sidewalk", rbox(WALK - ROAD, 0.16, 116, 0.04), s * (ROAD + (WALK - ROAD) / 2), 0.08, -42);
 
   // houses: two rows of Newari-style brick buildings
   for (const side of [-1, 1]) {
@@ -177,6 +189,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
       else { v(rbox(d, h, w - 0.08, 0.1), paint, cx, h / 2, cz); if (live) painted++; }
       const face = side * WALK; // street-facing wall plane
       const out = (k: number) => face - side * k; // k metres out from the facade, toward the street
+      let low = false; // a balcony right above the shop
       const newari = brick && drnd() < 0.45, shutters = !brick || drnd() < 0.35, shutterCol = dpick([0x3f6b4a, 0x3a5a8a, 0x6a4228, 0x8a3a2a]);
       for (let f = 1; f <= floors; f++) {
         put("trim", rbox(0.18, 0.16, w - 0.1, 0.04), face - side * 0.06, f * fh, cz); // floor bands
@@ -199,11 +212,24 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
           }
         }
         skip = false; // (the balconies stay code-made: the kit has none)
-        if (rnd() < 0.35) { // balcony
-          put("wood", rbox(0.9, 0.12, Math.min(3, w - 1), 0.03), face - side * 0.45, (f - 1) * fh + 0.9, cz);
-          for (let b = -1; b <= 1; b += 0.5) put("wood", BOX, face - side * 0.85, (f - 1) * fh + 1.25, cz + b * Math.min(1.4, w / 2 - 0.6), 0, 0, 0, 0.06, 0.7, 0.06);
-          put("wood", BOX, face - side * 0.85, (f - 1) * fh + 1.6, cz, 0, 0, 0, 0.06, 0.06, Math.min(3, w - 1));
-          for (let p = 0; p < 1 + Math.floor(drnd() * 3); p++) { const pz = cz + (drnd() - 0.5) * Math.min(2.4, w - 1.6); v(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 8), 0x9a4e34, out(0.6), (f - 1) * fh + 1.07, pz); v(new THREE.IcosahedronGeometry(0.18, 0), dpick([0x4d7d3b, 0x5b8a40, 0xc0392b, 0xe8a020]), out(0.6), (f - 1) * fh + 1.3, pz); }
+        if (rnd() < 0.35) { // balcony: on one window's axis, clear of the poles on the sidewalk; in a kit house that window becomes its door
+          const fl = f - 1, y0 = kitBrick ? fl * 3.12 : fl * fh, n2 = kitBrick ? nm : n, step = kitBrick ? 2 : w / n, zOf = (k: number) => cz + side * (k - (n2 - 1) / 2) * step;
+          const poleAt = (z: number) => { const m = (((z - (side > 0 ? -9 : 2)) % 22) + 22) % 22; return Math.min(m, 22 - m) < 1.7; };
+          const ks = Array.from({ length: n2 }, (_, k) => k).filter((k) => !poleAt(zOf(k)) && !(cafe && fl === 1)).sort((a, b) => Math.abs(zOf(a) - cz) - Math.abs(zOf(b) - cz)), k = ks[0], bz = k === undefined ? cz : zOf(k);
+          if (k !== undefined && fl === 1) low = true;
+          if (live && k !== undefined) colliders.push(new THREE.Box3(new THREE.Vector3(Math.min(face, out(0.95)), y0 - 0.1, bz - 1.2), new THREE.Vector3(Math.max(face, out(0.95)), y0 + 1.1, bz + 1.2))); // (for the camera)
+          if (k === undefined) skip = true; // (no free spot: no balcony, but its draws still run)
+          else if (kitBrick && live) (kitHouses[kitHouses.length - 1].balconies ??= []).push([fl, k]);
+          put("wood", rbox(0.95, 0.12, 2.3, 0.03), out(0.475), y0 + 0.04, bz); // the floor
+          for (const s of [-0.85, 0.85]) { put("wood", BOX, out(0.4), y0 - 0.26, bz + s, 0, 0, side * 0.8, 0.09, 0.85, 0.12); put("wood", BOX, out(0.45), y0 - 0.06, bz + s, 0, 0, 0, 0.9, 0.1, 0.12); } // carved struts under it
+          for (let b = 0; b <= 8; b++) put("wood", BOX, out(0.9), y0 + 0.55, bz - 1.1 + b * 0.275, 0, 0, 0, b % 4 ? 0.035 : 0.075, 0.95, b % 4 ? 0.035 : 0.075); // the railing: posts and thin bars
+          for (const s of [-1.1, 1.1]) for (let b = 1; b < 4; b++) put("wood", BOX, out(b * 0.225), y0 + 0.55, bz + s, 0, 0, 0, 0.035, 0.95, 0.035);
+          for (const y of [0.2, 1.04]) { put("wood", BOX, out(0.9), y0 + y, bz, 0, 0, 0, 0.09, 0.06, 2.3); for (const s of [-1.1, 1.1]) put("wood", BOX, out(0.45), y0 + y, bz + s, 0, 0, 0, 0.9, 0.06, 0.08); }
+          for (let p = 0; p < 1 + Math.floor(drnd() * 3); p++) { // pots in the corners, out of the doorway: the kit's houseplants, or simple ones
+            const pz = bz + (p % 2 ? 0.86 : -0.86), px = out(p < 2 ? 0.68 : 0.25), t = drnd(), c = dpick([0x4d7d3b, 0x5b8a40, 0xc0392b, 0xe8a020]);
+            if (live && !skip && furnish((["plant1", "plant2", "plant3"] as const)[p % 3], px, pz, t * 6, y0 + 0.1, 0.42)) continue;
+            v(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 8), 0x9a4e34, px, y0 + 0.21, pz); v(new THREE.IcosahedronGeometry(0.18, 1), c, px, y0 + 0.44, pz);
+          }
         }
         skip = kitBrick;
       }
@@ -246,11 +272,12 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
           put(sh, BOX, out(0.05), 1.25, sc, 0, 0, 0, 0.12, 2.3, sw);
           for (let y = 0.3; y < 2.35; y += 0.2) put(sh, BOX, out(0.12), y, sc, 0, 0, 0, 0.05, 0.07, sw); // the shutter's ribs
         }
-        if (rnd() < 0.6 && !(cafe && kitBrick)) {
+        const shade = rnd() < 0.6 && !(cafe && kitBrick);
+        if (shade) {
           put("awning", BOX, out(0.7), 2.75, sc, 0, 0, side * -0.32, 1.5, 0.06, sw + 0.4);
           if (live) colliders.push(new THREE.Box3(new THREE.Vector3(Math.min(face, out(1.4)), 2.5, sc - sw / 2 - 0.2), new THREE.Vector3(Math.max(face, out(1.4)), 3.1, sc + sw / 2 + 0.2)));
         }
-        if (!(cafe && kitBrick)) put("sign", BOX, out(0.12), 2.95, sc, 0, 0, 0, 0.08, 0.5, Math.min(sw, w * 0.55));
+        if (!(cafe && kitBrick)) { const L = Math.min(sw, w * 0.55), row = houses.length % SHOPS.length, g = BOX.clone(), uv = g.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setY(i, (SHOPS.length - 1 - row + uv.getY(i)) / SHOPS.length); put("sign", g, out(0.12), shade && !low ? 3.27 : 2.93, sc, 0, 0, 0, 0.08, 0.5, L); }
       }
       skip = kitBrick; // the kit's flat roof replaces the code slab
       // roof: pagoda tiers on some, flat roof with water tanks and railings on most (very Kathmandu)
@@ -276,6 +303,32 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     }
     live = true;
   }
+  // behind the start: two more houses, an old brick gate over the lane, and the houses of the cross street beyond it
+  const GZ = 15.2, extra: House[] = [
+    { x: -(WALK + 4), y: 0, z: 10, ry: Math.PI / 2, w: 4, d: 4, floors: 3, paint: BRICK.brickB, modern: true }, { x: WALK + 4, y: 0, z: 10, ry: -Math.PI / 2, w: 4, d: 4, floors: 4, paint: BRICK.brickA, modern: true },
+    ...[[-10, 3, BRICK.brickC], [-2, 4, 0xe2c08a], [6, 3, BRICK.brickB], [14, 4, 0xbcd3dd]].map(([x, floors, paint]) => ({ x, y: 0, z: 25.5, ry: Math.PI, w: 4, d: 4, floors, paint, modern: true })),
+  ];
+  for (const h of extra) { const [x0, z0, x1, z1, y1] = houseBox(h); colliders.push(new THREE.Box3(new THREE.Vector3(x0 + 0.2, 0, z0 + 0.2), new THREE.Vector3(x1 - 0.2, y1, z1 - 0.2))); }
+  put("road", new THREE.PlaneGeometry(40, 5.6), 0, 0.012, 18.7, 0, -Math.PI / 2);
+  { // the gate (code-made: the kits' arches are European): brick pillars with niches, carved beams, two tiled roofs and a gilded pinnacle
+    const bricks: THREE.BufferGeometry[] = [], brick = (g: THREE.BufferGeometry, x: number, y: number, z: number, c = BRICK.brickA) => bricks.push(tint(g, c).translate(x, y, z));
+    for (const s of [-1, 1]) {
+      const x = s * (WALK - 0.75);
+      brick(new THREE.BoxGeometry(1.5, 4.3, 1.5), x, 2.15, GZ); brick(new THREE.BoxGeometry(1.75, 0.7, 1.75), x, 0.35, GZ, BRICK.brickC); brick(new THREE.BoxGeometry(1.7, 0.22, 1.7), x, 4.2, GZ, BRICK.brickC);
+      for (const f of [-1, 1]) { put("wood", BOX, x, 2.1, GZ + f * 0.76, 0, 0, 0, 0.8, 1.25, 0.08); put("glass", BOX, x, 2.05, GZ + f * 0.79, 0, 0, 0, 0.5, 0.9, 0.06); put("gold", new THREE.CylinderGeometry(0.15, 0.08, 0.09, 12), x, 1.66, GZ + f * 0.86); put("bulb", new THREE.SphereGeometry(0.045, 8, 6), x, 1.75, GZ + f * 0.86, 0, 0, 0, 1, 1.7, 1); put("wood", BOX, x, 2.82, GZ + f * 0.8, 0, 0, 0, 1.05, 0.14, 0.2); } // a lamp niche
+      for (const f of [-1, 1]) put("wood", BOX, x - s * 1.05, 3.75, GZ + f * 0.5, 0, 0, s * 0.8, 0.12, 1.1, 0.14); // struts
+      colliders.push(new THREE.Box3(new THREE.Vector3(x - 0.85, 0, GZ - 0.85), new THREE.Vector3(x + 0.85, 4.4, GZ + 0.85)));
+    }
+    brick(new THREE.BoxGeometry(WALK * 2 - 1.4, 1.5, 1.1), 0, 5.35, GZ, BRICK.brickB); // the room over the gate
+    for (const [y, h, d] of [[4.4, 0.24, 1.6], [4.62, 0.14, 1.3], [6.1, 0.16, 1.5]]) put("wood", BOX, 0, y, GZ, 0, 0, 0, WALK * 2 - 0.4, h, d);
+    for (const x of [-2.4, 0, 2.4]) for (const f of [-1, 1]) { put("wood", BOX, x, 5.35, GZ + f * 0.57, 0, 0, 0, 1.25, 1.1, 0.1); put("glass", BOX, x, 5.35, GZ + f * 0.61, 0, 0, 0, 0.95, 0.82, 0.06); for (let b = -3; b <= 3; b++) for (const a of [-0.7, 0.7]) put("wood", BOX, x + b * 0.14, 5.35, GZ + f * 0.65, 0, 0, a, 0.03, 0.9, 0.03); } // lattice windows
+    const roof = (y: number, w: number, d: number, h: number) => { const g = new THREE.CylinderGeometry(0.5 * Math.SQRT1_2 * 0.5, Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4); put("roof", g, 0, y + h / 2, GZ, 0, 0, 0, w, h, d); put("wood", BOX, 0, y - 0.03, GZ, 0, 0, 0, w, 0.1, d); };
+    roof(6.25, WALK * 2 + 0.9, 3.4, 1.05); brick(new THREE.BoxGeometry(3, 0.8, 0.9), 0, 7.5, GZ); roof(7.9, 4.6, 2.3, 1);
+    put("gold", new THREE.SphereGeometry(0.24, 12, 8), 0, 9.05, GZ); put("gold", new THREE.ConeGeometry(0.13, 0.7, 10), 0, 9.5, GZ);
+    colliders.push(new THREE.Box3(new THREE.Vector3(-WALK, 4.2, GZ - 1.7), new THREE.Vector3(WALK, 9.5, GZ + 1.7)));
+    const g = new THREE.Mesh(mergeGeometries(bricks)!, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })); g.castShadow = g.receiveShadow = true; g.name = "old-gate"; scene.add(g); brickFronts(g);
+  }
+  if (village) kitHouses.push(...extra);
   if (village && kitHouses.length) for (const w of buildVillage(scene, village, kitHouses)) if (w.name === "village-stone") brickFronts(w);
   if (cafeAt) { // the cyber café's fittings behind its glass front: floor, the row of PCs (screens to the street), the counter, a plant, ceiling lights
     const { cz, wk, nm } = cafeAt, X0 = WALK, face = WALK - 0.02;

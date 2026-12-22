@@ -9,7 +9,7 @@ import { parseGlb, floatGeo, type Read } from "../chapters/ch8-kits";
 // roof with a black water tank. Plaster in Nepali colours; never the kit's round-tile roofs.
 
 export type VillageSet = Record<string, Record<string, THREE.BufferGeometry>>;
-export type House = { x: number; y: number; z: number; ry: number; w: number; d: number; floors: number; paint: number; modern?: boolean; tin?: number; doorAt?: number; shop?: boolean; open?: boolean }; // shop: a shop front is drawn over the ground floor, so its front modules are plain wall (no window frames behind the shutter); doorAt: the front module that holds the door (default the middle); open: a glass shopfront: the ground-floor front is glass panes (the same kit glass) over an empty room, no wall and no dark fill below the first floor; tin: a pitched corrugated-tin roof in this colour (else a flat board roof) // w, d: 2 m modules across the front and deep; front faces local +z turned by ry
+export type House = { x: number; y: number; z: number; ry: number; w: number; d: number; floors: number; paint: number; modern?: boolean; tin?: number; doorAt?: number; shop?: boolean; open?: boolean; balconies?: [number, number][] }; // balconies: [floor, module] on the front that get a door instead of a window; // shop: a shop front is drawn over the ground floor, so its front modules are plain wall (no window frames behind the shutter); doorAt: the front module that holds the door (default the middle); open: a glass shopfront: the ground-floor front is glass panes (the same kit glass) over an empty room, no wall and no dark fill below the first floor; tin: a pitched corrugated-tin roof in this colour (else a flat board roof) // w, d: 2 m modules across the front and deep; front faces local +z turned by ry
 export const PAINTS = { whitewash: 0xf1ece0, ochre: 0xd9a54a, blue: 0x8fb0c8, green: 0x9fbf9a, pink: 0xe8b4b0 };
 
 let cached: Promise<VillageSet | null> | null = null, ready: VillageSet | null = null;
@@ -49,7 +49,7 @@ const DARK_WOOD = 0x5c3a24; // the frames, shutters and doors: dark wood
       sides.forEach(([cx, cz, ry, n], s) => {
         for (let k = 0; k < n; k++) {
           const o = -((n - 1) * MOD) / 2 + k * MOD, lx = s < 2 ? cx + o * (s === 0 ? 1 : -1) : cx, lz = s < 2 ? cz : cz + o * (s === 2 ? 1 : -1);
-          const door = s === 0 && f === 0 && k === (s === 0 ? h.doorAt ?? Math.floor(n / 2) : Math.floor(n / 2)), window = (k + f + s) % 2 === 0 && !(h.shop && f === 0 && s === 0);
+          const door = s === 0 && ((f === 0 && k === (h.doorAt ?? Math.floor(n / 2))) || !!h.balconies?.some(([bf, bk]) => bf === f && bk === k)), window = (k + f + s) % 2 === 0 && !(h.shop && f === 0 && s === 0);
           if (h.open && f === 0 && s === 0 && !door) { // a glass shopfront: a pane in place of the wall module
             const pane = new THREE.BoxGeometry(1.88, 2.6, 0.04).translate(0, 0.14 + 1.3, 0.02).applyMatrix4(at(lx, y, lz, ry)), n = pane.getAttribute("position").count;
             pane.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); (parts.glass ??= []).push(pane); continue;

@@ -48,6 +48,16 @@ describe("loadNpc with its own looping clip", () => {
     expect(h.loads.filter((u) => u === "journey/clips/sit.glb")).toHaveLength(1);
   });
 
+  it("a look adds to the clip's pose, never to last frame's (a still clip's bones are not rewritten by the mixer)", async () => {
+    const headed = () => { const s = rig(), b = new THREE.Bone(); b.name = "head"; s.getObjectByName("pelvis")!.add(b); return s; };
+    h.files["headed.glb"] = () => ({ scene: headed(), animations: [] });
+    h.files["journey/clips/still.glb"] = () => ({ scene: headed(), animations: [new THREE.AnimationClip("c", 1, [new THREE.QuaternionKeyframeTrack("head.quaternion", [0, 1], [0, 0, 0, 1, 0, 0, 0, 1])])] });
+    const c = await loadNpc("headed.glb", undefined, "journey/clips/still.glb"), head = c.root.getObjectByName("head")!, rest = new THREE.Quaternion();
+    c.pose!({ look: { yaw: 0.8, pitch: 0 } });
+    for (let i = 0; i < 300; i++) { c.update(1 / 60); expect(head.quaternion.angleTo(rest)).toBeLessThan(0.81); }
+    expect(head.quaternion.angleTo(rest)).toBeGreaterThan(0.5); // it does look
+  });
+
   it("rejects when the clip is missing, so the caller can leave that person out", async () => {
     await expect(loadNpc("npc.glb", undefined, "journey/clips/none.glb")).rejects.toThrow("404");
   });

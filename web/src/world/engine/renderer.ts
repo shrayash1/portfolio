@@ -91,7 +91,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   let materialsDirty = false;
   let built: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
   let aoOn = true, aoPass: { enabled: boolean } | null = null;
-  let filmic: ShaderPass | null = null, fxaa: ShaderPass | null = null;
+  let filmic: ShaderPass | null = null, fxaa: ShaderPass | null = null, bloom: UnrealBloomPass | null = null;
   const applyAO = () => { if (aoPass) aoPass.enabled = aoOn && quality !== "standard"; }; // Standard skips AO (the heaviest extra)
 
   // passes need the scene and camera, so they are built on first render (and rebuilt if either changes)
@@ -112,7 +112,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     } catch {
       /* AO unsupported: skip it */
     }
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.6, 0.86));
+    bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.6, 0.86); composer.addPass(bloom);
     composer.addPass(new OutputPass());
     fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa);
     filmic = new ShaderPass(FILMIC); // after the output pass: it grades display colours
@@ -165,6 +165,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
       }
       if (quality === "lite") return r.render(scene, camera);
       if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera);
+      if (bloom) bloom.threshold = 1 / r.toneMappingExposure; // (it works before the exposure) lamps, screens and the sun glow; a sunlit wall or a white shirt does not
       if (fxaa) { fxaa.enabled = quality !== "ultra"; const k = r.getPixelRatio(); fxaa.uniforms.resolution.value.set(1 / (innerWidth * k), 1 / (innerHeight * k)); }
       if (filmic) {
         filmic.enabled = look > 0;
