@@ -238,6 +238,7 @@ export const chapter2: ChapterScene = {
     if (futsal?.meshes[0].visible && futsal.step(dt, me2)) { goals++; api.toast(goals === 1 ? "GOAL!" : `GOAL! That's ${goals}`); api.sfx("bell", 0.5); }
     return null;
   },
+  bag: (x, z) => Math.abs(x - LAB.x) > LAB.w / 2 || Math.abs(z - LAB.z) > LAB.d / 2, // on campus; off in the lab
   spawn: new THREE.Vector3(0, Y, 12),
   bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: -15.2, maxZ: WALL_S - 0.8 },
   // the expo's big screen plays a muted clip of NEXT Part 1 in the corner, only while you are near it (nothing loads before)

@@ -4,6 +4,7 @@ import { createSky, type TimeName } from "./sky";
 import { createInput } from "./input";
 import { BODY_R, angleDiff, clampDt, followCamera, pullInDistance, pushOut } from "./camera";
 import { loadPlayer, loadNpc, type Character } from "./characters";
+import { wearBag } from "./bag";
 import { Dialogue } from "../story/dialogue";
 import { Objectives } from "../story/objectives";
 import { CHAPTERS } from "../story/chapters";
@@ -535,7 +536,7 @@ export class Game {
     if (this.tk.tilt > 0) { this.pc.root.rotation.order = "YXZ"; this.pc.root.rotation.x = this.tk.tilt; } // tackled: on your back, then up
     const sq = this.seq;
     this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride && !ride.sit ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
-    this.chapter.update?.(this.t, dt, p);
+    this.chapter.update?.(this.t, dt, p); wearBag(this.pc.root, !!this.chapter.bag?.(p.x, p.z));
     // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless
     // a cutscene (its own clip), a card or a mini game has the screen
     if (sq) this.ambClip = null;

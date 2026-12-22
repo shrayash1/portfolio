@@ -241,6 +241,7 @@ export const chapter7: ChapterScene = {
     if (ev === "lap") { api.toast(`Lap ${race.laps}: ${race.last.toFixed(1)} s · best ${race.best.toFixed(1)} s`); api.sfx("bell", 0.5); }
     return null;
   },
+  bag: (x, z) => !!lounge?.group.visible && x >= LOUNGE_BOUNDS.minX && x <= LOUNGE_BOUNDS.maxX && z >= LOUNGE_BOUNDS.minZ && z <= LOUNGE_BOUNDS.maxZ, // at the airport, not at the embassy
   spawn: SPAWN,
   bounds: { ...HALL_B }, // (the lounge swaps in its own while you are there)
   objectives: [

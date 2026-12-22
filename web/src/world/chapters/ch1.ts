@@ -76,6 +76,7 @@ export const chapter1: ChapterScene = {
     if (scooter.toggle(api) && scooter.riding) { api.complete("scooter"); api.toast("H horn · E hop off"); }
     return true;
   },
+  bag: () => true, // a school day
   spawn: new THREE.Vector3(0.8, 0.16, 8),
   bounds: { minX: -(WALK - 0.4), maxX: WALK - 0.4, minZ: GATE_Z + 1.5, maxZ: 14 },
   groundY: (x) => (Math.abs(x) > ROAD ? 0.16 : 0.01),

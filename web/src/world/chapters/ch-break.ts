@@ -114,6 +114,7 @@ export const chapterBreak: ChapterScene = {
     fogK = fogK < 0 ? target : fogK + (target - fogK) * (1 - Math.exp(-dt * 0.8)); // eased: no pops, even after a cut
     fog.density = fogMax * fogK;
   },
+  bag: (x) => x > -300, // on the trek, not in your room
   spawn: SPAWN,
   bounds: { minX: ROOM.x - ROOM.w / 2 + 0.4, maxX: 820, minZ: -1050, maxZ: 70 },
   groundY,

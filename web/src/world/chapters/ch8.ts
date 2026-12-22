@@ -30,6 +30,7 @@ import { Fleet, exitSpot, driverDoor, type Vehicle, type Walker } from "../engin
 import { ranRed, Rules } from "../engine/traffic";
 import { pushOut } from "../engine/camera";
 import { loadNpc, loadAvatarActor, type Character } from "../engine/characters";
+import { wearBag } from "../engine/bag";
 import { VLOGS, localThumb } from "../story/vlogs";
 import { GAMES } from "../../portfolio/data";
 
@@ -186,12 +187,12 @@ const COLS: THREE.Box3[] = [...COLLIDERS]; // static walls, then the parked cars
 const STATIC_N = COLLIDERS.length;
 const carIt: Interactable = { id: "car", label: "Drive", position: [9999, 0, 9999], radius: 3.4 };
 
-function seatActor() { if (!actor) return; actor.root.visible = true; actor.root.position.set(MY_SEAT[0], 0, MY_SEAT[1]); actor.root.rotation.y = 0; }
+function seatActor() { if (!actor) return; actor.root.visible = true; wearBag(actor.root, false); actor.root.position.set(MY_SEAT[0], 0, MY_SEAT[1]); actor.root.rotation.y = 0; }
 let walking = false;
 function walkActor(t01: number) {
   if (!actor) return;
   if (t01 >= 1) { actor.root.visible = false; actor.setMotion(0); return; } // out of shot, and off its sitting loop for good
-  if (!walking) { walking = true; actor.setMotion(1.15); }
+  if (!walking) { walking = true; actor.setMotion(1.15); wearBag(actor.root, true); }
   const k = Math.min(1, t01 / 0.85);
   actor.root.visible = true;
   actor.root.position.set(WALK_FROM[0] + (WALK_TO[0] - WALK_FROM[0]) * k, k < 0.3 ? 0.45 : SLAB, WALK_FROM[1] + (WALK_TO[1] - WALK_FROM[1]) * k); // the portico floor, then the sidewalk
@@ -426,6 +427,7 @@ export const chapter8: ChapterScene = {
     for (const t of TREES) { const dx = p.x - t.x, dz = p.z - t.z, r = t.r + 0.4, d = Math.hypot(dx, dz); if (d < r && d > 1e-6) { p.x = t.x + (dx / d) * r; p.z = t.z + (dz / d) * r; } } // tree trunks
     for (const q of PROPS) { if (q.down) continue; const dx = p.x - q.x, dz = p.z - q.z, r = PROP_R[q.kind] + 0.4, d = Math.hypot(dx, dz); if (d < r && d > 1e-6) { p.x = q.x + (dx / d) * r; p.z = q.z + (dz / d) * r; } }
   },
+  bag: (x, z) => Math.abs(x) < 16 && z > -52 && z < -24, // on campus only: not at work, in cars or about town
   spawn: new THREE.Vector3(SPAWN[0], SLAB, SPAWN[1]),
   bounds: BOUNDS,
   groundY,

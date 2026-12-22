@@ -76,6 +76,7 @@ export interface ChapterScene {
   groundY?(x: number, z: number): number; // feet height at a spot; defaults to spawn.y (the follow camera also stays above it)
   ambience?: AmbienceSpec; // its sound: beds, spots, music, footstep surfaces (chapters/ambience.ts)
   ambientClip?(player: THREE.Vector3): Clip | null; // a screen in the world playing the real vlog: its muted clip (in the corner) while this returns one; nothing loads otherwise
+  bag?(x: number, z: number): boolean; // is the backpack on, here? (default: no: offices, cars, home)
   era?: Era; // the player's avatar here, if not CHAPTERS[id].era (e.g. the hoodie in Ch.8's Maryland)
   drive?(dt: number, ctl: DriveInput, api: ChapterApi): DriveView | null; // a vehicle: called every frame; while it returns a view, the player rides
   minimap?: MinimapSpec; // a small round map in the corner
