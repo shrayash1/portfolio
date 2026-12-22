@@ -19,7 +19,8 @@ it("draws headless at several times (sky pre-rendered once, per-frame is cheap)"
 
 function mount(reduce: boolean) {
   const { ctx } = mockCtx();
-  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduced-motion") ? reduce : false }));
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduced-motion") })); // the device's own setting never decides
+  vi.stubGlobal("localStorage", { getItem: () => (reduce ? "off" : null) });
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
   const ids: number[] = [], raf = vi.fn((cb: FrameRequestCallback) => { void cb; ids.push(ids.length + 1); return ids.length; }), cancel = vi.fn();
   vi.stubGlobal("requestAnimationFrame", raf); vi.stubGlobal("cancelAnimationFrame", cancel);
@@ -41,7 +42,7 @@ it("animates, pauses when hidden, cancels its rAF on unmount", () => {
   expect(m.cancel).toHaveBeenCalled();
 });
 
-it("reduced motion: one still frame, no animation loop", () => {
+it("motion switched off: one still frame, no animation loop", () => {
   const m = mount(true);
   expect(m.raf).not.toHaveBeenCalled();
   m.unmount();

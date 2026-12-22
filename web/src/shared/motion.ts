@@ -1,17 +1,9 @@
 // Motion is on by default, even when the device asks for reduced motion; the switch on the page turns it off.
 // The choice is saved in this browser. Read once per page load; flipping the switch reloads the page.
 
-function read() {
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem("sp-motion");
-  } catch {
-    /* storage blocked: motion stays on */
-  }
-  return { on: saved !== "off" };
-}
+import { motionOff } from "./still";
 
-export const MOTION = read();
+export const MOTION = { on: !motionOff() };
 document.documentElement.classList.toggle("still", !MOTION.on);
 
 export function setMotion(on: boolean) {

@@ -1,16 +1,17 @@
+import { motionOff } from "../../shared/still";
 import { useEffect, useRef } from "react";
 import { buildRoad, drawRoad } from "./film/road";
 
 const offscreen = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 
 /** Animated "Road of lives" canvas behind the start screen. Works on every device: DPR capped (1 on touch), ~30 fps on touch,
- *  paused while the tab is hidden, cancelled on unmount, one still frame under prefers-reduced-motion. */
+ *  paused while the tab is hidden, cancelled on unmount, one still frame when the visitor has switched motion off. */
 export function RoadBackdrop() {
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = cv.current!, ctx = c.getContext("2d");
     if (!ctx) return;
-    const touch = matchMedia("(pointer: coarse)").matches, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const touch = matchMedia("(pointer: coarse)").matches, reduce = motionOff();
     const dpr = Math.min(devicePixelRatio || 1, touch ? 1 : 1.5), gap = touch ? 1000 / 30 - 2 : 0;
     let road = buildRoad(1, 1, offscreen), raf = 0, t0 = -1, last = 0, still = 0;
     const size = () => {

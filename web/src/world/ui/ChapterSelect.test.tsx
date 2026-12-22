@@ -36,8 +36,10 @@ it("renders 8 cards in the page-flip layout on PC and touch alike", () => {
   expect(render()).not.toContain("shelf");
 });
 
-it("reduced motion adds the calm class", () => {
+it("motion is on whatever the device asks for; only the visitor's own switch adds the calm class", () => {
   stubMq((q) => q.includes("reduced-motion"));
+  expect(render()).not.toContain("calm");
+  vi.stubGlobal("localStorage", { getItem: () => "off" });
   expect(render()).toContain("calm");
 });
 

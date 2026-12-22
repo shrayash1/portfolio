@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { CHAPTERS } from "../story/chapters";
 import { memoryCount } from "../story/memories";
+import { motionOff } from "../../shared/still";
 
 const mq = (q: string) => typeof matchMedia === "function" && matchMedia(q).matches;
-export const wantsCalm = () => mq("(prefers-reduced-motion: reduce)");
 
 /** Grid steps between two cards (diagonal counts as 1). */
 export const gridDistance = (i: number, j: number, cols: number) => Math.max(Math.abs(Math.floor(i / cols) - Math.floor(j / cols)), Math.abs((i % cols) - (j % cols)));
@@ -20,7 +20,7 @@ export function arrowTarget(key: string, from: number, enabled: boolean[]): numb
 
 // `ready`: the chapters that have a scene built; an available chapter without one still shows "Coming soon"
 export function ChapterSelect({ done, ready, onPick, onBack }: { done: number[]; ready?: number[]; onPick: (id: number) => void; onBack: () => void }) {
-  const [calm] = useState(wantsCalm);
+  const [calm] = useState(motionOff);
   const ul = useRef<HTMLUListElement>(null);
 
   // PC hover: one pointermove handler on the list sets CSS vars only (no React state), rAF-throttled

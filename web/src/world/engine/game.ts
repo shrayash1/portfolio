@@ -18,6 +18,7 @@ import { Soundscape } from "./ambience";
 import type { SfxName } from "./sfx";
 import { Stamina } from "./stamina";
 import { Jump, JUMP_COST } from "./jump";
+import { motionOff } from "../../shared/still";
 import { accelerate, bank, Landing, recentre, sprintK, turn, WALK_V } from "./gait";
 import { avoidPlayer, newAvoid, EXCUSE_LINES, type AvoidState } from "./npc-avoid";
 import { Puncher, punchPose } from "./punch";
@@ -37,7 +38,7 @@ function cullable(c: Character) {
   });
 }
 
-const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const CALM = motionOff();
 const CAR_HIT_SPEED = 2.5, CAR_HIT_R = 1.8; // m/s, m from the driver's seat
 const HIT_LINES = ["Hey! Easy there!", "Whoa, watch it!", "Oof! Okay, okay!", "Hey, what was that for?"];
 const STILL: DriveInput = { throttle: 0, steer: 0, brake: false, horn: false };
@@ -455,7 +456,7 @@ export class Game {
     const still = busy || !!this.dialogue;
     const ride = this.chapter.drive?.(dt, still ? STILL : { throttle: inp.move.y, steer: inp.move.x, brake: inp.brake, horn: inp.horn, cam: inp.cam, shiftUp: inp.shiftUp, shiftDown: inp.shiftDown, manual: inp.manual, touch: TOUCH() }, this.api) ?? null;
     if (!!ride !== !!this.ride) store.set({ driving: !!ride && !ride.sit, scooter: !!ride?.scooter, ...(ride ? {} : { gauge: null }) });
-    const calm = CALM; // reduced motion: the camera keeps still
+    const calm = CALM; // motion switched off: the camera keeps still
     const fov = ride?.fov ?? 58 + (calm ? 0 : 7 * this.camK); // wider at speed, in a car and on foot
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 4); this.camera.updateProjectionMatrix(); }
     this.ride = ride;

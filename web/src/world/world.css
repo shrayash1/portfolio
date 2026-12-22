@@ -63,7 +63,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .tile:not(:disabled) { transform: perspective(700px) rotateX(calc(var(--py, 0) * -7deg)) rotateY(calc(var(--px, 0) * 7deg)); }
 .tile > * { translate: calc(var(--px, 0) * -4px) calc(var(--py, 0) * -3px); transition: translate .15s ease-out; } /* cheap parallax: card contents drift against the pointer */
 .tile:not(:disabled):active { scale: .97; }
-@media (prefers-reduced-motion: reduce) { .tiles li, .tiles li::after { animation: none !important; } .tile, .tile > *, .flip li, .flip li::before { transition: none; } .tile:not(:disabled) { transform: none; } }
+html.still { .tiles li, .tiles li::after { animation: none !important; } .tile, .tile > *, .flip li, .flip li::before { transition: none; } .tile:not(:disabled) { transform: none; } }
 
 .tiles .ch1 { --c1: #ffb347; --c2: #ff6b5a; } .tiles .ch2 { --c1: #6aa0ff; --c2: #3a4aa0; } .tiles .ch3 { --c1: #6ea0ff; --c2: #3a5fb0; } .tiles .ch4 { --c1: #4dd6a0; --c2: #2a7a6a; } .tiles .ch5 { --c1: #8fd6ff; --c2: #4a6aa0; } .tiles .ch6 { --c1: #ff8f6b; --c2: #a04a6a; } .tiles .ch7 { --c1: #ffd36b; --c2: #e8407e; } .tiles .ch8 { --c1: #8affc8; --c2: #3a6aa0; }
 .tile { width: 100%; min-height: 128px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 14px; background: linear-gradient(145deg, color-mix(in srgb, var(--c1) 38%, transparent), color-mix(in srgb, var(--c2) 38%, transparent)), #252029; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
@@ -90,7 +90,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .note { left: 50%; transform: translateX(-50%); top: calc(14px + env(safe-area-inset-top, 0px)); border-color: var(--accent); }
 .toast { left: 50%; top: calc(16vh + env(safe-area-inset-top, 0px)); transform: translateX(-50%); white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; padding: 8px 16px; border-radius: 999px; background: var(--panel); border: 1px solid var(--accent); font: 600 18px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); animation: toast-in .25s ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -8px); } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+html.still { .toast { animation: none; } }
 /* toasts have their own slot: under the objective panel (and its meter), clear of the gauges, the minimap and the touch
    buttons, at every width */
 .toast { top: calc(max(26vh, 170px) + env(safe-area-inset-top, 0px)); }
@@ -183,7 +183,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .skiptrip { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 6vh; transform: translateY(50%); min-height: 40px; padding: 0 18px; font-size: 14px; } /* in the bottom bar: clear of the title (top left) and the vlog clip (top right) */
 .skiptrip ~ .skiphint { right: auto; left: max(16px, env(safe-area-inset-left, 0px)); }
 .skiphint { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: 3vh; font-size: 11px; opacity: .6; transform: translateY(50%); }
-@media (prefers-reduced-motion: reduce) { .caps i, .rec i, .moment.launch { animation: none; } }
+html.still { .caps i, .rec i, .moment.launch { animation: none; } }
 
 .hud.cinema .card, .hud.cinema .help, .hud.cinema .lookhint, .hud.cinema .touchbtns, .hud.cinema .ring { display: none; }
 
@@ -198,7 +198,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .mg-bar .btn { min-height: 36px; padding: 0 18px; font-size: 14px; }
 .seqtitle { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(12vh + 16px); margin: 0; font: 600 clamp(26px, 4vw, 40px)/1 var(--display); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 2px 12px rgba(0, 0, 0, .7); animation: seqtitle 6s ease forwards; }
 @keyframes seqtitle { 0% { opacity: 0; transform: translateY(6px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .seqtitle { animation: none; } }
+html.still { .seqtitle { animation: none; } }
 
 /* while someone is talking (or a card or the mini game is up), the touch joystick steps aside so it never covers the text */
 .hud.busy .ring, .hud.busy .lookhint { display: none; }
@@ -265,7 +265,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 @media (min-width: 600px) and (min-aspect-ratio: 1/1) { .moment-body.has-photos .polaroids.three .polaroid img { height: min(36vh, 260px); } }
 @media (max-width: 480px) { .polaroids.three .polaroid img { height: min(18vh, 25vw); } .polaroids.three .polaroid + .polaroid { margin-left: -16px; } } /* three fit across a 375 px phone */
 @media (max-height: 420px) { .moment-body.has-photos .polaroids.three .polaroid img { height: 32vh; } }
-@media (prefers-reduced-motion: reduce) { .polaroid, .polaroid:nth-child(2), .polaroids.three .polaroid { transform: none; } }
+html.still { .polaroid, .polaroid:nth-child(2), .polaroids.three .polaroid { transform: none; } }
 
 /* where to go: the marker's distance label, and the edge arrow when the target is off screen (positioned by the game) */
 .wp-label, .wp-arrow { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none; font: 600 16px/1 var(--display); letter-spacing: .06em; color: var(--ink); text-shadow: 0 1px 4px rgba(23, 19, 26, .95), 0 0 12px rgba(23, 19, 26, .8); will-change: transform; }
@@ -315,7 +315,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .quiz-result { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0; text-align: center; }
 .quiz-note { margin: 0; font-size: 11px; opacity: .55; text-align: center; }
 @media (max-width: 600px) { .quiz-options { grid-template-columns: 1fr; } .quiz-q { font-size: 16px; border-radius: 18px; } .quiz-option { min-height: 46px; font-size: 14px; } }
-@media (prefers-reduced-motion: reduce) { .quiz-option.locked { animation: none; } }
+html.still { .quiz-option.locked { animation: none; } }
 
 /* Ch.8: the corner minimap, and a moment card's small tag ("Side quest found") */
 .gamehost .minimap { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 160px; height: 160px; border-radius: 50%; overflow: hidden; border: 2px solid var(--line); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); pointer-events: auto; cursor: pointer; z-index: 2; } /* a tap opens the full map */
@@ -329,7 +329,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .wanted i { font-style: normal; color: rgba(255, 246, 230, .25); }
 .wanted.searching { animation: wanted-blink .8s steps(2, jump-none) infinite; }
 @keyframes wanted-blink { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .wanted.searching { animation: none; opacity: .7; } }
+html.still { .wanted.searching { animation: none; opacity: .7; } }
 
 /* Ch.8: the gauges (speed, tach, gear) at the bottom centre while driving; compact on phones */
 .gauges { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); pointer-events: auto; z-index: 3; }
@@ -382,7 +382,7 @@ kbd { font: 8px/1 var(--pixel); background: var(--ink); color: var(--night); bor
 .gauge-car.crit { animation: car-crit 1s ease-in-out infinite; }
 .gauge-car em { font-style: normal; font-size: 11px; color: #ff8a8a; }
 @keyframes car-crit { 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { .gauge-car.crit { animation: none; } }
+html.still { .gauge-car.crit { animation: none; } }
 @media (hover: none) { .gauge-car { width: 44px; } .gauge-car small { font-size: 9px; } }
 
 /* sprint stamina: a slim bar over the player while it drains or refills (fades in; gone when full) */
