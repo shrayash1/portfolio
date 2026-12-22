@@ -36,3 +36,14 @@ export function CursorRing() {
   }, []);
   return <div className="ring" ref={ring} aria-hidden="true" />;
 }
+
+/** Tips its card a few degrees after a mouse. What the card shows at a depth is up to its own CSS (--rx, --ry). */
+export function Tilt({ children }: { children: ReactNode }) {
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    if (STILL || e.pointerType !== "mouse") return;
+    const el = e.currentTarget, r = el.getBoundingClientRect();
+    el.style.setProperty("--ry", ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+    el.style.setProperty("--rx", (0.5 - (e.clientY - r.top) / r.height).toFixed(3));
+  };
+  return <div className="tilt" onPointerMove={move} onPointerLeave={(e) => { e.currentTarget.style.removeProperty("--rx"); e.currentTarget.style.removeProperty("--ry"); }}>{children}</div>;
+}
