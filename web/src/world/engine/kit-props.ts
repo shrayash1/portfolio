@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { parseGlb, floatGeo, HOUSE_DIMS, fit, type Read, type PropModel, type HouseModel } from "../chapters/ch8-kits";
-import { put } from "./build";
+import { put, tint } from "./build";
 
 // Kenney's props (journey/props/props.glb: fences, planters, the box, furniture-kit seating), his suburban houses
 // (journey/kenney-buildings.glb) and his cars, for the sets that are built without waiting (Ch.7's goodbyes): a piece goes
@@ -25,7 +25,7 @@ export function prop(key: string, name: PropModel, x: number, z: number, ry = 0,
   put(key, g, x, y, z, ry, 0, 0, s, s, s); return true;
 }
 /** Kenney's curved street lamp at street size (4.3 m, steel), its arm reaching toward -x for side +1 and +x for side -1: the chapter keeps its own glowing bulb at lampHead(). False if the kit isn't in. */
-export function lampPost(key: string, x: number, z: number, side: number): boolean { const g = props?.["light-curved"]; if (!g) return false; put(key, g, x, 0, z, side * Math.PI / 2, 0, 0, 5, 6.4, 5); return true; }
+export function lampPost(key: string, x: number, z: number, side: number, color?: number): boolean { const g = props?.["light-curved"]; if (!g) return false; put(key, color == null ? g : tint(g, color), x, 0, z, side * Math.PI / 2, 0, 0, 5, 6.4, 5); return true; }
 /** Where lampPost's lamp head hangs (x, y offsets from the post; the bulb sits there). */
 export const lampHead = (side: number): [number, number] => [-side * 0.75, 4.1];
 /** Kenney's bench at street size (1.3 m long along its local x), turned ry. False if the kit isn't in. */

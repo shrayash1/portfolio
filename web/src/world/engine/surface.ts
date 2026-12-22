@@ -12,23 +12,6 @@ const NOISE = `float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) *
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
 `;
 
-/** A walked-on surface: a kit picture every `size` metres, its joints cut by a bump, dry and rough, with trodden dust and darker worn patches. */
-export function paving(file: string | THREE.Texture, size: number, color: number, bump = 1.5) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 1, envMapIntensity: 0.6 });
-  if (typeof document === "undefined") return m;
-  m.map = m.bumpMap = typeof file === "string" ? load(file) : file; m.bumpScale = bump;
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>\n  vMapUv = vBumpMapUv = position.xz / ${size.toFixed(2)};`);
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "void main() {").replace("#include <map_fragment>", `#include <map_fragment>
-  vec2 wp = vMapUv * ${size.toFixed(2)}; float worn = vn(wp * vec2(.6, .35)) * .6 + vn(wp * 2.3) * .4, px = length(fwidth(wp)), near = 1. - smoothstep(.25, .7, px * 38.),
-    grit = mix(.5, vn(wp * 38.), near) * .6 + mix(.5, vn(wp * 90.), 1. - smoothstep(.25, .7, px * 90.)) * .4; // (fades out before it is finer than a pixel, or it would sparkle)
-  diffuseColor.rgb = mix(diffuseColor.rgb * mix(.72, 1.12, worn), vec3(.26, .175, .115), .32 * smoothstep(.45, .8, vn(wp * .9 + 5.))) * (.8 + .4 * grit);`)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  normal = normalize(mix(nonPerturbedNormal, normal, mix(.25, 1., near)));");
-  };
-  m.customProgramCacheKey = () => `paving${size}`;
-  return m;
-}
-
 /** Open ground and hillsides: `color` broken up by patches of `other` (woods, dry grass), instead of one flat tone. */
 export function terrain(color: number, other: number, size: number) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 1 }), b = new THREE.Color(other);
@@ -126,8 +109,8 @@ export function brickFronts(walls: THREE.Mesh, grime = true) { // (no grime on a
       .replace("#include <color_fragment>", `vec3 fw = abs(vNw); vec2 q = fw.x > .5 ? vAt.zy : fw.y > .5 ? vAt.xz : vAt.xy, gx = dFdx(q), gy = dFdy(q);
   if (vColor.r > 2.25 * max(vColor.g, .001)) { // brick
     float k = 1. / 1.25; vec3 t = textureGrad(tB, q * k, gx * k, gy * k).rgb; float mortar = 1. - smoothstep(.2, .5, (t.r - t.b) / max(t.r, .01));
-    diffuseColor.rgb = t * mix(vec3(1.5, 1.02, .8), vec3(.62, .48, .36), mortar) * mix(.8, 1.16, vn(q * .6)) * clamp(vColor.r / .3, .8, 1.2);
-    ${flat ? "" : "relief = (textureGrad(tBn, q * k, gx * k, gy * k).xy * 2. - 1.) * 1.1;"}
+    diffuseColor.rgb = t * mix(vec3(1.62, .98, .7), vec3(.44, .32, .24), mortar) * mix(.84, 1.14, vn(q * .6)) * clamp(vColor.r / .3, .8, 1.2);
+    ${flat ? "" : "relief = (textureGrad(tBn, q * k, gx * k, gy * k).xy * 2. - 1.) * .8;"}
   } else if (min(vColor.r, min(vColor.g, vColor.b)) < .97) { // painted plaster
     float k = 1. / 2.4; vec3 t = textureGrad(tP, q * k, gx * k, gy * k).rgb; float bare = smoothstep(.1, .3, (t.r - t.g) / max(t.r, .01)) * smoothstep(.56, .68, vn(q * .37 + 3.) * .7 + vn(q * 1.9) * .3 + .16 * (1. - smoothstep(0., 2., vAt.y)));
     diffuseColor.rgb = mix(vColor * .84 * mix(1., dot(t, vec3(.333)) / .14, .3) * mix(.86, 1.08, vn(q * .5)), t * vec3(1.5, 1.05, .85), bare);
@@ -153,17 +136,17 @@ export function flagstones(wide: number, deep: number, color = 0xffffff) {
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vNw;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vNw = mat3(modelMatrix) * normal;");
     sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `uniform sampler2D tC${flat ? "" : ", tN"}; varying vec3 vAt, vNw; vec2 relief = vec2(0.);
 float cut(float i, float r) { return i + .46 * (h2(vec2(i, r) + .37) - .5); }
-void main() {`).replace("#include <map_fragment>", `vec3 fw = abs(vNw); vec2 wp = fw.y > .5 ? vAt.xz : vec2(fw.x > .5 ? vAt.z : vAt.x, vAt.y + .1), gx = dFdx(wp), gy = dFdy(wp), p = wp + (vec2(vn(wp * .7), vn(wp * .7 + 9.)) - .5) * .18; float px = length(gx) + length(gy);
+void main() {`).replace("#include <map_fragment>", `vec3 fw = abs(vNw); vec2 wp = fw.y > .5 ? vAt.xz : vec2(fw.x > .5 ? vAt.z : vAt.x, vAt.y + .1), gx = dFdx(wp), gy = dFdy(wp), p = wp + (vec2(vn(wp * .7), vn(wp * .7 + 9.)) - .5) * .09; float px = length(gx) + length(gy);
   float row = floor(p.y / ${deep.toFixed(2)}), u = p.x / ${wide.toFixed(2)} + h2(vec2(row, 1.7)) * 3., i = floor(u); if (u < cut(i, row)) i -= 1.; else if (u > cut(i + 1., row)) i += 1.;
   float b0 = cut(i, row), b1 = cut(i + 1., row); vec2 id = vec2(i * 1.31 + .7, row), size = vec2((b1 - b0) * ${wide.toFixed(2)}, ${deep.toFixed(2)}), at = vec2((u - b0) / (b1 - b0), fract(p.y / ${deep.toFixed(2)}));
   float pick = h2(id), tone = h2(id + 4.1); vec2 cell = floor(vec2(pick * 7., fract(pick * 53.) * 7.)), turn = step(.5, vec2(fract(pick * 17.), fract(pick * 29.))) * 2. - 1.;
   vec2 k = turn / size / 7.; vec2 uv = (cell + (at - .5) * turn * .96 + .5) / 7.;
-  vec3 stone = textureGrad(tC, uv, gx * k, gy * k).rgb; ${flat ? "" : "vec3 nh = textureGrad(tN, uv, gx * k, gy * k).xyz; relief = (nh.xy * 2. - 1.) * turn * 1.15 + (vec2(fract(pick * 71.), fract(pick * 91.)) - .5) * .05;"}
+  vec3 stone = textureGrad(tC, uv, gx * k, gy * k).rgb; ${flat ? "" : "vec3 nh = textureGrad(tN, uv, gx * k, gy * k).xyz; relief = (nh.xy * 2. - 1.) * turn * .8 + (vec2(fract(pick * 71.), fract(pick * 91.)) - .5) * .05;"}
   float near = 1. - smoothstep(.25, .7, px * 40.), edge = min(min(at.x, 1. - at.x) * size.x, min(at.y, 1. - at.y) * size.y);
-  stone *= mix(vec3(.78, .76, .77), vec3(1.42, 1.32, 1.22), tone) * mix(vec3(1.), vec3(1.16, 1., .8), step(.8, fract(pick * 37.)));
+  stone *= mix(vec3(.86, .83, .86), vec3(1.34, 1.27, 1.26), tone); stone = mix(vec3(dot(stone, vec3(.333))) * vec3(1.05, .98, .98), stone, .45);
   stone *= mix(.42, 1., smoothstep(.002, .02 + px, edge)); // the joints
   float worn = vn(wp * vec2(.6, .35)) * .6 + vn(wp * 2.3) * .4;
-  diffuseColor.rgb *= mix(stone * mix(.84, 1.12, worn), vec3(.2, .15, .105), .3 * smoothstep(.5, .85, vn(wp * .9 + 5.))) * (.86 + .28 * mix(.5, vn(wp * 40.), near));`)
+  diffuseColor.rgb *= mix(stone * mix(.84, 1.12, worn), vec3(.17, .14, .12), .22 * smoothstep(.5, .85, vn(wp * .9 + 5.))) * (.86 + .28 * mix(.5, vn(wp * 40.), near));`)
       .replace("#include <normal_fragment_maps>", "{ vec3 T = fw.x > .5 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), B = fw.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); normal = normalize((viewMatrix * vec4(normalize(vNw) + T * relief.x + B * relief.y, 0.)).xyz); }");
   };
   m.customProgramCacheKey = () => `flag${wide}-${deep}${flat}`; return m;

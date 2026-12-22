@@ -5,6 +5,7 @@ import { createInput } from "./input";
 import { BODY_R, angleDiff, clampDt, followCamera, pullInDistance, pushOut } from "./camera";
 import { loadPlayer, loadNpc, type Character } from "./characters";
 import { wearBag, type BagPick } from "./bag";
+import { contactDiscs } from "./contact";
 import { Dialogue } from "../story/dialogue";
 import { Objectives } from "../story/objectives";
 import { CHAPTERS } from "../story/chapters";
@@ -71,6 +72,7 @@ export class Game {
   private momentDone: (() => void) | null = null;
   private miniDone: ((won: boolean) => void) | null = null;
   private miniWon = false; // the goal was reached at some point in the open mini game session
+  private feet: ReturnType<typeof contactDiscs> | null = null;
   private npcs: { c: Character; spec: ChapterScene["npcs"][number]; rx: Reactable; av: AvoidState; ph: number }[] = [];
   private landing = new Landing(); private groundY = NaN; private stepUp = 0; private jumpK = 0; private lean = 0; private pitchK = 0; private camK = 0; private jump = new Jump(); private punchCd = 0; private puncher = new Puncher(); // hop and jab/cross, on foot
   private vel = new THREE.Vector3();
@@ -126,6 +128,7 @@ export class Game {
       cullable(c);
       this.scene.add(c.root); this.npcs.push({ c, spec, rx: makeReactable(c.root, !!spec.patrol || !!spec.clip), av: newAvoid(), ph: 0 });
     }
+    this.feet = contactDiscs(this.npcs.length + 1); this.scene.add(this.feet.mesh);
     this.objectives = new Objectives(chapter.objectives);
     this.input = createInput(r.renderer.domElement);
     r.renderer.domElement.addEventListener("wheel", this.onWheel, { passive: true });
@@ -566,6 +569,7 @@ export class Game {
       c.pose?.({ hurt: rx.rx.active ? 1 : 0, look: near < 4.5 && near > 0.3 && Math.abs(at) < 1.5 && !ride && !spec.clip ? { yaw: THREE.MathUtils.clamp(at, -1, 1), pitch: 0 } : undefined }); // people notice you
       c.update(dt);
     }
+    this.feet?.set([this.pc.root, ...this.npcs.map((n) => n.c.root)], this.chapter.groundY);
 
     // the nearest interactable in reach sets the prompt
     if (!talking) {

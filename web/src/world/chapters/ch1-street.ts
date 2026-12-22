@@ -4,7 +4,8 @@ import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
 import { bicycleGeometry, bikeMaterial } from "../engine/bikes";
-import { brickFronts, detailed, flagstones, plaster, snowRange, terrain } from "../engine/surface";
+import { brickFronts, detailed, flagstones, plaster, snowRange, terrain, leafCrown } from "../engine/surface";
+import { qualityNow } from "../engine/renderer";
 import { pagoda, tiles } from "../engine/pagoda";
 import { fitFont, canvasTexture, desk, monitor, chair, kitMats } from "../engine/kit";
 import { lampPost, lampHead } from "../engine/kit-props";
@@ -71,6 +72,7 @@ const stripes = () => canvasTexture(64, 512, (c) => { for (let i = 0; i < 16; i+
 export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null, village: VillageSet | null = villageNow()) {
   const FLOOR_H = 3.0; // the café's ceiling lamps hang from just under its first floor
   const kitHouses: House[] = []; // the painted houses: Quaternius's village kit (stone and plaster modules, dark-wood windows, shutters, doors), in Kathmandu colours
+  const shades: [number, number, number][] = []; // [side, z0, z1] of every awning: no street tree stands under one
   const plants: Plant[] = []; // the CC0 nature kit's trees and bushes (when it loaded), placed instanced at the end
   let live = true; // the houses past the end of the street still draw their rnd() numbers (so nearer ones stay as approved) but are not built
   let cafeAt: { cz: number; wk: number; nm: number; floors: number } | null = null; // the café house, once it is a kit house with a glass front
@@ -92,10 +94,11 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     brickA: M(0x9a4632), brickB: M(0xb0583a), brickC: M(0x8a3e2e), plaster: M(0xd9c4a3), plaster2: M(0x8d9296, { map: slats(), roughness: 0.55, metalness: 0.25 }),
     trim: M(0x6e3a26), wood: M(0x4a2a18, { roughness: 0.7 }), glass: M(0x1c1612, { roughness: 0.35, emissive: 0xffa04a, emissiveIntensity: 0 }),
     roof: tiles(), tank: M(0x1d1f24, { roughness: 0.5 }), concrete: M(0x9a948a),
-    road: flagstones(0.92, 0.56), lane: flagstones(0.92, 0.56), sidewalk: flagstones(0.7, 0.7, 0xf0e8de), cream: plaster(0xd3c6a4), blueBand: plaster(0x2c5a92), steel: M(0xb9bcc2, { roughness: 0.35, metalness: 0.8 }),
+    road: flagstones(0.74, 0.42), lane: flagstones(0.74, 0.42), sidewalk: flagstones(0.62, 0.55, 0xf2ecea), cream: plaster(0xd3c6a4), blueBand: plaster(0x2c5a92), steel: M(0xb9bcc2, { roughness: 0.35, metalness: 0.8 }),
     far1: M(0x8a5a48), far2: M(0x9a7a72), far3: M(0xa896a4), hill: terrain(0x7d8a5c, 0x3f5638, 26), hill2: terrain(0x8f95a6, 0x6f7f88, 60), ground: terrain(0xa88f6c, 0x7c7a4c, 9), white: plaster(0xdcd6ca), gold: M(0xd9a937, { roughness: 0.35, metalness: 0.75 }),
     wire: M(0x1b1416, { roughness: 0.6 }), shutterB: M(0x3a6a9a, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterG: M(0x3f7a52, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterR: M(0xa83a2e, { map: slats(), roughness: 0.55, metalness: 0.25 }), awning: M(0xffffff, { map: stripes(), side: THREE.DoubleSide }), sign: M(0xffffff, { map: shopSigns(), roughness: 0.6 }),
     leaf: M(0x4f7d45), bark: M(0x5a3a22),
+    tube: M(0xfff4de, { emissive: 0xffe2b0, emissiveIntensity: 1.6 }),
     bulb: M(0xfff1c8, { emissive: 0xffd28a, emissiveIntensity: 0 }),
     vc: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), "paint"),
   };
@@ -103,6 +106,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   const DRAPE = new THREE.BoxGeometry(0.03, 1, 1, 1, 1, 8); { const p = DRAPE.getAttribute("position"); for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + Math.cos(p.getZ(i) * Math.PI * 4) * 0.028); DRAPE.computeVertexNormals(); } // hanging cloth: two soft folds
   /** A shop awning (code-made: no kit has a striped one): one striped cloth from the wall over the front beam into its scalloped edge, so every stripe runs on; under it a timber frame that carries it: wall plate, rafters, front beam, on braces from the wall or (posts) on two posts to the ground. */
   const canopy = (side: number, zc: number, L: number, yw: number, posts = false) => {
+    if (live) shades.push([side, zc - L / 2, zc + L / 2]);
     const D = 1.42, drop = 0.48, out = (k: number) => side * (WALK - k), top = (d: number) => yw - drop * (d / D), pos: number[] = [], uv: number[] = [];
     const tri = (...p: [number, number, number, number][]) => { for (const [d, y, z, i] of p) { pos.push(out(d), y, zc - L / 2 + z * L); uv.push(d / D, (i + 0.5) / 16); } }; // (i: its stripe, for the whole length of the cloth)
     const quad = (i: number, a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number]) => tri([...a, i], [...b, i], [...c, i], [...a, i], [...c, i], [...d, i]);
@@ -221,13 +225,18 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
         const sh = pick(["shutterB", "shutterG", "shutterR", "plaster2"]);
         const s0 = cafe ? cz - w * 0.35 : dz0 + 0.7, s1 = cz + wk / 2 - 0.2, sw = Math.max(1.2, s1 - s0), sc = (s0 + s1) / 2, tea = live && side < 0 && Math.abs(TEA_Z - sc) < sw / 2 + 1.2; // (the tea stall has its own board and shelf)
         if (drnd() < 0.45 && !cafe) { // the shutter is rolled up: the lit shop inside, its shelves of goods, the drum at the top
-          put("glass", BOX, out(0.02), 1.2, sc, 0, 0, 0, 0.06, 2.1, sw - 0.2);
+          put("glass", BOX, out(0.02), 1.2, sc, 0, 0, 0, 0.06, 2.1, sw - 0.2); put("tube", BOX, out(0.2), 2.24, sc, 0, 0, 0, 0.04, 0.04, Math.min(1.3, sw - 0.5)); const sells = houses.length % 3; // what it sells: tins, books or packets; its tube light
           for (let r = 0; r < 3; r++) {
             v(BOX, 0x5b3d28, out(0.1), 0.42 + r * 0.55, sc, 0, 0, 0, 0.16, 0.03, sw - 0.24); // the shelf
             for (let k = 0; k < Math.floor(sw / 0.35); k++) { // tins and packets with pale labels, each a little different
-              const c = dpick([0xc23a30, 0x2f62b0, 0xe2b13a, 0x3f8f58, 0xe6ddc8, 0xc85a8c]), n = (k * 7 + r * 5) % 4, zz = s0 + 0.24 + k * 0.33, y = 0.435 + r * 0.55, h = 0.22 + n * 0.035, q = 0.075 + (n % 2) * 0.012;
-              v(TIN, c, out(0.1), y + h / 2, zz, 0, 0, 0, q, h, q); v(BAND, n % 2 ? 0xe9e2d0 : 0xd9c9a4, out(0.1), y + h * 0.5, zz, 0, 0, 0, q * 1.03, h * 0.42, q * 1.03);
-              if (n !== 2) v(TIN, n ? 0xe4dcc8 : 0x3a3f46, out(0.1), y + 0.09, zz + 0.165, 0, 0, 0, 0.055, 0.18, 0.055);
+              const c = dpick([0x9c3a30, 0x35557f, 0xb98f3c, 0x4a7355, 0xb9ad94, 0x8f4a62]), n = (k * 7 + r * 5) % 4, zz = s0 + 0.24 + k * 0.33, y = 0.435 + r * 0.55, h = 0.22 + n * 0.035, q = 0.075 + (n % 2) * 0.012;
+              if (sells === 1) { // books, spines out, one leaning
+                const B = [0x7a2b25, 0x2b4766, 0xc2b08a, 0x35563f, 0x51334f, 0xa8742f, 0x23272e, 0x8c8473]; for (let b = 0; b < 7; b++) { const i = k * 7 + b + r * 3, bh = 0.27 + ((i * 5) % 7) * 0.018; v(BOX, B[(i * 3 + houses.length + (i >> 2)) % 8], out(0.11 - (i % 3) * 0.006), y + bh / 2 - 0.005, zz - 0.14 + b * 0.046, 0, i % 11 === 6 ? 0.12 : 0, 0, 0.14, bh, 0.04); }
+                continue;
+              }
+              if (sells === 2) { const w2 = 0.2 + n * 0.02, ph = 0.18 + ((k + r) % 3) * 0.05; v(BOX, c, out(0.1), y + ph / 2, zz, 0, 0.12 * (n - 1.5), 0, 0.12, ph, w2); v(BOX, 0xcfc4ab, out(0.165), y + ph * 0.55, zz, 0, 0.12 * (n - 1.5), 0, 0.006, ph * 0.4, w2 * 0.7); if (n) v(BOX, 0x8a7a5c, out(0.1), y + ph + 0.045, zz + 0.01, 0, -0.2, 0, 0.1, 0.09, 0.17); continue; } // packets, some stacked
+              v(TIN, c, out(0.1), y + h / 2, zz, 0, 0, 0, q, h, q); v(BAND, n % 2 ? 0xc4bba6 : 0xb5a684, out(0.1), y + h * 0.5, zz, 0, 0, 0, q * 1.03, h * 0.42, q * 1.03);
+              if (n !== 2) v(TIN, n ? 0xbdb49f : 0x3a3f46, out(0.1), y + 0.09, zz + 0.165, 0, 0, 0, 0.055, 0.18, 0.055);
             }
           }
           put(sh, new THREE.CylinderGeometry(0.14, 0.14, sw, 12), out(0.14), 2.42, sc, 0, Math.PI / 2);
@@ -384,7 +393,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   // street lamps (light up at dusk)
   for (let z = -8; z > -50; z -= 26) for (const s of [-1, 1]) {
     const x = s * (ROAD + 0.4), zz = z + (s > 0 ? -13 : 0);
-    if (live && lampPost("vc", x, zz, s)) { const [hx, hy] = lampHead(s); put("bulb", new THREE.SphereGeometry(0.16, 12, 8), x + hx, hy, zz, 0, 0, 0, 1.5, 0.5, 1.5); } // Kenney's steel lamp, our glowing bulb in its head
+    if (live && lampPost("vc", x, zz, s, 0x1f2024)) { const [hx, hy] = lampHead(s); put("bulb", new THREE.SphereGeometry(0.16, 12, 8), x + hx, hy, zz, 0, 0, 0, 1.5, 0.5, 1.5); } // Kenney's steel lamp, our glowing bulb in its head
     else {
     put("concrete", new THREE.CylinderGeometry(0.06, 0.08, 5.2, 8), x, 2.6, zz);
     put("concrete", BOX, x - s * 0.5, 5.15, zz, 0, 0, 0, 1, 0.08, 0.08);
@@ -402,9 +411,19 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     trees.push([x, z]); solidPost(x, z, 0.24 * s);
   }
 
+  if (nature) { // street trees in stone planters, wherever a side has 3 m free of doors, shops, poles and stalls: their crowns dapple the stones
+    const clear = (s: number, z: number) => !doors.some(([f, dz]) => Math.sign(f) === s && Math.abs(dz - z) < 1.5) && !polesAt.some((p) => Math.abs(p - z) < 0.9) && Math.abs(z - TEA_Z) > 4 && Math.abs(z - CAFE_Z) > 4.5 && !shades.some(([b, a, e]) => b === s && z > a - 0.6 && z < e + 0.6);
+    let last = 99; for (let z = 1.2, n = 0; z > GATE_Z + 5 && n < 7; z -= 0.4) for (const s of [1, -1]) {
+      if (last - z < 6 || !clear(s, z)) continue; last = z; n++; const x = s * (WALK - 0.72);
+      put("sidewalk", rbox(0.78, 0.42, 0.78, 0.05), x, 0.37, z); put("trim", BOX, x, 0.585, z, 0, 0, 0, 0.6, 0.02, 0.6); solidBox(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0.9);
+      plants.push({ kind: "tree", x, y: 0.5, z, s: 0.42 + 0.05 * (n % 3), ry: z * 1.9 });
+    }
+  }
+
   pagoda(5, -101, 0, 1.45); // the old temple beyond the school, over its roof
-  // potted plants by the doors and shops, against the walls (the kit's houseplants), clear of the walkers
-  doors.forEach(([f, z], k) => { if (Math.abs(z - TEA_Z) < 3 || Math.abs(z - CAFE_Z) < 4 || k % 3 === 2) return; const x = f - Math.sign(f) * 0.34, zz = z - 0.95; if (furnish((["plant2", "plant1", "plant3"] as const)[k % 3], x, zz, k * 1.7, 0.16, 0.85)) solidPost(x, zz, 0.2); });
+  // big terracotta pots by the doors, against the walls, clear of the walkers: a thrown pot (code-made: no kit has one), the kit's bush in it
+  const POT = new THREE.LatheGeometry([[0, 0], [0.17, 0], [0.19, 0.03], [0.25, 0.34], [0.29, 0.36], [0.29, 0.42], [0.25, 0.42], [0.24, 0.37], [0, 0.36]].map(([r, y]) => new THREE.Vector2(r, y)), 16);
+  doors.forEach(([f, z], k) => { if (Math.abs(z - TEA_Z) < 3 || Math.abs(z - CAFE_Z) < 4) return; const big = k % 3 ? 1 : 1.25, x = f - Math.sign(f) * (0.32 * big), zz = z - 1.0; v(POT, k % 2 ? 0x9c4f33 : 0xa85c3c, x, 0.16, zz, 0, 0, 0, big, big, big); solidPost(x, zz, 0.28 * big); if (nature) plants.push({ kind: k % 4 === 3 ? "flowers" : "bush", x, y: 0.16 + 0.33 * big, z: zz, s: (k % 4 === 3 ? 0.42 : 0.3) * big, ry: k * 1.7, c: [0x4c7a30, 0x5d8a38, 0x3f6b2c][k % 3] }); });
 
   // Galaxy Public School closes the end of the street (a T-junction): gate across the road, courtyard, two-storey building, flagpole
   {
@@ -557,5 +576,10 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   // flowers by the café and the tea shop's steps (pots of marigolds and the like), on the sidewalk's outer edge
   if (nature) for (const zc of [CAFE_Z, TEA_Z]) for (const s of [-1, 1]) for (const dz of [-1.4, 1.4]) plants.push({ kind: "flowers", x: s * (WALK - 0.5), y: 0.16, z: zc + dz, s: 0.32, ry: zc + dz });
   if (nature) placeNature(scene, nature, plants);
+  if (nature && qualityNow !== "lite" && typeof document !== "undefined") { // dappled shade: crowns out of sight between the afternoon sun and the road, drawn only into the shadow map
+    const N = 9, H = 13, cast = new THREE.InstancedMesh(leafCrown(9, false), new THREE.MeshBasicMaterial({ map: new THREE.TextureLoader().load("journey/nature/leaves.png"), alphaTest: 0.4, side: THREE.DoubleSide, colorWrite: false, depthWrite: false }), N), m4 = new THREE.Matrix4();
+    for (let i = 0; i < N; i++) { const s = 2.6 + (i % 3) * 0.5; cast.setMatrixAt(i, m4.makeRotationY(i * 2.1).scale(new THREE.Vector3(s, s * 0.5, s)).setPosition([-1.6, 0.9, -0.4][i % 3] + 0.454 * H, H, 7 - i * 7.4 - 1.247 * H)); }
+    cast.castShadow = true; cast.name = "dapple"; cast.computeBoundingSphere(); scene.add(cast);
+  }
   return { glass: mats.glass, bulb: mats.bulb, updateFlags, colliders, houses, doors, trees, poles: polesXZ, painted };
 }
