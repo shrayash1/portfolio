@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export const clampDt = (dt: number) => Math.min(dt, 0.05);
+export const clampDt = (dt: number) => Math.max(0, Math.min(dt, 0.05)); // (the first frame can be stamped just before the clock was read)
 /** Shortest signed turn from b to a, in (-π, π]. */
 export const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 

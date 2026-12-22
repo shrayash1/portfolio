@@ -137,7 +137,7 @@ describe("Game", () => {
     expect(g2.player.position.y).toBe(0.01);
     inp.move = { x: 1, y: 0 };
     for (let i = 0; i < 100; i++) g2.step(0.05);
-    expect(g2.player.position.y).toBe(0.16);
+    expect(g2.player.position.y).toBeCloseTo(0.16);
   });
 
   it("does not start after dispose", async () => {

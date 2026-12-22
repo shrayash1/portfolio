@@ -7,8 +7,9 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { Era } from "../story/types";
 import { retarget } from "./retarget";
 import type { PunchPose } from "./punch";
+import { cadence, runShare } from "./gait";
 
-export interface PoseWant { punch?: PunchPose; jump?: number; hurt?: number; chin?: number; wave?: { blend: number; t: number; kind?: "raise" | "cheer" } }
+export interface PoseWant { look?: { yaw: number; pitch: number }; crouch?: number; punch?: PunchPose; jump?: number; hurt?: number; chin?: number; wave?: { blend: number; t: number; kind?: "raise" | "cheer" } }
 export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk";
 export interface Character {
   root: THREE.Group;
@@ -79,15 +80,30 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   const bones: Record<string, THREE.Object3D | undefined> = {}; model.traverse((o) => { for (const [n, re] of ARM) if (!bones[n] && re.test(o.name)) bones[n] = o; });
   const fingersR: THREE.Object3D[] = []; // the right hand's four fingers (the thumb keeps its clip pose)
   bones.handR?.traverse((o) => { if (/index|middle|ring|pinky/i.test(o.name)) fingersR.push(o); });
-  let current = loop ? mixer.clipAction(loop) : actions.idle; current.play();
+  // Every clip plays at once with its own weight: the wanted one's rises, the others' fall. The walk and the run are one
+  // gait: their weights follow the speed, and they share one phase, so the feet always agree.
+  const looping = loop ? mixer.clipAction(loop) : null;
+  const every: [string, THREE.AnimationAction][] = [...Object.entries(actions), ...(looping ? [["loop", looping] as [string, THREE.AnimationAction]] : [])];
+  let current: Motion | "loop" = loop ? "loop" : "idle", gaitV = 0, phase = 0;
+  const weight: Record<string, number> = { [current]: 1 };
+  for (const [n, a] of every) { a.play(); a.setEffectiveWeight(weight[n] ?? 0); if (LOCO.has(n)) a.timeScale = 0; }
+  const metres = (m: keyof typeof STRIDE) => STRIDE[m].nominal * (actions[m]?.getClip().duration ?? 1); // ground covered per cycle
   const play = (name: Motion) => {
-    const next = actions[name];
-    if (next === current) return;
-    // walk, jog and the tired walk start on the same foot: join the new cycle at the same phase so a change of gait never double-steps
-    const phase = LOCO.has(name) && current.getClip().duration && LOCO.has(current.getClip().name) ? (current.time % current.getClip().duration) / current.getClip().duration : 0;
-    next.reset().play(); if (phase) next.time = phase * next.getClip().duration;
-    current.crossFadeTo(next, 0.25, false); current = next;
+    if (name === current || !actions[name]) return;
+    if (!LOCO.has(name)) actions[name].time = 0; else if (!LOCO.has(current)) phase = 0; // from standing: the same first foot
+    current = name;
   };
+  const blend = (dt: number) => {
+    const gait = current === "walk" || current === "jog", run = runShare(gaitV);
+    if (LOCO.has(current)) phase = (phase + dt * (gait ? cadence(gaitV, metres("walk"), metres("jog")) : strideScale("tiredWalk", gaitV) / actions.tiredWalk.getClip().duration)) % 1;
+    let sum = 0;
+    for (const [n] of every) {
+      const to = gait ? (n === "walk" ? 1 - run : n === "jog" ? run : 0) : n === current ? 1 : 0, w = weight[n] ?? 0, next = w + (to - w) * (1 - Math.exp(-dt * 11));
+      sum += weight[n] = Math.abs(next - to) < 0.004 ? to : next;
+    }
+    for (const [n, a] of every) { a.setEffectiveWeight(weight[n] / (sum || 1)); if (LOCO.has(n)) a.time = phase * a.getClip().duration; }
+  };
+  let lookYaw = 0, lookPitch = 0;
   // the foot bones: foot_l/foot_r on the Mesh2Motion rig, LeftFoot/RightFoot (any prefix) on the avatars
   const bone = (m: (n: string) => boolean) => { let b: THREE.Object3D | null = null; model.traverse((o) => { if (!b && m(o.name)) b = o; }); return b as THREE.Object3D | null; };
   const footL = bone((n) => n === "foot_l" || /LeftFoot$/.test(n)), footR = bone((n) => n === "foot_r" || /RightFoot$/.test(n));
@@ -95,26 +111,28 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   const heightOf = (b: THREE.Object3D) => { b.updateWorldMatrix(true, false); return wp.setFromMatrixPosition(b.matrixWorld).y - root.matrixWorld.elements[13]; };
   return {
     root, play,
-    motion: () => (ALL.find((n) => actions[n] === current) ?? "loop"),
+    motion: () => current,
     setTired(on) { tired = on && !!actions.tired; },
     feet: () => (footL && footR ? [heightOf(footL), heightOf(footR)] : null),
     setMotion(speed) {
       play(speed < 0.25 ? (tired ? "tired" : "idle") : speed < 3 ? (tired ? "tiredWalk" : "walk") : "jog");
-      if (current === actions.walk) current.timeScale = strideScale("walk", speed);
-      if (current === actions.tiredWalk) current.timeScale = strideScale("tiredWalk", speed);
-      if (current === actions.jog) current.timeScale = strideScale("jog", speed);
+      if (LOCO.has(current)) gaitV = speed; // (slowing to a stop, the last step keeps its size while it fades out)
     },
     pose(k) { want = k; },
     update: (dt) => {
-      mixer.update(dt);
+      blend(dt); mixer.update(dt);
+      const k = 1 - Math.exp(-dt * 5); lookYaw += ((want.look?.yaw ?? 0) - lookYaw) * k; lookPitch += ((want.look?.pitch ?? 0) - lookPitch) * k;
+      if (Math.abs(lookYaw) > 0.01) { turnBone(model, bones.spine, [0, 1, 0], lookYaw * 0.25); turnBone(model, bones.head, [0, 1, 0], lookYaw * 0.75); }
+      if (Math.abs(lookPitch) > 0.01) turnBone(model, bones.head, [1, 0, 0], -lookPitch);
       if (want.punch || want.jump || want.hurt || want.wave || want.chin) applyPose(model, bones, want);
+      model.position.y = want.crouch ? -crouch(model, bones, want.crouch) : 0;
       if (want.wave) for (const f of fingersR) f.quaternion.slerp(_id, want.wave.blend); // an open hand: the fingers straight, not curled like the idle fist
     },
   };
 }
 
 // code-made jump/punch/hurt poses on the avatar's bones, after the mixer (works on both rigs; the rig faces +z, its left is +x)
-const ARM: [string, RegExp][] = [["armR", /(^upperarm_r|RightArm)$/], ["foreR", /(^lowerarm_r|RightForeArm)$/], ["handR", /(^hand_r|RightHand)$/], ["armL", /(^upperarm_l|LeftArm)$/], ["foreL", /(^lowerarm_l|LeftForeArm)$/], ["handL", /(^hand_l|LeftHand)$/], ["spine", /(^spine_02|Spine1)$/], ["spine0", /(^spine_01|Spine)$/], ["head", /(^head|Head)$/]];
+const ARM: [string, RegExp][] = [["armR", /(^upperarm_r|RightArm)$/], ["foreR", /(^lowerarm_r|RightForeArm)$/], ["handR", /(^hand_r|RightHand)$/], ["armL", /(^upperarm_l|LeftArm)$/], ["foreL", /(^lowerarm_l|LeftForeArm)$/], ["handL", /(^hand_l|LeftHand)$/], ["spine", /(^spine_02|Spine1)$/], ["spine0", /(^spine_01|Spine)$/], ["head", /(^head|Head)$/], ["thighR", /(^thigh_r|RightUpLeg)$/], ["calfR", /(^calf_r|RightLeg)$/], ["footR", /(^foot_r|RightFoot)$/], ["thighL", /(^thigh_l|LeftUpLeg)$/], ["calfL", /(^calf_l|LeftLeg)$/], ["footL", /(^foot_l|LeftFoot)$/]];
 type Bones = Record<string, THREE.Object3D | undefined>;
 const _id = new THREE.Quaternion(), _q = new THREE.Quaternion(), _m = new THREE.Quaternion(), _ax = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _pw = new THREE.Quaternion();
 /** Turns `b` by the world rotation `r` (its parent's rotation is unchanged): local = inv(parent) * r * parent * local. */
@@ -155,12 +173,20 @@ function applyPunch(model: THREE.Object3D, bones: Bones, k: PunchPose) {
     aim(model, bones[`arm${n}`], bones[`fore${n}`], up, w); aim(model, bones[`fore${n}`], bones[`hand${n}`], fore, w); // (upper arm first: the forearm moves with it)
   }
 }
+/** Bends both knees by `a` radians, feet flat; returns how far the hips come down (m). */
+function crouch(model: THREE.Object3D, bones: Bones, a: number) {
+  for (const s of ["L", "R"]) { turnBone(model, bones[`thigh${s}`], [1, 0, 0], -a); turnBone(model, bones[`calf${s}`], [1, 0, 0], 2 * a); turnBone(model, bones[`foot${s}`], [1, 0, 0], -a); }
+  return 0.86 * (1 - Math.cos(a));
+}
 function applyPose(model: THREE.Object3D, bones: Bones, k: PoseWant) {
   const j = k.jump ?? 0, h = k.hurt ?? 0, X: [number, number, number] = [1, 0, 0];
   if (j || h) {
-    turnBone(model, bones.spine, X, 0.1 * j - 0.3 * h); // back when hurt
-    turnBone(model, bones.armR, X, -2.5 * j - 2 * h); // both arms up on a hop or a stumble
-    turnBone(model, bones.armL, X, -2.5 * j - 2 * h);
+    turnBone(model, bones.spine, X, 0.14 * j - 0.3 * h); // over the knees on a jump, back when hurt
+    turnBone(model, bones.armR, X, -0.75 * j - 2 * h); turnBone(model, bones.armL, X, -0.45 * j - 2 * h); // arms out for balance on a jump, up on a stumble
+    if (j) {
+      turnBone(model, bones.armR, [0, 0, 1], -0.45 * j); turnBone(model, bones.armL, [0, 0, 1], 0.45 * j); turnBone(model, bones.foreR, X, -0.5 * j); turnBone(model, bones.foreL, X, -0.5 * j);
+      turnBone(model, bones.thighR, X, -0.95 * j); turnBone(model, bones.calfR, X, 1.35 * j); turnBone(model, bones.thighL, X, -0.2 * j); turnBone(model, bones.calfL, X, 0.75 * j); // one knee leads
+    }
   }
   if (k.chin) turnBone(model, bones.head, X, -k.chin); // head up (the idle and sitting clips hang it forward)
   if (k.punch) applyPunch(model, bones, k.punch);

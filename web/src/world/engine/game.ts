@@ -18,6 +18,7 @@ import { Soundscape } from "./ambience";
 import type { SfxName } from "./sfx";
 import { Stamina } from "./stamina";
 import { Jump, JUMP_COST } from "./jump";
+import { accelerate, bank, Landing, recentre, sprintK, turn, WALK_V } from "./gait";
 import { avoidPlayer, newAvoid, EXCUSE_LINES, type AvoidState } from "./npc-avoid";
 import { Puncher, punchPose } from "./punch";
 import { Brawler, FIGHT, type Strike } from "./fight-back";
@@ -36,6 +37,7 @@ function cullable(c: Character) {
   });
 }
 
+const CALM = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CAR_HIT_SPEED = 2.5, CAR_HIT_R = 1.8; // m/s, m from the driver's seat
 const HIT_LINES = ["Hey! Easy there!", "Whoa, watch it!", "Oof! Okay, okay!", "Hey, what was that for?"];
 const STILL: DriveInput = { throttle: 0, steer: 0, brake: false, horn: false };
@@ -68,7 +70,7 @@ export class Game {
   private miniDone: ((won: boolean) => void) | null = null;
   private miniWon = false; // the goal was reached at some point in the open mini game session
   private npcs: { c: Character; spec: ChapterScene["npcs"][number]; rx: Reactable; av: AvoidState; ph: number }[] = [];
-  private jump = new Jump(); private punchCd = 0; private puncher = new Puncher(); // hop and jab/cross, on foot
+  private landing = new Landing(); private groundY = NaN; private jumpK = 0; private lean = 0; private pitchK = 0; private camK = 0; private jump = new Jump(); private punchCd = 0; private puncher = new Puncher(); // hop and jab/cross, on foot
   private vel = new THREE.Vector3();
   // fighting back (Ch.8): per fighter its state, where it started (it walks home after) and whether the toast was shown; the push on you, your tackle, your flinch
   private brawl = new Map<string, { b: Brawler; home: [number, number]; ret: boolean; told: boolean }>(); private shove = new THREE.Vector3(); private tackle = new Reaction(); private tk: ReactionPose = { dx: 0, dz: 0, tilt: 0 }; private hurtT = 0;
@@ -195,6 +197,11 @@ export class Game {
     this.staminaHold = !ride && s.v < 0.999 ? 0.7 : this.staminaHold - dt;
     const show = this.staminaHold > 0 ? { value: Math.round(s.v * 100), tired: s.tired } : null, key = show ? `${show.value}${show.tired}` : "";
     if (key !== this.staminaKey) { this.staminaKey = key; store.set({ stamina: show }); }
+  }
+  /** Where the player looks: the way the camera does, as far as a neck turns; straight ahead at a run or in a talk. */
+  private glance(off: boolean) {
+    const d = angleDiff(this.yaw, this.player.rotation.y);
+    return off || this.vel.length() > 3.2 || Math.abs(d) > 1.9 ? undefined : { yaw: THREE.MathUtils.clamp(d, -1, 1), pitch: THREE.MathUtils.clamp((0.16 - this.pitch) * 0.6, -0.3, 0.3) };
   }
   private cue(name: SfxName, gain?: number) { if (!this.disposed) this.sound?.cue(name, gain); }
   /** A dialogue line's sound: the yeti's hoo, a blip as a conversation opens, a tick per line after. */
@@ -448,7 +455,8 @@ export class Game {
     const still = busy || !!this.dialogue;
     const ride = this.chapter.drive?.(dt, still ? STILL : { throttle: inp.move.y, steer: inp.move.x, brake: inp.brake, horn: inp.horn, cam: inp.cam, shiftUp: inp.shiftUp, shiftDown: inp.shiftDown, manual: inp.manual, touch: TOUCH() }, this.api) ?? null;
     if (!!ride !== !!this.ride) store.set({ driving: !!ride && !ride.sit, scooter: !!ride?.scooter, ...(ride ? {} : { gauge: null }) });
-    const fov = ride?.fov ?? 58; // wider at speed in a car
+    const calm = CALM; // reduced motion: the camera keeps still
+    const fov = ride?.fov ?? 58 + (calm ? 0 : 7 * this.camK); // wider at speed, in a car and on foot
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 4); this.camera.updateProjectionMatrix(); }
     this.ride = ride;
     if (ride && !ride.sit && Math.abs(ride.speed) > CAR_HIT_SPEED) this.carHit(ride);
@@ -464,10 +472,19 @@ export class Game {
     if (want.lengthSq() > 1) want.normalize();
     // Shift runs while there's stamina; empty, you're tired: a heavier, slower walk until it's back over 30 %
     const running = this.stamina.step(dt, inp.run && !talking && !ride, want.lengthSq() > 0.01, this.chapter.staminaDrain ?? 1);
-    this.vel.lerp(want.multiplyScalar(2.6 * this.stamina.speed(running)), 1 - Math.exp(-dt * 10));
-    const p = this.player.position, b = this.chapter.bounds;
+    want.multiplyScalar(WALK_V * this.stamina.speed(running));
+    const v0 = this.vel.length(); accelerate(this.vel, want.x, want.z, dt, this.jump.air);
+    const p = this.player.position, b = this.chapter.bounds, x0 = p.x, z0 = p.z;
     if (ride) { p.x = ride.seat.x; p.z = ride.seat.z; this.player.rotation.y = ride.yaw; this.vel.set(0, 0, 0); }
     else p.addScaledVector(this.vel, dt);
+    const slid = () => { // stopped by a wall: the legs stop too, or slide along it
+      const mx = (p.x - x0) / dt, mz = (p.z - z0) / dt; if (Math.hypot(mx, mz) < this.vel.length() - 0.05) this.vel.set(mx, 0, mz);
+    };
+    if (!ride && dt > 0) {
+      const k = { x: p.x, z: p.z }; if (this.chapter.colliders?.length) pushOut(p, this.chapter.colliders, BODY_R);
+      p.x = THREE.MathUtils.clamp(p.x, b.minX, b.maxX); p.z = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
+      if (p.x !== k.x || p.z !== k.z) slid();
+    }
     if (!ride) p.addScaledVector(this.shove, dt); // pushed back a step by a blow, fading
     this.shove.multiplyScalar(Math.exp(-dt * 8));
     { const tp = this.tackle.step(dt); p.x += tp.dx - this.tk.dx; p.z += tp.dz - this.tk.dz; this.tk = tp; }
@@ -478,8 +495,10 @@ export class Game {
     // jump: Space / the touch button, on foot and free to move (never while driving, sitting, talking, in a cutscene or a mini game)
     if (talking || ride || fell) this.jump.cancel();
     else if (inp.jump && !this.jump.air && this.stamina.spend(JUMP_COST)) this.jump.start();
-    if (this.jump.step(dt)) this.cue("thunk", 0.25);
-    p.y = (this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y) + this.jump.y;
+    if (this.jump.step(dt)) { this.cue("thunk", 0.25); this.landing.hit(); }
+    const ground = this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y, dg = ground - this.groundY;
+    this.groundY = Math.abs(dg) < 0.5 ? this.groundY + dg * (1 - Math.exp(-dt * 18)) : ground; // a step or a kerb is climbed, not teleported
+    p.y = this.groundY + this.jump.y;
     // punch: F / a click / the touch button; a short cone in front staggers whoever stands there (nobody is hurt)
     // the hit lands when the fist is fully out (PUNCH_HIT_AT into the 0.45 s jab/cross); a cue and the cooldown start on the press
     this.punchCd -= dt;
@@ -488,11 +507,19 @@ export class Game {
     if (this.puncher.step(dt)) this.punch(p);
     this.fightStep(dt, p, talking || !!ride);
     this.hurtT -= dt;
-    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jump.air ? 1 : 0, hurt: this.hurtT > 0 || fell ? 1 : 0 });
+    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jumpK, hurt: this.hurtT > 0 || fell ? 1 : 0, crouch: this.landing.step(dt) * 7, look: this.glance(talking || !!ride) });
+    this.jumpK += (Math.min(1, this.jump.y / 0.5) - this.jumpK) * (1 - Math.exp(-dt * 30)); // tucked at the top, feet down in time to land
     const speed = this.vel.length();
+    let yawRate = 0;
     if (speed > 0.15 && !ride) {
-      const d = angleDiff(Math.atan2(-this.vel.x, -this.vel.z), this.player.rotation.y);
-      this.player.rotation.y += d * (1 - Math.exp(-dt * 12));
+      const d = turn(this.player.rotation.y, Math.atan2(-this.vel.x, -this.vel.z), speed, dt);
+      this.player.rotation.y += d; yawRate = dt > 0 ? d / dt : 0;
+    }
+    { // the body's weight: into a turn, forward as you push off, back as you brake
+      const k = 1 - Math.exp(-dt * 7), push = dt > 0 && !this.jump.air ? THREE.MathUtils.clamp((speed - v0) / dt * 0.008, -0.07, 0.07) : 0, r = this.pc.root;
+      this.lean += (bank(yawRate, speed) - this.lean) * k; this.pitchK += (push - this.pitchK) * k; this.camK += ((ride ? 0 : sprintK(speed)) - this.camK) * (1 - Math.exp(-dt * 3));
+      r.rotation.order = "YXZ"; r.rotation.z = this.lean; if (this.pc.setTired) r.rotation.x = -this.pitchK;
+      if (!ride && !talking) this.yaw += recentre(this.yaw, this.player.rotation.y, speed, this.lookIdle, dt);
     }
     this.pc.setMotion(speed); this.pc.update(dt);
     this.tiredPose(dt, !!ride, speed);
@@ -524,7 +551,8 @@ export class Game {
       }
       if (av2.bump && reactNpc(rx, { kind: "sidestep", from: p }) && !store.get().thought) { this.thoughtT = 2; store.set({ thought: EXCUSE_LINES[(Math.random() * EXCUSE_LINES.length) | 0] }); }
       stepReactable(rx, dt);
-      c.pose?.({ hurt: rx.rx.active ? 1 : 0 });
+      const lx = p.x - c.root.position.x, lz = p.z - c.root.position.z, near = Math.hypot(lx, lz), at = angleDiff(Math.atan2(-lx, -lz), c.root.rotation.y);
+      c.pose?.({ hurt: rx.rx.active ? 1 : 0, look: near < 4.5 && near > 0.3 && Math.abs(at) < 1.5 && !ride && !spec.clip ? { yaw: THREE.MathUtils.clamp(at, -1, 1), pitch: 0 } : undefined }); // people notice you
       c.update(dt);
     }
 
@@ -560,7 +588,8 @@ export class Game {
       return;
     }
     const shot = ride ? null : this.chapter.shot?.(p) ?? null; // a chapter's held camera (Ch.7's over-the-shoulder interview): eased in and out
-    let { pos, look } = ride ? { pos: ride.cam.clone(), look: ride.look.clone() } : shot ? { pos: shot.pos.clone(), look: shot.look.clone() } : followCamera(p, this.yaw, this.pitch, this.dist);
+    let { pos, look } = ride ? { pos: ride.cam.clone(), look: ride.look.clone() } : shot ? { pos: shot.pos.clone(), look: shot.look.clone() } : followCamera(p, this.yaw, this.pitch, this.dist + 0.7 * this.camK);
+    if (!ride && !shot && !calm) { const s = 0.03 * this.camK; pos.y += Math.sin(this.t * 13) * s - this.landing.y * 0.8; pos.x += Math.cos(this.yaw) * Math.sin(this.t * 6.5) * s; pos.z -= Math.sin(this.yaw) * Math.sin(this.t * 6.5) * s; } // the run and the landing, felt in the camera
     if (ride) this.yaw = ride.yaw; // getting out: the follow camera starts behind the car's heading
     if (ride && (Math.abs(this.orbit) > 1e-3 || Math.abs(this.orbitPitch) > 1e-3)) ({ pos, look } = orbitView(ride, pos, look, this.orbit, this.orbitPitch));
     // one ray from the head toward the wanted camera spot: if a wall box is in the way, sit just in front of it
