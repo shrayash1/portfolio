@@ -83,7 +83,7 @@ function Detail({ p, onClose }: { p: Project; onClose: () => void }) {
             {s?.hard && <Block h="Challenges and solutions"><dl className="hard">{s.hard.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></Block>}
             {p.video && <Video id={p.video} />}
             {s && <Block h="Results"><List of={s.results} /></Block>}
-            {TODO[p.id] && <div className="todo"><p><b>Missing, for Shrayash to add.</b> Only visible in this preview, never on the published site.</p><List of={TODO[p.id]} /></div>}
+            {import.meta.env.DEV && TODO[p.id] && <div className="todo"><p><b>Missing, for Shrayash to add.</b> Only visible in this preview, never on the published site.</p><List of={TODO[p.id]} /></div>}
           </div>
         </div>
         {/* replace, so Close still returns to the page and not to the project before this one */}
