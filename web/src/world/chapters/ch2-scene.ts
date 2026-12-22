@@ -73,10 +73,10 @@ export const fallsHeight = (x: number, z: number) => {
   return Math.max(h, 27 * smooth(-95.5, -100, z) * (0.9 + 0.2 * wave(x, z, 9)) - 0.08);
 };
 
-/** The two warm room lights hang in whichever room (x, z) is in, or is about to enter; the lab by default. */
+/** The warm room light hangs in whichever room (x, z) is in, or is about to enter; the lab by default. */
 export function lightRoom(scene: THREE.Object3D, x: number, z: number) {
   const r = ROOMS.find((q) => Math.abs(x - q.x) < q.w / 2 + 2.5 && Math.abs(z - q.z) < q.d / 2 + (q === HALL ? 3 : 0)) ?? LAB;
-  scene.children.filter((o) => o.name === "room-light").forEach((l, i) => l.position.set(r.x + (i ? 1 : -1) * r.w / 4, r.h - 0.4, r.z));
+  scene.getObjectByName("room-light")?.position.set(r.x, r.h - 0.5, r.z);
 }
 
 export function buildCampus(scene: THREE.Scene) {
@@ -197,7 +197,7 @@ export function buildCampus(scene: THREE.Scene) {
   // the classroom and the seminar hall (kit desks and chairs; the lectern is code-made: no kit has one)
   {
     room(CLASS); room(HALL, { floor: 0x7a5a40 });
-    for (const [x, z, w, d] of [[-8.7, CLASS.z + 2.2, 0.5, 1.6], [0, -19.3, 2.6, 0.5]]) c("flat", BOX, 0x8f8a80, x, Y / 2, z, 0, 0, 0, w, Y + 0.002, d); // the thresholds
+    for (const [x, z, w, d] of [[-8.7, CLASS.z + 2.2, 0.5, 1.6], [0, -19.3, 2.6, 0.5], [LAB.x + LAB.w / 2 + 0.2, LAB.z, 0.5, 1.8]]) c("flat", BOX, 0x8f8a80, x, Y / 2, z, 0, 0, 0, w, Y + 0.002, d); // the thresholds
     for (const z of [-15.2, -12.9]) windowLight(CLASS.x + CLASS.w / 2, 1.85, z, -Math.PI / 2, 1.5, 1.4); for (const z of [-14.6, -11]) windowLight(CLASS.x - CLASS.w / 2, 1.85, z, Math.PI / 2, 1.7, 1.4);
     for (const x of CLASS_X) for (const z of CLASS_Z) { desk(x, z); chair(x - 0.36, z + 0.75); chair(x + 0.36, z + 0.75); }
     desk(-13.1, -15.9, Math.PI); plant(-9.3, -16.3, 1.1); plant(-14, -9);
@@ -276,10 +276,9 @@ export function buildCampus(scene: THREE.Scene) {
       g.fillStyle = "#ffffff"; g.font = "700 14px 'Courier New', monospace"; g.fillText("SCORE 0001", 10, 20);
     });
     const hero = heroScreen(new THREE.MeshBasicMaterial({ map: game, color: new THREE.Color(1.5, 1.5, 1.5), toneMapped: false }), HERO_X, ROW_A); scene.add(hero);
-    const glow = new THREE.PointLight(0x9fd8ff, 1.4, 3, 2); glow.position.set(HERO_X, 1.1, ROW_A + 0.2);
-    // warm room light under the ceiling panels (the roof shades the room from the sun)
-    const warm = [-2.5, 2.5].map((dx) => { const l = new THREE.PointLight(0xffd2a0, 8, 10, 1.6); l.name = "room-light"; l.position.set(LAB.x + dx, LAB.h - 0.4, LAB.z); return l; }); // (they follow you from room to room: lightRoom)
-    scene.add(glow, ...warm);
+    // one warm light under the ceiling panels (the roof shades the room from the sun); it follows you from room to room (lightRoom).
+    // Only one: every surface of the campus pays for each light, on every pixel, even outdoors
+    const lamp = new THREE.PointLight(0xffd2a0, 13, 13, 1.5); lamp.name = "room-light"; lamp.position.set(LAB.x, LAB.h - 0.5, LAB.z); scene.add(lamp);
   }
 
   // the compound wall and the gate
@@ -377,6 +376,8 @@ export function buildCampus(scene: THREE.Scene) {
 
   (mats.lane as THREE.MeshStandardMaterial).color.setRGB(2.1, 1.38, 1.12); // (brighter than the stone pictures they are cut from)
   const merged = mergeBuckets(scene, { ...kitMats(), ...mats });
+  // the merged meshes all sit at the origin, so three can't sort them near to far: buildings first, then the paving, the land last (what they hide is never shaded)
+  for (const [k, order] of [["brick", -4], ["vc", -3], ["k-wall", -3], ["roof", -3], ["lane", -2], ["terrain", 2], ["ground", 2], ["far", 3]] as const) if (merged[k]) merged[k].renderOrder = order;
   brickFronts(merged.brick, true, [1.2, 0.8, 0.74], 0.9); // (machine-made brick: less orange than the old town's)
   if (crowns.length) { // full leafy heads on the kit's trees: five clumps each
     const heads = new THREE.InstancedMesh(leafCrown(26), leafMat(), crowns.length * 5), m4 = new THREE.Matrix4(), col = new THREE.Color();
@@ -384,7 +385,7 @@ export function buildCampus(scene: THREE.Scene) {
     heads.castShadow = true; heads.name = "crowns"; heads.computeBoundingSphere(); scene.add(heads);
   }
   const peaks = Array.from({ length: 14 }, (_, i): [number, number, number, number] => [-900 + i * 140 + 40 * Math.sin(i * 5.3), -555 + 70 * Math.sin(i * 3.1), 60 + 42 * Math.abs(Math.sin(i * 2.3)), 260 + 70 * Math.sin(i * 1.7)]);
-  for (const [k, sy, air, stone] of [[0, 1.35, 0x8fabd6, 0x5f7499], [1, 2.2, 0xaec4e8, 0x8ea0c4]] as const) { const r = snowRange(peaks.map(([x, z, h, f]) => [x + k * 70, z, h, f]), 1000, -720, -430, air, stone); r.scale.y = sy; r.position.z = -k * 260; (r.material as THREE.MeshStandardMaterial).color.setHex(0x8fa8d0); merged.far.add(r); } // two blue ridges (with the valley rim: hidden together off-map)
+  for (const [k, sy, air, stone] of [[0, 1.35, 0x8fabd6, 0x5f7499], [1, 2.2, 0xaec4e8, 0x8ea0c4]] as const) { const r = snowRange(peaks.map(([x, z, h, f]) => [x + k * 70, z, h, f]), 1000, -720, -430, air, stone); r.scale.y = sy; r.position.z = -k * 260; r.renderOrder = 4; (r.material as THREE.MeshStandardMaterial).color.setHex(0x8fa8d0); merged.far.add(r); } // two blue ridges (with the valley rim: hidden together off-map)
   const village = villageNow(); // the houses across the lane (the CC0 village kit's modern ones): the town goes on beyond the wall
   if (village) for (const m of buildVillage(scene, village, ([[-21, 5, 4, BRICK[0]], [-9.5, 4, 3, 0xe2c08a], [15.5, 4, 3, BRICK[1]], [25.5, 5, 4, 0xe6dcc8], [37, 4, 3, 0xbcd3dd]] as const).map(([z, w, floors, paint]) => ({ x: 21, y: 0, z, ry: -Math.PI / 2, w, d: 4, floors, paint, modern: true, blind: "back" as const })))) { m.castShadow = false; if (m.name === "village-stone") brickFronts(m); }
   dapple(scene, [[-1.2, 9], [1.6, 4.5], [-5, 6], [5.5, 6.5], [0.4, -1], [-1.4, -7], [4.6, -8], [7.5, -13], [-6, -11.5], [9.5, 0.5], [0.6, 15], [-1, 23]], SUN.az, SUN.elev);
