@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
-import { room, carve, desk, monitor, heroScreen, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
+import { room, carve, desk, monitor, heroScreen, chair, plant, poster, canvasTexture, kitMats, fitFont, TWIN, type RoomSpec } from "../engine/kit";
 import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
 import { buildVillage, villageNow, PAINTS, type House, type VillageSet } from "../engine/kit-village";
+import { brickFronts } from "../engine/surface";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { farCity } from "./ch1-street";
 import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
@@ -63,6 +64,10 @@ function whiteboard(g: CanvasRenderingContext2D) {
   g.beginPath(); g.moveTo(780, 210); g.lineTo(800, 196); g.lineTo(820, 210); g.lineTo(840, 196); g.lineTo(860, 210); g.stroke(); g.fillText("bat", 790, 250); // a bat
   pen("#222", 4); g.beginPath(); g.moveTo(950, 300); g.lineTo(950, 170); g.stroke(); pen("#2f9e44"); g.beginPath(); g.moveTo(950, 170); g.lineTo(995, 188); g.lineTo(950, 206); g.fill();
   pen("#1f4fa8"); g.font = "500 24px 'Segoe Print', cursive"; g.fillText("coins = 200 cap", 640, 110); g.fillText("pit: too wide? playtest", 470, 400 - 8);
+  [[352, 44, "#ffd84d"], [404, 52, "#ff9ec4"], [456, 42, "#8fd6ff"], [900, 34, "#ffd84d"], [946, 44, "#9be08a"], [900, 84, "#ff9ec4"], [566, 44, "#9be08a"], [618, 36, "#ffd84d"]].forEach(([x, y, col], k) => { // sticky notes
+    g.save(); g.translate(x as number, y as number); g.rotate(((k * 37) % 11 - 5) * 0.02); g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(-18, -15, 42, 42); g.fillStyle = col as string; g.fillRect(-21, -20, 42, 42);
+    g.fillStyle = "rgba(40,40,40,.6)"; for (let l = 0; l < 3; l++) g.fillRect(-15, -11 + l * 10, 18 + ((k * 7 + l * 5) % 12), 3); g.restore();
+  });
 }
 
 function unityScreen(g: CanvasRenderingContext2D) { // an engine editor: toolbar, hierarchy, the scene view (the cave level), inspector, project
@@ -255,7 +260,9 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   // the street wall has real openings, glazed and framed, so you see Maitidevi outside (the colliders stay solid)
   const T = OFFICE.t!, gx = IX1 + T / 2; // the glass sits mid-wall
   const holes = STREET_WINDOWS.map(({ z, w }) => new THREE.Box3(V(IX1 - 0.05, SILL, z - w / 2), V(IX1 + T + 0.05, HEAD, z + w / 2)));
-  room(OFFICE, { wall: 0xebe6dc, floor: 0x9a7856, holes });
+  room(OFFICE, { wall: 0xebe6dc, floor: 0x484746, holes }); // charcoal carpet tiles
+  for (const x of [-7.5, -4.5]) c("k-in", BOX, 0xc9c3b6, x, OFFICE.h - 0.17, 0, 0, 0, 0, 0.3, 0.34, OFFICE.d); // the ceiling's concrete beams
+  c("k-in", BOX, 0xc9c3b6, OFFICE.x, OFFICE.h - 0.17, 0, 0, 0, 0, OFFICE.w, 0.34, 0.3);
   const glaze = (z: number, w: number, y0: number, y1: number, split: number) => { // a pane in a dark frame, split into leaves
     put("pane", BOX, gx, (y0 + y1) / 2, z, 0, 0, 0, 0.02, y1 - y0, w);
     for (let k = 0; k <= split; k++) c("k-in-metal", BOX, 0x2b2f35, gx, (y0 + y1) / 2, z - w / 2 + (w * k) / split, 0, 0, 0, 0.09, y1 - y0, 0.06);
@@ -271,14 +278,27 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   c("k-in", BOX, 0x4a4f57, IX1 - 0.7, 0.024, DOOR_Z, 0, 0, 0, 1.2, 0.006, 1.8); // door mat
 
   // the desks: two rows of three, your desk at the window end of row A
-  for (const row of [ROW_A, ROW_B]) for (const x of DESK_X) { desk(x, row); monitor(x, row, 0, !(row === ROW_A && x === HERO_X)); chair(x, row + 0.75); }
+  const WALNUT = 0x74492c, tw = interiorNow() ? TWIN : 0, SCREEN = new THREE.MeshBasicMaterial({ map: canvasTexture(512, 296, unityScreen), color: new THREE.Color(1.15, 1.15, 1.15), toneMapped: false });
+  [ROW_A, ROW_B].forEach((row, r) => DESK_X.forEach((x, k) => {
+    const i = r * 3 + k, top = 0.762, game = i % 2 === 0; // game: the engine on the left screen (yours is one), code on the right
+    desk(x, row); monitor(x, row, 0, !game, true); chair(x, row + 0.75);
+    if (game) { const h = heroScreen(SCREEN, x - tw, row); put("game", h.geometry, h.position.x, h.position.y, h.position.z, 0, h.rotation.x); }
+    c("k-in", rbox(0.4, 0.58, 0.6, 0.012), WALNUT, x + 0.5, 0.31, row); // drawers
+    for (let d = 0; d < 3; d++) { c("k-in", BOX, 0x1c130c, x + 0.5, 0.2 + d * 0.19, row + 0.3, 0, 0, 0, 0.38, 0.008, 0.006); c("k-in-metal", BOX, 0x8e949c, x + 0.5, 0.12 + d * 0.19, row + 0.308, 0, 0, 0, 0.13, 0.012, 0.014); }
+    c("k-in", rbox(0.2, 0.44, 0.46, 0.012), 0x17191d, x - 0.55, 0.24, row - 0.02); c("k-glow", BOX, 0x5ac8ff, x - 0.55, 0.41, row + 0.212, 0, 0, 0, 0.03, 0.01, 0.004); // the computer
+    c("k-in", BOX, 0x15171b, x + 0.34, top, row + 0.12, 0, 0, 0, 0.24, 0.004, 0.2); // mouse mat
+    if (i !== 2) c("k-in", new THREE.CylinderGeometry(0.038, 0.034, 0.09, 14), [0xe8e4da, 0x2f5f7a, 0, 0xa8443a, 0xe8e4da, 0x2b2f35][i], x - 0.62 + (i % 2) * 0.05, top + 0.045, row + 0.16); // mugs
+    if (i % 2) { c("k-in", BOX, 0xf1eee4, x - 0.42, top + 0.004, row + 0.24, 0.2, 0, 0, 0.2, 0.008, 0.28); c("k-in", BOX, 0x23262c, x - 0.36, top + 0.014, row + 0.25, 0.5, 0, 0, 0.012, 0.01, 0.14); } // papers and a pen
+    if (i % 3 !== 1) { // headphones, put down
+      c("k-in", new THREE.TorusGeometry(0.085, 0.011, 8, 18, Math.PI), 0x17181b, x + 0.6, top + 0.02, row - 0.04, 0.4, -Math.PI / 2);
+      for (const e of [-1, 1]) c("k-in", new THREE.CylinderGeometry(0.042, 0.042, 0.036, 14), 0x202227, x + 0.6 + e * 0.078, top + 0.02, row - 0.04 - e * 0.033);
+    } else furnish("desklamp", x + 0.63, row - 0.2, -0.5, 0.76, 1.35);
+  }));
   c("k-in", new THREE.CylinderGeometry(0.04, 0.034, 0.08, 12), 0xf4efe6, HERO_X - 0.48, 0.8, ROW_A + 0.12); // the chiya, on the left
   c("k-in", new THREE.CylinderGeometry(0.065, 0.065, 0.008, 16), 0xf4efe6, HERO_X - 0.48, 0.764, ROW_A + 0.12);
   c("k-in", new THREE.CylinderGeometry(0.03, 0.026, 0.006, 12), 0x8a5a2a, HERO_X - 0.48, 0.838, ROW_A + 0.12); // milk tea
-  c("k-in", BOX, 0x3a6ea8, DESK_X[1] + 0.45, 0.77, ROW_A + 0.05, 0.3, 0, 0, 0.21, 0.015, 0.29); // a sketchbook
+  c("k-in", BOX, 0x3a6ea8, DESK_X[1] + 0.56, 0.77, ROW_A + 0.2, 0.3, 0, 0, 0.21, 0.015, 0.29); // a sketchbook
   c("k-in", BOX, 0xe8e4da, DESK_X[0] - 0.4, 0.8, ROW_B, 0, 0, 0, 0.09, 0.09, 0.09); // a mug of pens
-  const unity = canvasTexture(512, 296, unityScreen);
-  const hero = heroScreen(new THREE.MeshBasicMaterial({ map: unity, color: new THREE.Color(1.35, 1.35, 1.35), toneMapped: false }), HERO_X, ROW_A); scene.add(hero);
 
   // the whiteboard with the level sketches
   c("k-in-metal", rbox(3.5, 1.5, 0.04, 0.015), 0xb9bec6, BOARD_X, 1.6, IZ0 + 0.02);
@@ -289,8 +309,10 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   // the test-phone table: a wooden top, phones lying and on stands, a tablet, a charging hub
   {
     const [tx, tz] = TABLE;
-    c("k-in", rbox(1.8, 0.05, 0.9, 0.02), 0xc49a6c, tx, 0.76, tz);
+    c("k-in", rbox(1.8, 0.05, 0.9, 0.02), WALNUT, tx, 0.76, tz);
     for (const [lx, lz] of [[-0.84, -0.4], [0.84, -0.4], [-0.84, 0.4], [0.84, 0.4]]) c("k-in-metal", BOX, 0x2a2d33, tx + lx, 0.37, tz + lz, 0, 0, 0, 0.04, 0.74, 0.04);
+    c("k-in", rbox(0.34, 0.016, 0.24, 0.006), 0x3a3d42, tx - 0.62, 0.793, tz - 0.22, 0.25); c("k-in", rbox(0.34, 0.22, 0.012, 0.005), 0x2a2d33, tx - 0.65, 0.9, tz - 0.36, 0.25, -0.2); // a laptop reading the phones' logs
+    put("k-screen", new THREE.PlaneGeometry(0.31, 0.19), tx - 0.648, 0.902, tz - 0.352, 0.25, -0.2);
     const screens = [0xffa64a, 0x5ac8ff, 0x8fe07a, 0xffd25a, 0xff7aa8, 0x7aa8ff];
     for (let k = 0; k < 6; k++) { // lying flat in two rows
       const x = tx - 0.7 + (k % 3) * 0.28 + (k > 2 ? 0.1 : 0), z = tz - 0.12 + (k > 2 ? 0.22 : 0), ry = (rnd() - 0.5) * 0.4;
@@ -342,21 +364,45 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   for (let k = 0; k < 4; k++) c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), [0xf4efe6, 0xc0392b, 0x2a55a8, 0xf4efe6][k], IX0 + 0.3, 0.985, IZ1 - 0.95 - k * 0.12);
   c("k-in", rbox(0.3, 0.32, 0.26, 0.02), 0xbfc4ca, IX0 + 0.28, 1.1, IZ1 - 1.55); // the kettle stand
   for (const [x, z, s] of PLANTS) plant(x, z, s);
+  if (interiorNow()) { for (const x of [-9.3, -8.7, -3.7]) plant(x, IZ0 + 0.24, 0.62, 2.22); for (const [k, x] of [-3.3, -3.02].entries()) c("k-in", rbox(0.24, 0.32, 0.28, 0.01), k ? 0x9b8360 : 0x3b4a5c, x, 2.38, IZ0 + 0.24, k * 0.1); } // on top of the shelves: plants and boxes
+  for (const [z, s] of [[0.1, 0.5], [1.4, 0.42], [3.2, 0.46]]) plant(IX1 - 0.09, z, s, SILL); // on the sills
+  c("k-in", rbox(0.95, 0.3, 0.22, 0.05), 0xecebe4, -6.5, 2.72, IZ0 + 0.12); c("k-in", BOX, 0x4a4e54, -6.5, 2.6, IZ0 + 0.235, 0, 0, 0, 0.8, 0.03, 0.01); // the air conditioner
   furnish("bookshelf", -9.0, IZ0 + 0.25, Math.PI); furnish("bookshelf", -3.4, IZ0 + 0.25, Math.PI); furnish("floorlamp", IX0 + 0.3, -4.4); // the north wall's shelves and a reading lamp by the racks (the CC0 interior, if in)
   if (interiorNow()) { const br = seeded(11); // books on both shelves (the kit's shelf is a bare frame; its own seed, the layout's rnd() untouched)
     for (const cx of [-9.0, -3.4]) for (const [k, sy] of [0.333, 0.646, 0.96, 1.274, 1.588].entries()) for (let x = cx - 0.5 + (k % 2) * 0.1; x < cx + 0.42; ) {
-      const t = 0.03 + br() * 0.03, h = 0.2 + br() * 0.08; c("k-in", BOX, [0xc0392b, 0x2a55a8, 0xf2c230, 0x2f9e44, 0xe8e0d0, 0x6a3a7a][Math.floor(br() * 6)], x + t / 2, sy + h / 2, IZ0 + 0.25, 0, 0, 0, t, h, 0.24);
+      const t = 0.03 + br() * 0.03, h = 0.2 + br() * 0.08; c("k-in", BOX, [0x7c2f28, 0x2b4668, 0xb7964c, 0x3c5f49, 0xd6cebf, 0x24262b][Math.floor(br() * 6)], x + t / 2, sy + h / 2, IZ0 + 0.25, 0, 0, 0, t, h, 0.24);
       x += t + (br() < 0.12 ? 0.12 : 0.004);
     }
   }
 
+  // the south wall: a cork board full of papers, two shelves of boxes and binders
+  c("k-in", BOX, 0x5e3b25, -5.2, 1.65, IZ1 - 0.02, 0, 0, 0, 2.1, 1.2, 0.03); c("k-in", BOX, 0x9a7048, -5.2, 1.65, IZ1 - 0.035, 0, 0, 0, 2.0, 1.1, 0.02);
+  for (let k = 0; k < 11; k++) c("k-in", BOX, [0xf1eee4, 0xe8d27a, 0xf1eee4, 0xb9d3e6, 0xf1eee4, 0xe6b9c4][k % 6], -6.0 + (k % 6) * 0.32, 1.92 - Math.floor(k / 6) * 0.5 + ((k * 7) % 5) * 0.02, IZ1 - 0.05, 0, 0, (((k * 5) % 7) - 3) * 0.02, 0.2, 0.28, 0.006);
+  for (const x of [-8.4, -2.6]) if (furnish("shelf", x, IZ1 - 0.15, 0, 1.55)) for (let k = 0; k < 5; k++) c("k-in", rbox(0.1, 0.27, 0.2, 0.006), [0x2b4668, 0xd6cebf, 0x7c2f28, 0x24262b, 0xb7964c][k], x - 0.3 + k * 0.115, 1.55 + 0.29 + 0.14, IZ1 - 0.15);
+
   // signs and the games wall
-  poster(scene, -2.9, 2.35, IZ0 + 0.02, 0, 2.2, 0.55, canvasTexture(512, 128, nameSign("#103a44", "#e9fbff", "Games · Apps · Maitidevi")), 0.55, true);
+  poster(scene, -2.75, 2.76, IZ0 + 0.02, 0, 2.2, 0.55, canvasTexture(512, 128, nameSign("#103a44", "#e9fbff", "Games · Apps · Maitidevi")), 0.3, true);
   poster(scene, IX0 + 0.02, 1.75, (ROW_A + ROW_B) / 2, Math.PI / 2, 2.7, 0.9, canvasTexture(768, 256, postersStrip), 0, true);
 
   // warm light under the ceiling panels (the floors above shade the room), and the glow of your screen
-  for (const x of [-8.5, -3.5]) for (const z of [-3.5, 3.5]) { const l = new THREE.PointLight(0xffdcb4, 6.5, 11, 1.6); l.position.set(x, OFFICE.h - 0.4, z); scene.add(l); }
-  const glow = new THREE.PointLight(0x9fd8ff, 1.2, 3, 2); glow.position.set(HERO_X, 1.1, ROW_A + 0.2); scene.add(glow);
+  // three lamps do both halves of the chapter (every surface pays for each light): two in the office and the daylight at its windows;
+  // once you're outside at dusk they become the two street lamps across the road and the billboard's floodlight. [x, y, z, colour, power, reach]
+  const DAY = [[OFFICE.x, 2.9, -3.4, 0xffeed8, 15, 13], [OFFICE.x, 2.9, 3.4, 0xffeed8, 15, 13], [IX1 - 0.5, 2.0, 1.8, 0xe4eeff, 7, 8]];
+  const DUSK = [[8.4, 6.5, -20, 0xffc27a, 14, 16], [8.4, 6.5, 12, 0xffc27a, 14, 16], [BILLBOARD.x - 3, BILLBOARD.y - 2, BILLBOARD.z, 0xfff0d8, 30, 20]];
+  const lights = DAY.map(() => new THREE.PointLight(0xffffff, 0, 0, 1.6)); scene.add(...lights);
+  const light = (level: number) => lights.forEach((l, i) => { const out = level > 0.5, [x, y, z, col, power, reach] = (out ? DUSK : DAY)[i]; l.position.set(x, y, z); l.color.set(col); l.intensity = power * (out ? level : 1); l.distance = reach; });
+  light(0);
+  // the sun through the street windows and the door, lying on the carpet: one flat glowing mesh, the frames' shadows in its picture (it needs no shadow map, so phones get it too)
+  const pos: number[] = [], uv: number[] = [];
+  for (const { z, w } of [...STREET_WINDOWS, { z: DOOR_Z, w: 1.8 }]) {
+    const x0 = IX1 - (z === DOOR_Z ? 0.05 : 0.5), x1 = IX1 - 2.15, a = [x0, z - w / 2 - 0.15], b = [x0, z + w / 2 - 0.15], d = [x1, z - w / 2 - 0.85], e = [x1, z + w / 2 - 0.85];
+    for (const [[x, pz], u, v] of [[a, 0, 0], [e, 1, 1], [b, 1, 0], [a, 0, 0], [d, 0, 1], [e, 1, 1]] as [number[], number, number][]) { pos.push(x, 0.034, pz); uv.push(u, v); }
+  }
+  const sunGeo = new THREE.BufferGeometry(); sunGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); sunGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  const sunMat = new THREE.MeshBasicMaterial({ color: 0x77674c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, map: canvasTexture(256, 256, (g) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, 256, 256); g.filter = "blur(7px)"; g.fillStyle = "#fff"; g.fillRect(14, 14, 108, 228); g.fillRect(134, 14, 108, 228); g.filter = "none";
+  }) });
+  const sunlight = new THREE.Mesh(sunGeo, sunMat); sunlight.name = "sunlight"; sunlight.renderOrder = 2; scene.add(sunlight);
 
   // ---------- the Neo Digital block (outside) ----------
   {
@@ -470,7 +516,7 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   row(-1, -50, bz0); row(-1, bz1 + 2.2, 50); // the side alley south of the office keeps its windows honest
   row(1, -50, BILLBOARD.z - 8); row(1, BILLBOARD.z + 8, 50);
   block(1, BILLBOARD.z - 8, BILLBOARD.z + 8, 4, 0xd8d2c4); // the billboard's block, across from the door
-  if (village && kitHouses.length) buildVillage(scene, village, kitHouses);
+  if (village && kitHouses.length) for (const m of buildVillage(scene, village, kitHouses)) { m.renderOrder = 2; if (m.name === "village-stone") brickFronts(m); }
 
   // the billboard on its roof: a steel frame, a catwalk with flood lamps, the panel (lit at dusk)
   {
@@ -494,10 +540,7 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   const img = new Image();
   img.onload = () => { billboardArt((art.image as HTMLCanvasElement).getContext("2d")!, img); art.needsUpdate = true; };
   img.src = BILLBOARD_IMG;
-  const boardLight = new THREE.PointLight(0xfff0d8, 0, 20, 1.6); boardLight.position.set(BILLBOARD.x - 3, BILLBOARD.y - 2, BILLBOARD.z); scene.add(boardLight);
-  // lamp-lit warmth at dusk: pools of light under the two street lamps either side of the view across from the door
-  const pools = [[9.75 - 1.35, -20], [9.75 - 1.35, 12]].map(([x, z]) => { const l = new THREE.PointLight(0xffc27a, 0, 16, 1.6); l.position.set(x, 6.5, z); scene.add(l); return l; });
-  const dome = duskDome(); dome.position.set(6, 0, 0); scene.add(dome);
+  const dome = duskDome(); dome.position.set(6, 0, 0); dome.renderOrder = 6; scene.add(dome);
 
   // poles, tangled wires and street lamps; parked bikes; two trees
   {
@@ -543,7 +586,8 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
     put("far", mountainRange(100, -640, 2400, 260, 380, 6), 0, 0, 0);
   }
 
-  mergeBuckets(scene, { ...kitMats(), ...mats });
+  const merged = mergeBuckets(scene, { ...kitMats(), game: SCREEN, ...mats });
+  for (const [k, order] of [["vc", 2], ["vc-metal", 2], ["flat", 3], ["far", 4]] as const) if (merged[k]) merged[k].renderOrder = order; // the room first, then the street behind its walls, the land last
 
   return {
     update(t: number) { // the LEDs blink, each at its own pace
@@ -552,13 +596,12 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
     },
     setLamps(level: number) {
       (mats.win as THREE.MeshStandardMaterial).emissiveIntensity = 0.12 + level * 0.73; // painted interiors, at most 0.85: lit rooms, not white
-      for (const l of pools) l.intensity = level * 14;
+      light(level); sunlight.visible = level < 0.5;
       dome.visible = level > 0.5;
       (mats.signs as THREE.MeshStandardMaterial).emissiveIntensity = 0.12 + level * 0.8;
       (mats.lamp as THREE.MeshStandardMaterial).emissiveIntensity = level * 4;
       (board.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.25 + level * 0.9;
       (neoOut.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.4 + level * 0.8;
-      boardLight.intensity = level * 30;
     },
   };
 }

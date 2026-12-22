@@ -2,12 +2,12 @@ import * as THREE from "three";
 import { memories } from "../story/memories";
 import { arcade, arcadeBox, pingTable, tableBox } from "../engine/arcade";
 import { GAMES } from "../../portfolio/data";
-import { natureNow } from "../engine/kit-nature";
+import { natureNow, placeNature } from "../engine/kit-nature";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import type { ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildStudio, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, HERO_X, BOARD_X, TABLE, DOOR_Z, BILLBOARD, BILLBOARD_IMG, KERB_E, FRONT_E, Y } from "./ch3-scene";
-import { roomBoxes } from "../engine/kit";
+import { roomBoxes, kitPotsOn, kitPotsTake } from "../engine/kit";
 import { AMB3, AMB_DUSK } from "./ambience";
 import { loadNpc, type Character } from "../engine/characters";
 
@@ -20,7 +20,7 @@ const NOT_YET: DialogueLine[] = [{ who: "You", text: "Not yet, there's a game to
 const THOUGHT = "Super World Saga. My game, lit up over Maitidevi.";
 export const SHIPPED: Moment = { title: "Shipped", sub: "Super World Saga · 2 Player Football · Nimble Noggins · Ludo Super", image: BILLBOARD_IMG, kind: "billboard" };
 
-const SPAWN = new THREE.Vector3(-2.6, Y, -0.6);
+const SPAWN = new THREE.Vector3(-2.2, Y, 2.8); // by the windows, the desks ahead on the left and the whiteboard at the far end
 const LEAD: [number, number] = [-3.2, -4.6];
 const DUR = 8, WALK = 1.15; // the rise (s); the passers-by's pace (m/s)
 const WALKERS = [{ url: NPC("male-15"), x: KERB_E + 1.0, z: -12, dir: 1 }, { url: NPC("female-31"), x: FRONT_E - 1.0, z: 6, dir: -1 }]; // on the pavement across the road, passing under the billboard
@@ -60,13 +60,13 @@ export const chapter3: ChapterScene = {
   ambience: AMB3,
   // the studio's own light: less flat fill and haze than the shared golden hour (the room reads warm, not washed out),
   // and a dusk a touch darker than the preset so the billboard and shop signs carry the glow
-  sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 }, dusk: { dens: 0.0018, exp: 1.05 } },
+  sky: { golden: { hemi: 0.62, dens: 0.0016, exp: 0.64 }, dusk: { dens: 0.0018, exp: 1.05 } },
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, arcadeBox(...CAB3)],
   async build(scene) {
     MEM.build(scene);
     const me = ++visit, mine: THREE.Object3D[] = [], myChars: Character[] = [];
     done = new Set(); shipping = false; thought = null; walkers = mine; chars = myChars;
-    kitTreesOn(natureNow()); studio = buildStudio(scene); kitTreesFlush(scene); // the CC0 nature kit's trees, if in
+    const ns = natureNow(); if (ns) kitPotsOn(); kitTreesOn(ns); studio = buildStudio(scene); kitTreesFlush(scene); if (ns) placeNature(scene, ns, kitPotsTake().map((p) => ({ ...p, c: 0x5d7a45 })), false, true); // the CC0 nature kit's trees and potted plants, if in
     { const g = GAMES.find((g) => g.n === "2 Player Football")!; arcade(scene, ...CAB3, g.n, g.c, Y); } // your own game, on a cabinet: play it
     // two passers-by on the street, seen only from the rise; one that fails to load is left out
     await Promise.all(WALKERS.map((w, k) =>

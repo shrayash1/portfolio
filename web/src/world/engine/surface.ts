@@ -32,13 +32,20 @@ const WALL = `vec3 c0 = 1. - abs(vRoom); float hi = 1. - vRoom.y;
   else diffuseColor.rgb *= mix(vec3(1.), texture2D(tPlaster, q / 2.2).rgb / vec3(.43, .34, .21), .3) * (.93 + .12 * vn(q * .8));
   diffuseColor.rgb *= shut;`;
 const FLOOR = `vec3 c0 = 1. - abs(vRoom); vec2 q = vAt.xz; float px = length(fwidth(q)), keep = 1. - smoothstep(.02, .1, px);
-  if (diffuseColor.r > diffuseColor.b * 1.8) { // a warm colour: planks
+  if (max(diffuseColor.r, diffuseColor.g) < .07) { // a dark one: carpet tiles, their ribs turned every other tile
+    vec2 id = floor(q / .5), t = abs(fract(q / .5) - .5); float rib = vn(vec2((mod(id.x + id.y, 2.) > .5 ? q.x : q.y) * 110., id.x + id.y)); rugK = 1.;
+    diffuseColor.rgb *= mix(.84, 1.12, h2(id)) * (.88 + .24 * vn(q * 1.3)) * mix(1., mix(.62, 1.36, vn(q * 170.) * .55 + rib * .45), 1. - smoothstep(.003, .014, px)) * (1. - .35 * keep * smoothstep(.49 - px, .497, max(t.x, t.y)));
+  } else if (diffuseColor.r > diffuseColor.b * 1.8) { // a warm colour: planks
     float row = floor(q.x / .17), run = q.y / 1.6 + h2(vec2(row, 3.)), id = h2(vec2(row, floor(run))), a = fract(q.x / .17), b = fract(run), gap = min(min(a, 1. - a) * .17, min(b, 1. - b) * 1.6);
     diffuseColor.rgb *= mix(.74, 1.2, id) * mix(1., mix(.8, 1.14, vn(vec2(q.x * 70., q.y * 3.5) + id * 40.)), 1. - smoothstep(.004, .02, px)) * (1. - .6 * keep * (1. - smoothstep(.0015, .003 + px, gap)));
   } else { // a cool one: stone tiles
     vec2 t = abs(fract(q / .6) - .5); diffuseColor.rgb *= mix(.93, 1.05, h2(floor(q / .6))) * (.9 + .16 * vn(q * 7.)) * (1. - .32 * keep * smoothstep(.49 - px, .497, max(t.x, t.y)));
   }
   diffuseColor.rgb *= mix(.6, 1., smoothstep(0., .13, c0.x)) * mix(.6, 1., smoothstep(0., .16, c0.z));`;
+/** Furniture and things: wood colours get their grain and a satin finish, everything else a little unevenness. */
+const PROP = `vec2 q = vFace.x > max(vFace.y, vFace.z) ? vAt.zy : vFace.y > vFace.z ? vAt.xz : vAt.xy; float px = length(fwidth(q)), gr = diffuseColor.g / max(diffuseColor.r, .001), br = diffuseColor.b / max(diffuseColor.g, .001);
+  woodK = step(.3, gr) * step(gr, .66) * step(.28, br) * step(br, .74);
+  diffuseColor.rgb *= mix(.92 + .12 * vn(q * 5.), mix(.7, 1.22, vn(vec2(q.x * .8, q.y * 11.))) * mix(1., mix(.74, 1.16, vn(vec2(q.x * 3., q.y * 70.))), 1. - smoothstep(.005, .025, px)), woodK);`;
 /** Snow country: where snowy ground is steep, dark rock breaks through, in streaks down the face, crisp at any distance. */
 const CRAG = `
   { vec2 w = vAt.xz; float st = 1. - normalize(vFace).y, sn = smoothstep(.42, .62, min(diffuseColor.r, diffuseColor.b)), pw = length(fwidth(vAt)),
@@ -67,17 +74,19 @@ const PAINT = `bool brick = ${BRICK.map((h) => `distance(diffuseColor.rgb, ${gls
   }`;
 
 /** Close-up detail on a plain or vertex-coloured material, its colour kept: a room's "wall" (plaster, a tiled ceiling, dark corners) and "floor" (planks or tiles),
- *  both placed by the aRoom attribute (see room() in kit.ts), "paint" (weathered walls and props) and "land" (dry patches, bare earth; `step`: terraced fields every so many metres of height). */
-export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall" | "floor" | "land" | "paint" | "crag", step = 0, wet?: number[]): M {
+ *  both placed by the aRoom attribute (see room() in kit.ts), "paint" (weathered walls and props), "prop" (indoor furniture: wood grain) and "land" (dry patches, bare earth; `step`: terraced fields every so many metres of height). */
+export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall" | "floor" | "land" | "paint" | "crag" | "prop", step = 0, wet?: number[]): M {
   if (typeof document === "undefined") return m;
-  const pic = kind === "wall" ? load("village/plaster") : null, inside = kind === "wall" || kind === "floor", shader = { wall: WALL, floor: FLOOR, paint: PAINT, land: LAND(step), crag: LAND(step) + CRAG + (wet ? WET(wet) : "") }[kind];
+  const pic = kind === "wall" ? load("village/plaster") : null, inside = kind === "wall" || kind === "floor", shader = { wall: WALL, floor: FLOOR, paint: PAINT, prop: PROP, land: LAND(step), crag: LAND(step) + CRAG + (wet ? WET(wet) : "") }[kind];
+  const gloss = kind === "floor" ? ["rugK", ".97"] : kind === "prop" ? ["woodK", ".48"] : null; // where the picture says so, another roughness: carpet is matte, wood is satin
   m.onBeforeCompile = (sh) => {
     if (pic) sh.uniforms.tPlaster = { value: pic };
     sh.vertexShader = sh.vertexShader.replace("void main() {", `${inside ? "attribute vec3 aRoom; varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;\nvoid main() {`)
-      .replace("#include <uv_vertex>", `#include <uv_vertex>\n  vAt = ${kind === "paint" ? "position" : "(modelMatrix * vec4(position, 1.)).xyz"}; vFace = abs(normal);${inside ? " vRoom = aRoom;" : ""}`);
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `${pic ? "uniform sampler2D tPlaster; " : ""}${inside ? "varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;${wet ? " float wetK = 0.;" : ""}\nvoid main() {`)
+      .replace("#include <uv_vertex>", `#include <uv_vertex>\n  vAt = ${kind === "paint" || kind === "prop" ? "position" : "(modelMatrix * vec4(position, 1.)).xyz"}; vFace = abs(normal);${inside ? " vRoom = aRoom;" : ""}`);
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `${pic ? "uniform sampler2D tPlaster; " : ""}${inside ? "varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;${wet ? " float wetK = 0.;" : ""}${gloss ? ` float ${gloss[0]} = 0.;` : ""}\nvoid main() {`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n  { ${shader} }`);
     if (wet) sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, .3, wetK);");
+    if (gloss) sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, ${gloss[1]}, ${gloss[0]});`);
   };
   m.customProgramCacheKey = () => `detailed${kind}${step}${wet ?? ""}`; return m;
 }

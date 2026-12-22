@@ -13,7 +13,7 @@ it("the studio and the street build into a few merged meshes (draw-call budget)"
   const drawn: THREE.Mesh[] = [];
   scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) drawn.push(o as THREE.Mesh); });
   for (const m of drawn) expect(m.geometry?.getAttribute("position")?.count, "every bucket merged").toBeGreaterThan(0);
-  expect(drawn.length).toBeLessThanOrEqual(24); // ~16 merged buckets + a handful of boards and the LEDs
+  expect(drawn.length).toBeLessThanOrEqual(25); // the sun lying on the carpet; ~16 merged buckets + a handful of boards and the LEDs
   const casters = drawn.filter((m) => m.castShadow).length;
   expect(casters).toBeLessThanOrEqual(6); // drawn again in the shadow pass
   // the billboard board is there, and it brightens at dusk

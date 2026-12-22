@@ -48,7 +48,8 @@ export class Waypoint {
   private sprite: THREE.Sprite; private beam: THREE.Mesh;
   private label: HTMLDivElement; private arrow: HTMLDivElement;
   private v = new THREE.Vector3(); private c = new THREE.Vector3();
-  constructor(scene: THREE.Scene, private host: HTMLElement) {
+  private at = new THREE.Vector3(NaN); private roofed = false; // a target under a ceiling gets a fainter shaft
+  constructor(scene: THREE.Scene, private host: HTMLElement, private roofs: THREE.Box3[] = []) {
     const cv = document.createElement("canvas"); cv.width = cv.height = 128;
     const g = cv.getContext("2d");
     if (g) {
@@ -73,7 +74,8 @@ export class Waypoint {
   update(target: THREE.Vector3 | null, player: THREE.Vector3, camera: THREE.Camera, t: number, busy: boolean, enabled: boolean) {
     const dist = target ? Math.hypot(target.x - player.x, target.z - player.z) : 0;
     if (!target || !markerShown({ dist, busy, enabled })) { this.hide(); return; }
-    this.beam.visible = dist > 5; this.beam.position.set(target.x, Math.max(0, target.y - 1.2), target.z); (this.beam.material as THREE.MeshBasicMaterial).opacity = 0.42 + 0.1 * Math.sin(t * 2.4);
+    if (!this.at.equals(target)) { this.at.copy(target); this.roofed = this.roofs.some((b) => b.min.y > target.y + 1.5 && b.min.y < target.y + 8 && b.min.x < target.x && b.max.x > target.x && b.min.z < target.z && b.max.z > target.z); }
+    this.beam.visible = dist > 5; this.beam.position.set(target.x, Math.max(0, target.y - 1.2), target.z); (this.beam.material as THREE.MeshBasicMaterial).opacity = (0.42 + 0.1 * Math.sin(t * 2.4)) * (this.roofed ? 0.3 : 1);
     const y = target.y + 2.1 + Math.sin(t * 2.4) * 0.12;
     this.sprite.position.set(target.x, y, target.z);
     this.sprite.scale.setScalar(THREE.MathUtils.clamp(this.c.copy(camera.position).distanceTo(this.sprite.position) * 0.045, 0.35, 3)); // about the same size on screen

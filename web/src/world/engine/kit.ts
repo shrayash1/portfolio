@@ -66,6 +66,7 @@ export function carve(boxes: THREE.Box3[], holes: THREE.Box3[]): THREE.Box3[] {
 /** Where the Kenney screen stands, and its glass (measured from the kit: a 0.608 x 0.374 pane, centre 0.274 up the model,
  *  leaning back 0.14 rad, facing +z like the sitter's view). Our glow/hero plane is laid on it, 4 mm proud. */
 const SCREEN_Z = -0.27, GLASS = { w: 0.608, h: 0.374, cy: 0.274, tilt: 0.14, lift: 0.004 };
+export const TWIN = 0.325; // half the distance between two screens on one desk
 /** The glow plane's centre in the desk's local frame (y absolute, lz along the desk's z). */
 export const glassCentre = () => ({ y: 0.76 + GLASS.cy + GLASS.lift * Math.cos(GLASS.tilt), lz: SCREEN_Z + GLASS.lift * Math.cos(GLASS.tilt) });
 const BOX = new THREE.BoxGeometry(1, 1, 1), DARK = 0x1d2026, FABRIC = 0x2c4566, METAL = 0x8e949c;
@@ -154,14 +155,14 @@ export function heroScreen(mat: THREE.Material, x: number, z: number, ry = 0) {
 }
 
 /** A monitor + keyboard for a desk at (x, z, ry); the screen faces the user (+z). Skip `screen` for a hero screen drawn separately. */
-export function monitor(x: number, z: number, ry = 0, screen = true) {
+export function monitor(x: number, z: number, ry = 0, screen = true, twin = false) { // twin: two side by side (screen = false leaves the left one to the caller)
   const p = frame(x, z, ry), set = interiorNow();
   if (set?.kscreen) { // Kenney's screen, keyboard and mouse; our glow plane stays over the glass (it turns colour in Ch.6, and the hero screen is drawn on it)
     const cs = Math.cos(ry), sn = Math.sin(ry), at = (name: string, lx: number, lz: number) => put("k-in", set[name].body, x + lx * cs + lz * sn, 0.76, z - lx * sn + lz * cs, ry);
-    at("kscreen", 0, SCREEN_Z); at("kkeyboard", 0, 0.1); at("kmouse", 0.34, 0.12);
-    if (screen) { // exactly on the glass: same size, centre and lean (tilt baked into the geometry, as put() tilts in world axes)
+    at("kkeyboard", 0, 0.1); at("kmouse", 0.34, 0.12);
+    for (const lx of twin ? [-TWIN, TWIN] : [0]) { at("kscreen", lx, SCREEN_Z); if (!screen && lx <= 0) continue; // exactly on the glass: same size, centre and lean (tilt baked into the geometry, as put() tilts in world axes)
       const { y, lz } = glassCentre();
-      p("k-screen", new THREE.PlaneGeometry(GLASS.w, GLASS.h).rotateX(-GLASS.tilt), 0, y, lz);
+      p("k-screen", new THREE.PlaneGeometry(GLASS.w, GLASS.h).rotateX(-GLASS.tilt), lx, y, lz);
     }
     return;
   }
@@ -189,10 +190,10 @@ export function chair(x: number, z: number, ry = 0) {
 let pots: Plant[] | null = null;
 export function kitPotsOn() { pots = []; }
 export function kitPotsTake(): Plant[] { const p = pots ?? []; pots = null; return p; }
-export function plant(x: number, z: number, s = 1) {
-  put("k-in", tint(new THREE.CylinderGeometry(0.18 * s, 0.14 * s, 0.36 * s, 12), 0x9a4e34), x, 0.18 * s, z);
-  if (pots) { pots.push({ kind: "bush", x, y: 0.3 * s, z, s: 0.24 * s, ry: x * 3 + z }); return; }
-  for (let k = 0; k < 4; k++) put("k-in", tint(new THREE.IcosahedronGeometry(0.2 * s, 1), [0x3f6b34, 0x4d7d3b, 0x5b8a40][k % 3]), x + Math.sin(k * 2.4) * 0.1 * s, (0.5 + k * 0.1) * s, z + Math.cos(k * 2.4) * 0.1 * s);
+export function plant(x: number, z: number, s = 1, y = 0) { // y: on a shelf or a sill
+  put("k-in", tint(new THREE.CylinderGeometry(0.18 * s, 0.14 * s, 0.36 * s, 12), 0x9a4e34), x, y + 0.18 * s, z);
+  if (pots) { pots.push({ kind: "bush", x, y: y + 0.3 * s, z, s: 0.24 * s, ry: x * 3 + z }); return; }
+  for (let k = 0; k < 4; k++) put("k-in", tint(new THREE.IcosahedronGeometry(0.2 * s, 1), [0x3f6b34, 0x4d7d3b, 0x5b8a40][k % 3]), x + Math.sin(k * 2.4) * 0.1 * s, y + (0.5 + k * 0.1) * s, z + Math.cos(k * 2.4) * 0.1 * s);
 }
 
 /** A window's inside: (x, y, z) is the centre of the wall's inner face and ry the way it faces into the room (+z when
@@ -259,7 +260,7 @@ export function kitMats(): Record<string, THREE.Material> {
     // shared outdoor vertex-coloured materials
     vc: detailed(V(), "paint"), "vc-metal": V({ roughness: 0.35, metalness: 0.75 }), flat: detailed(V({ roughness: 0.9 }), "land"), far: detailed(V({ roughness: 1 }), "land"),
     // inside: the sky's image light is turned down, so the room reads darker than outdoors and its lamps and screens show
-    "k-in": V({ roughness: 0.8, envMapIntensity: 0.35 }),
+    "k-in": detailed(V({ roughness: 0.8, envMapIntensity: 0.35 }), "prop"),
     "k-wall": detailed(V({ roughness: 0.88, envMapIntensity: 0.35 }), "wall"), "k-boards": detailed(V({ roughness: 0.42, envMapIntensity: 0.35 }), "floor"), // the room itself
     "k-in-metal": V({ roughness: 0.4, metalness: 0.7, envMapIntensity: 0.4 }),
     "k-floor": V({ roughness: 0.42, envMapIntensity: 0.35 }),
