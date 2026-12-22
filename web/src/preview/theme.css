@@ -39,7 +39,7 @@ html:not(.sunset) .world { display: none; }
 .still .layers, .still .lay-pin { height: auto; } .still .lay-pin { position: relative; padding-block: var(--s-section); } .still .caps { display: grid; gap: var(--s-7); } .still .cap { grid-area: auto; } .still h3.t-title { font-size: var(--t-heading); } .still .lay-space { position: sticky; top: 0; height: 100svh; cursor: auto; }
 
 /* gameplay, art and achievements: the original pieces, with the new design's lettering */
-.keep { --paper: var(--bg-2); --ink: #fff4e6; --muted: #cdbfca; --dim: #b3a4b3; --line: #4b3f55; --mint: #5fd0b8; color: var(--text); }
+.keep.keep { --paper: var(--bg-2); --ink: #fff4e6; --muted: #cdbfca; --dim: #b3a4b3; --line: #4b3f55; --mint: #5fd0b8; color: var(--text); }
 .keep .ch { align-items: flex-start; text-align: left; margin-bottom: var(--s-6); flex-direction: column-reverse; } .keep .ch-line, .keep .garland, .keep .bigword { display: none; }
 .keep .ch-dv { font: var(--w-head) var(--t-title)/.96 var(--font); letter-spacing: -.045em; text-transform: none; color: var(--text) !important; background: none !important; -webkit-text-fill-color: currentColor; text-shadow: none; } .keep .ch-dv::before { display: none; } .keep .ch-en { font-size: 0; } .keep .ch-en .dvs { font-size: 1.125rem; color: #ffd27a; }
 .keep .lead { margin-inline: 0; text-align: left; font-family: var(--font); } .keep .wrap { max-width: calc(var(--page) + 2 * var(--gutter)); padding-inline: var(--gutter); } .keep section { padding-block: var(--s-section) 0 !important; }
