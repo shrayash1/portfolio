@@ -99,7 +99,8 @@ export function plaster(color: number) {
 }
 
 /** The village kit's walls, in real masonry (ambientCG, laid in world space): a brick colour gets old red brick, a paint gets plaster in that paint, peeled down to the brick in places, bare stone gets rubble; every wall gets grime near the ground. */
-export function brickFronts(walls: THREE.Mesh, grime = true) { // (no grime on a slope: it goes by height)
+export function brickFronts(walls: THREE.Mesh, grime = true, tone: [number, number, number] = [1.62, 0.98, 0.7]) { // tone: the bricks' own colour over the picture
+  // (no grime on a slope: it goes by height)
   if (typeof document === "undefined") return;
   const m = walls.material as THREE.MeshStandardMaterial, b = real("brick"), p = real("peel"), r = real("rubble"), flat = qualityNow === "lite";
   m.onBeforeCompile = (sh) => {
@@ -109,7 +110,7 @@ export function brickFronts(walls: THREE.Mesh, grime = true) { // (no grime on a
       .replace("#include <color_fragment>", `vec3 fw = abs(vNw); vec2 q = fw.x > .5 ? vAt.zy : fw.y > .5 ? vAt.xz : vAt.xy, gx = dFdx(q), gy = dFdy(q);
   if (vColor.r > 2.25 * max(vColor.g, .001)) { // brick
     float k = 1. / 1.25; vec3 t = textureGrad(tB, q * k, gx * k, gy * k).rgb; float mortar = 1. - smoothstep(.2, .5, (t.r - t.b) / max(t.r, .01));
-    diffuseColor.rgb = t * mix(vec3(1.62, .98, .7), vec3(.44, .32, .24), mortar) * mix(.84, 1.14, vn(q * .6)) * clamp(vColor.r / .3, .8, 1.2);
+    diffuseColor.rgb = t * mix(vec3(${tone.map((v) => v.toFixed(3)).join()}), vec3(.44, .32, .24), mortar) * mix(.84, 1.14, vn(q * .6)) * clamp(vColor.r / .3, .8, 1.2);
     ${flat ? "" : "relief = (textureGrad(tBn, q * k, gx * k, gy * k).xy * 2. - 1.) * .8;"}
   } else if (min(vColor.r, min(vColor.g, vColor.b)) < .97) { // painted plaster
     float k = 1. / 2.4; vec3 t = textureGrad(tP, q * k, gx * k, gy * k).rgb; float bare = smoothstep(.1, .3, (t.r - t.g) / max(t.r, .01)) * smoothstep(.56, .68, vn(q * .37 + 3.) * .7 + vn(q * 1.9) * .3 + .16 * (1. - smoothstep(0., 2., vAt.y)));
@@ -123,11 +124,11 @@ export function brickFronts(walls: THREE.Mesh, grime = true) { // (no grime on a
   diffuseColor.rgb *= ${grime ? "mix(.5, 1., smoothstep(-.3, 1.5, vAt.y - dirt * 1.1)) * " : ""}mix(.8, 1.08, dirt);`)
       .replace("#include <normal_fragment_maps>", `{ vec3 T = fw.x > .5 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), B = fw.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); normal = normalize((viewMatrix * vec4(normalize(vNw) + T * relief.x + B * relief.y, 0.)).xyz); }`);
   };
-  m.customProgramCacheKey = () => "brickFronts" + grime + flat; m.needsUpdate = true;
+  m.customProgramCacheKey = () => "brickFronts" + grime + flat + tone; m.needsUpdate = true;
 }
 
 /** Hand-laid flagstones: courses `deep` metres deep across x, every stone its own width (about `wide`) and its own of 49 photographed stones (ambientCG), slightly raised, its joints sunk; dust and wear on top. On a kerb's side the same stones stand upright. */
-export function flagstones(wide: number, deep: number, color = 0xffffff) {
+export function flagstones(wide: number, deep: number, color = 0xffffff, pavers = false) { // pavers: clay bricks in herringbone, twice as long as deep
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.94, envMapIntensity: 0.6 });
   if (typeof document === "undefined") return m;
   const t = real("flag"), flat = qualityNow === "lite";
@@ -136,20 +137,21 @@ export function flagstones(wide: number, deep: number, color = 0xffffff) {
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vNw;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vNw = mat3(modelMatrix) * normal;");
     sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `uniform sampler2D tC${flat ? "" : ", tN"}; varying vec3 vAt, vNw; vec2 relief = vec2(0.);
 float cut(float i, float r) { return i + .46 * (h2(vec2(i, r) + .37) - .5); }
-void main() {`).replace("#include <map_fragment>", `vec3 fw = abs(vNw); vec2 wp = fw.y > .5 ? vAt.xz : vec2(fw.x > .5 ? vAt.z : vAt.x, vAt.y + .1), gx = dFdx(wp), gy = dFdy(wp), p = wp + (vec2(vn(wp * .7), vn(wp * .7 + 9.)) - .5) * .09; float px = length(gx) + length(gy);
-  float row = floor(p.y / ${deep.toFixed(2)}), u = p.x / ${wide.toFixed(2)} + h2(vec2(row, 1.7)) * 3., i = floor(u); if (u < cut(i, row)) i -= 1.; else if (u > cut(i + 1., row)) i += 1.;
-  float b0 = cut(i, row), b1 = cut(i + 1., row); vec2 id = vec2(i * 1.31 + .7, row), size = vec2((b1 - b0) * ${wide.toFixed(2)}, ${deep.toFixed(2)}), at = vec2((u - b0) / (b1 - b0), fract(p.y / ${deep.toFixed(2)}));
-  float pick = h2(id), tone = h2(id + 4.1); vec2 cell = floor(vec2(pick * 7., fract(pick * 53.) * 7.)), turn = step(.5, vec2(fract(pick * 17.), fract(pick * 29.))) * 2. - 1.;
+void main() {`).replace("#include <map_fragment>", `vec3 fw = abs(vNw); vec2 wp = fw.y > .5 ? vAt.xz : vec2(fw.x > .5 ? vAt.z : vAt.x, vAt.y + .1), gx = dFdx(wp), gy = dFdy(wp), p = wp + (vec2(vn(wp * .7), vn(wp * .7 + 9.)) - .5) * ${pavers ? ".02" : ".09"}; float px = length(gx) + length(gy);
+  ${pavers ? `vec2 g0 = p / ${deep.toFixed(2)}, c0 = floor(g0), f0 = fract(g0); float d0 = floor(mod(c0.x - c0.y, 4.) + .5), far = d0 < 1.5 ? d0 : d0 < 2.5 ? 1. : 0.; bool lay = d0 < 1.5; if (!lay) { gx = gx.yx; gy = gy.yx; }
+  vec2 id = lay ? vec2(c0.x - far, c0.y) : vec2(c0.x + .5, c0.y - far), size = vec2(2., 1.) * ${deep.toFixed(2)}, at = lay ? vec2((f0.x + far) * .5, f0.y) : vec2((f0.y + far) * .5, f0.x);` : `float row = floor(p.y / ${deep.toFixed(2)}), u = p.x / ${wide.toFixed(2)} + h2(vec2(row, 1.7)) * 3., i = floor(u); if (u < cut(i, row)) i -= 1.; else if (u > cut(i + 1., row)) i += 1.;
+  float b0 = cut(i, row), b1 = cut(i + 1., row); vec2 id = vec2(i * 1.31 + .7, row), size = vec2((b1 - b0) * ${wide.toFixed(2)}, ${deep.toFixed(2)}), at = vec2((u - b0) / (b1 - b0), fract(p.y / ${deep.toFixed(2)}));`}
+  float pick = h2(id), tone = ${pavers ? "mix(h2(id + 4.1), .5, smoothstep(.04, .14, px))" : "h2(id + 4.1)"}; vec2 cell = floor(vec2(pick * 7., fract(pick * 53.) * 7.)), turn = step(.5, vec2(fract(pick * 17.), fract(pick * 29.))) * 2. - 1.;
   vec2 k = turn / size / 7.; vec2 uv = (cell + (at - .5) * turn * .96 + .5) / 7.;
-  vec3 stone = textureGrad(tC, uv, gx * k, gy * k).rgb; ${flat ? "" : "vec3 nh = textureGrad(tN, uv, gx * k, gy * k).xyz; relief = (nh.xy * 2. - 1.) * turn * .8 + (vec2(fract(pick * 71.), fract(pick * 91.)) - .5) * .05;"}
+  vec3 stone = textureGrad(tC, uv, gx * k, gy * k).rgb; ${flat ? "" : "vec3 nh = textureGrad(tN, uv, gx * k, gy * k).xyz; relief = (nh.xy * 2. - 1.) * turn * .8 + (vec2(fract(pick * 71.), fract(pick * 91.)) - .5) * .05;" + (pavers ? " if (!lay) relief = relief.yx;" : "")}
   float near = 1. - smoothstep(.25, .7, px * 40.), edge = min(min(at.x, 1. - at.x) * size.x, min(at.y, 1. - at.y) * size.y);
   stone *= mix(vec3(.86, .83, .86), vec3(1.34, 1.27, 1.26), tone); stone = mix(vec3(dot(stone, vec3(.333))) * vec3(1.05, .98, .98), stone, .45);
-  stone *= mix(.42, 1., smoothstep(.002, .02 + px, edge)); // the joints
+  stone *= ${pavers ? "mix(.45, 1., mix(smoothstep(.001, .008 + px, edge), .8, smoothstep(.03, .1, px)))" : "mix(.42, 1., smoothstep(.002, .02 + px, edge))"}; // the joints
   float worn = vn(wp * vec2(.6, .35)) * .6 + vn(wp * 2.3) * .4;
   diffuseColor.rgb *= mix(stone * mix(.84, 1.12, worn), vec3(.17, .14, .12), .22 * smoothstep(.5, .85, vn(wp * .9 + 5.))) * (.86 + .28 * mix(.5, vn(wp * 40.), near));`)
       .replace("#include <normal_fragment_maps>", "{ vec3 T = fw.x > .5 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), B = fw.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); normal = normalize((viewMatrix * vec4(normalize(vNw) + T * relief.x + B * relief.y, 0.)).xyz); }");
   };
-  m.customProgramCacheKey = () => `flag${wide}-${deep}${flat}`; return m;
+  m.customProgramCacheKey = () => `flag${wide}-${deep}${flat}${pavers}`; return m;
 }
 
 /** A tree crown (radius 1) of `cards` leaf cards from the nature kit's picture around a dark core (left out of small or distant ones), shaded as one round mass. */
@@ -179,6 +181,15 @@ export function leafMat(file = "leaves") {
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;"); // (both sides lit as the round crown)
   };
   m.customProgramCacheKey = () => "leafMat"; return m;
+}
+
+/** Dappled shade on the ground at `spots`: leaf crowns out of sight between them and the sun (its azimuth and height, in degrees), drawn only into the shadow map (so not on Lite). */
+export function dapple(scene: THREE.Object3D, spots: [number, number][], az: number, elev: number) {
+  if (qualityNow === "lite" || typeof document === "undefined") return;
+  const H = 13, out = H / Math.tan((elev * Math.PI) / 180), dx = Math.sin((az * Math.PI) / 180) * out, dz = Math.cos((az * Math.PI) / 180) * out, m4 = new THREE.Matrix4();
+  const cast = new THREE.InstancedMesh(leafCrown(9, false), new THREE.MeshBasicMaterial({ map: new THREE.TextureLoader().load("journey/nature/leaves.png"), alphaTest: 0.4, side: THREE.DoubleSide, colorWrite: false, depthWrite: false }), spots.length);
+  spots.forEach(([x, z], i) => { const s = 2.6 + (i % 3) * 0.5; cast.setMatrixAt(i, m4.makeRotationY(i * 2.1).scale(new THREE.Vector3(s, s * 0.5, s)).setPosition(x + dx, H, z + dz)); });
+  cast.castShadow = true; cast.name = "dapple"; cast.computeBoundingSphere(); scene.add(cast);
 }
 
 /** Weathered timber: the village kit's wood under each piece's own colour. */

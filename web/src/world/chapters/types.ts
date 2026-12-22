@@ -37,7 +37,7 @@ export interface ChapterApi {
   sequence(s: SequenceSpec): Promise<void>;
   thought(text: string): void;
   dialogue(lines: DialogueLine[]): Promise<void>;
-  setTime(name: TimeName): void;
+  setTime(name: TimeName, over?: Partial<Preset>): void; // over: this scene's own light in place of the chapter's
   restoreTime(): void; // back to the player's own time of day (their pause-menu pick, else the chapter's)
   miniGame(kind?: MiniKind): Promise<boolean>; // a mini game overlay (default: the lab PC's "square that jumps"): true if a level was cleared, false on Quit / Esc without one
   toast(text: string): void;

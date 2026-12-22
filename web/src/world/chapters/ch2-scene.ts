@@ -1,8 +1,11 @@
 import * as THREE from "three";
-import { detailed } from "../engine/surface";
+import { detailed, brickFronts, flagstones, snowRange, dapple, leafCrown, leafMat, BRICK } from "../engine/surface";
+import { tiledRoof, tiles } from "../engine/pagoda";
+import { benchProp, lampPost, POT } from "../engine/kit-props";
+import type { Plant } from "../engine/kit-nature";
 import { put, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
 import { room, shell, desk, monitor, heroScreen, chair, plant, windowLight, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
-import { broadleaf, heightfield, mountainRange, roadCut, grassRock, wave } from "../engine/nature";
+import { broadleaf, heightfield, roadCut, grassRock, wave } from "../engine/nature";
 import { farCity } from "./ch1-street";
 import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
 import { buildGrounds, WALL_S } from "./ch2-grounds";
@@ -11,6 +14,8 @@ export { WALL_S, EXPO, SCREEN, STALLS, MY_STALL, COURT, HOOP_X, CANTEEN, LIBRARY
 // NCIT, Lalitpur: a campus lawn, the college block, the computer lab, the gate with the bikes, Lalitpur and the valley
 // rim beyond the wall; and Simba Falls far off-map (x ≈ 400), seen only by the ride's camera. Nearly everything is
 // vertex-coloured and merged: campus buckets plain ("vc"), the falls' with "@falls" so each area is culled on its own.
+const CONCRETE = 0x857f73, SUN = { az: 40, elev: 38 }; // (the morning sun: over the gate, on the college's face)
+export const MORNING = SUN;
 export const Y = 0.025; // top of the paths and floors: where feet stand
 export const LAB: RoomSpec = { x: -9, z: -4, w: 10, d: 8, h: 3.4, t: 0.3, door: { side: "e", width: 1.8, height: 2.4 } }; // inner x -14..-4, z -8..0
 export const DESK_X = [-12.4, -10.5, -8.6, -6.7];
@@ -18,6 +23,7 @@ export const ROW_A = -6.6, ROW_B = -2.2; // desk centres (z); every desk faces -
 export const HERO_X = DESK_X[2]; // the glowing computer, row A
 // solid lab furniture for the body and camera: each desk row (desks + chairs, out to the walls behind and to the west)
 // is one box, plus the big plant by the door; the aisle between the rows and the east end stay free
+const LEAF = [0x4c7a30, 0x5d8a38, 0x3f6b2c];
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export const LAB_FURNITURE = [
   new THREE.Box3(V(LAB.x - LAB.w / 2, 0, LAB.z - LAB.d / 2), V(Math.max(...DESK_X) + 0.75, 1.3, ROW_A + 1.01)),
@@ -30,6 +36,15 @@ export const GATE_Z = 5.2, WALL_X = 14.7; // the gate is in the east compound wa
 export const ROAD = new THREE.CatmullRomCurve3([[400, 95], [410, 66], [397, 38], [404, 10], [416, -18], [408, -44], [401, -62], [400, -74]].map(([x, z]) => new THREE.Vector3(x, 0.03, z)));
 export const FALLS: [number, number, number] = [400, 9, -94]; // where the camera ends up looking
 const POOL_Z = FALLS[2] + 8;
+
+// raised brick planters (x0, x1, z0, z1): along the college front, round the trees on the paving, beside the paths
+export const PLANTERS: [number, number, number, number][] = [[-13.4, -3.4, -16.7, -15.7], [3.4, 13.4, -16.7, -15.7], [5.3, 7.9, -3.4, -1.6], [8.2, 10.8, -12, -10], [-4.1, -2.1, -13.7, -11.3], [11.1, 12.9, -5.4, -2.6], [2.7, 3.7, -9.6, -5.2], [3.6, 7.4, 1.5, 2.5]];
+const POTS: [number, number, number][] = [[-2.7, -14.6, 1.5], [2.7, -14.6, 1.5], [-3.1, -2.1, 1.4], [-3.1, -5.9, 1.2], [2.6, 7.1, 1.5], [2.6, 3.4, 1.2], [-2.6, 11.9, 1.4], [-7.9, 2.6, 1.5], [13.7, 3.2, 1.3]]; // x, z, size
+/** The bushes in the planters and the pots (the CC0 nature kit). */
+export const CAMPUS_GREEN: Plant[] = [
+  ...PLANTERS.flatMap(([x0, x1, z0, z1], p) => { const long = x1 - x0 > z1 - z0, L = long ? x1 - x0 : z1 - z0, n = Math.round(L / 0.8); return Array.from({ length: n }, (_, i): Plant => { const a = ((i + 0.5) / n - 0.5) * (L - 0.2), b = 0.12 * Math.sin(i * 2.3 + p); return { kind: "bush", x: (x0 + x1) / 2 + (long ? a : b), y: 0.5, z: (z0 + z1) / 2 + (long ? b : a), s: 0.44 + 0.1 * Math.abs(Math.sin(i * 1.7 + p)), ry: i * 1.9 + p, c: LEAF[(i + p) % 3] }; }); }),
+  ...POTS.map(([x, z, s], i): Plant => ({ kind: "bush", x, y: Y + 0.33 * s, z, s: 0.34 * s, ry: i * 1.7, c: LEAF[i % 3] })),
+];
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -50,54 +65,78 @@ export function buildCampus(scene: THREE.Scene) {
     terrain: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), "land"),
     far: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "land", 5), // the valley rim: terraced fields
     pool: new THREE.MeshStandardMaterial({ color: 0x2b6470, roughness: 0.05, metalness: 0.25 }),
-    bike: bikeMaterial(),
+    bike: bikeMaterial(), roof: tiles(), brick: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, envMapIntensity: 0.7 }), lane: flagstones(0.28, 0.14, 0xffffff, true), // clay pavers
   };
 
   // ---------- campus ----------
   put("ground", new THREE.PlaneGeometry(1400, 1400), 200, 0, 0, 0, -Math.PI / 2); // reaches the falls too
   // the lawn inside the compound: patchy greens, not one flat colour
   put("terrain", heightfield(0, (WALL_S - 17.2) / 2, WALL_X * 2, WALL_S + 17.2, 36, 74, () => 0.005, (_y, _s, x, z) =>
-    new THREE.Color(0x4c6a38).lerp(new THREE.Color(0x71834a), wave(x * 5, z * 5, 3)).lerp(new THREE.Color(0x4a7239), 0.35 * wave(z * 11, x * 9, 8)).getHex()), 0, 0, 0);
-  const PATH_S = 40.5; // the main path runs from the college past the spawn, the expo and the court
-  c("flat", BOX, 0x9d958a, 0, Y / 2, (PATH_S - 17) / 2, 0, 0, 0, 3, Y, PATH_S + 17); // main path, college → the south lawn
-  c("flat", BOX, 0x9d958a, -2.6, Y / 2, LAB.z, 0, 0, 0, 2.2, Y, 2.2); // to the lab door
-  c("flat", BOX, 0x9d958a, 8.1, Y / 2, GATE_Z, 0, 0, 0, 13.2, Y, 2.4); // to the gate
-  c("flat", BOX, 0x3f4044, 11.6, Y / 2 - 0.002, 9.1, 0, 0, 0, 4.8, Y, 2.8); // the bike parking
-  for (let z = PATH_S - 1; z > -16; z -= 1.5) c("flat", BOX, 0x7f786d, 0, Y + 0.001, z, 0, 0, 0, 3, 0.002, 0.04); // paving joints
-  for (const s of [-1, 1]) c("flat", BOX, 0x8a847a, s * 1.56, 0.04, (PATH_S - 17) / 2, 0, 0, 0, 0.12, 0.08, PATH_S + 17); // kerbs
+    new THREE.Color(0x3f562c).lerp(new THREE.Color(0x5f6d3a), wave(x * 5, z * 5, 3)).lerp(new THREE.Color(0x3c5c2c), 0.35 * wave(z * 11, x * 9, 8)).getHex()), 0, 0, 0);
+  // the plaza: clay pavers in herringbone, laid round the lab, the canteen and the court (the lawns are what they leave)
+  for (const [x0, x1, z0, z1] of [[-14.55, 14.55, -17, -8.4], [-3.66, 14.55, -8.4, 0.4], [-14.55, 14.55, 0.4, 3.4], [-8.6, 14.55, 3.4, 11.6], [-1.9, 1.9, 11.6, 41.5], [-14.55, -13.7, 20.4, 41.5], [-3.1, -1.9, 20.4, 41.5], [-13.7, -3.1, 20.4, 21.7], [-13.7, -3.1, 39.9, 41.5], [1.9, 14.55, 20.4, 34]]) put("lane", new THREE.PlaneGeometry(x1 - x0, z1 - z0), (x0 + x1) / 2, Y, (z0 + z1) / 2, 0, -Math.PI / 2);
+  for (const s of [-1, 1]) c("flat", BOX, CONCRETE, s * 1.99, Y / 2 + 0.002, 12.25, 0, 0, 0, 0.18, Y + 0.004, 58.5); // concrete strips along the main path
+  for (const z of [-9, 0, 11.7, 20.3, 34.1]) c("flat", BOX, CONCRETE, 0, Y / 2 + 0.002, z, 0, 0, 0, 3.8, Y + 0.004, 0.18); // and across it
+  for (const z of [4.0, 6.4]) c("flat", BOX, CONCRETE, 8.3, Y / 2 + 0.002, z, 0, 0, 0, 12.4, Y + 0.004, 0.16); // the way to the gate
+  for (const [x0, x1, z0, z1] of [[2.1, 14.5, 11.6, 11.75], [2.1, 14.5, 20.25, 20.4], [-8.6, -2.1, 11.6, 11.75], [-9.4, -2.1, 20.25, 20.4]]) c("flat", BOX, 0x8f8a80, (x0 + x1) / 2, 0.04, (z0 + z1) / 2, 0, 0, 0, x1 - x0, 0.08, z1 - z0); // the lawns' kerbs
+  c("flat", BOX, 0x3f4044, 11.6, Y / 2 + 0.003, 9.1, 0, 0, 0, 4.8, Y, 2.8); // the bike parking
 
-  // the college block: three storeys, glass bands, an NCIT sign on the parapet
+  // raised brick planters with stone copings, terracotta pots, lamps
+  for (const [x0, x1, z0, z1] of PLANTERS) {
+    const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
+    c("brick", BOX, BRICK[0], x, 0.23, z, 0, 0, 0, w, 0.46, d); c("vc", rbox(w + 0.14, 0.1, d + 0.14, 0.03), CONCRETE, x, 0.5, z); c("vc", BOX, 0x33271c, x, 0.55, z, 0, 0, 0, w - 0.3, 0.03, d - 0.3);
+    solidBox(x0, z0, x1, z1, 0.6);
+  }
+  POTS.forEach(([x, z, s], i) => { c("vc", POT, i % 2 ? 0x9c4f33 : 0xa85c3c, x, Y, z, 0, 0, 0, s, s, s); solidPost(x, z, 0.28 * s); });
+  for (const [x, z, s] of [[2.5, -11, 1], [-2.5, 1.4, -1], [2.5, 36, 1]]) if (lampPost("vc", x, z, s, 0x1f2024)) solidPost(x, z, 0.12);
+
+  // the college block: three brick storeys, open corridors behind concrete columns, a tiled eave, a stair tower, the NCIT board over the entrance
   {
-    const { min, max } = COLLEGE, fz = max.z, w = max.x - min.x, d = max.z - min.z, fh = 3.8, cz = (min.z + max.z) / 2;
-    c("vc", rbox(w, 11.4, d, 0.12), 0xd8d3ca, 0, 5.7, cz);
-    c("vc", rbox(w + 0.3, 1.0, d + 0.3, 0.06), 0x1f4e8c, 0, 11.9, cz); // parapet band
-    c("vc", BOX, 0x8f8a80, 0, 0.3, fz + 0.03, 0, 0, 0, w + 0.05, 0.6, 0.08); // plinth
+    const { min, max } = COLLEGE, F = max.z, fh = 3.8, top = 3 * fh, cz = (min.z + max.z) / 2, back = F - 2.2, A = -2.4, B = 9, COLS = [A, 2.4, 5.7, B];
+    const box = (key: string, color: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => c(key, BOX, color, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0, 0, x1 - x0, y1 - y0, z1 - z0);
+    const win = (x: number, y: number, w: number, h: number, z: number) => { // a dark aluminium window between a concrete lintel and sill
+      box("k-glass", 0x2a3b4c, x - w / 2, x + w / 2, y - h / 2, y + h / 2, z, z + 0.03);
+      for (const dx of [-w / 2, 0, w / 2]) box("vc-metal", 0x2b2f35, x + dx - 0.035, x + dx + 0.035, y - h / 2, y + h / 2, z, z + 0.08);
+      for (const dy of [-h / 2, h * 0.22, h / 2]) box("vc-metal", 0x2b2f35, x - w / 2, x + w / 2, y + dy - 0.035, y + dy + 0.035, z, z + 0.08);
+      box("vc", CONCRETE, x - w / 2 - 0.15, x + w / 2 + 0.15, y - h / 2 - 0.15, y - h / 2 - 0.03, z, z + 0.16); box("vc", CONCRETE, x - w / 2 - 0.15, x + w / 2 + 0.15, y + h / 2 + 0.03, y + h / 2 + 0.2, z, z + 0.07);
+    };
+    box("brick", BRICK[0], min.x, A, 0, top, min.z, F); box("brick", BRICK[0], B, max.x, 0, top, min.z, F);
+    box("vc", 0x786c5c, A, B, 0, top, min.z, back); // the corridors' painted back wall
+    for (const [x0, x1] of [[min.x, A], [B, max.x]]) { box("vc", 0x8f8a80, x0, x1, 0, 0.6, F, F + 0.07); for (const f of [1, 2]) box("vc", CONCRETE, x0, x1, f * fh - 0.3, f * fh - 0.02, F, F + 0.1); }
     for (let f = 0; f < 3; f++) {
-      const y = f * fh + 2.0;
-      c("k-glass", BOX, 0x2a3b4c, 0, y, fz + 0.04, 0, 0, 0, w - 1.6, 2.2, 0.08);
-      for (const dy of [-1.12, 1.12]) c("vc-metal", BOX, 0x2b2f35, 0, y + dy, fz + 0.1, 0, 0, 0, w - 1.5, 0.08, 0.1);
-      for (let x = -w / 2 + 0.8; x <= w / 2 - 0.8 + 1e-6; x += 1.6) c("vc-metal", BOX, 0x2b2f35, x, y, fz + 0.1, 0, 0, 0, 0.07, 2.2, 0.1);
-      c("vc", BOX, 0x9a958c, 0, f * fh + 3.55, fz + 0.12, 0, 0, 0, w + 0.05, 0.5, 0.25); // floor slab edge
+      const y0 = f * fh;
+      for (const x of [-12.4, -9.7, -7, -4.3, 10.3, 12.7]) win(x, y0 + 2.0, x > 0 ? 1.5 : 1.7, 1.8, F);
+      box("vc", CONCRETE, A, B, f ? y0 - 0.35 : 0, f ? y0 : 0.3, back, F + 0.14); // the floor
+      for (let k = 0; k < 3; k++) {
+        const a = COLS[k], b = COLS[k + 1], m = (a + b) / 2;
+        if (f || k) { box("vc", 0x54301f, m - 1.35, m - 0.4, y0 + 0.02, y0 + 2.15, back, back + 0.05); win(m + 0.6, y0 + 1.75, 1.3, 1.2, back); } // a classroom door and window
+        if (f) { box("brick", BRICK[0], a, b, y0, y0 + 0.72, F - 0.22, F - 0.08); box("vc", CONCRETE, a, b, y0 + 0.72, y0 + 0.8, F - 0.26, F - 0.04); box("vc-metal", 0x8f969c, a, b, y0 + 1.06, y0 + 1.1, F - 0.17, F - 0.13); } // the parapet and its rail
+      }
     }
-    c("vc", rbox(6, 0.3, 2.6, 0.05), 0xd8d3ca, 0, 3.25, fz + 1.3); // entrance canopy
-    for (const dx of [-2.6, 2.6]) c("vc", new THREE.CylinderGeometry(0.14, 0.14, 3.1, 12), 0xd8d3ca, dx, 1.55, fz + 2.3);
-    c("vc-metal", rbox(3.2, 2.6, 0.1, 0.02), 0x2b2f35, 0, 1.3, fz + 0.06); // the glass doors' frame
-    for (const dx of [-0.8, 0.8]) c("k-glass", BOX, 0x2a3b4c, dx, 1.25, fz + 0.12, 0, 0, 0, 1.45, 2.3, 0.04);
-    for (const x of [-9, 6]) c("vc-metal", rbox(2.4, 1.2, 1.6, 0.06), 0x6d7076, x, 12.0, cz); // rooftop units
+    for (const x of COLS) box("vc", CONCRETE, x - 0.2, x + 0.2, 0, top, F - 0.38, F + 0.03);
+    box("vc", CONCRETE, min.x - 0.25, max.x + 0.25, top, top + 0.35, min.z - 0.25, F + 0.25);
+    put("roof", tiledRoof(max.x + 0.7, (max.z - min.z) / 2 + 0.7, 1.2, max.x - 1.5, (max.z - min.z) / 2 - 1.5, 0), 0, top + 0.33, cz);
+    box("vc", CONCRETE, min.x + 1.4, max.x - 1.4, top + 1.2, top + 1.5, min.z + 1.4, F - 1.4);
+    box("brick", BRICK[0], -8.6, -4.8, top, top + 4.1, F - 5.4, F - 1.7); for (const x of [-7.5, -5.9]) win(x, top + 2.9, 0.8, 1.2, F - 1.7); // the stair tower
+    put("roof", tiledRoof(2.5, 2.45, 1.2, 0.3, 0.3, 0), -6.7, top + 4.05, F - 3.55);
+    for (const x of [3.4, 5.2]) { c("vc", new THREE.CylinderGeometry(0.7, 0.7, 1.4, 14), 0x1d1f24, x, top + 2.6, F - 4); box("vc", CONCRETE, x - 0.6, x + 0.6, top + 1.5, top + 1.9, F - 4.6, F - 3.4); } // water tanks, as on every roof here
+    c("vc", rbox(6, 0.3, 2.6, 0.05), CONCRETE, 0, 3.25, F + 1.3); // the entrance canopy
+    for (const dx of [-2.6, 2.6]) c("vc", new THREE.CylinderGeometry(0.16, 0.16, 3.1, 12), CONCRETE, dx, 1.55, F + 2.3);
+    c("vc-metal", rbox(3.2, 2.5, 0.1, 0.02), 0x2b2f35, 0, 1.55, back + 0.06); for (const dx of [-0.8, 0.8]) c("k-glass", BOX, 0x2a3b4c, dx, 1.5, back + 0.12, 0, 0, 0, 1.45, 2.2, 0.04); // the glass doors
+    box("vc", CONCRETE, -2.2, 2.2, 0, 0.15, F + 0.14, F + 0.6);
     const sign = canvasTexture(1024, 128, (g) => {
       g.fillStyle = "#1f4e8c"; g.fillRect(0, 0, 1024, 128);
       g.fillStyle = "#ffffff"; g.textBaseline = "middle";
       g.font = "800 86px Arial, sans-serif"; g.fillText("NCIT", 24, 68);
       g.font = "500 34px Arial, sans-serif"; g.fillStyle = "#dfe8f5"; g.fillText("Nepal College of Information Technology", 270, 68);
     });
-    poster(scene, 0, 11.9, fz + 0.17, 0, 7.6, 0.95, sign, 0.35);
-    for (const x0 of [-13.2, 1.8]) c("vc", rbox(11.4, 0.8, 0.8, 0.3), 0x3f6e3a, x0 + 5.7, 0.4, -16.2); // hedges along the front
+    c("vc", rbox(7.8, 1.12, 0.1, 0.02), 0x1f4e8c, 0, 4.35, F + 0.2); poster(scene, 0, 4.35, F + 0.26, 0, 7.6, 0.95, sign, 0.35);
   }
 
   // the computer lab: a room with an open doorway on its east side, dressed outside like the college block
   {
     room(LAB);
-    shell(LAB);
+    shell(LAB, { key: "brick", wall: BRICK[0], accent: CONCRETE });
     const x1 = LAB.x + LAB.w / 2, t = LAB.t!, ox = x1 + t + 0.03; // ox: the cladding's outer face
     for (const dz of [-1.0, 1.0]) c("vc-metal", BOX, 0x2b2f35, ox + 0.04, 1.25, LAB.z + dz, 0, 0, 0, 0.08, 2.5, 0.12); // door frame
     c("vc-metal", BOX, 0x2b2f35, ox + 0.04, 2.46, LAB.z, 0, 0, 0, 0.08, 0.12, 2.1);
@@ -154,12 +193,12 @@ export function buildCampus(scene: THREE.Scene) {
   // the compound wall and the gate
   {
     const wall = (x: number, z: number, sx: number, sz: number) => {
-      c("vc", BOX, 0x9a4632, x, 0.9, z, 0, 0, 0, sx, 1.8, sz);
+      c("brick", BOX, BRICK[0], x, 0.9, z, 0, 0, 0, sx, 1.8, sz);
       c("vc", BOX, 0xbdb5a6, x, 1.85, z, 0, 0, 0, sx + 0.1, 0.1, sz + 0.1);
     };
     wall(WALL_X, (-17 + GATE_Z - 1.4) / 2, 0.3, GATE_Z - 1.4 + 17); wall(WALL_X, (GATE_Z + 1.4 + WALL_S) / 2, 0.3, WALL_S - GATE_Z - 1.4);
     wall(0, WALL_S, WALL_X * 2, 0.3); wall(-WALL_X, (WALL_S - 17) / 2, 0.3, WALL_S + 17);
-    for (const dz of [-1.6, 1.6]) { c("vc", rbox(0.7, 3.2, 0.7, 0.05), 0x9a4632, WALL_X, 1.6, GATE_Z + dz); c("vc", rbox(0.85, 0.2, 0.85, 0.04), 0xbdb5a6, WALL_X, 3.3, GATE_Z + dz); }
+    for (const dz of [-1.6, 1.6]) { c("brick", BOX, BRICK[0], WALL_X, 1.6, GATE_Z + dz, 0, 0, 0, 0.7, 3.2, 0.7); c("vc", rbox(0.85, 0.2, 0.85, 0.04), 0xbdb5a6, WALL_X, 3.3, GATE_Z + dz); }
     c("vc", rbox(0.4, 0.5, 3.9, 0.05), 0x1f4e8c, WALL_X, 3.7, GATE_Z);
     const gateSign = canvasTexture(512, 64, (g) => {
       g.fillStyle = "#1f4e8c"; g.fillRect(0, 0, 512, 64);
@@ -173,9 +212,13 @@ export function buildCampus(scene: THREE.Scene) {
   }
 
   // the lawn: broad-leaf trees (clear of the canteen, the library, the tent and the court) and a bench
-  for (const [x, z, s] of [[-7.4, 13.6, 0.9], [5.6, 18.4, 0.9], [5.5, 12.5, 1.1], [6.5, -2.5, 1], [9.5, -11, 1.2], [-2.8, -12.5, 0.85], [12, -4, 0.95], [12.6, 37.5, 1.15], [4.4, 41.6, 1.0], [-13.2, 42, 0.9], [-1.0, 42.4, 0.85]]) { broadleaf("vc", x, 0, z, s, rnd); solidPost(x, z, 0.22 * s); } // trunks: solid
-  c("vc", rbox(1.8, 0.08, 0.45, 0.02), 0x7a5232, -4.6, 0.45, 10.5, Math.PI / 2); solidBox(-4.85, 9.6, -4.35, 11.4, 0.5);
-  for (const dz of [-0.7, 0.7]) c("vc-metal", BOX, 0x9ea4ac, -4.6, 0.22, 10.5 + dz, 0, 0, 0, 0.45, 0.44, 0.06);
+  const crowns: [number, number, number][] = [];
+  for (const [x, z, s] of [[-7.0, 14.2, 1.1], [6.2, 18.0, 1.1], [6.5, 13.6, 1.2], [6.6, -2.5, 1.35], [9.5, -11, 1.5], [-3.1, -12.5, 1.2], [12, -4, 1.25], [12.6, 37.5, 1.15], [4.4, 41.6, 1.0], [-13.2, 42, 0.9], [-1.0, 42.4, 0.85]]) { const h = broadleaf("vc", x, 0, z, s, rnd); solidPost(x, z, 0.22 * s); if (h) crowns.push([x, h, z]); } // trunks: solid
+  for (const [x, z, ry] of [[-4.6, 9.6, -Math.PI / 2], [5.5, 3.0, Math.PI], [4.2, -7.4, -Math.PI / 2]] as const) { // benches (Kenney's; a plain one when the kit isn't in)
+    const across = ry !== Math.PI, hx = across ? 0.35 : 0.95, hz = across ? 0.95 : 0.35;
+    if (!benchProp("vc", x, z, ry, 0x6e4a2e)) c("vc", rbox(1.8, 0.08, 0.45, 0.02), 0x7a5232, x, 0.45, z, across ? Math.PI / 2 : 0);
+    solidBox(x - hx, z - hz, x + hx, z + hz, 0.5);
+  }
 
   const grounds = buildGrounds(scene, rnd); // the expo, the court, the canteen, the library, the notice board, the finds
 
@@ -190,9 +233,8 @@ export function buildCampus(scene: THREE.Scene) {
     seeded(99));
     put("far", heightfield(0, -40, 640, 640, 64, 64, (x, z) => {
       const r = Math.hypot(x, z + 40);
-      return r < 150 ? -2 : smooth(150, 270, r) * (38 + 48 * wave(x, z, 2)) + 6 * wave(z * 3, x * 3, 6) - 2;
-    }, (y, steep, x, z) => new THREE.Color(0x4f7a3e).lerp(new THREE.Color(0x7b8f5a), wave(x * 2, z * 2, 1)).lerp(new THREE.Color(0x6c6a5e), steep > 0.45 ? 0.6 : 0).getHex()), 0, 0, 0);
-    put("far", mountainRange(100, -640, 2400, 260, 380, 5), 0, 0, 0);
+      return r < 150 ? -2 : smooth(150, 270, r) * (22 + 34 * wave(x, z, 2)) + 6 * wave(z * 3, x * 3, 6) - 2;
+    }, (y, steep, x, z) => new THREE.Color(0x4d6a50).lerp(new THREE.Color(0x71836a), wave(x * 2, z * 2, 1)).lerp(new THREE.Color(0x7f9cbd), 0.42 + (steep > 0.45 ? 0.15 : 0)).getHex()), 0, 0, 0);
   }
 
   // ---------- Simba Falls (off-map) ----------
@@ -241,7 +283,17 @@ export function buildCampus(scene: THREE.Scene) {
     for (let k = 0; k < 8; k++) c("vc@falls", new THREE.IcosahedronGeometry(0.5 + rnd() * 0.5, 1), 0xf2f7fa, fx + (rnd() - 0.5) * 5, 0.2, fz + 1 + rnd() * 1.5);
   }
 
+  (mats.lane as THREE.MeshStandardMaterial).color.setRGB(2.1, 1.38, 1.12); // (brighter than the stone pictures they are cut from)
   const merged = mergeBuckets(scene, { ...kitMats(), ...mats });
+  brickFronts(merged.brick, true, [1.36, 0.92, 0.78]); // (machine-made brick: less orange than the old town's)
+  if (crowns.length) { // full leafy heads on the kit's trees: five clumps each
+    const heads = new THREE.InstancedMesh(leafCrown(26), leafMat(), crowns.length * 5), m4 = new THREE.Matrix4(), col = new THREE.Color();
+    crowns.forEach(([x, h, z], i) => { for (let k = 0; k < 5; k++) { const a = k * 1.57 + i, o = k ? 0.34 * h : 0, r = h * (k ? 0.33 + 0.05 * Math.sin(i * 3 + k * 2) : 0.42); heads.setMatrixAt(i * 5 + k, m4.makeRotationY(a * 2).scale(new THREE.Vector3(r, r * 0.86, r)).setPosition(x + Math.cos(a) * o, h * (k ? 1.12 + 0.07 * Math.sin(k * 2.6 + i) : 1.38), z + Math.sin(a) * o)); heads.setColorAt(i * 5 + k, col.setHex(LEAF[(i + k) % 3])); } });
+    heads.castShadow = true; heads.name = "crowns"; heads.computeBoundingSphere(); scene.add(heads);
+  }
+  const peaks = Array.from({ length: 14 }, (_, i): [number, number, number, number] => [-900 + i * 140 + 40 * Math.sin(i * 5.3), -555 + 70 * Math.sin(i * 3.1), 60 + 42 * Math.abs(Math.sin(i * 2.3)), 260 + 70 * Math.sin(i * 1.7)]);
+  for (const [k, sy, air, stone] of [[0, 1.35, 0x8fabd6, 0x5f7499], [1, 2.2, 0xaec4e8, 0x8ea0c4]] as const) { const r = snowRange(peaks.map(([x, z, h, f]) => [x + k * 70, z, h, f]), 1000, -720, -430, air, stone); r.scale.y = sy; r.position.z = -k * 260; (r.material as THREE.MeshStandardMaterial).color.setHex(0x8fa8d0); merged.far.add(r); } // two blue ridges (with the valley rim: hidden together off-map)
+  dapple(scene, [[-1.2, 9], [1.6, 4.5], [-5, 6], [5.5, 6.5], [0.4, -1], [-1.4, -7], [4.6, -8], [7.5, -13], [-6, -11.5], [9.5, 0.5], [0.6, 15], [-1, 23]], SUN.az, SUN.elev);
 
   // the water: a plane with streaks scrolling down, and a little mist at the bottom
   const [fx, , fz] = FALLS;

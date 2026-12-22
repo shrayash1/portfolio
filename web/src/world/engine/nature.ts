@@ -89,4 +89,5 @@ export function broadleaf(key: string, x: number, y: number, z: number, s: numbe
     const c = greens[Math.floor(rnd() * greens.length)], yy = y + h + (k === 0 ? 0.9 : 0.3 + rnd() * 0.9) * s, ry = rnd() * 6;
     if (!kit) put(key, tint(blob(), c), x + Math.sin(a) * out, yy, z + Math.cos(a) * out, ry, 0, 0, br, br * 0.78, br);
   }
+  return kit ? h : 0; // the trunk's height when it is the kit's tree: a chapter can lay a fuller crown over it
 }

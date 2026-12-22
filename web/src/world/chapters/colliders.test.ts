@@ -64,7 +64,7 @@ describe("Ch.2 NCIT", () => {
   it("walls, the lab, the sheds, the stalls, the counters, the bench and the parked bikes are solid", () => allBoxesBlock(chapter2));
   it("the parked bikes, the lawn trees, the tent poles and the hoop's post block the body", () => {
     expect(blocks(chapter2, 9.6, 8.4, 13.5, 9.9)).toBe(true); // the bike row
-    postBlocks(chapter2, 5.5, 12.5, 0.22 * 1.1); // a lawn tree
+    postBlocks(chapter2, 6.5, 13.6, 0.22 * 1.2); // a lawn tree
     postBlocks(chapter2, 3, 27, 0.08); // a tent pole
     postBlocks(chapter2, HOOP_X, 40.4, 0.17);
   });

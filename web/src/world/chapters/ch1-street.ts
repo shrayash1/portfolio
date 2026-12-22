@@ -4,11 +4,10 @@ import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
 import { bicycleGeometry, bikeMaterial } from "../engine/bikes";
-import { brickFronts, detailed, flagstones, plaster, snowRange, terrain, leafCrown } from "../engine/surface";
-import { qualityNow } from "../engine/renderer";
+import { brickFronts, detailed, flagstones, plaster, snowRange, terrain, dapple } from "../engine/surface";
 import { pagoda, tiles } from "../engine/pagoda";
 import { fitFont, canvasTexture, desk, monitor, chair, kitMats } from "../engine/kit";
-import { lampPost, lampHead } from "../engine/kit-props";
+import { lampPost, lampHead, POT } from "../engine/kit-props";
 import { furnishPlain, furnish, counterRun } from "../engine/kit-interior";
 
 // Kathmandu street at golden hour, ported from the approved look test (seed 7, same layout)
@@ -421,8 +420,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   }
 
   pagoda(5, -101, 0, 1.45); // the old temple beyond the school, over its roof
-  // big terracotta pots by the doors, against the walls, clear of the walkers: a thrown pot (code-made: no kit has one), the kit's bush in it
-  const POT = new THREE.LatheGeometry([[0, 0], [0.17, 0], [0.19, 0.03], [0.25, 0.34], [0.29, 0.36], [0.29, 0.42], [0.25, 0.42], [0.24, 0.37], [0, 0.36]].map(([r, y]) => new THREE.Vector2(r, y)), 16);
+  // big terracotta pots by the doors, against the walls, clear of the walkers: the kit's bush in a thrown pot
   doors.forEach(([f, z], k) => { if (Math.abs(z - TEA_Z) < 3 || Math.abs(z - CAFE_Z) < 4) return; const big = k % 3 ? 1 : 1.25, x = f - Math.sign(f) * (0.32 * big), zz = z - 1.0; v(POT, k % 2 ? 0x9c4f33 : 0xa85c3c, x, 0.16, zz, 0, 0, 0, big, big, big); solidPost(x, zz, 0.28 * big); if (nature) plants.push({ kind: k % 4 === 3 ? "flowers" : "bush", x, y: 0.16 + 0.33 * big, z: zz, s: (k % 4 === 3 ? 0.42 : 0.3) * big, ry: k * 1.7, c: [0x4c7a30, 0x5d8a38, 0x3f6b2c][k % 3] }); });
 
   // Galaxy Public School closes the end of the street (a T-junction): gate across the road, courtyard, two-storey building, flagpole
@@ -576,10 +574,6 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   // flowers by the café and the tea shop's steps (pots of marigolds and the like), on the sidewalk's outer edge
   if (nature) for (const zc of [CAFE_Z, TEA_Z]) for (const s of [-1, 1]) for (const dz of [-1.4, 1.4]) plants.push({ kind: "flowers", x: s * (WALK - 0.5), y: 0.16, z: zc + dz, s: 0.32, ry: zc + dz });
   if (nature) placeNature(scene, nature, plants);
-  if (nature && qualityNow !== "lite" && typeof document !== "undefined") { // dappled shade: crowns out of sight between the afternoon sun and the road, drawn only into the shadow map
-    const N = 9, H = 13, cast = new THREE.InstancedMesh(leafCrown(9, false), new THREE.MeshBasicMaterial({ map: new THREE.TextureLoader().load("journey/nature/leaves.png"), alphaTest: 0.4, side: THREE.DoubleSide, colorWrite: false, depthWrite: false }), N), m4 = new THREE.Matrix4();
-    for (let i = 0; i < N; i++) { const s = 2.6 + (i % 3) * 0.5; cast.setMatrixAt(i, m4.makeRotationY(i * 2.1).scale(new THREE.Vector3(s, s * 0.5, s)).setPosition([-1.6, 0.9, -0.4][i % 3] + 0.454 * H, H, 7 - i * 7.4 - 1.247 * H)); }
-    cast.castShadow = true; cast.name = "dapple"; cast.computeBoundingSphere(); scene.add(cast);
-  }
+  if (nature) dapple(scene, Array.from({ length: 9 }, (_, i) => [[-1.6, 0.9, -0.4][i % 3], 7 - i * 7.4]), 160, 37); // (the golden preset's sun)
   return { glass: mats.glass, bulb: mats.bulb, updateFlags, colliders, houses, doors, trees, poles: polesXZ, painted };
 }

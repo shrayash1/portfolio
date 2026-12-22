@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { put, rbox, tint, solidPost, seeded } from "../engine/build";
 import { glassCentre, desk, monitor, chair, canvasTexture, fitFont } from "../engine/kit";
 import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
+import { BRICK } from "../engine/surface";
 import { localThumb, VLOGS } from "../story/vlogs";
 
 // NCIT beyond the lawn: the NEXT expo tent, the basketball court, the canteen, the library corner, the notice board and
@@ -208,10 +209,6 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
   };
   const wood = 0x7a5232, metal = 0x9ea4ac, plaster = 0xd8d3ca, blue = 0x1f4e8c;
 
-  // paths to the tent and the court
-  c("flat", BOX, 0x9d958a, 2.25, Y / 2, 26.5, 0, 0, 0, 1.5, Y, 2.4);
-  c("flat", BOX, 0x9d958a, -2.45, Y / 2, 30, 0, 0, 0, 1.9, Y, 2.4);
-
   // ---- the NEXT expo tent: striped canopy on poles, a banner over the entrance, a red carpet down the aisle ----
   {
     for (const [x, z, h] of POLES) { c("vc-metal", CYL(0.06, h), 0xb9bec4, x, h / 2, z); solidPost(x, z, 0.08); }
@@ -260,12 +257,12 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
   {
     const { x0, x1, z0, z1 } = COURT, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, L = 0xe8eef0, ly = Y + 0.008;
     c("flat", BOX, 0x8a847a, cx, Y / 2 + 0.001, cz, 0, 0, 0, x1 - x0 + 0.6, Y, z1 - z0 + 0.6); // the concrete apron
-    c("flat", BOX, 0x3f6f7a, cx, Y / 2 + 0.003, cz, 0, 0, 0, x1 - x0, Y, z1 - z0); // the painted court
+    c("flat", BOX, 0x7d7a74, cx, Y / 2 + 0.003, cz, 0, 0, 0, x1 - x0, Y, z1 - z0); // the painted court
     for (const x of [x0 + 0.3, x1 - 0.3]) c("flat", BOX, L, x, ly, cz, 0, 0, 0, 0.05, 0.002, z1 - z0 - 0.6);
     for (const z of [z0 + 0.3, z1 - 0.3]) c("flat", BOX, L, cx, ly, z, 0, 0, 0, x1 - x0 - 0.6, 0.002, 0.05);
     const ft = z1 - 0.3 - 5.8; // the free-throw line
     for (const x of [HOOP_X - 2.45, HOOP_X + 2.45]) c("flat", BOX, L, x, ly, (ft + z1 - 0.3) / 2, 0, 0, 0, 0.05, 0.002, z1 - 0.3 - ft);
-    c("flat", BOX, 0x8f3b2c, HOOP_X, ly - 0.003, (ft + z1 - 0.3) / 2, 0, 0, 0, 4.85, 0.002, z1 - 0.3 - ft); // the key, painted
+    c("flat", BOX, 0x8f4a3a, HOOP_X, ly - 0.003, (ft + z1 - 0.3) / 2, 0, 0, 0, 4.85, 0.002, z1 - 0.3 - ft); // the key, painted
     c("flat", BOX, L, HOOP_X, ly, ft, 0, 0, 0, 4.9, 0.002, 0.05);
     c("flat", new THREE.RingGeometry(1.775, 1.825, 40), L, HOOP_X, ly, ft, 0, -Math.PI / 2);
     c("flat", new THREE.RingGeometry(1.775, 1.825, 32, 1, Math.PI, Math.PI), L, HOOP_X, ly, z0 + 0.3, 0, -Math.PI / 2); // half the centre circle
@@ -288,13 +285,13 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
     const w = a.x1 - a.x0, cx = (a.x0 + a.x1) / 2, cz = (a.z0 + a.z1) / 2;
     c("flat", BOX, 0x8f8a80, cx, Y / 2 + 0.001, cz, 0, 0, 0, w, Y, a.z1 - a.z0); // the concrete floor
     for (const z of [a.z0 + TW / 2, a.z1 - TW / 2]) {
-      c("vc", BOX, plaster, cx, ROOF_Y / 2, z, 0, 0, 0, w, ROOF_Y, TW);
-      c("vc", BOX, blue, cx, 2.5, z, 0, 0, 0, w + 0.02, 0.12, TW + 0.04); // the trim band
+      c("brick", BOX, BRICK[0], cx, ROOF_Y / 2, z, 0, 0, 0, w, ROOF_Y, TW);
+      c("vc", BOX, 0x857f73, cx, 2.5, z, 0, 0, 0, w + 0.02, 0.12, TW + 0.04); // the concrete band
       c("vc", BOX, 0x8f8a80, cx, 0.25, z, 0, 0, 0, w + 0.02, 0.5, TW + 0.04); // the plinth
     }
-    c("vc-metal", BOX, 0x8f9aa3, cx + 0.1, ROOF_Y + 0.05, cz, 0, 0, -0.04, w + 0.4, 0.05, a.z1 - a.z0 + 0.3); // the tin roof, falling to the front
-    for (let z = a.z0 - 0.1; z <= a.z1 + 0.1; z += 0.3) c("vc-metal", BOX, 0x7f8a93, cx + 0.1, ROOF_Y + 0.085, z, 0, 0, -0.04, w + 0.4, 0.025, 0.05); // its corrugations
-    c("vc", BOX, blue, a.x1 + 0.28, ROOF_Y - 0.12, cz, 0, 0, 0, 0.06, 0.3, a.z1 - a.z0 + 0.3); // the fascia
+    c("vc", BOX, 0x8c4a37, cx + 0.1, ROOF_Y + 0.05, cz, 0, 0, -0.04, w + 0.4, 0.05, a.z1 - a.z0 + 0.3); // the painted tin roof, falling to the front
+    for (let z = a.z0 - 0.1; z <= a.z1 + 0.1; z += 0.3) c("vc", BOX, 0x7b3f2f, cx + 0.1, ROOF_Y + 0.085, z, 0, 0, -0.04, w + 0.4, 0.025, 0.05); // its corrugations
+    c("vc", BOX, 0x4b3223, a.x1 + 0.28, ROOF_Y - 0.12, cz, 0, 0, 0, 0.06, 0.3, a.z1 - a.z0 + 0.3); // the fascia
     quad(sign, a.x1 + 0.32, ROOF_Y - 0.42, cz, Math.PI / 2, signW, (signW * sign[3]) / sign[2]);
   };
   shed(CANTEEN, R_CANTEEN, 2.4);

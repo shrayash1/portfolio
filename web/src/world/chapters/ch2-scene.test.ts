@@ -13,8 +13,8 @@ const onCampus = meshes.filter((m) => { m.geometry.computeBoundingSphere(); retu
 
 it("the campus with the expo, court, canteen and library is still a few merged meshes (draw-call budget)", () => {
   for (const m of meshes) expect(m.geometry?.getAttribute("position")?.count, "every bucket merged").toBeGreaterThan(0);
-  expect(onCampus.length).toBeLessThanOrEqual(24); // 19 before the expansion: +3 (signs, screens, glints)
-  expect(onCampus.filter((m) => m.castShadow).length).toBeLessThanOrEqual(8);
+  expect(onCampus.length).toBeLessThanOrEqual(30); // 19 before the expansion: +3 (signs, screens, glints); the brick campus: +6 (bricks, tiles, paving, two ridges, the NCIT board)
+  expect(onCampus.filter((m) => m.castShadow).length).toBeLessThanOrEqual(10); // (the bricks and the tiles: two more; phones draw no shadows)
   // the new signs, posters and screens: one atlas, two meshes (lit, glowing), neither casting; the glints are one Points
   const signs = scene.getObjectByName("ch2-signs") as THREE.Mesh, screens = scene.getObjectByName("ch2-screens") as THREE.Mesh;
   expect(signs.material).not.toBe(screens.material);

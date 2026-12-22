@@ -146,8 +146,8 @@ export class Game {
   /** The player's pick (the pause menu, or the chapter's own time): what api.restoreTime goes back to. */
   setTime(name: TimeName): void { this.baseTime = name; this.applyTime(name); }
   private baseTime: TimeName | null = null;
-  private applyTime(name: TimeName): void {
-    const lamps = this.sky.setTime(name, this.chapter.sky?.[name]); this.chapter.setLamps?.(lamps);
+  private applyTime(name: TimeName, over = this.chapter.sky?.[name]): void {
+    const lamps = this.sky.setTime(name, over); this.chapter.setLamps?.(lamps);
     if (this.pc) this.chapter.update?.(this.t, 0, this.player.position); // let the chapter adjust the new sky first (e.g. altitude-scaled fog): no full-density frame
     this.render();
   }
@@ -240,7 +240,7 @@ export class Game {
     sequence: (s) => this.playSequence(s),
     thought: (text) => { if (this.disposed) return; this.thoughtT = 4.5; store.set({ thought: text }); },
     dialogue: (lines) => (this.disposed ? Promise.resolve() : this.open(lines)),
-    setTime: (name) => { if (!this.disposed) this.applyTime(name); }, // a story change of light; the player's pick is kept
+    setTime: (name, over) => { if (!this.disposed) this.applyTime(name, over); }, // a story change of light; the player's pick is kept
     restoreTime: () => { if (!this.disposed) this.applyTime(this.baseTime ?? this.chapter.time); },
     placePlayer: (x, z, yaw) => {
       if (this.disposed) return;

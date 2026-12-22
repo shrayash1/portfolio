@@ -97,7 +97,7 @@ export function room(r: RoomSpec, o: { wall?: number; floor?: number; holes?: TH
 
 /** The room's outside, in the language of a modern college block: cladding, a plinth, framed glass window bands
  *  (not on the door side), a trim band over the door and a parapet. `accent` colours the trim and parapet. */
-export function shell(r: RoomSpec, o: { wall?: number; accent?: number } = {}) {
+export function shell(r: RoomSpec, o: { wall?: number; accent?: number; key?: string } = {}) { // key: the cladding's bucket
   const t = r.t ?? 0.3, x0 = r.x - r.w / 2 - t, x1 = r.x + r.w / 2 + t, z0 = r.z - r.d / 2 - t, z1 = r.z + r.d / 2 + t, top = r.h + t;
   const wall = o.wall ?? 0xd8d2c6, accent = o.accent ?? 0x1f4e8c, frameC = 0x2b2f35;
   const door = r.door, dc = (door.side === "n" || door.side === "s" ? r.x : r.z) + (door.at ?? 0), hw = door.width / 2;
@@ -112,10 +112,10 @@ export function shell(r: RoomSpec, o: { wall?: number; accent?: number } = {}) {
     const a0 = (alongX ? x0 : z0) - ext, a1 = (alongX ? x1 : z1) + ext;
     const runs: [number, number][] = side === door.side ? [[a0, dc - hw], [dc + hw, a1]] : [[a0, a1]];
     for (const [b0, b1] of runs) {
-      strip("vc", wall, side, b0, b1, 0, top, 0, 0.03); // cladding
+      strip(o.key ?? "vc", wall, side, b0, b1, 0, top, 0, 0.03); // cladding
       strip("vc", 0x8f8a80, side, b0, b1, 0, 0.5, 0, 0.07); // plinth
     }
-    if (side === door.side) strip("vc", wall, side, dc - hw, dc + hw, door.height, top, 0, 0.03);
+    if (side === door.side) strip(o.key ?? "vc", wall, side, dc - hw, dc + hw, door.height, top, 0, 0.03);
     strip("vc", accent, side, a0, a1, 2.55, 2.68, 0, 0.08); // trim band
     strip("vc", accent, side, a0, a1, top - 0.05, top + 0.42, -0.25, 0.1); // parapet
     if (side === door.side) continue;

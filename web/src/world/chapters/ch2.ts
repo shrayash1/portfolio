@@ -6,7 +6,7 @@ import { buildTrip, TRIP_KEYS, TRIP_RAILS, TRIP_PEOPLE, TRIP_AIR, type TripKey }
 import type { TimeName } from "../engine/sky";
 import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildCampus, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y, WALL_S, CAMPUS_FURNITURE, SCREEN, MY_STALL, HOOP_X, NOTICE, FINDS } from "./ch2-scene";
+import { buildCampus, CAMPUS_GREEN, MORNING, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y, WALL_S, CAMPUS_FURNITURE, SCREEN, MY_STALL, HOOP_X, NOTICE, FINDS } from "./ch2-scene";
 import { loadFinds, addFind } from "../story/finds";
 import { takeSolids, pushOutPosts, solidPost, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
@@ -119,6 +119,7 @@ function showTrip(key: TripKey | null) {
   if (campus?.far) campus.far.visible = !key; // the trip brings its own land and peaks
   if (campus?.ground) campus.ground.visible = !key;
 }
+const TRIP_MORNING = { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58, clouds: 0.7 }; // the hills' own sun, behind the camera (the campus one would leave the far slopes black)
 const LIGHT: Partial<Record<TripKey, TimeName>> = { gangtok: "dusk", tiger: "golden" }; // night on MG Marg, dawn on Tiger Hill
 const vignette = (key: TripKey, title: string, clip: SequenceSpec["clip"], text: string, duration: number): SequenceSpec => ({
   group: "trip", groupLabel: "Skip trip", hideWorld: true, title, clip, duration, ...TRIP_RAILS[key],
@@ -127,7 +128,7 @@ const vignette = (key: TripKey, title: string, clip: SequenceSpec["clip"], text:
     if (t01 >= 1) return; // the last frame stays up until the next shot (or the end of the trip) takes it away
     showTrip(key); trip?.place(key, t01);
     const want = LIGHT[key] ?? "morning";
-    if (tripApi && want !== lit) { lit = want; tripApi.setTime(want); } // each shot's own light, whatever the player picked
+    if (tripApi && want !== lit) { lit = want; tripApi.setTime(want, want === "morning" ? TRIP_MORNING : undefined); } // each shot's own light, whatever the player picked
     const air = TRIP_AIR[key], fog = tripScene?.fog;
     if (air && fog instanceof THREE.FogExp2) { fog.color.setHex(air.fog); fog.density = air.dens; } // and its own air (setTime brings the preset's back)
   },
@@ -155,8 +156,8 @@ const CAMPUS_PLANTS: Plant[] = (() => {
   for (let z = 11.5; z <= 19; z += 1.5) out.push({ kind: "flowers", x: 13.6, y: Y, z, s: 0.38, ry: z }); // the east wall, north of the expo
   for (let z = 35; z <= 42; z += 1.75) out.push({ kind: z % 3.5 < 1 ? "bush" : "flowers", x: 13.4, y: Y, z, s: z % 3.5 < 1 ? 0.55 : 0.38, ry: z });
   for (let x = -1; x <= 12; x += 1.6) out.push({ kind: "flowers", x, y: Y, z: WALL_S - 0.7, s: 0.36, ry: x }); // the south wall
-  for (const [x, z] of [[2.2, 19.5], [-2.2, 19.5], [13.2, 6.9], [-1.6, 43]] as const) out.push({ kind: "bush", x, y: Y, z, s: 0.6, ry: x + z });
-  for (const [x, z, sc] of [[1.2, 41.5, 0.5], [12.6, 20.2, 0.4], [-2.4, 20.6, 0.35]] as const) out.push({ kind: "rock", x, y: Y, z, s: sc, ry: x });
+  for (const [x, z] of [[3.0, 19.3], [-3.0, 19.3], [13.2, 6.9], [-1.6, 43]] as const) out.push({ kind: "bush", x, y: Y, z, s: 0.6, ry: x + z, c: 0x4c7a30 });
+  for (const [x, z, sc] of [[1.2, 41.5, 0.5], [13.4, 19.3, 0.4], [-4.6, 18.9, 0.35]] as const) out.push({ kind: "rock", x, y: Y, z, s: sc, ry: x });
   return out;
 })();
 let campus: ReturnType<typeof buildCampus> | null = null;
@@ -177,7 +178,7 @@ export const chapter2: ChapterScene = {
   time: "morning",
   ambience: AMB2,
   // a clearer, crisper morning than the shared preset: less haze, less flat fill light, so the campus has contrast
-  sky: { morning: { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58, clouds: 0.7 } },
+  sky: { morning: { ...MORNING, hemi: 0.6, si: 7.6, sun: 0xffe9cf, fog: 0xa8c4e2, dens: 0.0013, exp: 0.62, clouds: 0.4, amb: 0.62, dome: 0.34, blue: 1 } },
   colliders: [...BASE_COLLIDERS],
   async build(scene) {
     const natureSet = natureNow(); // the CC0 nature kit's trees, if in (else the chapter's own); built without waiting
@@ -188,7 +189,7 @@ export const chapter2: ChapterScene = {
     found = new Set(loadFinds(2));
     takeSolids(); // (nothing left over from another build)
     kitTreesOn(natureSet); campus = buildCampus(scene); kitTreesFlush(scene);
-    if (natureSet) { placeNature(scene, natureSet, CAMPUS_PLANTS); for (const p of CAMPUS_PLANTS) if (p.kind === "rock") solidPost(p.x, p.z, 2.2 * p.s); } // rocks are solid; the lawns' flower beds, shrubs and a few rocks (the CC0 nature kit)
+    if (natureSet) { placeNature(scene, natureSet, [...CAMPUS_PLANTS, ...CAMPUS_GREEN]); for (const p of CAMPUS_PLANTS) if (p.kind === "rock") solidPost(p.x, p.z, 2.2 * p.s); } // rocks are solid; the lawns' flower beds, shrubs and a few rocks (the CC0 nature kit)
     futsal = makeFutsal(scene, Y); goals = 0;
     campus.setFound?.([...found]);
     const solids = takeSolids(); // the parked bikes, the bench; the trunks and poles
