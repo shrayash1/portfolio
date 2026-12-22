@@ -39,7 +39,8 @@
 @media (max-width: 860px), (max-height: 560px) { .motion { display: none; } }
 
 .magnetic, .magnetic > span { display: inline-block; } .magnetic > span { transition: translate 350ms var(--ease-out); }
-.ring { position: fixed; z-index: var(--z-skip); left: -18px; top: -18px; width: 36px; height: 36px; pointer-events: none; opacity: 0; transition: opacity var(--d-hover); } .ring::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--accent); border-radius: 50%; transition: transform var(--d-enter) var(--ease-out), opacity var(--d-hover); } .ring.on { opacity: 1; } .ring.open::before { transform: scale(1.7); opacity: .5; }
+.ring { position: fixed; inset: -18px auto auto -18px; margin: 0; padding: 0; border: 0; background: none; color: var(--text); overflow: visible; width: 36px; height: 36px; pointer-events: none; opacity: 0; transition: opacity var(--d-hover); } .ring::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--accent); border-radius: 50%; transition: transform var(--d-enter) var(--ease-out), opacity var(--d-hover); } .ring.on { opacity: 1; } .ring.open::before { transform: scale(1.7); opacity: .5; }
+.ring::after { content: attr(data-say); position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--t-label); font-weight: var(--w-strong); } .ring[data-say]::before { transform: scale(1.9); background: rgb(11 10 9 / .7); }
 
 /* entrance: the sun rises, the light reaches him, the words follow. Every end state is the normal one, so nothing can stay hidden. */
 html:not(.still) .hero {

@@ -30,7 +30,7 @@ export function Idea() {
     <section id="idea" className={live ? "idea live" : "idea"} ref={box} aria-labelledby="idea-title">
       <div className="idea-sky" aria-hidden="true"><NepalSkyline /></div>
       <img className="idea-still" src="img/idea-pagoda.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async" />
-      <canvas ref={canvas} aria-hidden="true" />
+      <canvas ref={canvas} data-cursor="Drag" aria-hidden="true" />
       <div className="wrap">
         <h2 className="t-title" id="idea-title">Good ideas arrive in pieces.</h2>
         <p className="t-lead">My work is putting them together: code, design, planning and people, until the whole thing stands.</p>

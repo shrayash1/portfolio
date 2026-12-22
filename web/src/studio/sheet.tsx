@@ -3,7 +3,8 @@ import type { CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import "./motion";
 import "./system.css";
-import { Button, Facts, Header, Media, Section, TextLink } from "./ui";
+import { Header } from "./nav";
+import { Button, Facts, Media, Section, TextLink } from "./ui";
 
 const v = (o: Record<string, string>) => o as CSSProperties;
 const COLOURS = [["bg", "Page"], ["bg-2", "Band"], ["bg-3", "Frame"], ["line", "Rule"], ["line-strong", "Control edge"], ["text-2", "Secondary text"], ["text", "Text"], ["accent", "Accent"]];
@@ -12,8 +13,8 @@ const ROLES = [["t-hero", "Hero"], ["t-title", "Section title"], ["t-heading", "
 function Sheet() {
   return (
     <>
-      <Header name="Shrayash Pradhan" current="type" links={[["colour", "Colour"], ["type", "Type"], ["layout", "Layout"], ["parts", "Parts"]]} />
-      <main id="top">
+      <Header name="Shrayash Pradhan" links={[["colour", "Colour"], ["type", "Type"], ["layout", "Layout"], ["parts", "Parts"]]} />
+      <main id="main">
         <Section id="colour" title="Colour" lead="Warm neutrals and one accent.">
           <div className="grid">{COLOURS.map(([n, t]) => <div key={n} style={v({ "--col": "span 3", "--col-s": "span 6" })}><div style={{ height: 120, background: `var(--${n})`, border: "1px solid var(--line)" }} /><p style={{ marginTop: 12 }}>{t}</p><p className="label">--{n}</p></div>)}</div>
         </Section>

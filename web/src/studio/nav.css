@@ -1,0 +1,44 @@
+/* The bar, the full-screen phone menu, and the page's last row. */
+.skip { position: fixed; top: var(--s-3); left: var(--gutter); z-index: var(--z-skip); transform: translateY(-200%); } .skip:focus { transform: none; }
+.nav { --read: 0; position: sticky; top: 0; z-index: var(--z-nav); height: var(--nav-h); margin-bottom: calc(-1 * var(--nav-h)); }
+.nav::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg); opacity: 0; transition: opacity var(--d-hover); } .nav.solid::before { opacity: 1; }
+.nav > div { height: 100%; display: flex; align-items: center; justify-content: space-between; }
+.nav-name, .nav nav a, .burger { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--t-small); font-weight: 550; text-decoration: none; }
+.nav nav { position: relative; display: flex; gap: clamp(1.25rem, 2.4vw, 2.5rem); }
+.nav nav a { color: #cfc8be; transition: color var(--d-hover); } .nav nav a:hover, .nav nav a[aria-current] { color: var(--text); }
+.nav nav > i { position: absolute; left: 0; bottom: .45rem; width: 100px; height: 2px; background: var(--accent); transform-origin: 0 50%; pointer-events: none; transition: translate var(--d-enter) var(--ease-out), scale var(--d-enter) var(--ease-out); }
+/* how far down the page, in the five colours of a string of prayer flags */
+.read { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: linear-gradient(90deg, #1e5bb8 20%, #f5f1e6 20% 40%, #d8262e 40% 60%, #2f9e44 60% 80%, #f4c20d 80%); clip-path: inset(0 calc((1 - var(--read)) * 100%) 0 0); }
+
+.burger { position: relative; padding-right: 2rem; min-width: var(--tap); }
+.nav .burger { display: none; }
+.burger i::before, .burger i::after { content: ""; position: absolute; right: 0; top: calc(50% - 1px); width: 1.375rem; height: 2px; background: currentColor; translate: 0 -4px; transition: translate var(--d-enter) var(--ease-out), rotate var(--d-enter) var(--ease-out); } .burger i::after { translate: 0 4px; }
+
+.menu { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; color: var(--text); background: linear-gradient(var(--bg), #12113a 30%, #2b1a4e 60%, #5a2450 82%, var(--bg) 82%);
+  clip-path: circle(0 at calc(100% - 3.5rem) 2rem); transition: clip-path var(--d-enter) var(--ease-in-out), display var(--d-enter) allow-discrete, overlay var(--d-enter) allow-discrete; }
+.menu[open] { display: flex; clip-path: circle(150vmax at calc(100% - 3.5rem) 2rem); transition-duration: var(--d-scene); }
+@starting-style { .menu[open] { clip-path: circle(0 at calc(100% - 3.5rem) 2rem); } }
+.menu[open] .burger i::before { translate: none; rotate: 45deg; } .menu[open] .burger i::after { translate: none; rotate: -45deg; }
+@starting-style { .menu[open] .burger i::before { translate: 0 -4px; rotate: 0deg; } .menu[open] .burger i::after { translate: 0 4px; rotate: 0deg; } }
+html:has(.menu[open]) { overflow: hidden; }
+.menu-bar { flex: none; height: var(--nav-h); padding-inline: var(--gutter); display: flex; align-items: center; justify-content: space-between; }
+.menu nav { flex: 1 0 auto; display: grid; align-content: start; padding: var(--s-4) var(--gutter) 9rem; }
+.menu nav a { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); padding: .3em 0; border-bottom: 1px solid rgb(245 241 234 / .16); font-size: clamp(1.875rem, min(9.5vw, 5.2svh), 3.25rem); font-weight: var(--w-head); letter-spacing: -.04em; line-height: 1.15; text-decoration: none; }
+.menu nav span { font: 400 1.125rem "Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif; letter-spacing: 0; color: #d9cdd8; }
+.menu nav a[aria-current] { color: #ff8651; } .menu nav a:active { background: rgb(245 241 234 / .08); }
+.menu-foot { position: relative; flex: none; display: flex; flex-wrap: wrap; gap: 0 var(--s-5); padding: var(--s-3) var(--gutter) var(--s-4); background: var(--bg); }
+.menu .scene { position: absolute; left: 0; right: 0; bottom: 100%; height: 8.5rem; overflow: clip; pointer-events: none; } .menu .scene .sky, .menu .scene .glow, .menu .scene .haze { display: none; }
+.menu .sun { position: absolute; right: 12%; bottom: 0; width: 6.5rem; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#f0713a, #c23f22 88%); }
+.menu .mtn, .menu .city { position: absolute; left: 50%; translate: -50% 0; bottom: 0; width: max(104%, 34rem); height: 80%; opacity: .55; } .menu .city { bottom: -1px; height: 50%; opacity: 1; } .menu .city g { fill: var(--bg); }
+@media (max-width: 860px) { .nav nav { display: none; } .nav .burger { display: inline-flex; } }
+@media (max-height: 560px) { .menu nav { grid-template-columns: 1fr 1fr; column-gap: var(--s-7); padding-bottom: var(--s-5); } .menu nav a { font-size: 1.625rem; } .menu .scene { display: none; } }
+
+html:not(.still) .menu[open] {
+  & nav a { animation: up 500ms calc(140ms + var(--n) * 45ms) var(--ease-out) backwards; }
+  & .sun { animation: rise 1100ms 200ms var(--ease-out) backwards; }
+  & a:nth-child(1) { --n: 0; } & a:nth-child(2) { --n: 1; } & a:nth-child(3) { --n: 2; } & a:nth-child(4) { --n: 3; } & a:nth-child(5) { --n: 4; } & a:nth-child(6) { --n: 5; }
+}
+
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-4) var(--s-6); margin-top: var(--s-section); padding-block: var(--s-5) var(--s-6); border-top: 1px solid var(--line); } .foot > div { display: flex; flex-wrap: wrap; gap: 0 var(--s-5); }
+.up-top i { display: inline-block; margin-left: .5rem; font-style: normal; transition: translate var(--d-hover) var(--ease-out); }
+@media (hover: hover) { .up-top:hover i { translate: 0 -4px; } }

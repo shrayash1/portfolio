@@ -12,13 +12,14 @@ export function Magnetic({ children }: { children: ReactNode }) {
   return <span className="magnetic" onPointerMove={move} onPointerLeave={() => (inner.current!.style.translate = "")}><span ref={inner}>{children}</span></span>;
 }
 
-/** A ring that trails the mouse and opens over links and buttons. The normal cursor stays, so nothing depends on it. */
+/** A ring that trails the mouse and opens over links and buttons. The normal cursor stays, so nothing depends on it.
+ *  Over something marked data-cursor it says what can be done there. A popover, so it can follow into the menu and the project view. */
 export function CursorRing() {
   const ring = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (STILL || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (STILL || !matchMedia("(hover: hover) and (pointer: fine)").matches || !HTMLElement.prototype.showPopover) return;
     const el = ring.current!, stop = new AbortController();
-    let x = 0, y = 0, tx = 0, ty = 0, raf = 0;
+    let x = 0, y = 0, tx = 0, ty = 0, raf = 0, over: Element | null | undefined;
     const tick = () => {
       x += (tx - x) * 0.2; y += (ty - y) * 0.2;
       el.style.translate = `${x}px ${y}px`;
@@ -28,13 +29,18 @@ export function CursorRing() {
       if (e.pointerType !== "mouse") return;
       tx = e.clientX; ty = e.clientY;
       if (!el.classList.contains("on")) { x = tx; y = ty; el.classList.add("on"); }
-      el.classList.toggle("open", !!(e.target as Element).closest?.("a, button"));
+      const on = document.querySelector("dialog[open]"), at = e.target as Element;
+      if (on !== over) { over = on; if (el.matches(":popover-open")) el.hidePopover(); el.showPopover(); } // the last one shown is on top
+      const say = at.closest?.<HTMLElement>("[data-cursor]")?.dataset.cursor;
+      if (say) el.dataset.say = say; else delete el.dataset.say;
+      el.classList.toggle("open", !!at.closest?.("a, button"));
       raf ||= requestAnimationFrame(tick);
     }, { passive: true, signal: stop.signal });
     document.documentElement.addEventListener("pointerleave", () => el.classList.remove("on"), { signal: stop.signal });
+    addEventListener("scroll", () => { delete el.dataset.say; el.classList.remove("open"); }, { passive: true, signal: stop.signal }); // the page moved out from under it
     return () => { stop.abort(); cancelAnimationFrame(raf); };
   }, []);
-  return <div className="ring" ref={ring} aria-hidden="true" />;
+  return <div className="ring" popover="manual" ref={ring} aria-hidden="true" />;
 }
 
 /** Tips its card a few degrees after a mouse. What the card shows at a depth is up to its own CSS (--rx, --ry). */

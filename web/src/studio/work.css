@@ -81,3 +81,8 @@ html:has(.case[open]) { overflow: hidden; scrollbar-gutter: stable; }
 @keyframes rule { from { background-size: 0 1px; } }
 @keyframes slide { from { transform: translateX(1.5rem); opacity: .2; } }
 @keyframes settle { from { transform: scale(1.08); } }
+
+/* Experience */
+.roles li { display: grid; grid-template-columns: 2fr 4fr 6fr; gap: var(--s-3) var(--gap); padding: var(--s-6) 0; border-top: 1px solid var(--line); align-items: baseline; } .roles li > div { display: grid; gap: var(--s-2); } .roles li > div:nth-child(2) p { color: var(--text-2); }
+.study { display: grid; grid-template-columns: 2fr 10fr; gap: var(--s-3) var(--gap); padding: var(--s-6) 0 var(--s-section); border-top: 1px solid var(--line); } .study ul { display: grid; grid-template-columns: 4fr 6fr; gap: var(--s-5) var(--gap); } .study li { display: grid; align-content: start; } .study b { font-weight: var(--w-strong); } .study span { color: var(--text-2); }
+@media (max-width: 860px) { .roles li, .study, .study ul { grid-template-columns: 1fr; } }

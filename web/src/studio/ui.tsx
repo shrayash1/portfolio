@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 
 const away = (href: string) => (/^https?:/.test(href) ? { target: "_blank", rel: "noopener" } : {});
 
@@ -12,11 +12,11 @@ export function Button({ children, quiet, href, onClick }: Act) {
 export const TextLink = ({ href, children }: { href: string; children: ReactNode }) => <a className="link" href={href} {...away(href)}>{children}</a>;
 
 /** A page section: its anchor, title, optional one-line lead, then content on the shared width. `band` puts it on the lighter ground. */
-export function Section({ id, title, lead, band, children }: { id: string; title: string; lead?: string; band?: boolean; children: ReactNode }) {
+export function Section({ id, title, ne, label, lead, band, children }: { id: string; title: string; ne?: string; label?: string; lead?: string; band?: boolean; children: ReactNode }) {
   return (
     <section id={id} className={band ? "section band" : "section"} aria-labelledby={id + "-title"}>
       <div className="wrap">
-        <div className="section-head"><h2 className="t-title" id={id + "-title"}>{title}</h2>{lead && <p className="t-lead">{lead}</p>}</div>
+        <div className="section-head">{label && <p className="label deva"><span lang="ne">{ne}</span> {label}</p>}<h2 className="t-title" id={id + "-title"}>{title}</h2>{lead && <p className="t-lead">{lead}</p>}</div>
         {children}
       </div>
     </section>
@@ -35,16 +35,3 @@ export function Media({ src, alt, ratio = "film", bleed, eager, focus }: { src: 
 
 /** Technical metadata: role, year, tools. */
 export const Facts = ({ items }: { items: [string, ReactNode][] }) => <dl className="facts">{items.map(([k, v]) => <div key={k}><dt className="label">{k}</dt><dd>{v}</dd></div>)}</dl>;
-
-/** Skip link, sticky bar, and a full-screen menu on small screens (a native dialog, so focus and Escape are handled). */
-export function Header({ name, links, current }: { name: string; links: [id: string, label: string][]; current?: string }) {
-  const menu = useRef<HTMLDialogElement>(null);
-  const list = links.map(([id, label]) => <a key={id} href={"#" + id} aria-current={current === id ? "true" : undefined} onClick={() => menu.current?.close()}>{label}</a>);
-  return (
-    <>
-      {links[0] && <a className="btn skip" href={"#" + links[0][0]}>Skip to content</a>}
-      <header className="nav"><div className="wrap"><a href="#top">{name}</a><nav aria-label="Main">{list}</nav><button type="button" aria-haspopup="dialog" onClick={() => menu.current!.showModal()}>Menu</button></div></header>
-      <dialog className="menu" ref={menu} aria-label="Menu"><button type="button" onClick={() => menu.current!.close()}>Close</button><nav aria-label="Menu">{list}</nav></dialog>
-    </>
-  );
-}

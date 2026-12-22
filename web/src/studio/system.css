@@ -38,8 +38,10 @@ p { max-width: var(--measure); text-wrap: pretty; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); padding: var(--s-2) 1.75rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: var(--w-strong); text-decoration: none; transition: background var(--d-hover), color var(--d-hover), border-color var(--d-hover), transform var(--d-press) var(--ease-out); }
 .btn.quiet { background: none; color: var(--text); border: 1px solid var(--line-strong); }
 .btn:active { transform: scale(.98); }
-.link { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 550; text-decoration: underline; text-decoration-color: var(--line-strong); text-decoration-thickness: 1px; text-underline-offset: .35em; transition: color var(--d-hover), text-decoration-color var(--d-hover); }
-@media (hover: hover) { .btn:hover { background: var(--accent-hover); } .btn.quiet:hover { background: none; border-color: var(--text); } .link:hover { color: var(--accent); text-decoration-color: currentColor; } }
+/* the line under a link sits on the text, not on the 44px box; the accent draws over it from the left */
+.link { display: inline-flex; align-items: center; min-height: var(--tap); font-weight: 550; text-decoration: none; background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 calc(50% + .78em) / 0 2px, linear-gradient(var(--line-strong), var(--line-strong)) no-repeat 0 calc(50% + .78em) / 100% 1px; transition: background-size var(--d-enter) var(--ease-out); }
+.link:focus-visible { background-size: 100% 2px, 100% 1px; }
+@media (hover: hover) { .btn:hover { background: var(--accent-hover); } .btn.quiet:hover { background: none; border-color: var(--text); } .link:hover { background-size: 100% 2px, 100% 1px; } }
 
 /* media: a fixed frame, so nothing jumps while images load */
 .media { overflow: hidden; aspect-ratio: var(--ratio); background: var(--bg-3); }
@@ -49,17 +51,16 @@ p { max-width: var(--measure); text-wrap: pretty; }
 /* facts: technical metadata as label and value */
 .facts > div { display: grid; grid-template-columns: minmax(7rem, 1fr) 3fr; gap: var(--s-1) var(--gap); padding: var(--s-3) 0; border-top: 1px solid var(--line); align-items: baseline; }
 
-/* header and phone menu */
-.skip { position: fixed; top: var(--s-3); left: var(--gutter); z-index: var(--z-skip); transform: translateY(-200%); } .skip:focus { transform: none; }
-.nav { position: sticky; top: 0; z-index: var(--z-nav); height: var(--nav-h); margin-bottom: calc(-1 * var(--nav-h)); background: linear-gradient(var(--bg) 60%, transparent); }
-.nav > div { height: 100%; display: flex; align-items: center; justify-content: space-between; }
-.nav nav { display: flex; gap: clamp(1.25rem, 2.4vw, 2.5rem); }
-.nav a, .nav button, .menu > button { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--t-small); font-weight: 550; text-decoration: none; transition: color var(--d-hover); }
-.nav nav a { color: var(--text-2); } .nav nav a:hover, .nav nav a[aria-current] { color: var(--text); }
-.nav nav a[aria-current] { text-decoration: underline 2px var(--accent); text-underline-offset: .5em; }
-.nav button { display: none; }
-.menu { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: .625rem var(--gutter) var(--s-6); background: var(--bg); color: var(--text); }
-.menu > button { display: flex; margin-left: auto; }
-.menu nav { display: grid; margin-top: var(--s-6); } .menu nav a { font-size: var(--t-title); font-weight: var(--w-head); letter-spacing: -.045em; line-height: 1.25; text-decoration: none; } .menu nav a[aria-current] { color: var(--accent); }
-::backdrop { background: var(--scrim); }
-@media (max-width: 860px) { .nav nav { display: none; } .nav button { display: inline-flex; } }
+dialog::backdrop { background: var(--scrim); }
+
+/* where the menu lands: the heading near the top, none of the section before it showing */
+.section, .about { scroll-margin-top: calc(-1 * (var(--nav-h) + var(--s-section) * .4)); } .skills { scroll-margin-top: calc(-1 * var(--nav-h)); }
+
+/* headings arrive as they are scrolled to, in CSS only; without support they are simply there */
+@supports (animation-timeline: view()) {
+  html:not(.still) :is(.section-head > *, .work-head > *, .roles > li, .study) { animation: up linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+}
+
+/* moving between pages of the site cross-fades once both pages ask for it */
+@view-transition { navigation: auto; }
+.still::view-transition-group(*), .still::view-transition-old(*), .still::view-transition-new(*) { animation: none; }

@@ -1,0 +1,76 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { EMAIL, RESUME_URL, SOCIAL } from "../shared/links";
+import { NepalSkyline } from "../shared/NepalSkyline";
+import { STILL, setMotion } from "./motion";
+import "./nav.css";
+import { sectionAt } from "./spy";
+import { TextLink } from "./ui";
+
+export type NavLink = [id: string, label: string, ne?: string];
+
+export const Elsewhere = () => <>
+  <TextLink href={"mailto:" + EMAIL}>Email</TextLink><TextLink href={SOCIAL.linkedin}>LinkedIn</TextLink><TextLink href={SOCIAL.github}>GitHub</TextLink><TextLink href={SOCIAL.instagram}>Instagram</TextLink>
+  {RESUME_URL && <TextLink href={RESUME_URL}>Résumé</TextLink>}
+</>;
+
+/** Skip link, fixed bar, and a full-screen menu on small screens (a native dialog, so focus and Escape are handled).
+ *  Links go in page order. The page needs `<main id="main">` for the skip link. */
+export function Header({ name, links }: { name: string; links: NavLink[] }) {
+  const bar = useRef<HTMLElement>(null), nav = useRef<HTMLElement>(null), mark = useRef<HTMLElement>(null), menu = useRef<HTMLDialogElement>(null);
+  const [at, setAt] = useState(0);
+  const ids = links.map((l) => l[0]).join();
+
+  useEffect(() => {
+    const stop = new AbortController(), els = ids.split(",").map((id) => document.getElementById(id));
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      const far = document.documentElement.scrollHeight - innerHeight;
+      bar.current!.style.setProperty("--read", String(far > 0 ? Math.min(1, scrollY / far) : 0));
+      bar.current!.classList.toggle("solid", scrollY > 24);
+      setAt(sectionAt(els.map((e) => e?.getBoundingClientRect().top ?? Infinity), innerHeight * 0.4, far > 0 && scrollY >= far - 2));
+    };
+    const queue = () => { raf ||= requestAnimationFrame(read); };
+    read();
+    addEventListener("scroll", queue, { passive: true, signal: stop.signal });
+    addEventListener("resize", queue, { signal: stop.signal });
+    // turned sideways or widened past the point where the links are in the bar
+    matchMedia("(min-width: 861px)").addEventListener("change", (e) => { if (e.matches) menu.current?.close(); }, { signal: stop.signal });
+    return () => { stop.abort(); cancelAnimationFrame(raf); };
+  }, [ids]);
+
+  // One line under the links: it rests under the current section and slides to whatever is pointed at or focused.
+  const rest = () => slide(nav.current!.querySelector<HTMLElement>("[aria-current]"));
+  const slide = (a: HTMLElement | null) => {
+    if (a) Object.assign(mark.current!.style, { translate: a.offsetLeft + "px", scale: a.offsetWidth / 100 + " 1" });
+  };
+  useLayoutEffect(rest, [at]);
+  useEffect(() => { const o = new ResizeObserver(rest); o.observe(nav.current!); return () => o.disconnect(); }, []); // the font arrives late and changes the widths
+
+  const over = (e: { target: EventTarget }) => { const a = (e.target as Element).closest("a"); if (a) slide(a); };
+  const link = ([id, label, ne]: NavLink, i: number, full?: boolean) => (
+    <a key={id} href={"#" + id} aria-current={at === i ? "true" : undefined} onClick={full ? () => menu.current!.close() : undefined}>{label}{full && ne && <span lang="ne" aria-hidden="true">{ne}</span>}</a>
+  );
+  return (
+    <>
+      <a className="btn skip" href="#main">Skip to content</a>
+      <header className="nav" ref={bar}>
+        <div className="wrap">
+          <a className="nav-name" href="#top">{name}</a>
+          <nav aria-label="Main" ref={nav} onPointerOver={over} onPointerLeave={rest} onFocus={over} onBlur={rest}>{links.map((l, i) => link(l, i))}<i ref={mark} aria-hidden="true" /></nav>
+          <button type="button" className="burger" aria-haspopup="dialog" onClick={() => menu.current!.showModal()}>Menu<i aria-hidden="true" /></button>
+        </div>
+        <i className="read" aria-hidden="true" />
+      </header>
+      <dialog className="menu" ref={menu} aria-label="Menu">
+        <div className="menu-bar"><span className="nav-name">{name}</span><button type="button" className="burger" onClick={() => menu.current!.close()}>Close<i aria-hidden="true" /></button></div>
+        <nav aria-label="Menu">{links.map((l, i) => link(l, i, true))}</nav>
+        <div className="menu-foot">
+          <div className="scene" aria-hidden="true"><NepalSkyline /></div>
+          <Elsewhere />
+          <button type="button" className="link" aria-pressed={!STILL} onClick={() => setMotion(STILL)}>Motion {STILL ? "off" : "on"}</button>
+        </div>
+      </dialog>
+    </>
+  );
+}
