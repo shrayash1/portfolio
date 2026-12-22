@@ -43,7 +43,7 @@ html:has(.case[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .case-bar { position: sticky; top: 0; z-index: 2; height: var(--nav-h); background: var(--bg); } .case-bar > div { height: 100%; display: flex; align-items: center; justify-content: space-between; font-weight: 550; } .case-bar button { min-height: var(--tap); min-width: var(--tap); font-weight: var(--w-strong); text-decoration: underline 2px var(--accent); text-underline-offset: .4em; }
 .case-head { display: grid; gap: var(--s-4); padding: var(--s-block) 0; } .case-head .t-hero { font-size: clamp(2.75rem, 1rem + 7vw, 8.5rem); margin-left: -.04em; }
 .case-shot { max-height: 78svh; width: 100%; aspect-ratio: 16 / 9; view-transition-name: shot; }
-.case-shot .tile { width: auto; height: min(74%, 25rem); }
+.case-shot .tile { width: auto; height: min(74%, 25rem); } .case-shot:has(.tile) { aspect-ratio: auto; height: clamp(17rem, 44svh, 26rem); } /* a small cover doesn't need a whole screen */
 .case-body { display: grid; grid-template-columns: 4fr 8fr; gap: var(--s-block) var(--gap); margin-top: var(--s-block); align-items: start; }
 .case-body > div { min-width: 0; }
 .case aside { position: sticky; top: calc(var(--nav-h) + var(--s-5)); display: grid; gap: var(--s-4); } .case aside .facts > div { grid-template-columns: 1fr; }

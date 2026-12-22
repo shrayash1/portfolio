@@ -42,6 +42,9 @@ export function Header({ name, links }: { name: string; links: NavLink[] }) {
     return () => { stop.abort(); cancelAnimationFrame(raf); };
   }, [ids]);
 
+  // opened at /#contact, say from The Journey: the browser looked for that section before React had drawn it
+  useEffect(() => { if (!scrollY) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" }); }, []);
+
   // flags and stars out of sight hold still (nav.css)
   useEffect(() => {
     const io = new IntersectionObserver((es) => { for (const e of es) (e.target as HTMLElement).toggleAttribute("data-away", !e.isIntersecting); });

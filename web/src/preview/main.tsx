@@ -41,7 +41,7 @@ function Tone() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <div className="world" aria-hidden="true"><NepalSkyline ids /><i /></div>
-    <Header name="Shrayash Pradhan" links={[["top", "Home", "गृहपृष्ठ"], ["about", "About", "मेरो बारेमा"], ["work", "Projects", "काम"], ["stack", "Expertise", "प्रविधि"], ["experience", "Experience", "अनुभव"], ["contact", "Contact", "सम्पर्क"]]} />
+    <Header name="Shrayash Pradhan" links={[["top", "Home", "गृहपृष्ठ"], ["about", "About", "मेरो बारेमा"], ["work", "Projects", "काम"], ["stack", "Expertise", "प्रविधि"], ["experience", "Experience", "अनुभव"], ["art", "Art", "कला"], ["contact", "Contact", "सम्पर्क"]]} />
     <main id="main">
       <Hero />
       <About />

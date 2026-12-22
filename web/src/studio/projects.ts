@@ -37,7 +37,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: "kidsage", name: "KidSage", kind: "Learning games", type: "Math learning game", when: "DarkMatter Production, 2024",
-    line: "Tashi, a friendly yeti, helps a village by solving shape and math quests.",
+    line: "Tashi, a friendly yeti, helps a village by solving shape and math quests. 1,000+ downloads on Google Play.",
     role: LEAD, did: ["Built the quest, inventory and shop systems.", "Made the animation and sound.", "Designed the UI and UX."],
     tech: ["Unity", "C#", "Figma", "Miro"], links: [["App Store", "https://apps.apple.com/us/app/kidsage/id6736458717"], ["Google Play", "https://play.google.com/store/apps/details?id=com.Darkmatter.kidsage"]],
     img: "img/kidsage.jpg", alt: "KidSage cover art: two children flying a red propeller plane",
@@ -103,7 +103,7 @@ export const PROJECTS: Project[] = [
   { id: "two-player-football", name: "2 Player Football", kind: "Action and board games", type: "Local multiplayer", when: "Neo Digital, 2022–23", line: "A quick football game for two people on one phone.", role: "Game Developer", did: ["Designed, built, tested and released it."], tech: ["Unity", "C#", "Android"], links: [] },
   { id: "pocket-wilds", name: "Pocket Wilds", kind: "Worlds and prototypes", type: "Pixel monster survivor", when: "Independent, 2026", line: "Pick a fire, water or grass partner, learn moves, evolve, and outlast the wild hordes.", role: "Creator, built with AI coding tools", did: ["Directed and developed it, and published it on this site."], tech: ["JavaScript", "three.js"], links: [["Play it", "https://shrayash.com.np/pocket-wilds/"]] },
   { id: "horse-racing", name: "Horse race prototype", kind: "Worlds and prototypes", type: "Betting game prototype", when: "DarkMatter Production, 2024", line: "A prototype of a horse race betting game.", role: LEAD, did: ["Coded, prototyped and tested its features.", "Trained interns as team lead."], tech: ["Unity", "C#"], links: [] },
-  { id: "rally-racer", name: "Rally Racer", kind: "Worlds and prototypes", type: "Racing prototype", when: "Independent, 2021", line: "A racing game prototype.", role: "Developer", did: ["Built the prototype in Unity and C#."], tech: ["Unity", "C#"], links: [["GitHub", "https://github.com/shrayash1/Rally-Racer"]] },
+  { id: "rally-racer", name: "Rally Racer", kind: "Worlds and prototypes", type: "Racing prototype", when: "Independent, 2021", line: "A racing game prototype.", role: "Developer", did: ["Built the prototype in Unity and C#."], tech: ["Unity", "C#"], links: [] /* the repository holds no game code yet */ },
   { id: "bot-runner", name: "Bot Runner", kind: "Worlds and prototypes", type: "Endless runner", when: "Independent", line: "An endless runner for desktop.", role: "Developer", did: ["Built the game in Unity and C#."], tech: ["Unity", "C#", "Desktop"], links: [] },
 ];
 export const KINDS: Kind[] = ["Learning games", "Action and board games", "Worlds and prototypes"];

@@ -9,7 +9,7 @@ import { Button, TextLink } from "./ui";
 
 const FACE = "(max-width: 860px) and (orientation: portrait) min(104vw, 60svh), min(81svh, 53vw)"; // the preload in the page's head uses the same sizes
 const LINES = ["Building Ideas", "Into Digital", "Experiences."];
-const FACTS = [["Education", "Master's, Software Design and Management"], ["Building", "4+ years of Unity and C#, 15+ games"], ["Based in", "Maryland, USA"]];
+const FACTS = [["Education", "Master's, Software Design and Management"], ["Building", "2.5+ years, 15+ games"], ["Based in", "Maryland, USA"]];
 
 /**
  * The first screen: dusk over Kathmandu, the sun rising behind Shrayash. The mouse carries a warm light that brings his portrait
@@ -57,7 +57,7 @@ export function Hero() {
         <Pic className="lit" src="img/me-cutout.webp" sizes={FACE} width="900" height="952" alt="" />
       </figure>
       <div className="wrap hero-text">
-        <p className="label hello"><span lang="ne">नमस्ते</span> Software, design and management</p>
+        <p className="label hello"><span lang="ne">नमस्ते</span> Software and game developer</p>
         <h1 className="t-hero" id="hero-title" aria-label={LINES.join(" ")}>
           {LINES.map((l) => <span key={l} className="ln" aria-hidden="true">{l.split(" ").map((w) => <span key={w} className="w"><span style={{ "--i": word++ } as CSSProperties}>{w}</span></span>)}</span>)}
         </h1>

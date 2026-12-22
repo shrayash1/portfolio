@@ -17,7 +17,7 @@ html:not(.sunset) .world { display: none; }
 .world .sun, .hero .sun, .talk-sky .sun { background: linear-gradient(#fff0b0, #ffc15c 42%, #ff6b6b 78%, #e8407e); mask: linear-gradient(#000 54%, transparent 54% 57%, #000 57% 64%, transparent 64% 68%, #000 68% 74%, transparent 74% 79%, #000 79% 85%, transparent 85% 90%, #000 90%); }
 
 /* first screen: the original golden-hour sky, sun, blue Himalaya and flags, with him in full colour */
-.hero { --head: 23 19 26; }
+.hero { --head: 23 19 26; } .ids { position: relative; } .ids::before { content: ""; position: absolute; z-index: -1; inset: -2.5rem -3.5rem; background: radial-gradient(closest-side, rgb(var(--head) / .82) 35%, transparent); } /* the facts sit on his shirt: a shade behind them keeps them readable */
 .hero .sky { background: linear-gradient(var(--bg) 4%, #1c1d42 26%, #6b2b5c 54%, #c9504f 78%, #f0935a); } .sunset .hero .sky { background: linear-gradient(#12254f, #b0426a 38%, #f0645a 62%, #ffb35c 80%, #ffe0a0); }
 .hero .glow { background: radial-gradient(closest-side, rgb(255 170 90 / .4), transparent); }
 .hero .mtn path:nth-child(1) { fill: #3b5b99; opacity: .85; } .hero .mtn path:nth-child(2) { fill: #ffe0ec; opacity: .8; } .hero .mtn path:nth-child(3) { fill: #2a4380; }
@@ -29,7 +29,7 @@ html:not(.sunset) .world { display: none; }
 .skills .sky { background: linear-gradient(transparent, #12113a 16%, #241a55 38%, #5a2a68 62%, #a63a68 78%, #f0645a 90%, #ffb35c); }
 
 /* layered scene */
-.layers { height: 460vh; } .lay-pin { position: sticky; top: 0; height: 100svh; min-height: 35rem; overflow: clip; display: grid; grid-template-columns: 11fr 10fr; padding-inline: var(--gutter); background: radial-gradient(55vw 60vh at 76% 46%, rgb(194 60 120 / .26), transparent 72%); }
+.layers { height: 360vh; } .lay-pin { position: sticky; top: 0; height: 100svh; min-height: 35rem; overflow: clip; display: grid; grid-template-columns: 11fr 10fr; padding-inline: var(--gutter); background: radial-gradient(55vw 60vh at 76% 46%, rgb(194 60 120 / .26), transparent 72%); }
 .caps { display: grid; align-items: center; position: relative; z-index: 2; pointer-events: none; }
 .cap { grid-area: 1 / 1; visibility: hidden; opacity: 0; transform: translateY(22px); transition: opacity .3s, transform .5s var(--ease-out), visibility 0s .3s; } .cap.on { visibility: visible; opacity: 1; transform: none; transition-delay: .12s, .12s, 0s; pointer-events: auto; } .cap .t-lead, .cap .actions { margin-top: var(--s-5); } .cap .t-lead { max-width: 30rem; }
 .lay-space { display: grid; place-items: center; perspective: 1700px; cursor: grab; touch-action: pan-y; user-select: none; } .lay-space:active { cursor: grabbing; }
@@ -81,7 +81,7 @@ dialog.cert { width: min(94vw, 936px); max-width: none; margin: auto; padding: 0
 @media (max-width: 860px) {
   .hero .haze, .sunset .hero .haze { background: linear-gradient(transparent 28%, rgb(var(--head) / .74) 54%, var(--bg) 78%); } .hello { text-shadow: 0 0 .5rem var(--bg), 0 0 1rem var(--bg); }
   .world :is(.mtn, .city) { left: 50%; width: max(108%, 60rem); translate: -50% 0; }
-  .layers { height: 420vh; } .lay-pin { grid-template: minmax(0, 1fr) auto / 1fr; padding-bottom: 5.5rem; background: radial-gradient(100vw 44vh at 50% 32%, rgb(194 60 120 / .26), transparent 74%); }
+  .layers { height: 340vh; } .lay-pin { grid-template: minmax(0, 1fr) auto / 1fr; padding-bottom: 5.5rem; background: radial-gradient(100vw 44vh at 50% 32%, rgb(194 60 120 / .26), transparent 74%); }
   /* the stack is sized by the room left above the words, so it can't reach them on a short phone */
   .lay-space { grid-row: 1; padding-top: 4rem; container-type: size; } .lay-stack { --s: min(56cqw, 46cqh); } .caps { min-height: 14.75rem; align-items: start; } .cap .btn { padding-inline: 1.1rem; } .cap .actions { gap: var(--s-3); }
   .still .lay-space { position: relative; height: 26rem; } .still .lay-pin { padding-bottom: 0; }

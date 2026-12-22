@@ -1,4 +1,4 @@
-// Portfolio content, unchanged from the live site.
+// Portfolio content. Four links that no longer opened were taken out in December 2026.
 
 export type Game = { n: string; i?: string; c: string; k: string; tag: [string, string]; d: string; s: string; l: [string, string][] };
 export const GAMES: Game[] = [
@@ -7,12 +7,12 @@ export const GAMES: Game[] = [
   { n: "Spell-Splatter", i: "spell-splatter.jpg", c: "#8fb0ff", k: "SS", tag: ["Spelling game", "WebGL"], d: "Shoot balloons carrying letters to spell the answer. I came up with the idea and designed the game and its balloon-pop and goo-splat animations.", s: "Unity, C#, WebGL", l: [["Danson games", "https://site.chimpvine.com"]] },
   { n: "Frog Jump", i: "frog-jump.jpg", c: "#4ade80", k: "FJ", tag: ["Learning game", "WebGL"], d: "A web game where you hop a frog onto the leaf with the correct answer. I built the frog movement, animation, sound and a day-night cycle.", s: "Unity, C#, WebGL", l: [["Danson games", "https://site.chimpvine.com"]] },
   { n: "Vidhya's Adventure", c: "#fb923c", k: "VA", tag: ["Farming narrative", "Nepali culture"], d: "A farming game with a narrative about Nepali culture. I developed the farming mechanics and tool interactions.", s: "Unity, C#, Figma", l: [] },
-  { n: "Nimble Noggins", c: "#f472b6", k: "NN", tag: ["Toddler mini games", "Mobile"], d: "A toddler-friendly collection of mini games. I made about 8 of them, including drawing, coloring, counting and matching.", s: "Unity, C#, Mobile", l: [["Google Play", "https://play.google.com/store/apps/details?id=com.neodigitalnp.koollearninggames"]] },
-  { n: "Ludo Super", c: "#60a5fa", k: "LS", tag: ["Board game", "Android"], d: "Digital Ludo with pawn pathing, dice rolling and animation, a random number generator and board selection menus.", s: "Unity, C#, Android", l: [["Google Play", "https://play.google.com/store/apps/details?id=com.neodigitalnp.ludoonline"]] },
-  { n: "2 Player Football", c: "#86efac", k: "2P", tag: ["Local multiplayer", "Android"], d: "A quick local two-player football game for mobile.", s: "Unity, C#, Android", l: [["Google Play", "https://play.google.com/store/apps/details?id=com.neodigitalnp.minifootball"]] },
+  { n: "Nimble Noggins", c: "#f472b6", k: "NN", tag: ["Toddler mini games", "Mobile"], d: "A toddler-friendly collection of mini games. I made about 8 of them, including drawing, coloring, counting and matching.", s: "Unity, C#, Mobile", l: [] },
+  { n: "Ludo Super", c: "#60a5fa", k: "LS", tag: ["Board game", "Android"], d: "Digital Ludo with pawn pathing, dice rolling and animation, a random number generator and board selection menus.", s: "Unity, C#, Android", l: [] },
+  { n: "2 Player Football", c: "#86efac", k: "2P", tag: ["Local multiplayer", "Android"], d: "A quick local two-player football game for mobile.", s: "Unity, C#, Android", l: [] },
   { n: "Super World Saga", i: "super-world-saga.jpg", c: "#ffb703", k: "SW", tag: ["Platform runner", "Android"], d: "A free platform runner with a jetpack twist. My first published game: gameplay, game design, level design and testing.", s: "Unity, C#, Android", l: [["Full playthrough on YouTube", "https://www.youtube.com/watch?v=6bCW7ueh8qU"]] },
   { n: "Rally Racer", c: "#f87171", k: "RR", tag: ["Racing prototype", "Open source"], d: "A racing game prototype with source code on GitHub.", s: "Unity, C#", l: [["Source on GitHub", "https://github.com/shrayash1/Rally-Racer"]] },
-  { n: "Bot Runner", c: "#94a3b8", k: "BR", tag: ["Endless runner", "Desktop build"], d: "An endless runner you can try as a downloadable build.", s: "Unity, C#", l: [["Download build", "https://drive.google.com/file/d/1W56Yp-u8T3AsY9tYaU-vVLTNzuc3iCVC/view?usp=sharing"]] },
+  { n: "Bot Runner", c: "#94a3b8", k: "BR", tag: ["Endless runner", "Desktop build"], d: "An endless runner for desktop.", s: "Unity, C#", l: [] },
 ];
 
 export type Art = { f: string; t: string; k: string; u: string; a: string };
