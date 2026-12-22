@@ -1,0 +1,38 @@
+import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import { STILL } from "./motion";
+
+/** Leans its button up to 8px toward a mouse. The wrapper stays put, so the click target never runs away. */
+export function Magnetic({ children }: { children: ReactNode }) {
+  const inner = useRef<HTMLSpanElement>(null);
+  const move = (e: PointerEvent<HTMLSpanElement>) => {
+    if (STILL || e.pointerType !== "mouse") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    inner.current!.style.translate = `${((e.clientX - r.left) / r.width - 0.5) * 16}px ${((e.clientY - r.top) / r.height - 0.5) * 10}px`;
+  };
+  return <span className="magnetic" onPointerMove={move} onPointerLeave={() => (inner.current!.style.translate = "")}><span ref={inner}>{children}</span></span>;
+}
+
+/** A ring that trails the mouse and opens over links and buttons. The normal cursor stays, so nothing depends on it. */
+export function CursorRing() {
+  const ring = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (STILL || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const el = ring.current!, stop = new AbortController();
+    let x = 0, y = 0, tx = 0, ty = 0, raf = 0;
+    const tick = () => {
+      x += (tx - x) * 0.2; y += (ty - y) * 0.2;
+      el.style.translate = `${x}px ${y}px`;
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.2 ? requestAnimationFrame(tick) : 0;
+    };
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      tx = e.clientX; ty = e.clientY;
+      if (!el.classList.contains("on")) { x = tx; y = ty; el.classList.add("on"); }
+      el.classList.toggle("open", !!(e.target as Element).closest?.("a, button"));
+      raf ||= requestAnimationFrame(tick);
+    }, { passive: true, signal: stop.signal });
+    document.documentElement.addEventListener("pointerleave", () => el.classList.remove("on"), { signal: stop.signal });
+    return () => { stop.abort(); cancelAnimationFrame(raf); };
+  }, []);
+  return <div className="ring" ref={ring} aria-hidden="true" />;
+}

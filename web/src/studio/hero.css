@@ -1,0 +1,74 @@
+/* The first screen. Position comes from `translate` (mouse and scroll), entrances from `transform`, so the two never fight. */
+.hero { --mx: 0; --my: 0; --sy: 0; --lx: .44; --ly: .24; --dusk: #35141f; --sun: #e2582a; position: relative; isolation: isolate; overflow: clip; min-height: max(100svh, 38rem); display: grid; background: var(--bg); }
+.hero .scene { display: contents; }
+.hero .sky, .hero .glow, .hero .sun, .hero .mtn, .hero .city, .hero .haze, .hero .garland, .me { position: absolute; pointer-events: none; }
+.hero .sky { inset: 0; background: linear-gradient(var(--bg) 8%, #160c10 40%, var(--dusk) 78%, #57241d); }
+.hero .glow { left: 68%; top: 44%; width: 90vmax; aspect-ratio: 1; margin: -45vmax; background: radial-gradient(closest-side, rgb(226 88 42 / .3), transparent); }
+.hero .sun { --d: min(74svh, 50vw); width: var(--d); height: var(--d); left: calc(69% - var(--d) / 2); top: 13svh; border-radius: 50%; background: linear-gradient(#f0713a, #c23f22 88%); translate: calc(var(--mx) * -16px) calc(var(--my) * -10px + var(--sy) * 26svh);
+  mask: linear-gradient(#000 58%, transparent 58% 59.2%, #000 59.2% 67%, transparent 67% 69%, #000 69% 76%, transparent 76% 79%, #000 79% 85%, transparent 85% 89.5%, #000 89.5%); }
+.hero .mtn { left: -4%; width: max(108%, 70rem); height: 40svh; bottom: 9svh; translate: calc(var(--mx) * -26px) calc(var(--sy) * 9svh); }
+.hero .mtn path:nth-child(1) { fill: #3a1b28; opacity: 1; } .hero .mtn path:nth-child(2) { fill: #d98f79; opacity: .55; } .hero .mtn path:nth-child(3) { fill: #2b151e; }
+.hero .city { z-index: 3; left: -5%; width: max(110%, 62rem); height: 21svh; bottom: -1px; translate: calc(var(--mx) * -44px) 0; }
+.hero .city g { fill: var(--bg); }
+.hero .haze { z-index: 2; inset: 0; background: linear-gradient(90deg, rgb(11 10 9 / .82), rgb(11 10 9 / .42) 42%, transparent 62%), linear-gradient(transparent 68%, rgb(11 10 9 / .5)); }
+
+.hero .garland { z-index: 0; left: 0; right: 0; top: calc(var(--nav-h) + .25rem); height: 80px; opacity: .85; translate: calc(var(--mx) * -10px) calc(var(--sy) * -40px); }
+.hero .garland svg { width: 100%; height: 100%; opacity: .5; }
+.hero .flag { position: absolute; width: 17px; height: 21px; margin-left: -8px; background: linear-gradient(transparent 28%, rgb(0 0 0 / .22) 28% 32%, transparent 32% 50%, rgb(0 0 0 / .22) 50% 54%, transparent 54%), var(--c); transform-origin: 50% 0; rotate: var(--rot); filter: saturate(.8) brightness(.8); }
+
+/* the portrait: near-monochrome in the dusk; .lit is the same picture in full colour, seen on his face and wherever the mouse light falls */
+.me { z-index: 1; margin: 0; right: 3vw; bottom: 0; height: min(86svh, 56vw); aspect-ratio: 900 / 952; translate: calc(var(--mx) * 14px) calc(var(--my) * 6px + 14px + var(--sy) * 5svh); mask: linear-gradient(#000 54%, transparent 90%); }
+.me img { position: absolute; inset: 0; width: 100%; height: 100%; filter: grayscale(.9) sepia(.22) brightness(.5) contrast(1.25); }
+.me .lit { filter: brightness(1.02) contrast(1.04); mask: radial-gradient(ellipse 27% 30% at 47% 22%, #000 55%, transparent), radial-gradient(circle 17rem at calc(var(--lx) * 100%) calc(var(--ly) * 100%), #000 12%, rgb(0 0 0 / .5) 52%, transparent); }
+
+.hero-text { position: relative; z-index: 4; display: flex; flex-direction: column; justify-content: flex-end; padding-top: calc(var(--nav-h) + 7svh); padding-bottom: clamp(1.75rem, 5svh, 3.5rem); pointer-events: none; }
+.hero-text a { pointer-events: auto; }
+.hello { color: var(--text); margin-bottom: var(--s-4); } .hello span { font-family: "Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif; color: var(--accent); font-size: 1.125rem; margin-right: var(--s-3); }
+.hero h1 { margin: 0 0 0 -.04em; } .hero .ln { display: block; white-space: nowrap; } .hero .ln:nth-child(2) { margin-left: 1.32em; }
+.w { display: inline-block; overflow: clip; padding: .06em .05em .2em; margin: -.06em -.05em -.2em; } .w + .w { margin-left: .16em; } .w > span { display: inline-block; }
+.hero-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--s-7); margin-top: clamp(1.5rem, 4.5svh, 3rem); }
+.intro { max-width: 35rem; color: #dcd6cd; } .hero .actions { margin-top: clamp(1.25rem, 3svh, 2rem); }
+.ids { display: grid; gap: var(--s-3); max-width: 15.5rem; margin-right: 6.5rem; font-size: var(--t-small); line-height: 1.35; }
+
+.scroll { position: absolute; z-index: 5; right: var(--gutter); bottom: clamp(1.75rem, 5svh, 3.5rem); display: grid; justify-items: center; gap: var(--s-3); min-width: var(--tap); color: var(--text); text-decoration: none; transition: color var(--d-hover); }
+.scroll i { width: 1px; height: 4.5rem; background: var(--line-strong); position: relative; } .scroll i::after { content: ""; position: absolute; left: -4px; top: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+@media (hover: hover) { .scroll:hover { color: var(--accent); } }
+
+.motion { position: absolute; z-index: 5; right: var(--gutter); top: calc(var(--nav-h) + 4.5rem); min-height: var(--tap); transition: color var(--d-hover); } .motion b { font-weight: 400; color: var(--accent); }
+@media (hover: hover) { .motion:hover { color: var(--text); } }
+@media (max-width: 860px), (max-height: 560px) { .motion { display: none; } }
+
+.magnetic, .magnetic > span { display: inline-block; } .magnetic > span { transition: translate 350ms var(--ease-out); }
+.ring { position: fixed; z-index: var(--z-skip); left: -18px; top: -18px; width: 36px; height: 36px; pointer-events: none; opacity: 0; transition: opacity var(--d-hover); } .ring::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--accent); border-radius: 50%; transition: transform var(--d-enter) var(--ease-out), opacity var(--d-hover); } .ring.on { opacity: 1; } .ring.open::before { transform: scale(1.7); opacity: .5; }
+
+/* entrance: the sun rises, the light reaches him, the words follow. Every end state is the normal one, so nothing can stay hidden. */
+html:not(.still) .hero {
+  & .sun { animation: rise 1900ms var(--ease-out) backwards; } & .glow { animation: fade 1900ms 200ms backwards; }
+  & .garland { animation: fade 900ms 700ms backwards; } & .flag { animation: sway 5s var(--d) ease-in-out infinite alternate; }
+  & .me { animation: fade 900ms 100ms backwards; } & .me .lit { animation: fade 1400ms 900ms backwards; }
+  & .w > span { animation: word 900ms calc(250ms + var(--i) * 90ms) var(--ease-out) backwards; }
+  & .hello { animation: up 700ms 150ms var(--ease-out) backwards; } & .intro { animation: up 700ms 700ms var(--ease-out) backwards; } & .actions { animation: up 700ms 820ms var(--ease-out) backwards; } & .ids { animation: up 700ms 940ms var(--ease-out) backwards; } & .scroll { animation: fade 700ms 1200ms backwards; }
+  & .scroll i::after { animation: drop 2.4s var(--ease-in-out) infinite; }
+}
+@keyframes rise { from { transform: translateY(58svh); } } @keyframes fade { from { opacity: 0; } } @keyframes up { from { opacity: 0; transform: translateY(18px); } }
+@keyframes word { from { transform: translateY(112%); } } @keyframes sway { from { transform: skewX(-5deg); } to { transform: skewX(6deg); } } @keyframes drop { 0% { top: 0; opacity: 0; } 20%, 75% { opacity: 1; } 100% { top: calc(100% - 9px); opacity: 0; } }
+
+.ids .label { color: #d8d0c5; } .ids { text-shadow: 0 0 .75rem var(--bg), 0 0 .25rem var(--bg); }
+@media (max-height: 720px) { .ids { display: none; } }
+@media (max-width: 1100px) { .ids, .hero .city path[stroke] { display: none; } .me { right: -5vw; } }
+@media (max-width: 860px) and (orientation: portrait) {
+  .me { height: auto; width: min(104vw, 60svh); right: 50%; margin-right: max(-56vw, -33svh); bottom: auto; top: calc(var(--nav-h) + 1.5rem); mask: linear-gradient(#000 52%, transparent 88%); }
+  .me .lit { mask-image: radial-gradient(ellipse 27% 30% at 47% 22%, #000 55%, transparent), radial-gradient(circle 11rem at calc(var(--lx) * 100%) calc(var(--ly) * 100%), #000 20%, rgb(0 0 0 / .5) 60%, transparent); }
+  .hero .sun { --d: 82vw; left: 14vw; top: 5.5rem; } .hero .glow { left: 55%; top: 34%; } .hero .mtn { bottom: 32svh; height: 26svh; } .hero .city { height: 15svh; }
+  .hero .haze { background: linear-gradient(transparent 28%, rgb(11 10 9 / .72) 52%, var(--bg) 74%); } .hero .garland { height: 60px; } .hero .flag { width: 13px; height: 16px; }
+  .hero-text { padding-top: 34svh; padding-bottom: 1.25rem; } .hero .city path[stroke] { display: none; }
+  .hello { letter-spacing: -.04em; margin-bottom: var(--s-3); } .hello span { margin-right: var(--s-2); }
+  .hero-foot { margin-top: 1.25rem; } .hero .actions { margin-top: 1.25rem; gap: var(--s-2) var(--s-3); }
+  @media (max-width: 480px) { .intro { font-size: var(--t-small); line-height: 1.5; } .hero .btn { padding-inline: 1.05rem; } }
+  .scroll { display: none; } .hero .ln:nth-child(2) { margin-left: .7em; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .hero { min-height: 100svh; } .hello, .scroll, .ids { display: none; } .hero h1 { font-size: min(2.75rem, 12svh); }
+  .hero-text { padding-top: calc(var(--nav-h) + .25rem); padding-bottom: .75rem; } .hero-foot { margin-top: .75rem; } .hero .actions { margin-top: .75rem; }
+  .intro { font-size: var(--t-label); line-height: 1.4; max-width: 31rem; } .me { right: -4vw; } .hero .sun { left: 58%; }
+}
