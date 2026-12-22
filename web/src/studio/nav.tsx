@@ -55,21 +55,21 @@ export function Header({ name, links }: { name: string; links: NavLink[] }) {
   // One line under the links: it rests under the current section and slides to whatever is pointed at or focused.
   const rest = () => slide(nav.current!.querySelector<HTMLElement>("[aria-current]"));
   const slide = (a: HTMLElement | null) => {
-    if (a) Object.assign(mark.current!.style, { translate: a.offsetLeft + "px", scale: a.offsetWidth / 100 + " 1" });
+    Object.assign(mark.current!.style, a ? { translate: a.offsetLeft + "px", scale: a.offsetWidth / 100 + " 1" } : { scale: "0 1" });
   };
   useLayoutEffect(rest, [at]);
   useEffect(() => { const o = new ResizeObserver(rest); o.observe(nav.current!); return () => o.disconnect(); }, []); // the font arrives late and changes the widths
 
   const over = (e: { target: EventTarget }) => { const a = (e.target as Element).closest("a"); if (a) slide(a); };
   const link = ([id, label, ne]: NavLink, i: number, full?: boolean) => (
-    <a key={id} href={"#" + id} aria-current={at === i ? "true" : undefined} onClick={full ? () => menu.current!.close() : undefined}>{label}{full && ne && <span lang="ne" aria-hidden="true">{ne}</span>}</a>
+    <a key={id} href={id === "top" ? "./" : "#" + id /* Home is the cartridge page */} aria-current={at === i && id !== "top" ? "true" : undefined} onClick={full ? () => menu.current!.close() : undefined}>{label}{full && ne && <span lang="ne" aria-hidden="true">{ne}</span>}</a>
   );
   return (
     <>
       <a className="btn skip" href="#main">Skip to content</a>
       <header className="nav" ref={bar}>
         <div className="wrap">
-          <a className="nav-name" href="#top">{name}</a>
+          <a className="nav-name" href="./">{name}</a>
           <nav aria-label="Main" ref={nav} onPointerOver={over} onPointerLeave={rest} onFocus={over} onBlur={rest}>{links.map((l, i) => link(l, i))}<i ref={mark} aria-hidden="true" /></nav>
           <button type="button" className="nav-play" popoverTarget="games"><i aria-hidden="true" />Play</button>
           <div className="nav-games" id="games" popover="auto">{GAMES.map((p) => <a key={p.id} href={p.links[0][1]}>{p.name}<span>{p.type}</span></a>)}</div>

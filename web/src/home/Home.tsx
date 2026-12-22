@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPoin
 import { Garland, NARROW } from "../shared/Garland";
 import { NepalSkyline } from "../shared/NepalSkyline";
 import { MotionToggle } from "../shared/MotionToggle";
+import { Pic } from "../shared/Pic";
 import { MOTION, TOUCH, wait } from "../shared/motion";
-import { legacy } from "../shared/links";
-import { PanelText } from "./panels";
+import { legacy, RESUME_URL } from "../shared/links";
+import { Hero, PanelText } from "./panels";
 import { cardLook, dragIntent, drumPlace, grabOffset, overSlot, RADIUS, STEP, type Grab, type Intent } from "./drag";
 import { ProfileScreen, QuestLog } from "./screens";
 
@@ -14,9 +15,9 @@ export type PanelId = CartId | GameId;
 
 // The four cartridges on the drum. Page cartridges open a page; About and Career boot a screen on the console.
 const CARTS: { id: CartId; name: string; screen?: string; page?: string; strip: string; tag: string; art: ReactNode; artClass?: string }[] = [
-  { id: "about", name: "About", screen: "PLAYER PROFILE", strip: "ABOUT", tag: "SP", art: <img src="img/me-portrait.webp" alt="" style={{ objectPosition: "50% 22%" }} /> },
+  { id: "about", name: "About", screen: "PLAYER PROFILE", strip: "ABOUT", tag: "SP", art: <Pic src="img/me-portrait.webp" alt="" style={{ objectPosition: "50% 22%" }} /> },
   { id: "portfolio", name: "Portfolio", page: "portfolio.html", strip: "PORTFOLIO", tag: "STORY", artClass: "collage", art: <><img src="img/sws.jpg" alt="" /><img src="img/kidsage.jpg" alt="" /><img src="img/frog.jpg" alt="" /></> },
-  { id: "art", name: "Art", page: "portfolio.html#art", strip: "ART", tag: "GALLERY", art: <img src="img/art-04.jpg" alt="" /> },
+  { id: "art", name: "Art", page: "portfolio.html#art", strip: "ART", tag: "GALLERY", art: <Pic src="img/art-04.jpg" alt="" /> },
   {
     id: "career", name: "Career", screen: "QUEST LOG", strip: "CAREER", tag: "2022–", artClass: "career",
     art: <><i style={{ background: "#5b8cff" }}>DM</i><i style={{ background: "#f59e0b" }}>DS</i><i style={{ background: "#10b981" }}>ND</i><i style={{ background: "#ef4444" }}>WU</i><i className="add">+</i></>,
@@ -176,12 +177,13 @@ export function Home() {
     s.busy = true;
     setPanel(id);
     const sl = slot.getBoundingClientRect(), b = btn.getBoundingClientRect();
-    const dx = sl.left + sl.width / 2 - (b.left + b.width / 2);
-    const above = sl.top - b.height / 2 - 4 - (b.top + b.height / 2);
+    const k = sl.width / slot.offsetWidth; // the handheld is drawn smaller on small laptops
+    const dx = (sl.left + sl.width / 2 - (b.left + b.width / 2)) / k;
+    const above = (sl.top - b.height / 2 - 4 - (b.top + b.height / 2)) / k;
     btn.classList.add("flying");
     btn.style.transform = `translate(${dx}px, ${above}px) rotate(0deg)`;
     await wait(480);
-    btn.style.transform = `translate(${dx}px, ${above + b.height * 0.66}px) rotate(0deg)`;
+    btn.style.transform = `translate(${dx}px, ${above + (b.height / k) * 0.66}px) rotate(0deg)`;
     await wait(420);
     setHhGame(id);
     await wait(1200);
@@ -336,13 +338,28 @@ export function Home() {
   useEffect(() => { if (screen) ejectRef.current?.focus(); }, [screen]);
 
   const s = st.current;
+  const ticket = (
+    <button className="ticket" type="button" aria-label="Open to roles. Show my career." onClick={() => { turnTo(CARTS.findIndex((c) => c.id === "career")); if (NARROW) stageRef.current!.scrollIntoView({ behavior: MOTION.on ? "smooth" : "auto" }); }}>
+      <span>Open to roles</span><span aria-hidden="true">↗</span>
+    </button>
+  );
   return (
     <div className="app">
-      {/* The stage comes first so phones show the cartridges on top. */}
-      <div className="stage" ref={stageRef}>
-        <NepalSkyline />
-        <Garland n={NARROW ? 9 : 16} sag={20} />
+      <a className="go skip" href="#cartridges">Skip to the cartridges</a>
+      <header className="bar">
+        <button type="button" className="name" onClick={() => { turnTo(0); scrollTo({ top: 0 }); }}>Shrayash Pradhan</button>
+        <nav aria-label="Main">
+          <a href="portfolio.html#work">Work</a><a href="portfolio.html#about">About</a><a className="opt" href={RESUME_URL} download>Résumé</a><a href="portfolio.html#contact">Contact</a>
+        </nav>
+        {ticket}
         <MotionToggle />
+      </header>
+      <main>
+      <Hero away={panel !== "about"}>{ticket}<MotionToggle /></Hero>
+      <div className="stage" id="cartridges" ref={stageRef}>
+        <NepalSkyline />
+        <div className="shade" />
+        <Garland n={NARROW ? 9 : 24} sag={20} />
 
         <div
           className="drum" ref={drumRef} tabIndex={0} role="group" aria-label="Cartridges. Arrow keys turn, Enter inserts the front cartridge."
@@ -431,25 +448,14 @@ export function Home() {
         )}
       </div>
 
-      <div className="left">
-        <div className="bar">
-          <nav className="crumb" aria-label="Breadcrumb">
-            <button type="button" onClick={() => turnTo(0)}>Shrayash Pradhan</button>
-            <span aria-hidden="true">/</span>
-            <h1>{NAMES[panel]}</h1>
-          </nav>
-          <button className="ticket" type="button" aria-label="Open to roles. Show my career." onClick={() => turnTo(CARTS.findIndex((c) => c.id === "career"))}>
-            <span className="t1">Open to roles.</span><span className="t2" aria-hidden="true">↗</span>
-          </button>
-        </div>
+      {panel !== "about" && (
         <div className="panel">
-          <div className="ptitle" aria-hidden="true">
-            <span className="np grad">{NAMES[panel]}</span>
-            <span className="dvs">{DEV[panel]}</span>
-          </div>
+          <p className="dev" lang="ne" aria-hidden="true">{DEV[panel]}</p>
+          <h2 className="grad">{NAMES[panel]}</h2>
           <PanelText id={panel} onCart={goCart} onGame={insertGame} />
         </div>
-      </div>
+      )}
+      </main>
     </div>
   );
 }

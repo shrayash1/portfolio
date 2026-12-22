@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
-import { EMAIL, SOCIAL, copyText } from "../shared/links";
+import type { ReactNode } from "react";
+import { Pic } from "../shared/Pic";
+import { EMAIL, RESUME_URL, SOCIAL } from "../shared/links";
 import type { CartId, GameId, PanelId } from "./Home";
 
 type Props = { id: PanelId; onCart: (id: CartId) => void; onGame: (id: GameId) => void };
@@ -7,78 +8,77 @@ type Props = { id: PanelId; onCart: (id: CartId) => void; onGame: (id: GameId) =
 // The text column. It follows whichever cartridge is in front (or the game card under the pointer).
 export function PanelText({ id, onCart, onGame }: Props) {
   switch (id) {
-    case "about":
-      return (
-        <section key="about">
-          <p className="lead"><b>Unity game developer.</b> I ship mobile and web games for kids, from prototype to the App Store and Google Play.</p>
-          <div className="stats"><span><b>15+</b> games shipped &amp; built</span><span><b>4+ years</b> of C#</span><span><b>Team lead</b> at 2 studios</span></div>
-          <p>I've built mechanics, quest systems, UI/UX and animation at DarkMatter Production, Danson Solutions and Neo Digital, and trained interns along the way.</p>
-          <p>Now: a Master's in Software Design &amp; Management in Maryland, and open to game development and software roles.</p>
-          <FindMe />
-          <button type="button" className="go primary" onClick={() => onCart("about")}>Open my portfolio ▸</button>
-          <p className="hint">Turn the cartridges, or put a game card in the handheld.</p>
-        </section>
-      );
+    case "about": return null; // the introduction (Hero) is its text
     case "portfolio":
       return (
         <section key="portfolio">
-          <p><b>Portfolio.</b> My games, experience, tech stack, art and contact, all in one place.</p>
-          <p>Insert the cartridge to open it.</p>
-          <button type="button" className="go" onClick={() => onCart("portfolio")}>Insert and open ▸</button>
+          <p>My projects, experience, tech stack, art and contact, all in one place.</p>
+          <div className="peek">{PEEK.map(([pid, name]) => <a key={pid} href={"portfolio.html#project/" + pid}><span><Pic src={`img/${pid}.jpg`} alt="" loading="lazy" /></span>{name}</a>)}</div>
+          <button type="button" className="go primary" onClick={() => onCart("portfolio")}>Insert and open</button>
         </section>
       );
     case "art":
       return (
         <section key="art">
-          <p><b>Art.</b> Vector portraits, paintings and hand-painted decor from my Instagram.</p>
-          <button type="button" className="go" onClick={() => onCart("art")}>Insert and open ▸</button>
+          <p>Vector portraits, paintings and hand-painted decor from my Instagram.</p>
+          <button type="button" className="go" onClick={() => onCart("art")}>Insert and open</button>
         </section>
       );
     case "career":
       return (
         <section key="career">
           <div className="jobs">
-            <div><b>Game Developer · DarkMatter Production</b><small>2024</small><span>KidSage, KidSage Colorbook and a horse race betting game.</span></div>
+            <div><b>Game Developer &amp; Team Lead · DarkMatter Production</b><small>2024</small><span>KidSage, KidSage Colorbook and a horse race betting game.</span></div>
             <div><b>Game Developer &amp; Team Lead · Danson Solutions</b><small>2023</small><span>Arithmetica, Wack-a-Rat, Spell-Splatter, Frog Jump and more.</span></div>
             <div><b>Game Developer · Neo Digital</b><small>2022–2023</small><span>Super World Saga, 2 Player Football, Nimble Noggins, Ludo Super.</span></div>
-            <div><b>Master's student · WUST</b><small>2024–now</small><span>Software Design &amp; Management.</span></div>
+            <div><b>Master's · WUST</b><small></small><span>Software Design &amp; Management.</span></div>
           </div>
           <p>Your studio next? Email me at <b>{EMAIL}</b>.</p>
-          <button type="button" className="go" onClick={() => onCart("career")}>Insert for the quest log ▸</button>
+          <button type="button" className="go" onClick={() => onCart("career")}>Insert for the quest log</button>
         </section>
       );
     case "island":
       return (
         <section key="island">
-          <p><b>The Journey.</b> Play through my story, from school in Kathmandu to Maryland.</p>
-          <button type="button" className="go" onClick={() => onGame("island")}>Insert card and play ▸</button>
+          <p>Play through my story, from school in Kathmandu to Maryland.</p>
+          <button type="button" className="go" onClick={() => onGame("island")}>Insert card and play</button>
         </section>
       );
     case "wilds":
       return (
         <section key="wilds">
-          <p><b>Pocket Wilds.</b> A pixel monster survivor game: pick a fire, water or grass partner, learn moves, evolve and outlast the wild hordes.</p>
-          <button type="button" className="go" onClick={() => onGame("wilds")}>Insert card and play ▸</button>
+          <p>A pixel monster survivor game: pick a fire, water or grass partner, learn moves, evolve and outlast the wild hordes.</p>
+          <button type="button" className="go" onClick={() => onGame("wilds")}>Insert card and play</button>
         </section>
       );
   }
 }
 
-function FindMe() {
-  const mailRef = useRef<HTMLButtonElement>(null);
-  const [copied, setCopied] = useState(false);
-  const copy = () =>
-    copyText(EMAIL, mailRef.current).then((ok) => {
-      if (!ok) return;
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    });
+const PEEK = [["kidsage", "KidSage"], ["super-world-saga", "Super World Saga"], ["spell-splatter", "Spell-Splatter"]];
+
+// What he can do, each with its proof. Every line is in the résumé.
+const SKILLS = [
+  ["Software engineering", "C#, C++, Python, Java, JavaScript"],
+  ["System design", "Quest, inventory, shop and multiplayer systems"],
+  ["Product development", "15+ games built, on the App Store and Google Play"],
+  ["Technical leadership", "Team lead at two studios, trained interns"],
+  ["Project management", "Master's in Software Design & Management"],
+  ["Creative technology", "Unity, animation, sound, UI/UX"],
+];
+
+/** Who he is and what he does. On a phone it stays above the cartridges; on a desktop another cartridge's text can take its place. */
+export function Hero({ away, children }: { away: boolean; children: ReactNode }) {
   return (
-    <p>
-      Find me on <a href={SOCIAL.github} target="_blank" rel="noopener">GitHub</a>, <a href={SOCIAL.linkedin} target="_blank" rel="noopener">LinkedIn</a> and{" "}
-      <a href={SOCIAL.instagram} target="_blank" rel="noopener">Instagram</a>, or email me at{" "}
-      <button type="button" className="linkish" ref={mailRef} onClick={copy}>{EMAIL}</button>
-      <span className="hint" aria-live="polite">{copied ? " (copied)" : ""}</span>.
-    </p>
+    <section className={away ? "hero away" : "hero"} aria-labelledby="title">
+      <p className="hi"><span lang="ne">नमस्ते</span>I'm Shrayash Pradhan</p>
+      <h1 id="title"><span>Turning Ideas</span> <span>Into Digital</span> <span className="grad">Experiences.</span></h1>
+      <p className="lead">I'm a software engineer who designs, builds and ships mobile and web products for learning and play, and leads the teams that make them.</p>
+      <div className="acts"><a className="go primary" href="portfolio.html#work">View My Work</a><a className="go" href="portfolio.html#about">About Me</a><a className="go" href={RESUME_URL} download>Résumé</a>{children}</div>
+      <div className="who">
+        <a href={SOCIAL.linkedin} target="_blank" rel="noopener">LinkedIn</a><a href={SOCIAL.github} target="_blank" rel="noopener">GitHub</a><a href={SOCIAL.instagram} target="_blank" rel="noopener">Instagram</a>
+<a href={"mailto:" + EMAIL}>Email</a>
+      </div>
+      <ul className="skills">{SKILLS.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</ul>
+    </section>
   );
 }
