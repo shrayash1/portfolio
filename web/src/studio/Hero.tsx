@@ -7,7 +7,7 @@ import { Magnetic } from "./pointer";
 import { Button, TextLink } from "./ui";
 
 const LINES = ["Building Ideas", "Into Digital", "Experiences."];
-const FACTS = [["Studying", "Master's, Software Design and Management"], ["Building", "4+ years, 15+ games"], ["Based in", "Maryland, USA"]];
+const FACTS = [["Education", "Master's, Software Design and Management"], ["Building", "4+ years of Unity and C#, 15+ games"], ["Based in", "Maryland, USA"]];
 
 /**
  * The first screen: dusk over Kathmandu, the sun rising behind Shrayash. The mouse carries a warm light that brings his portrait
@@ -72,7 +72,7 @@ export function Hero() {
         </div>
       </div>
       <button type="button" className="motion label" aria-pressed={!STILL} onClick={() => setMotion(STILL)}>Motion <b aria-hidden="true">{STILL ? "off" : "on"}</b></button>
-      <a className="scroll label" href="#work"><span>Scroll</span><i aria-hidden="true" /></a>
+      <a className="scroll label" href="#about"><span>Scroll</span><i aria-hidden="true" /></a>
     </section>
   );
 }

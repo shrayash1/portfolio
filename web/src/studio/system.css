@@ -6,7 +6,7 @@ html { background: var(--bg); color-scheme: dark; scroll-padding-top: calc(var(-
 #root { overflow-x: clip; } /* .bleed is 100vw, which includes the scrollbar */
 html:not(.still) { scroll-behavior: smooth; }
 body { margin: 0; color: var(--text); font: var(--w-text) var(--t-body)/1.55 var(--font); font-optical-sizing: auto; }
-h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; }
