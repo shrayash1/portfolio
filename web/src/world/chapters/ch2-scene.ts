@@ -3,7 +3,8 @@ import { detailed } from "../engine/surface";
 import { put, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
 import { room, shell, desk, monitor, heroScreen, chair, plant, windowLight, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { broadleaf, heightfield, mountainRange, roadCut, grassRock, wave } from "../engine/nature";
-import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
+import { farCity } from "./ch1-street";
+import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
 import { buildGrounds, WALL_S } from "./ch2-grounds";
 export { WALL_S, EXPO, SCREEN, STALLS, MY_STALL, COURT, HOOP_X, CANTEEN, LIBRARY, NOTICE, FINDS, CAMPUS_FURNITURE } from "./ch2-grounds";
 

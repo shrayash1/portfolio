@@ -6,7 +6,7 @@ import type { ChapterScene } from "./types";
 import { AMB1 } from "./ambience";
 import { buildStreet, ROAD, WALK, CAFE_Z, TEA_Z, GATE_Z } from "./ch1-street";
 import { loadCreature, loadAvatarActor, type Character } from "../engine/characters";
-import { makeScooter } from "./ch1-scooter";
+import { makeBicycle } from "./ch1-bicycle";
 import { takeSolids, pushOutPosts, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
 
@@ -16,9 +16,9 @@ let street: ReturnType<typeof buildStreet> | null = null;
 let dog: { update(dt: number): void } | null = null;
 let visit = 0; // which build() is current
 let posts: Post[] = []; // the street's poles, lamps, trees, stools and the dog: solid for the body only
-let scooter: ReturnType<typeof makeScooter> | null = null, rider: Character | null = null;
-const SCOOTER_AT: [number, number] = [-1.8, 3.5]; // parked at the road's edge, by where you start, pointing at the school
-const scooterSpot = () => scooter?.c ?? { x: SCOOTER_AT[0], z: SCOOTER_AT[1] };
+let bicycle: ReturnType<typeof makeBicycle> | null = null, rider: Character | null = null;
+const BICYCLE_AT: [number, number] = [-1.8, 3.5]; // parked at the road's edge, by where you start, pointing at the school
+const bicycleSpot = () => bicycle?.c ?? { x: BICYCLE_AT[0], z: BICYCLE_AT[1] };
 
 const RIDE_BOUNDS = { minX: -(ROAD + 1.2), maxX: ROAD + 1.2, minZ: GATE_Z + 2.5, maxZ: 13 }; // the road and its sidewalks, short of the school gate
 
@@ -37,7 +37,7 @@ export const chapter1: ChapterScene = {
   colliders: [],
   async build(scene) {
     MEM.build(scene);
-    dog = null; scooter = null; rider = null;
+    dog = null; bicycle = null; rider = null;
     const me = ++visit;
     // the dog is scenery: if it fails to load, the street still plays (its load starts now, alongside the nature kit's)
     const dogLoad = loadCreature("journey/animals/dog.glb", "journey/animals/dog-sleep.glb", 0.55)
@@ -50,11 +50,11 @@ export const chapter1: ChapterScene = {
     const solids = takeSolids();
     chapter1.colliders!.length = 0;
     chapter1.colliders!.push(...street.colliders, ...solids.boxes); // the houses and the school; the parked bikes, the tea counter
-    scooter = makeScooter(scene, SCOOTER_AT[0], SCOOTER_AT[1], 0);
-    posts = [...solids.posts, { x: DOG[0], z: DOG[2], r: 0.4 }, scooter.post];
-    void loadAvatarActor("school", "journey/clips/driving.glb") // you on the scooter (the walking body hides while you ride); without it the scooter rides itself
-      .then((c) => { if (me !== visit || !scooter) return; rider = c; scooter.setRider(c.root); })
-      .catch((e) => console.warn("scooter rider failed to load", e));
+    bicycle = makeBicycle(scene, BICYCLE_AT[0], BICYCLE_AT[1], 0);
+    posts = [...solids.posts, { x: DOG[0], z: DOG[2], r: 0.4 }, bicycle.post];
+    void loadAvatarActor("school", "journey/clips/driving.glb") // you on the bicycle (the walking body hides while you ride); without it the bicycle rides itself
+      .then((c) => { if (me !== visit || !bicycle) return; rider = c; bicycle.setRider(c.root); })
+      .catch((e) => console.warn("bicycle rider failed to load", e));
     await dogLoad;
   },
   setLamps(level) {
@@ -63,17 +63,17 @@ export const chapter1: ChapterScene = {
     street.bulb.emissiveIntensity = level * 4;
   },
   update(t, dt) { MEM.update(t);
-    street?.updateFlags(t); dog?.update(dt); if (scooter?.riding) rider?.update(dt);
-    const it = chapter1.interactables.find((i) => i.id === "scooter")!, sp = scooterSpot(); // the prompt follows the scooter
-    it.position[0] = sp.x; it.position[2] = sp.z; it.label = scooter?.riding ? "Hop off the scooter" : "Ride the scooter";
+    street?.updateFlags(t); dog?.update(dt); if (bicycle?.riding) { rider?.update(dt); bicycle.pose(); }
+    const it = chapter1.interactables.find((i) => i.id === "scooter")!, sp = bicycleSpot(); // the prompt follows the bicycle
+    it.position[0] = sp.x; it.position[2] = sp.z; it.label = bicycle?.riding ? "Hop off the bicycle" : "Ride the bicycle";
   },
   drive(dt, ctl, api) {
-    return scooter?.step(dt, ctl, api, chapter1.colliders!, posts.filter((q) => q !== scooter!.post), RIDE_BOUNDS, chapter1.groundY!) ?? null;
+    return bicycle?.step(dt, ctl, api, chapter1.colliders!, posts.filter((q) => q !== bicycle!.post), RIDE_BOUNDS, chapter1.groundY!) ?? null;
   },
   onInteract(id, api) {
     if (MEM.handle(id, api)) return true;
-    if (id !== "scooter" || !scooter) return;
-    if (scooter.toggle(api) && scooter.riding) { api.complete("scooter"); api.toast("H horn · E hop off"); }
+    if (id !== "scooter" || !bicycle) return;
+    if (bicycle.toggle(api) && bicycle.riding) { api.complete("scooter"); api.toast("H bell · E hop off"); }
     return true;
   },
   bag: () => true, // a school day
@@ -84,7 +84,7 @@ export const chapter1: ChapterScene = {
   objectives: [
     { id: "walk-to-school", text: "Walk to school", target: "school-gate" },
     { id: "cyber-cafe", text: "Optional: the cyber café is open early today", optional: true, target: "cyber-cafe" },
-    { id: "scooter", text: "Optional: take the scooter for a spin", optional: true, target: "scooter" },
+    { id: "scooter", text: "Optional: take the bicycle for a spin", optional: true, target: "scooter" },
   ],
   interactables: [
     ...MEM.interactables,
@@ -113,7 +113,7 @@ export const chapter1: ChapterScene = {
         { who: "You", text: "That was the day it started. I just didn't know it yet." },
       ],
     },
-    { id: "scooter", label: "Ride the scooter", position: [SCOOTER_AT[0], 0.01, SCOOTER_AT[1]], radius: 1.8 },
+    { id: "scooter", label: "Ride the bicycle", position: [BICYCLE_AT[0], 0.01, BICYCLE_AT[1]], radius: 1.8 },
     { id: "t-spawn", label: "", position: [0.8, 0.16, 8], radius: 3, auto: true, thought: "Golden light on the bricks again. Another school day in Kathmandu." },
     { id: "t-flags", label: "", position: [0, 0.01, -2], radius: 3, auto: true, thought: "The flags are snapping in the wind today. They say every flutter carries a prayer up the valley." },
     { id: "t-bikes", label: "", position: [2.7, 0.16, -8.5], radius: 3, auto: true, thought: "One day I'll ride one of these all the way to the hills." },

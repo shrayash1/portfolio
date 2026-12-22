@@ -10,7 +10,7 @@ import { buildCampus, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X,
 import { loadFinds, addFind } from "../story/finds";
 import { takeSolids, pushOutPosts, solidPost, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
-import { motorbikeGeometry, bikeMaterial } from "./ch1-street";
+import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
 import { makeFutsal, SPOT as PEN_SPOT, GOAL_Z } from "./ch2-futsal";
 import { buildPokhara, GRADS, FACULTY, RAIL } from "./ch2-pokhara";
 import { roomBoxes } from "../engine/kit";
@@ -152,10 +152,10 @@ function placeRider(g: THREE.Group, t01: number, k: number) {
 /** The campus's planting (kit pieces): flower beds along the compound walls and by the paths, shrubs at the corners, rocks. */
 const CAMPUS_PLANTS: Plant[] = (() => {
   const out: Plant[] = [];
-  for (let z = 10; z <= 19; z += 1.5) out.push({ kind: "flowers", x: 13.6, y: Y, z, s: 0.38, ry: z }); // the east wall, north of the expo
+  for (let z = 11.5; z <= 19; z += 1.5) out.push({ kind: "flowers", x: 13.6, y: Y, z, s: 0.38, ry: z }); // the east wall, north of the expo
   for (let z = 35; z <= 42; z += 1.75) out.push({ kind: z % 3.5 < 1 ? "bush" : "flowers", x: 13.4, y: Y, z, s: z % 3.5 < 1 ? 0.55 : 0.38, ry: z });
   for (let x = -1; x <= 12; x += 1.6) out.push({ kind: "flowers", x, y: Y, z: WALL_S - 0.7, s: 0.36, ry: x }); // the south wall
-  for (const [x, z] of [[2.2, 19.5], [-2.2, 19.5], [13.2, 9.2], [-1.6, 43]] as const) out.push({ kind: "bush", x, y: Y, z, s: 0.6, ry: x + z });
+  for (const [x, z] of [[2.2, 19.5], [-2.2, 19.5], [13.2, 6.9], [-1.6, 43]] as const) out.push({ kind: "bush", x, y: Y, z, s: 0.6, ry: x + z });
   for (const [x, z, sc] of [[1.2, 41.5, 0.5], [12.6, 20.2, 0.4], [-2.4, 20.6, 0.35]] as const) out.push({ kind: "rock", x, y: Y, z, s: sc, ry: x });
   return out;
 })();

@@ -2,19 +2,19 @@ import * as THREE from "three";
 import { newCar, stepCar, collideCar, boundCar, forward, type CarState } from "../engine/car";
 import { angleDiff } from "../engine/camera";
 import { pushOutPosts, type Post } from "../engine/build";
-import { motorbikeGeometry, bikeMaterial } from "./ch1-street";
+import { bicycleGeometry, bikeMaterial, cranks, reach, CRANK } from "../engine/bikes";
 import type { ChapterApi, DriveInput, DriveView } from "./types";
 
-// Ch.1's scooter: hop on (E), ride the street (the arcade car's maths, capped at a scooter's pace, leaning into turns),
-// H for the horn, E again to hop off where you stop. Optional: the walk to school never needs it.
+// Ch.1's bicycle: hop on (E), ride the street (the arcade car's maths, capped at a bicycle's pace, leaning into turns), your feet on the pedals,
+// H for the bell, E again to hop off where you stop. Optional: the walk to school never needs it.
 
-export const SCOOTER_MAX = 8.5; // m/s (~30 km/h): a street, not a race track
-export const RIDER_Y = 0.4; // the "driving" clip's pelvis onto the seat (as Ch.2's riders)
+export const BICYCLE_MAX = 7; // m/s (~25 km/h)
+const RIDER_Y = 0.44; // lifts the "driving" clip's pelvis onto the saddle
 
 /** One step of the ride (pure but for c): the car's maths, capped, out of the walls and the posts. True if it hit something. */
 export function rideStep(c: CarState, ctl: DriveInput, dt: number, walls: THREE.Box3[], posts: Post[], bounds: { minX: number; maxX: number; minZ: number; maxZ: number }): boolean {
   stepCar(c, { throttle: ctl.throttle, steer: ctl.steer, handbrake: ctl.brake }, dt);
-  c.speed = Math.max(-2, Math.min(SCOOTER_MAX, c.speed));
+  c.speed = Math.max(-2, Math.min(BICYCLE_MAX, c.speed));
   let hit = collideCar(c, walls);
   const p = new THREE.Vector3(c.x, 0, c.z); pushOutPosts(p, posts, 0.45);
   if (p.x !== c.x || p.z !== c.z) { c.x = p.x; c.z = p.z; c.speed *= 0.5; hit = true; } // a pole, a tree, the dog: a nudge
@@ -22,16 +22,25 @@ export function rideStep(c: CarState, ctl: DriveInput, dt: number, walls: THREE.
   return hit;
 }
 
-export function makeScooter(scene: THREE.Scene, x: number, z: number, yaw: number) {
+export function makeBicycle(scene: THREE.Scene, x: number, z: number, yaw: number) {
   const c = newCar(x, z, yaw), root = new THREE.Group(), lean = new THREE.Group();
-  const bike = new THREE.Mesh(motorbikeGeometry(0x3a8a7a), bikeMaterial()); bike.castShadow = true;
-  lean.add(bike); root.add(lean); scene.add(root);
+  const mat = bikeMaterial(), bike = new THREE.Mesh(bicycleGeometry(0x1f5f58, false), mat), crank = new THREE.Mesh(cranks().translate(0, -CRANK.y, -CRANK.z), mat); bike.castShadow = crank.castShadow = true; crank.position.set(0, CRANK.y, CRANK.z);
+  lean.add(bike, crank); root.add(lean); scene.add(root);
   const post: Post = { x, z, r: 0.6 }; // parked, you walk round it
   let riding = false, rider: THREE.Object3D | null = null, camYaw = yaw, hornCd = 0;
+  let turn = 0; const legs: THREE.Object3D[][] = [], arms: THREE.Object3D[][] = [], at = new THREE.Vector3(), bend = new THREE.Vector3();
+  /** After the rider's own clip has moved: feet on the turning pedals, hands on the grips. */
+  const pose = () => {
+    if (!rider || !legs.length) return; root.updateMatrixWorld(true);
+    legs.forEach((b, i) => { const s = i ? 1 : -1, a = -turn + (s > 0 ? 0 : Math.PI); at.set(s * CRANK.x, CRANK.y + Math.cos(a) * CRANK.r + 0.11, CRANK.z + Math.sin(a) * CRANK.r + 0.05).applyMatrix4(lean.matrixWorld); bend.set(s * 0.12, 0.35, -1).transformDirection(lean.matrixWorld); reach(b[0], b[1], b[2], at, bend); });
+    arms.forEach((b, i) => { const s = i ? 1 : -1; at.set(s * 0.27, 1.075, -0.02).applyMatrix4(lean.matrixWorld); bend.set(s * 0.7, -0.6, 0.4).transformDirection(lean.matrixWorld); reach(b[0], b[1], b[2], at, bend); });
+  };
   const place = (y: number) => { root.position.set(c.x, y, c.z); root.rotation.y = c.yaw; post.x = c.x; post.z = c.z; };
   return {
     c, post, get riding() { return riding; },
-    setRider(o: THREE.Object3D) { rider = o; o.position.y = RIDER_Y; o.visible = riding; lean.add(o); },
+    setRider(o: THREE.Object3D) { rider = o; o.position.y = RIDER_Y; o.visible = riding; lean.add(o);
+      const bone = (n: string) => o.getObjectByName(n)!, sides = ["Left", "Right"]; if (bone("LeftUpLeg")) sides.forEach((s) => { legs.push([bone(s + "UpLeg"), bone(s + "Leg"), bone(s + "Foot")]); arms.push([bone(s + "Arm"), bone(s + "ForeArm"), bone(s + "Hand")]); }); },
+    pose,
     /** On: you sit (the game hides your body). Off: only when nearly stopped; you stand beside it. */
     toggle(api: ChapterApi): boolean {
       if (!riding) { riding = true; c.speed = 0; camYaw = c.yaw; if (rider) rider.visible = true; post.r = 0; return true; }
@@ -44,14 +53,14 @@ export function makeScooter(scene: THREE.Scene, x: number, z: number, yaw: numbe
       const y = groundY(c.x, c.z);
       if (!riding) { place(y); return null; }
       if (rideStep(c, ctl, dt, walls, posts, bounds) && Math.abs(c.speed) > 3) api.sfx("thunk", 0.6);
-      if (ctl.horn && (hornCd -= dt) <= 0) { api.sfx("honk", 0.7); hornCd = 0.3; } else if (!ctl.horn) hornCd = 0;
+      if (ctl.horn && (hornCd -= dt) <= 0) { api.sfx("bell", 0.7); hornCd = 0.45; } else if (!ctl.horn) hornCd = 0;
       const k = Math.min(1, Math.abs(c.speed) / 6);
       lean.rotation.z += (-c.steer * k * 0.35 * Math.sign(c.speed || 1) - lean.rotation.z) * (1 - Math.exp(-dt * 8)); // leaning into the turn
-      place(groundY(c.x, c.z));
+      place(groundY(c.x, c.z)); turn += (c.speed / 0.33 / 2.2) * dt * (ctl.throttle > 0.05 || Math.abs(c.speed) < 0.5 ? 1 : 0); crank.rotation.x = -turn; // (geared 2.2 to 1; coasting, the feet rest)
       camYaw += angleDiff(c.yaw, camYaw) * (1 - Math.exp(-dt * 6));
       const [fx, fz] = forward(camYaw), back = 4.2 + k * 0.8, gy = root.position.y;
       return {
-        seat: new THREE.Vector3(c.x, gy, c.z), yaw: c.yaw, scooter: true, speed: c.speed, rpm: 1400 + Math.abs(c.speed) * 650, load: Math.max(0, ctl.throttle), fov: 58 + k * 6,
+        seat: new THREE.Vector3(c.x, gy, c.z), yaw: c.yaw, scooter: true, speed: c.speed, fov: 58 + k * 6,
         cam: new THREE.Vector3(c.x - fx * back, gy + 1.9, c.z - fz * back), look: new THREE.Vector3(c.x + fx * 3, gy + 1.0, c.z + fz * 3),
       };
     },

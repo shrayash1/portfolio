@@ -5,7 +5,8 @@ import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitF
 import { counterRun, furnish } from "../engine/kit-interior";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { buildVillage, villageNow, PAINTS, type House, type VillageSet } from "../engine/kit-village";
-import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
+import { farCity } from "./ch1-street";
+import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
 
 // ChimpVine (a Danson company), Gairidhara: the team room. Real windows in the north wall look out on a quiet residential lane (houses,
 // compound walls, trees) with the morning sun coming in; the long south wall is the poster wall, seven empty frames

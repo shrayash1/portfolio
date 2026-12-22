@@ -4,7 +4,8 @@ import { room, carve, desk, monitor, heroScreen, chair, plant, poster, canvasTex
 import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
 import { buildVillage, villageNow, PAINTS, type House, type VillageSet } from "../engine/kit-village";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
-import { motorbikeGeometry, bikeMaterial, farCity } from "./ch1-street";
+import { farCity } from "./ch1-street";
+import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
 
 // Neo Digital, Maitidevi: the studio is the ground floor of a four-storey block on a busy street that runs along z.
 // The office's glass door (east wall) is shut until the game ships; then the rail camera steps out of it and rises to
