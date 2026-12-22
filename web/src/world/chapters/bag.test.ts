@@ -16,8 +16,7 @@ describe("the backpack is worn only where it's needed", () => {
     expect([chapter5.bag!(0, -45), chapter5.bag!(-400, 0)]).toEqual([true, false]);
     expect([chapter8.bag!(0, -27.6), chapter8.bag!(80, 40)]).toEqual([true, false]);
   });
-  it("never in the offices or at the embassy", () => {
-    for (const c of [chapter3, chapter4, chapter6]) expect(c.bag).toBeUndefined();
-    expect(chapter7.bag!(chapter7.spawn.x, chapter7.spawn.z)).toBe(false);
+  it("never with the suit: the offices, the embassy, the airport", () => {
+    for (const c of [chapter3, chapter4, chapter6, chapter7]) expect(c.bag).toBeUndefined();
   });
 });

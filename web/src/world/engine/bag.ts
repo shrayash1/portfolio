@@ -17,5 +17,8 @@ export function backpack(model: THREE.Object3D) {
   const at = model.worldToLocal(spine.getWorldPosition(new THREE.Vector3())); pack.position.set(0, at.y + 0.02, at.z - 0.055); model.add(pack); pack.updateMatrixWorld(true); spine.attach(pack);
 }
 
-/** The avatar's bag, on or off (each chapter says where it's worn: Chapter.bag). */
+/** The player's pick in the pause menu: Auto = where the chapter wears it (Chapter.bag; never with the suit). */
+export type BagPick = "auto" | "on" | "off";
+
+/** The avatar's bag, on or off. */
 export function wearBag(root: THREE.Object3D, on: boolean) { const b = root.getObjectByName("backpack"); if (b) b.visible = on; }

@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { isHigh, lookFor, type Quality } from "../engine/renderer";
 import { isCapable } from "../engine/capable";
 import type { TimeName } from "../engine/sky";
+import type { BagPick } from "../engine/bag";
 
 export type TimeSetting = TimeName | "auto";
-export interface Settings { quality: Quality; look: number; time: TimeSetting; subtitles: boolean; sound: boolean; volume: number; film?: boolean } // volume 0..1
+export interface Settings { quality: Quality; look: number; time: TimeSetting; subtitles: boolean; sound: boolean; volume: number; film?: boolean; bag?: BagPick } // volume 0..1
 
 /** The time of day to show: Auto is the chapter's own; a picked time overrides it for the session. */
 export const timeFor = (setting: TimeSetting, chapterTime: TimeName): TimeName => (setting === "auto" ? chapterTime : setting);
@@ -65,6 +66,7 @@ export function PauseMenu({ settings, onSettings, onResume, onSelect }: { settin
           <input type="range" className="volume" min={0} max={100} step={5} value={Math.round(settings.look * 100)} disabled={settings.quality === "lite"} aria-label="Look" onChange={(e) => set({ look: Number(e.currentTarget.value) / 100 })} />
         </label>
         <Seg label="Time of day" value={settings.time} onChange={(time) => set({ time })} options={[["auto", "Auto"], ["morning", "Morning"], ["golden", "Golden hour"], ["dusk", "Dusk"]]} />
+        <Seg label="Backpack" value={settings.bag ?? "auto"} onChange={(bag) => set({ bag })} options={[["auto", "Auto"], ["on", "On"], ["off", "Off"]]} />
         <Seg label="Subtitles" value={settings.subtitles} onChange={(subtitles) => set({ subtitles })} options={[[true, "On"], [false, "Off"]]} />
         {isCapable() && <Seg label="Film intros" value={settings.film !== false} onChange={(film) => set({ film })} options={[[true, "On"], [false, "Off"]]} />}
         <Seg label="Sound" value={settings.sound} onChange={(sound) => set({ sound })} options={[[true, "On"], [false, "Off"]]} />
