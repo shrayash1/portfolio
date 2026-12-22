@@ -59,7 +59,7 @@ describe("chapter 2", () => {
   });
 
   it("has the lab computer, the classmate and the gate, plus the two thoughts", () => {
-    expect(chapter2.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["lab-pc", "classmate", "gate-friend", "expo-vlogs", "my-stall", "hoops", "penalty", "boat", "canteen", "notebook", "notices"]); // the path, then the campus extras
+    expect(chapter2.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["lab-pc", "classmate", "gate-friend", "expo-vlogs", "my-stall", "hoops", "penalty", "boat", "canteen", "notebook", "class-seat", "hall-mic", "notices"]); // the path, then the campus extras
     expect(it_("t-spawn").thought).toBe("NCIT. Four years of code, deadlines and too much chiya start here.");
     expect(it_("t-lab").thought).toBe("The lab smells like warm computers.");
     expect(it_("lab-pc").completes).toBe("lab");
@@ -328,7 +328,7 @@ describe("the NCIT expansion: things to find and do around the campus", () => {
     await chapter2.build(new THREE.Scene());
   });
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-  const NEW = ["expo-vlogs", "my-stall", "hoops", "canteen", "notebook", "notices"];
+  const NEW = ["expo-vlogs", "my-stall", "hoops", "canteen", "notebook", "class-seat", "hall-mic", "notices"];
   const FIND_IDS = ["find-usb", "find-sketch", "find-cat", "find-ball", "find-key"];
 
   it("all of it is optional: the objectives (and so the markers) are still the lab, the gate and the classmate", () => {

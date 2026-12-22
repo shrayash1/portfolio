@@ -53,6 +53,8 @@ export const CAMPUS_FURNITURE: THREE.Box3[] = [
   B(-12.85, 0, 13.95, -10.75, 0.8, 16.55), // (from the low shelf: no body-thin gap between them)
   B(-13.65, 0, 17.2, -12.15, 1.3, LIBRARY.z1 - TW),
   B(-11.6, 0, 18.1, -10.4, 2.2, LIBRARY.z1 - TW), // the kit bookshelf on the south wall
+  // the west wing over them: its upper floors, and the fronts of the brick bays between the lab, the canteen and the library
+  B(-14.55, 3.4, 0.3, -8.6, 11.4, 18.95), B(-8.9, 0, 0.3, -8.6, 3.4, CANTEEN.z0), B(-8.9, 0, CANTEEN.z1, -8.6, 3.4, LIBRARY.z0),
   // the expo: each stall (desk + poster board), the big screen on its truss, the tent poles
   ...STALLS.map((s) => (s.ry > 0 ? B(3.85, 0, s.z - 0.85, 5.4, 2.4, s.z + 0.85) : B(11.0, 0, s.z - 0.85, 12.55, 2.4, s.z + 0.85))),
   B(5.3, 0, SCREEN[2] - 0.45, 11.1, 3.3, SCREEN[2] + 0.2), // with its speakers

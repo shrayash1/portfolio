@@ -6,7 +6,7 @@ import { buildTrip, TRIP_KEYS, TRIP_RAILS, TRIP_PEOPLE, TRIP_AIR, type TripKey }
 import type { TimeName } from "../engine/sky";
 import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildCampus, CAMPUS_GREEN, MORNING, LAB, LAB_FURNITURE, COLLEGE, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y, WALL_S, CAMPUS_FURNITURE, SCREEN, MY_STALL, HOOP_X, NOTICE, FINDS } from "./ch2-scene";
+import { buildCampus, CAMPUS_GREEN, MORNING, LAB, LAB_FURNITURE, COLLEGE_SOLID, ROOMS, SEATS, PODIUM, HALL, lightRoom, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y, WALL_S, CAMPUS_FURNITURE, SCREEN, MY_STALL, HOOP_X, NOTICE, FINDS } from "./ch2-scene";
 import { loadFinds, addFind } from "../story/finds";
 import { takeSolids, pushOutPosts, solidPost, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
@@ -162,12 +162,18 @@ const CAMPUS_PLANTS: Plant[] = (() => {
 })();
 let campus: ReturnType<typeof buildCampus> | null = null;
 let futsal: ReturnType<typeof makeFutsal> | null = null, goals = 0; const me2 = new THREE.Vector3(); // the court's kick-about; where you stand
-let staticsWas: boolean[] = [];
+let staticsWas: boolean[] = [], stage: THREE.Scene | null = null;
 let labDone = false, riding = false, visit = 0; // visit: which build() is current, so a stale rider load is dropped
 let found = new Set<string>(); // the finds found so far (kept between visits in story/finds)
 let posts: Post[] = []; // the campus's trunks and thin poles: solid for the body only
-const BASE_COLLIDERS = [...roomBoxes(LAB), ...LAB_FURNITURE, COLLEGE, ...CAMPUS_FURNITURE];
+const BASE_COLLIDERS = [...roomBoxes(LAB), ...LAB_FURNITURE, ...COLLEGE_SOLID, ...CAMPUS_FURNITURE];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const MIC_LINES: DialogueLine[] = [
+  { who: "You", text: "Testing. One, two. Is this on?" },
+  { who: "You", text: "Good morning, everyone. My project is a square. It jumps." },
+  { who: "One classmate", text: "Does it double jump?" },
+  { who: "You", text: "...That's version two." },
+];
 const BOAT_LINES = [
   { who: "Friend", text: "After the finals: Pokhara. Boats on Phewa, out to the temple on the island. You row, obviously." },
   { who: "You", text: "Left, right, left, right. How hard can it be?" },
@@ -178,14 +184,14 @@ export const chapter2: ChapterScene = {
   time: "morning",
   ambience: AMB2,
   // a clearer, crisper morning than the shared preset: less haze, less flat fill light, so the campus has contrast
-  sky: { morning: { ...MORNING, hemi: 0.6, si: 7.6, sun: 0xffe9cf, fog: 0xa8c4e2, dens: 0.0013, exp: 0.62, clouds: 0.4, amb: 0.62, dome: 0.34, blue: 1 } },
+  sky: { morning: { ...MORNING, hemi: 0.6, si: 7.6, sun: 0xffe9cf, fog: 0xa8c4e2, dens: 0.0013, exp: 0.62, clouds: 0.4, amb: 0.62, dome: 0.46, blue: 1 } },
   colliders: [...BASE_COLLIDERS],
   async build(scene) {
     const natureSet = natureNow(); // the CC0 nature kit's trees, if in (else the chapter's own); built without waiting
     // build-local lists: a load from an earlier visit (the player left and came back) never reaches this one
     const me = ++visit, myRiders: THREE.Group[] = [], myRiderChars: Character[] = [], myCast: Character[] = [];
     labDone = false; riding = false; riders = myRiders; riderChars = myRiderChars; castChars = myCast;
-    const myTripChars: Character[] = []; tripChars = myTripChars; tripApi = null; lit = null; tripScene = scene;
+    const myTripChars: Character[] = []; tripChars = myTripChars; tripApi = null; lit = null; tripScene = stage = scene;
     found = new Set(loadFinds(2));
     takeSolids(); // (nothing left over from another build)
     kitTreesOn(natureSet); campus = buildCampus(scene); kitTreesFlush(scene);
@@ -229,7 +235,7 @@ export const chapter2: ChapterScene = {
     for (const m of futsal?.meshes ?? []) m.visible = visible;
   },
   update(t, dt, player) {
-    if (player) me2.copy(player);
+    if (player) { me2.copy(player); if (stage) lightRoom(stage, player.x, player.z); }
     campus?.update(t);
     if (riders.some((g) => g?.visible)) for (const c of riderChars) c.update(dt); // only animate what is on screen
     if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(t); }
@@ -239,9 +245,9 @@ export const chapter2: ChapterScene = {
     if (futsal?.meshes[0].visible && futsal.step(dt, me2)) { goals++; api.toast(goals === 1 ? "GOAL!" : `GOAL! That's ${goals}`); api.sfx("bell", 0.5); }
     return null;
   },
-  bag: (x, z) => Math.abs(x - LAB.x) > LAB.w / 2 || Math.abs(z - LAB.z) > LAB.d / 2, // on campus; off in the lab
+  bag: (x, z) => !ROOMS.some((r) => Math.abs(x - r.x) <= r.w / 2 && Math.abs(z - r.z) <= r.d / 2), // on campus; off in the lab and the classrooms
   spawn: new THREE.Vector3(0, Y, 12),
-  bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: -15.2, maxZ: WALL_S - 0.8 },
+  bounds: { minX: LAB.x - LAB.w / 2 + 0.4, maxX: 13.6, minZ: HALL.z - HALL.d / 2 + 0.4, maxZ: WALL_S - 0.8 },
   // the expo's big screen plays a muted clip of NEXT Part 1 in the corner, only while you are near it (nothing loads before)
   constrain: (p) => pushOutPosts(p, posts, BODY_R),
   ambientClip: (p) => (Math.hypot(p.x - SCREEN[0], p.z - SCREEN[2]) < 8 ? CLIPS.next : null),
@@ -270,6 +276,8 @@ export const chapter2: ChapterScene = {
     { id: "boat", label: "Plan the Pokhara trip: row on Phewa Lake", position: [9.3, Y, 9.1], radius: 1.3 },
     { id: "canteen", label: "Order at the canteen", position: [-11.7, Y, 7.4], radius: 1.5, dialogue: CANTEEN_LINES },
     { id: "notebook", label: "Open your old idea notebook", position: [-11.0, Y, 17.15], radius: 1.5 },
+    { id: "class-seat", label: "Look around the classroom", position: [-11.85, Y, -12.6], radius: 1.5 },
+    { id: "hall-mic", label: "Step up to the microphone", position: [PODIUM[0], Y, PODIUM[1] - 0.95], radius: 1.4, dialogue: MIC_LINES },
     { id: "notices", label: "Read the notice board", position: [NOTICE.x - 0.9, Y, NOTICE.z], radius: 1.4 },
     { id: "t-expo", label: "", position: [SCREEN[0], Y, 19.6], radius: 2.2, auto: true, thought: "NEXT week. The whole college turns into one big demo day." },
     ...FIND_IDS.map((k) => ({ id: `find-${k}`, label: "", position: [FINDS[k][0], Y, FINDS[k][2]] as [number, number, number], radius: k === "cat" ? 1.7 : 1.3, auto: true })),
@@ -299,6 +307,7 @@ export const chapter2: ChapterScene = {
     if (id === "penalty") { void api.miniGame("penalty"); return true; } // shoot-outs vs your classmates, until you quit
     if (id === "boat") { void (async () => { await api.dialogue(BOAT_LINES); await api.miniGame("boat"); })(); return true; } // rowing on Phewa, until you quit
     if (id === "notebook") { api.thought(NOTEBOOK); return true; }
+    if (id === "class-seat") { api.thought("Second row, by the window. Close enough to listen, far enough to draw game levels in the margins."); return true; }
     if (id === "notices") { api.thought(NOTICES); return true; }
     if (id === "my-stall") { // once the game exists: a visitor asks, and you hand over the square that jumps
       if (!labDone) { api.thought(STALL_EMPTY); return true; }
@@ -333,6 +342,8 @@ export const chapter2: ChapterScene = {
     { url: NPC("male-15"), position: [DESK_X[0], Y, ROW_A + 0.75], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") },
     { url: NPC("male-05"), position: [0.9, Y, 2], rotationY: 0, motion: "walk", patrol: { axis: "z", range: 5 } },
     { url: NPC("female-08"), position: [4.5, Y, 10], rotationY: 2.4, motion: "idle", clip: CLIP("idle-talkingphone") },
+    { url: NPC("female-08"), position: [SEATS.pupil[0] - 0.36, Y, SEATS.pupil[1]], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") }, // in the classroom, and in the hall
+    { url: NPC("male-10"), position: [SEATS.guest[0], Y, SEATS.guest[1]], rotationY: 0, motion: "idle", clip: CLIP("sitting-idle") },
     // the expo: students browsing the stalls (rotationY 0 faces -z; π/2 faces -x)
     { url: NPC("male-15"), position: [6.5, Y, 24.6], rotationY: Math.PI / 2, motion: "talk" },
     { url: NPC("female-08"), position: [9.9, Y, 29.3], rotationY: -Math.PI / 2, motion: "idle" },

@@ -99,7 +99,7 @@ export function plaster(color: number) {
 }
 
 /** The village kit's walls, in real masonry (ambientCG, laid in world space): a brick colour gets old red brick, a paint gets plaster in that paint, peeled down to the brick in places, bare stone gets rubble; every wall gets grime near the ground. */
-export function brickFronts(walls: THREE.Mesh, grime = true, tone: [number, number, number] = [1.62, 0.98, 0.7]) { // tone: the bricks' own colour over the picture
+export function brickFronts(walls: THREE.Mesh, grime = true, tone: [number, number, number] = [1.62, 0.98, 0.7], size = 1.25) { // tone: the bricks' own colour over the picture; size: how many metres one picture covers
   // (no grime on a slope: it goes by height)
   if (typeof document === "undefined") return;
   const m = walls.material as THREE.MeshStandardMaterial, b = real("brick"), p = real("peel"), r = real("rubble"), flat = qualityNow === "lite";
@@ -109,7 +109,7 @@ export function brickFronts(walls: THREE.Mesh, grime = true, tone: [number, numb
     sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `uniform sampler2D tB, tP, tR${flat ? "" : ", tBn, tPn, tRn"}; varying vec3 vAt, vNw; vec2 relief = vec2(0.);\nvoid main() {`)
       .replace("#include <color_fragment>", `vec3 fw = abs(vNw); vec2 q = fw.x > .5 ? vAt.zy : fw.y > .5 ? vAt.xz : vAt.xy, gx = dFdx(q), gy = dFdy(q);
   if (vColor.r > 2.25 * max(vColor.g, .001)) { // brick
-    float k = 1. / 1.25; vec3 t = textureGrad(tB, q * k, gx * k, gy * k).rgb; float mortar = 1. - smoothstep(.2, .5, (t.r - t.b) / max(t.r, .01));
+    float k = 1. / ${size.toFixed(2)}; vec3 t = textureGrad(tB, q * k, gx * k, gy * k).rgb; float mortar = 1. - smoothstep(.2, .5, (t.r - t.b) / max(t.r, .01));
     diffuseColor.rgb = t * mix(vec3(${tone.map((v) => v.toFixed(3)).join()}), vec3(.44, .32, .24), mortar) * mix(.84, 1.14, vn(q * .6)) * clamp(vColor.r / .3, .8, 1.2);
     ${flat ? "" : "relief = (textureGrad(tBn, q * k, gx * k, gy * k).xy * 2. - 1.) * .8;"}
   } else if (min(vColor.r, min(vColor.g, vColor.b)) < .97) { // painted plaster
@@ -124,7 +124,7 @@ export function brickFronts(walls: THREE.Mesh, grime = true, tone: [number, numb
   diffuseColor.rgb *= ${grime ? "mix(.5, 1., smoothstep(-.3, 1.5, vAt.y - dirt * 1.1)) * " : ""}mix(.8, 1.08, dirt);`)
       .replace("#include <normal_fragment_maps>", `{ vec3 T = fw.x > .5 ? vec3(0., 0., 1.) : vec3(1., 0., 0.), B = fw.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); normal = normalize((viewMatrix * vec4(normalize(vNw) + T * relief.x + B * relief.y, 0.)).xyz); }`);
   };
-  m.customProgramCacheKey = () => "brickFronts" + grime + flat + tone; m.needsUpdate = true;
+  m.customProgramCacheKey = () => "brickFronts" + grime + flat + tone + size; m.needsUpdate = true;
 }
 
 /** Hand-laid flagstones: courses `deep` metres deep across x, every stone its own width (about `wide`) and its own of 49 photographed stones (ambientCG), slightly raised, its joints sunk; dust and wear on top. On a kerb's side the same stones stand upright. */
