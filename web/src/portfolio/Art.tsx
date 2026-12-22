@@ -15,6 +15,7 @@ export function Art() {
   const galleryRef = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const swipe = useRef(NaN); // where a finger went down on the large picture
   const list = ART.filter((a) => kind === "All" || a.k === kind);
   const rows: ArtPiece[][] = [];
   for (let i = 0; i < list.length; i += per) rows.push(list.slice(i, i + per));
@@ -77,7 +78,7 @@ export function Art() {
                 const t = (k + 0.5) / per, dy = Math.round(26 * 4 * t * (1 - t)); // follow the string's sag
                 return (
                   <button
-                    key={a.f} type="button" className="hang" aria-label={`${a.t}, ${a.k}. Open larger`}
+                    key={a.f} type="button" className="hang" data-cursor="Open" aria-label={`${a.t}, ${a.k}. Open larger`}
                     style={{ "--rot": `${[-3, 2, -1.5, 3][(k + r) % 4]}deg`, "--dy": `${dy}px` } as CSSProperties}
                     onClick={(e) => { opener.current = e.currentTarget; setOpen(list.indexOf(a)); }}
                   >
@@ -96,7 +97,10 @@ export function Art() {
       {piece && (
         <div className="lb" role="dialog" aria-modal="true" aria-label="Artwork viewer" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
           <button type="button" className="pv" aria-label="Previous artwork" onClick={() => setOpen((open! - 1 + list.length) % list.length)}>←</button>
-          <figure>
+          <figure
+            onPointerDown={(e) => { if (e.pointerType === "touch") swipe.current = e.clientX; }}
+            onPointerUp={(e) => { const d = e.clientX - swipe.current; swipe.current = NaN; if (Math.abs(d) > 50) setOpen((open! + (d < 0 ? 1 : -1) + list.length) % list.length); }}
+          >
             <Pic key={piece.f} src={`img/${piece.f}`} alt={piece.a} />
             <figcaption>
               <span><b>{piece.t}</b> · {piece.k}</span>

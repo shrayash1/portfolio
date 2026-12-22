@@ -10,7 +10,7 @@ import "../studio/idea.css";
 import original from "../portfolio/portfolio.css?inline";
 import "./theme.css";
 import { Art } from "../portfolio/Art";
-import { Achievements, Gameplay } from "../portfolio/sections";
+import { Gameplay } from "../portfolio/sections";
 import { NepalSkyline } from "../shared/NepalSkyline";
 import { About } from "../studio/About";
 import { Experience } from "../studio/Experience";
@@ -20,6 +20,7 @@ import { Header } from "../studio/nav";
 import { CursorRing } from "../studio/pointer";
 import { Skills } from "../studio/Skills";
 import { Work } from "../studio/Work";
+import { Awards } from "./Awards";
 import { Contact } from "./Contact";
 import { Layers } from "./Layers";
 
@@ -49,7 +50,7 @@ createRoot(document.getElementById("root")!).render(
       <Layers />
       <Skills />
       <Experience />
-      <div className="keep"><Achievements /><Gameplay auto={!STILL} /><Art /></div>
+      <div className="keep"><Awards /><Gameplay auto={!STILL} /><Art /></div>
     </main>
     <Contact />
     {import.meta.env.DEV && location.pathname.endsWith("preview.html") && <Tone />}

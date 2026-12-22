@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type ReactElement, type PointerEvent as RPointerEvent } from "react";
 import { Garland, NARROW } from "../shared/Garland";
 import { EMAIL, RESUME_URL, SOCIAL, copyText } from "../shared/links";
 import { clamp } from "../shared/scroll";
@@ -246,17 +246,17 @@ export function Stack() {
 const TROPHY = (
   <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3zm-1 4v1a2 2 0 0 0 2 2V7H6zm12 0h-2v3a2 2 0 0 0 2-2V7z" /></svg>
 );
-export function Achievements() {
+export function Achievements({ cert, more }: { cert?: ReactNode; more?: ReactNode }) {
   return (
     <section id="certs" data-ch="08" data-name="Achievements">
       <div className="wrap">
         <Chapter en="Achievements" dv="उपलब्धि" ch="CH.08" />
         <div className="certs">
-          <figure className="plaque rv"><Pic src="img/cert-google.jpg" width="936" height="662" alt="Google for Startups Startup School: Prompt to Prototype, certificate of completion awarded to Shrayash Pradhan on December 9, 2025" loading="lazy" /></figure>
+          <figure className="plaque rv">{cert ?? <Pic src="img/cert-google.jpg" width="936" height="662" alt="Google for Startups Startup School: Prompt to Prototype, certificate of completion awarded to Shrayash Pradhan on December 9, 2025" loading="lazy" />}</figure>
           <div className="achs">
             <div className="ach rv" style={{ "--tc": "#e0a325" } as CSSProperties}>
               <span className="trophy" style={{ color: "#e0a325" }}>{TROPHY}</span>
-              <div><small>ACHIEVEMENT UNLOCKED · DEC 9, 2025</small><b>Startup School: Prompt to Prototype</b><span>Google for Startups · certificate of completion</span></div>
+              <div><small>ACHIEVEMENT UNLOCKED · DEC 9, 2025</small><b>Startup School: Prompt to Prototype</b><span>Google for Startups · certificate of completion</span>{more}</div>
             </div>
             <div className="ach rv" style={{ "--tc": "#c0c7d4" } as CSSProperties}>
               <span className="trophy" style={{ color: "#c0c7d4" }}>{TROPHY}</span>

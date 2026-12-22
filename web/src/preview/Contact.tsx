@@ -36,10 +36,10 @@ export function Contact() {
       </section>
       <footer className="end">
         <div className="wrap">
-          <p className="end-say">From Kathmandu to Maryland, still building. <span>Shrayash</span></p>
+          <p className="end-say">From Kathmandu to Maryland, still building.</p>
           <p className="end-name">Shrayash Pradhan</p>
           <div className="end-row">
-            <p>© {new Date().getFullYear()} Shrayash Pradhan</p>
+            <p>© {new Date().getFullYear()}</p>
             <p>{LINKS.map(([t, u]) => <a key={t} className="link" href={u} {...away}>{t}</a>)}</p>
             <a className="link up-top" href="#top">Back to top<i aria-hidden="true">↑</i></a>
           </div>
