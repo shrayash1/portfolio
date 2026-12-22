@@ -313,7 +313,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
           }
           if (live) colliders.push(new THREE.Box3(new THREE.Vector3(Math.min(face, out(1.4)), 2.5, sc - sw / 2 - 0.2), new THREE.Vector3(Math.max(face, out(1.4)), 3.1, sc + sw / 2 + 0.2)));
         }
-        if (!(cafe && kitBrick) && !tea) { const L = Math.min(sw, w * 0.55), row = houses.length % SHOPS.length, g = BOX.clone(), uv = g.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setY(i, (SHOPS.length - 1 - row + uv.getY(i)) / SHOPS.length); put("sign", g, out(!low ? 0.12 : shade ? 1.38 : 1.0), shade && !low ? 3.27 : low ? (shade ? 2.8 : 2.84) : 2.93, sc, 0, 0, 0, 0.08, 0.5, L); } // under a balcony the board hangs from its front edge, or stands on the awning's, clear of the struts
+        if (!(cafe && kitBrick) && !tea) { const L = Math.min(sw, w * 0.55), row = houses.length % SHOPS.length, g = BOX.clone(), uv = g.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setY(i, (SHOPS.length - 1 - row + uv.getY(i)) / SHOPS.length); put("sign", g, out(shade ? 1.38 : low ? 1.0 : 0.12), shade ? 2.8 : low ? 2.84 : 2.93, sc, 0, 0, 0, 0.08, 0.5, L); } // the board stands on the awning's front edge, or hangs from the balcony's: nothing in front of it
       }
       if (live) { // a tiled eave along the front on carved struts, shallower where a pole stands
         skip = false;
