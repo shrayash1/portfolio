@@ -2,6 +2,7 @@ import { Garland, NARROW } from "../shared/Garland";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { STILL } from "./motion";
+import { Pic } from "../shared/Pic";
 import { Tilt } from "./pointer";
 import { Button, Facts, TextLink } from "./ui";
 import { ALSO, KINDS, PROJECTS, TODO, type Kind, type Project } from "./projects";
@@ -19,8 +20,8 @@ function morph(change: () => void) {
 /** The picture. Wide captures fill the frame; the small square covers float, sharp, over a blurred copy of themselves. */
 function Shot({ p, eager }: { p: Project; eager?: boolean }) {
   const wide = p.img!.endsWith(".webp"), load = eager ? "eager" : "lazy";
-  return wide ? <img className="fill" src={p.img} alt={p.alt} width="1600" height="900" loading={load} decoding="async" />
-    : <><img className="haze" src={p.img} alt="" loading={load} decoding="async" /><img className="tile" src={p.img} alt={p.alt} width="400" height="400" loading={load} decoding="async" /></>;
+  return wide ? <Pic className="fill" src={p.img!} sizes="94vw" alt={p.alt} width="1600" height="900" loading={load} decoding="async" />
+    : <><Pic className="haze" src={p.img!} alt="" loading={load} decoding="async" /><Pic className="tile" src={p.img!} alt={p.alt} width="400" height="400" loading={load} decoding="async" /></>;
 }
 
 const Links = ({ p }: { p: Project }) => p.links.length > 0 && <div className="work-links">{p.links.map(([t, u]) => <TextLink key={u} href={u}>{t}<span className="sr"> ({p.name})</span></TextLink>)}</div>;
@@ -28,7 +29,7 @@ const Links = ({ p }: { p: Project }) => p.links.length > 0 && <div className="w
 function Card({ p }: { p: Project }) {
   return (
     <article className="work-card" style={{ viewTransitionName: "card-" + p.id } as CSSProperties}>
-      <Tilt><a className="work-shot" href={PRE + p.id} data-shot={p.id} aria-label={`${p.name}: open the project`}><Shot p={p} /><span className="work-open" aria-hidden="true">Open project</span></a></Tilt>
+      <Tilt><a className="work-shot" href={PRE + p.id} data-shot={p.id} aria-label={`Open project: ${p.name}`}><Shot p={p} /><span className="work-open" aria-hidden="true">Open project</span></a></Tilt>
       <div className="work-text">
         <div><p className="label">{p.type}</p><h3 className="t-heading"><a href={PRE + p.id} tabIndex={-1}>{p.name}</a></h3><p>{p.line}</p><Links p={p} /></div>
         <Facts items={[["Role", p.role], ["Built with", p.tech.join(", ")], ["Where", p.when]]} />
@@ -77,7 +78,7 @@ function Detail({ p, onClose }: { p: Project; onClose: () => void }) {
                 {s.flow.parts && <div className="parts"><p className="label">{s.flow.parts[0]}</p><ul>{s.flow.parts[1].map((t) => <li key={t}>{t}</li>)}</ul></div>}
               </Block>
             )}
-            {p.shots && <div className="case-shots">{p.shots.map(([src, alt]) => <img key={src} src={src} alt={alt} width="1600" height="900" loading="lazy" decoding="async" />)}</div>}
+            {p.shots && <div className="case-shots">{p.shots.map(([src, alt]) => <Pic key={src} src={src} sizes="(max-width: 860px) 94vw, 60vw" alt={alt} width="1600" height="900" loading="lazy" decoding="async" />)}</div>}
             {s?.approach && <Block h="How it was built"><List of={s.approach} /></Block>}
             {s?.hard && <Block h="Challenges and solutions"><dl className="hard">{s.hard.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></Block>}
             {p.video && <Video id={p.video} />}

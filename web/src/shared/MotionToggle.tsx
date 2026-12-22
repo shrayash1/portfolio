@@ -4,7 +4,7 @@ import { MOTION, setMotion } from "./motion";
 export function MotionToggle({ className = "mtoggle" }: { className?: string }) {
   const label = MOTION.on ? "Motion on" : "Motion off · turn on";
   return (
-    <button type="button" className={className} aria-pressed={MOTION.on} onClick={() => setMotion(!MOTION.on)}>
+    <button type="button" className={className} aria-label={label} aria-pressed={MOTION.on} onClick={() => setMotion(!MOTION.on)}>
       <i />
       <span>{label}</span>
     </button>

@@ -3,6 +3,7 @@ import { Garland, NARROW } from "../shared/Garland";
 import { EMAIL, RESUME_URL, SOCIAL, copyText } from "../shared/links";
 import { clamp } from "../shared/scroll";
 import { MOTION } from "../shared/motion";
+import { Pic } from "../shared/Pic";
 import { STACK } from "./data";
 import { Holo } from "./Holo";
 import { HeroFlow } from "./HeroFlow";
@@ -192,7 +193,7 @@ function PlaythroughTV({ auto }: { auto: boolean }) {
           />
         ) : (
           <>
-            <img src="img/super-world-saga.jpg" alt="Super World Saga cover art" />
+            <Pic src="img/super-world-saga.jpg" alt="Super World Saga cover art" width="400" height="400" loading="lazy" />
             <button type="button" className="play" aria-label="Play the Super World Saga playthrough" onClick={() => setPlaying("sound")} style={{ border: 0, background: "none", cursor: "pointer" }}>
               <span aria-hidden="true">▶</span>
             </button>
@@ -251,7 +252,7 @@ export function Achievements() {
       <div className="wrap">
         <Chapter en="Achievements" dv="उपलब्धि" ch="CH.08" />
         <div className="certs">
-          <figure className="plaque rv"><img src="img/cert-google.jpg" alt="Google for Startups Startup School: Prompt to Prototype, certificate of completion awarded to Shrayash Pradhan on December 9, 2025" loading="lazy" /></figure>
+          <figure className="plaque rv"><Pic src="img/cert-google.jpg" width="936" height="662" alt="Google for Startups Startup School: Prompt to Prototype, certificate of completion awarded to Shrayash Pradhan on December 9, 2025" loading="lazy" /></figure>
           <div className="achs">
             <div className="ach rv" style={{ "--tc": "#e0a325" } as CSSProperties}>
               <span className="trophy" style={{ color: "#e0a325" }}>{TROPHY}</span>

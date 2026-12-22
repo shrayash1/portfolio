@@ -1,3 +1,4 @@
+import { Pic } from "../shared/Pic";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { STILL } from "./motion";
 
@@ -24,6 +25,8 @@ const heightAt = (x: number) => {
   const i = Math.max(1, RIDGE.findIndex((p) => p[0] >= x)), [a, b] = [RIDGE[i - 1], RIDGE[i]];
   return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
 };
+
+const WIDE = ["about-falls", "about-trail"]; // the ones with a 768px copy
 
 export function About() {
   const climb = useRef<HTMLDivElement>(null);
@@ -59,7 +62,7 @@ export function About() {
   return (
     <section id="about" className="about" aria-labelledby="about-title">
       <div className="wrap grid about-open">
-        <figure className="about-photo"><img src="img/about-himal.webp" width="900" height="1200" loading="lazy" decoding="async" alt="Shrayash with a trekking pole, looking up at the snow peaks of Api Himal" /><div className="dhaka" /></figure>
+        <figure className="about-photo"><Pic src="img/about-himal.webp" sizes="(max-width: 860px) 92vw, 42vw" width="900" height="1200" loading="lazy" decoding="async" alt="Shrayash with a trekking pole, looking up at the snow peaks of Api Himal" /><div className="dhaka" /></figure>
         <h2 className="t-hero" id="about-title" aria-label="More Than Just Technology.">
           {["More Than", "Just", "Technology."].map((l) => <span key={l} className="ln" aria-hidden="true"><span className="w"><span>{l}</span></span></span>)}
         </h2>
@@ -78,7 +81,7 @@ export function About() {
             {STOPS.map((s, i) => (
               <li key={s.name} className={i === on ? "story on" : "story"}>
                 <figure className={s.img.length > 1 ? "pair" : undefined}>
-                  <div>{s.img.map((n, k) => <img key={n} src={`img/${n}.${n.startsWith("about") ? "webp" : "jpg"}`} alt={k ? "" : s.alt} loading="lazy" decoding="async" style={{ objectPosition: s.focus }} />)}</div>
+                  <div>{s.img.map((n, k) => <Pic key={n} src={`img/${n}.${n.startsWith("about") ? "webp" : "jpg"}`} {...(WIDE.includes(n) ? { width: 900, sizes: "(max-width: 620px) 84vw, 38vw" } : {})} alt={k ? "" : s.alt} loading="lazy" decoding="async" style={{ objectPosition: s.focus }} />)}</div>
                   <figcaption className="label">{s.cap}</figcaption>
                 </figure>
                 <div className="story-text"><p className="when">{s.when}</p><h4 className="t-heading">{s.h}</h4><p>{s.p}</p></div>

@@ -2,10 +2,12 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { Garland } from "../shared/Garland";
 import { NepalSkyline } from "../shared/NepalSkyline";
 import { RESUME_URL } from "../shared/links";
+import { Pic } from "../shared/Pic";
 import { STILL, setMotion } from "./motion";
 import { Magnetic } from "./pointer";
 import { Button, TextLink } from "./ui";
 
+const FACE = "(max-width: 860px) and (orientation: portrait) min(104vw, 60svh), min(81svh, 53vw)"; // the preload in the page's head uses the same sizes
 const LINES = ["Building Ideas", "Into Digital", "Experiences."];
 const FACTS = [["Education", "Master's, Software Design and Management"], ["Building", "4+ years of Unity and C#, 15+ games"], ["Based in", "Maryland, USA"]];
 
@@ -51,8 +53,8 @@ export function Hero() {
       <div className="scene" aria-hidden="true"><NepalSkyline /></div>
       <Garland n={innerWidth < 700 ? 9 : 19} sag={20} />
       <figure className="me" ref={figure}>
-        <img src="img/me-cutout.webp" width="900" height="952" alt="Painted portrait of Shrayash Pradhan in sunglasses and a palm-print shirt" fetchPriority="high" />
-        <img className="lit" src="img/me-cutout.webp" width="900" height="952" alt="" />
+        <Pic src="img/me-cutout.webp" sizes={FACE} width="900" height="952" alt="Painted portrait of Shrayash Pradhan in sunglasses and a palm-print shirt" fetchPriority="high" />
+        <Pic className="lit" src="img/me-cutout.webp" sizes={FACE} width="900" height="952" alt="" />
       </figure>
       <div className="wrap hero-text">
         <p className="label hello"><span lang="ne">नमस्ते</span> Software, design and management</p>

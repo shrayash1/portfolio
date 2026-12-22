@@ -1,3 +1,4 @@
+import { Pic } from "../shared/Pic";
 import { useEffect, useRef, useState } from "react";
 import { STILL } from "../studio/motion";
 import { PROJECTS } from "../studio/projects";
@@ -69,7 +70,7 @@ export function Layers() {
         </div>
         <div className="lay-space" data-cursor={STILL ? undefined : "Drag"} onPointerDown={(e) => { if (STILL) return; spin.current.drag = { x: e.clientX, from: spin.current.turn }; e.currentTarget.setPointerCapture(e.pointerId); }}>
           <div className="lay-stack" ref={stack} role="img" aria-label="KidSage drawn as four layers: notes, interface, connected systems and the finished game">
-            {[<Idea />, <Design />, <Systems />, <img src="img/kidsage.jpg" alt="" width="400" height="400" draggable={false} />].map((x, i) => <div key={i} className="plate" ref={(e) => { plates.current[i] = e; }}>{x}</div>)}
+            {[<Idea />, <Design />, <Systems />, <Pic src="img/kidsage.jpg" alt="" width="400" height="400" draggable={false} />].map((x, i) => <div key={i} className="plate" ref={(e) => { plates.current[i] = e; }}>{x}</div>)}
           </div>
         </div>
         {!STILL && <div className="lay-steps" role="group" aria-label="Steps from idea to product">{STEPS.map((c, i) => <button key={c.name} type="button" aria-pressed={step === i + 1} className={step > i ? "done" : undefined} onClick={() => jump(i)}>{c.name}</button>)}</div>}

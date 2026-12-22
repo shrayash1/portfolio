@@ -7,7 +7,7 @@ import "../studio/about.css";
 import "../studio/work.css";
 import "../studio/skills.css";
 import "../studio/idea.css";
-import original from "../portfolio/portfolio.css?raw";
+import original from "../portfolio/portfolio.css?inline";
 import "./theme.css";
 import { Art } from "../portfolio/Art";
 import { Achievements, Gameplay } from "../portfolio/sections";

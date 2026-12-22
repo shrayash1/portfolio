@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { MOTION } from "../shared/motion";
+import { Pic } from "../shared/Pic";
 import { clamp } from "../shared/scroll";
 import { Chapter } from "./sections";
 import { ART, ART_KINDS, type Art as ArtPiece } from "./data";
@@ -43,7 +44,10 @@ export function Art() {
     closeRef.current?.focus();
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
-      else if (e.key === "ArrowLeft") setOpen((o) => (o === null ? o : (o - 1 + list.length) % list.length));
+      else if (e.key === "Tab") { // the viewer covers the page, so Tab goes round inside it
+        const all = [...document.querySelectorAll<HTMLElement>(".lb a, .lb button")], i = all.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault(); all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+      } else if (e.key === "ArrowLeft") setOpen((o) => (o === null ? o : (o - 1 + list.length) % list.length));
       else if (e.key === "ArrowRight") setOpen((o) => (o === null ? o : (o + 1) % list.length));
     };
     addEventListener("keydown", key);
@@ -78,7 +82,7 @@ export function Art() {
                     onClick={(e) => { opener.current = e.currentTarget; setOpen(list.indexOf(a)); }}
                   >
                     <span className="peg" />
-                    <img src={`img/${a.f}`} alt={a.a} loading="lazy" />
+                    <Pic src={`img/${a.f}`} alt={a.a} loading="lazy" />
                     <b>{a.t}</b>
                   </button>
                 );
@@ -93,7 +97,7 @@ export function Art() {
         <div className="lb" role="dialog" aria-modal="true" aria-label="Artwork viewer" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
           <button type="button" className="pv" aria-label="Previous artwork" onClick={() => setOpen((open! - 1 + list.length) % list.length)}>←</button>
           <figure>
-            <img src={`img/${piece.f}`} alt={piece.a} />
+            <Pic key={piece.f} src={`img/${piece.f}`} alt={piece.a} />
             <figcaption>
               <span><b>{piece.t}</b> · {piece.k}</span>
               <a href={`https://www.instagram.com/${piece.u}`} target="_blank" rel="noopener">See on Instagram ↗</a>
