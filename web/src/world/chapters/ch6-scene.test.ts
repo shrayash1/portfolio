@@ -41,7 +41,7 @@ it("the office starts grey: one shared saturation uniform on every material, whi
   expect(shaders.every((sh) => sh.uniforms.uSat.value === 1)).toBe(true); // shared: one write recolours everything
   const keys = new Set(patched.map((m) => (m.material as THREE.Material).customProgramCacheKey()));
   expect([...keys].every((k) => k.startsWith("desat-"))).toBe(true);
-  expect(keys.size).toBeLessThanOrEqual(3); // plain, the walls, the floor
+  expect(keys.size).toBeLessThanOrEqual(4); // plain, the walls, the floor, the furniture's wood grain
   // a new visit starts grey again
   const again = build().meshes.find((m) => !(m.material as THREE.Material).userData.keepColour)!;
   expect(compile(again.material as THREE.Material).uniforms.uSat.value).toBe(SAT0);

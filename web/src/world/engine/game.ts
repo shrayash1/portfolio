@@ -136,7 +136,7 @@ export class Game {
     const { pos, look } = followCamera(this.player.position, this.yaw, this.pitch, this.dist);
     this.camera.position.copy(pos); this.camLook.copy(look);
     this.sound = new Soundscape(audio, chapter.ambience);
-    if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") { this.wp = new Waypoint(this.scene, this.opts.host, chapter.colliders); if (chapter.minimap) this.map = new Minimap(this.opts.host, chapter.minimap, undefined, () => this.openMap()); }
+    if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") { this.wp = new Waypoint(this.scene, this.opts.host); if (chapter.minimap) this.map = new Minimap(this.opts.host, chapter.minimap, undefined, () => this.openMap()); }
     store.set({ loading: false, hasMap: !!chapter.minimap, ...this.objectiveText() });
     if (import.meta.env.DEV) (globalThis as unknown as { __world: unknown }).__world = { game: this, step: (dt: number) => { this.step(dt); this.render(); } };
     this.step(1); this.render();

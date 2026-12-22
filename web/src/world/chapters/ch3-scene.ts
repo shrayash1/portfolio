@@ -587,6 +587,7 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   }
 
   const merged = mergeBuckets(scene, { ...kitMats(), game: SCREEN, ...mats });
+  merged.game.castShadow = false; // (screens)
   for (const [k, order] of [["vc", 2], ["vc-metal", 2], ["flat", 3], ["far", 4]] as const) if (merged[k]) merged[k].renderOrder = order; // the room first, then the street behind its walls, the land last
 
   return {

@@ -60,7 +60,7 @@ export const chapter3: ChapterScene = {
   ambience: AMB3,
   // the studio's own light: less flat fill and haze than the shared golden hour (the room reads warm, not washed out),
   // and a dusk a touch darker than the preset so the billboard and shop signs carry the glow
-  sky: { golden: { hemi: 0.62, dens: 0.0016, exp: 0.64 }, dusk: { dens: 0.0018, exp: 1.05 } },
+  sky: { golden: { hemi: 0.58, dens: 0.0016, exp: 0.64 }, dusk: { dens: 0.0018, exp: 1.05 } },
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, arcadeBox(...CAB3)],
   async build(scene) {
     MEM.build(scene);

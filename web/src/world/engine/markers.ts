@@ -43,13 +43,35 @@ export function edgePoint(nx: number, ny: number, behind: boolean, w: number, h:
   return { onScreen: false, x: THREE.MathUtils.clamp(cx + dx * t, x0, x1), y: THREE.MathUtils.clamp(cy + dy * t, y0, y1), angle: Math.atan2(dy, dx) };
 }
 
+/** The spot to go to: golden motes circling on the ground and rising from it (one draw call, moved in the shader). */
+const MOTES = 80;
+function motes() {
+  const g = new THREE.BufferGeometry(), seed = new Float32Array(MOTES).map((_, i) => (i + 0.5) / MOTES);
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3)); g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uH: { value: 720 } },
+    vertexShader: `attribute float seed; uniform float uT, uH; varying float vA;
+void main() {
+  float r1 = fract(seed * 17.31), r2 = fract(seed * 41.77), ring = step(seed, .4), k = fract(r1 + uT * (.1 + .1 * r2)), a = seed * 6.2832 * (ring > .5 ? 2.5 : 9.) + uT * (ring > .5 ? .5 : .9);
+  vec3 p = ring > .5 ? vec3(cos(a) * .62, .05 + .05 * sin(uT * 2. + r1 * 6.3), sin(a) * .62) : vec3(cos(a) * mix(.56, .12, k), k * 2.5, sin(a) * mix(.56, .12, k));
+  vA = (ring > .5 ? .75 : sin(k * 3.1416)) * (.65 + .35 * sin(uT * 5. + r2 * 6.3));
+  vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp((.13 + .15 * r2) * uH * projectionMatrix[1][1] * .5 / -mv.z, 4., 46.);
+}`,
+    fragmentShader: `varying float vA;
+void main() { float d = length(gl_PointCoord - .5) * 2., core = smoothstep(.42, .12, d), a = (pow(max(1. - d, 0.), 2.) * .5 + core) * vA; gl_FragColor = vec4(mix(vec3(1.3, .56, .1), vec3(2.2, 1.45, .6), core), min(a, 1.)); // a bright core in an amber glow, solid enough to show on a white wall
+#include <colorspace_fragment>
+}`,
+  }));
+  m.name = "spot-motes"; m.frustumCulled = false; m.visible = false; return m; // (its points only have their place in the shader)
+}
+
 /** The marker: a glowing chevron sprite in the world (always on top), a distance label and an edge arrow in the DOM. */
 export class Waypoint {
-  private sprite: THREE.Sprite; private beam: THREE.Mesh;
+  private sprite: THREE.Sprite; private motes = motes();
   private label: HTMLDivElement; private arrow: HTMLDivElement;
   private v = new THREE.Vector3(); private c = new THREE.Vector3();
-  private at = new THREE.Vector3(NaN); private roofed = false; // a target under a ceiling gets a fainter shaft
-  constructor(scene: THREE.Scene, private host: HTMLElement, private roofs: THREE.Box3[] = []) {
+  constructor(scene: THREE.Scene, private host: HTMLElement) {
     const cv = document.createElement("canvas"); cv.width = cv.height = 128;
     const g = cv.getContext("2d");
     if (g) {
@@ -61,11 +83,7 @@ export class Waypoint {
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
     this.sprite.renderOrder = 999; this.sprite.visible = false; scene.add(this.sprite);
-    const bg = new THREE.CylinderGeometry(0.1, 0.3, 4.6, 14, 6, true).translate(0, 2.3, 0), bp = bg.getAttribute("position"), bc = new Float32Array(bp.count * 3); // a shaft of light on the spot, fading upward
-    for (let i = 0; i < bp.count; i++) { const k = (1 - bp.getY(i) / 4.6) ** 2; bc.set([1 * k, 0.72 * k, 0.32 * k], i * 3); }
-    bg.setAttribute("color", new THREE.BufferAttribute(bc, 3));
-    this.beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    this.beam.visible = false; scene.add(this.beam);
+    scene.add(this.motes);
     this.label = document.createElement("div"); this.label.className = "wp-label"; this.label.hidden = true;
     this.arrow = document.createElement("div"); this.arrow.className = "wp-arrow"; this.arrow.hidden = true; this.arrow.innerHTML = "<i></i><b></b>";
     host.append(this.label, this.arrow);
@@ -74,8 +92,8 @@ export class Waypoint {
   update(target: THREE.Vector3 | null, player: THREE.Vector3, camera: THREE.Camera, t: number, busy: boolean, enabled: boolean) {
     const dist = target ? Math.hypot(target.x - player.x, target.z - player.z) : 0;
     if (!target || !markerShown({ dist, busy, enabled })) { this.hide(); return; }
-    if (!this.at.equals(target)) { this.at.copy(target); this.roofed = this.roofs.some((b) => b.min.y > target.y + 1.5 && b.min.y < target.y + 8 && b.min.x < target.x && b.max.x > target.x && b.min.z < target.z && b.max.z > target.z); }
-    this.beam.visible = dist > 5; this.beam.position.set(target.x, Math.max(0, target.y - 1.2), target.z); (this.beam.material as THREE.MeshBasicMaterial).opacity = (0.42 + 0.1 * Math.sin(t * 2.4)) * (this.roofed ? 0.3 : 1);
+    this.motes.visible = true; this.motes.position.set(target.x, Math.max(0, target.y), target.z); this.motes.scale.setScalar(THREE.MathUtils.clamp(dist / 9, 1, 3));
+    const u = (this.motes.material as THREE.ShaderMaterial).uniforms; u.uT.value = t; u.uH.value = innerHeight * Math.min(devicePixelRatio || 1, 1.5);
     const y = target.y + 2.1 + Math.sin(t * 2.4) * 0.12;
     this.sprite.position.set(target.x, y, target.z);
     this.sprite.scale.setScalar(THREE.MathUtils.clamp(this.c.copy(camera.position).distanceTo(this.sprite.position) * 0.045, 0.35, 3)); // about the same size on screen
@@ -96,6 +114,6 @@ export class Waypoint {
     }
   }
 
-  hide() { this.sprite.visible = this.beam.visible = false; this.label.hidden = true; this.arrow.hidden = true; }
-  dispose() { this.label.remove(); this.arrow.remove(); this.sprite.removeFromParent(); this.beam.removeFromParent(); void this.host; }
+  hide() { this.sprite.visible = this.motes.visible = false; this.label.hidden = true; this.arrow.hidden = true; }
+  dispose() { this.label.remove(); this.arrow.remove(); this.sprite.removeFromParent(); this.motes.removeFromParent(); void this.host; }
 }
