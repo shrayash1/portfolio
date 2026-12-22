@@ -1,0 +1,27 @@
+/* The 3D pagoda: one screen of night over the Himalaya. The canvas covers the section; the still picture sits exactly where the tower is drawn. */
+.idea { --text-2: #cfc9da; position: relative; isolation: isolate; overflow: clip; height: 100svh; min-height: 38rem; display: flex; align-items: center; }
+.idea-sky { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
+.idea .sky { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 52% at 70% 62%, rgb(194 60 120 / .3), transparent), linear-gradient(var(--bg), #0c0c2a 24%, #1b1a4a 58%, #33204d 78%, var(--bg)); }
+.idea .mtn { position: absolute; left: 0; bottom: 0; width: 100%; height: 30%; opacity: .42; mask: linear-gradient(#000 25%, transparent 92%); }
+.idea .glow, .idea .sun, .idea .city, .idea .haze { display: none; }
+.idea canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: 0; touch-action: pan-y; }
+.idea-still { position: absolute; z-index: -1; height: 100%; width: auto; max-width: none; aspect-ratio: 1; left: 70%; top: 0; translate: -50% 0; }
+.idea.live canvas { opacity: 1; cursor: grab; transition: opacity var(--d-scene); } .idea.live canvas:active { cursor: grabbing; } .idea.live .idea-still { opacity: 0; transition: opacity var(--d-scene); }
+.idea .wrap { width: 100%; pointer-events: none; } .idea .wrap > * { max-width: 9.2em; } .idea .t-lead { max-width: 27rem; margin-top: var(--s-5); }
+.idea-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); margin-top: var(--s-6); visibility: hidden; color: var(--text-2); } .idea.live .idea-act { visibility: visible; max-width: none; } .idea-act button { pointer-events: auto; }
+@media (orientation: portrait) {
+  .idea { --s: min(136vw, max(80svh, 33.6rem)); align-items: flex-end; min-height: 42rem; padding-bottom: var(--s-7); }
+  .idea-still { height: auto; width: var(--s); left: 50%; top: calc(.478 * var(--s)); translate: -50% -50%; }
+  .idea .sky { background: radial-gradient(ellipse 80% 34% at 50% 40%, rgb(194 60 120 / .3), transparent), linear-gradient(var(--bg), #0c0c2a 22%, #1b1a4a 50%, #251a42 68%, var(--bg)); } .idea .mtn { bottom: 26%; height: 20%; }
+  .idea::after { content: ""; position: absolute; inset: 52% 0 0; z-index: -1; pointer-events: none; background: linear-gradient(transparent, rgb(20 16 48 / .82) 34%, var(--bg)); }
+}
+@media (orientation: landscape) and (max-height: 560px) { .idea { min-height: 21rem; } .idea .t-title { font-size: 2.25rem; } .idea .t-lead { font-size: 1rem; margin-top: var(--s-3); max-width: 21rem; } .idea-act { margin-top: var(--s-4); } }
+
+/* Small Nepali touches on the other sections: a word in Devanagari, a string of flags, an edge of Dhaka weave. */
+.deva { margin-bottom: var(--s-3); } .deva span { font-family: "Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif; font-size: 1.125rem; color: #ffd27a; margin-right: var(--s-3); }
+.dhaka { height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='14' shape-rendering='crispEdges'%3E%3Crect width='56' height='14' fill='%23191312'/%3E%3Cpath fill='%23c8323a' d='M12 1h4v2h4v2h4v4h-4v2h-4v2h-4v-2H8V9H4V5h4V3h4z'/%3E%3Cpath fill='%23f1eadc' d='M12 5h4v4h-4z'/%3E%3Cpath fill='%23e88a35' d='M40 3h4v2h4v4h-4v2h-4V9h-4V5h4z'/%3E%3Cpath fill='%23191312' d='M40 6h4v2h-4z'/%3E%3Cpath fill='%23f1eadc' d='M27 6h2v2h-2zM55 6h1v2h-1zM0 6h1v2H0z'/%3E%3C/svg%3E") 0 0 / 56px 14px; }
+.about-photo .dhaka { position: absolute; inset: auto 0 0; }
+.about-text .deva { margin-bottom: 0; }
+.hang { position: relative; height: 80px; } .hang svg { position: absolute; width: 100%; height: 100%; opacity: .45; }
+.hang .flag { position: absolute; width: 15px; height: 19px; margin-left: -7px; background: linear-gradient(transparent 28%, rgb(0 0 0 / .22) 28% 32%, transparent 32% 50%, rgb(0 0 0 / .22) 50% 54%, transparent 54%), var(--c); transform-origin: 50% 0; rotate: var(--rot); filter: saturate(.75) brightness(.75); }
+html:not(.still) .hang .flag { animation: sway 5s var(--d) ease-in-out infinite alternate; }

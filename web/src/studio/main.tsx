@@ -6,9 +6,11 @@ import "./hero.css";
 import "./about.css";
 import "./work.css";
 import "./skills.css";
+import "./idea.css";
 import { EMAIL } from "../shared/links";
 import { About } from "./About";
 import { Hero } from "./Hero";
+import { Idea } from "./Idea";
 import { CursorRing } from "./pointer";
 import { Button, Header, Section } from "./ui";
 import { Skills } from "./Skills";
@@ -20,9 +22,11 @@ createRoot(document.getElementById("root")!).render(
     <main>
       <Hero />
       <About />
+      <Idea />
       <Work />
       <Skills />
       {/* a stand-in, so the hero's link lands somewhere until this section is built */}
+      <div className="dhaka" />
       <Section id="contact" title="Contact"><Button href={"mailto:" + EMAIL}>Email me</Button></Section>
       <div style={{ height: "40vh" }} />
     </main>

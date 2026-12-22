@@ -18,6 +18,8 @@ export const GROUPS: Group[] = [
     { name: "Java", note: "Part of my language set. My shipped games use C#." },
     { name: "Object-oriented programming", note: "How I structure game code: small parts with one job each." },
     { name: "Debugging and testing", note: "Finding, fixing and retesting, before and after release.", at: ["super-world-saga", "the-journey"] },
+    { name: "Prompt engineering", note: "Giving AI tools clear goals, rules, references and checks. " + CERT, at: ["the-journey"] },
+    { name: "AI-assisted development", note: "Directing AI coding tools: I set the design and the rules, review what comes back, and send it back until it is right.", at: ["the-journey"] },
     { name: "Code optimization", note: "Keeping a 3D world light enough for a phone.", at: ["the-journey"] },
   ] },
   { name: "Software Architecture and System Design", line: "Studied in my Master's in Software Design and Management, and practised by building systems that have to work together.", skills: [
@@ -55,6 +57,7 @@ export const GROUPS: Group[] = [
     { name: "iOS", note: "Games released on the App Store.", at: ["kidsage", "kidsage-colorbook"] },
     { name: "WebGL", note: "Games that run in a browser, in Unity and in three.js.", at: ["spell-splatter", "frog-jump", "the-journey"] },
     { name: "React and three.js", note: "Behind my browser game, developed with AI coding tools.", at: ["the-journey"] },
+    { name: "Claude Code", note: "The AI coding tool behind my browser game and this site.", at: ["the-journey"] },
     { name: "Figma", note: "Interface design before it goes into the engine.", at: ["kidsage"] },
     { name: "Trello", note: "Planning and tracking work." },
     { name: "Miro", note: "Mapping ideas out before building.", at: ["kidsage"] },
@@ -62,6 +65,7 @@ export const GROUPS: Group[] = [
   { name: "Design and Problem Solving", line: "I design what I build: the rules, the levels, the screens, and often the art and sound too.", skills: [
     { name: "Game design", note: "Spell-Splatter was my idea and my design.", at: ["spell-splatter", "super-world-saga"] },
     { name: "Level design", note: "24 levels for my first published game.", at: ["super-world-saga"] },
+    { name: "Prompt engineering", note: "Giving AI tools clear goals, rules, references and checks. " + CERT, at: ["the-journey"] },
     { name: "UI and UX", note: "Interfaces that children can use.", at: ["kidsage"] },
     { name: "Prototyping", note: "Testing an idea in rough form before spending time on it. " + CERT, at: ["horse-racing", "rally-racer"] },
     { name: "Animation", note: "Balloon pops, goo splats and a jumping frog.", at: ["spell-splatter", "frog-jump"] },

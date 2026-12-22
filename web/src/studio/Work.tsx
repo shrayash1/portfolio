@@ -1,3 +1,4 @@
+import { Garland, NARROW } from "../shared/Garland";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { STILL } from "./motion";
@@ -132,9 +133,10 @@ export function Work() {
   const shown = PROJECTS.filter((p) => !kind || p.kind === kind), big = shown.filter((p) => p.img), rest = shown.filter((p) => !p.img);
   return (
     <section id="work" className="section work" aria-labelledby="work-title">
+      <Garland n={NARROW ? 14 : 34} className="hang" />
       <div className="wrap">
         <div className="work-head">
-          <h2 className="t-hero" id="work-title">Selected Work</h2>
+          <div><p className="label deva"><span lang="ne">काम</span> Work</p><h2 className="t-hero" id="work-title">Selected Work</h2></div>
           <p className="t-lead">A collection of ideas, experiments, and solutions brought to life through technology.</p>
         </div>
         <div className="work-filter" role="group" aria-label="Filter projects">

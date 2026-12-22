@@ -5,7 +5,7 @@
 @media (hover: hover) { .about-photo:hover img { filter: none; scale: 1.02; } }
 .about-open h2 { grid-area: 1 / 5 / 2 / 13; position: relative; z-index: 1; align-self: center; pointer-events: none; font-size: clamp(2.875rem, 1rem + 7.2vw, 9rem); }
 .about-open .ln { display: block; } .about-open .ln:nth-child(2) { margin-left: 1.9em; }
-.about-text { grid-area: 2 / 7 / 3 / 12; display: grid; gap: var(--s-5); padding-top: var(--s-block); } .about-text p + p { color: var(--text-2); }
+.about-text { grid-area: 2 / 7 / 3 / 12; display: grid; gap: var(--s-5); padding-top: var(--s-block); } .about-text > :last-child { color: var(--text-2); }
 
 .climb { --x: 7; --y: 68; --p: 0; position: relative; }
 .climb-name { padding-inline: var(--gutter); max-width: calc(var(--page) + 2 * var(--gutter)); margin-inline: auto; width: 100%; }
