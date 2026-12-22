@@ -21,18 +21,20 @@ export function Art() {
   useEffect(() => {
     const resize = () => setPer(perRow());
     addEventListener("resize", resize);
-    // sway: follow the scroll speed, then ease back to rest
-    let raf = 0, last = scrollY, vel = 0, sway = 0;
+    // sway: follow the scroll speed, then ease back to rest. Runs only while the gallery is near and still moving.
+    let raf = 0, last = scrollY, vel = 0, sway = 0, near = false;
+    const stop = new AbortController(), io = new IntersectionObserver((es) => { near = es.at(-1)!.isIntersecting; }, { rootMargin: "300px 0px" });
     if (MOTION.on) {
       const tick = () => {
         vel = scrollY - last; last = scrollY;
         sway += (clamp(vel * 0.35, -9, 9) - sway) * 0.08;
         galleryRef.current?.style.setProperty("--sway", sway.toFixed(2) + "deg");
-        raf = requestAnimationFrame(tick);
+        raf = vel || Math.abs(sway) > 0.01 ? requestAnimationFrame(tick) : 0;
       };
-      raf = requestAnimationFrame(tick);
+      io.observe(galleryRef.current!);
+      addEventListener("scroll", () => { if (near) raf ||= requestAnimationFrame(tick); else if (!raf) last = scrollY; }, { passive: true, signal: stop.signal });
     }
-    return () => { removeEventListener("resize", resize); cancelAnimationFrame(raf); };
+    return () => { removeEventListener("resize", resize); stop.abort(); io.disconnect(); cancelAnimationFrame(raf); };
   }, []);
 
   // lightbox keys

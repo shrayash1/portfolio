@@ -20,18 +20,20 @@ export function Layers() {
   const spin = useRef({ x: 0, y: 0, drag: null as null | { x: number; from: number }, turn: 0 });
 
   useEffect(() => {
-    let raf = 0, s = -1, mx = 0, my = 0, turn = 0, last = 0;
+    let raf = 0, s = -1, mx = 0, my = 0, turn = 0, last = 0, was = 0;
     const draw = (now: number) => {
       const box = sec.current!.getBoundingClientRect();
-      if (!STILL && (box.bottom < 0 || box.top > innerHeight)) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       const k = 1 - Math.exp(-dt * 9), goal = STILL ? 0 : clamp(-box.top / (box.height - innerHeight)) * END, g = spin.current;
+      const size = stack.current!.offsetWidth;
+      if (size === was && !g.drag && Math.abs(goal - s) + Math.abs(g.x - mx) + Math.abs(g.y - my) + Math.abs(turn) < 0.002) return; // at rest: nothing to redraw
+      was = size;
       s = s < 0 ? goal : s + (goal - s) * k;
       mx += (g.x - mx) * k; my += (g.y - my) * k;
       if (!g.drag) g.turn *= 1 - k * 0.35;
       turn += (g.turn - turn) * k;
       setStep(goal < 0.6 ? 0 : Math.min(4, Math.floor(goal - 0.6) + 1));
-      const size = stack.current!.offsetWidth, open = size * 0.46, face = ease((s - 3.75) / 0.75), z = [0];
+      const open = size * 0.46, face = ease((s - 3.75) / 0.75), z = [0];
       for (let i = 1; i < 4; i++) z[i] = z[i - 1] + open + (size * 0.03 - open) * ease(s - i - 0.6);
       stack.current!.style.transform = `rotateX(${(57 + my * 5) * (1 - face)}deg) rotateZ(${(-40 + mx * 7) * (1 - face) + turn}deg) translateZ(${-z[3] / 2}px)`;
       plates.current.forEach((p, i) => {
@@ -42,7 +44,11 @@ export function Layers() {
       });
     };
     const frame = (now: number) => { raf = requestAnimationFrame(frame); draw(now); };
-    if (!STILL) { raf = requestAnimationFrame(frame); return () => cancelAnimationFrame(raf); }
+    if (!STILL) { // draws only while it can be seen
+      const io = new IntersectionObserver((es) => { cancelAnimationFrame(raf); if (es.at(-1)!.isIntersecting) { last = performance.now(); raf = requestAnimationFrame(frame); } });
+      io.observe(sec.current!);
+      return () => { io.disconnect(); cancelAnimationFrame(raf); };
+    }
     const once = () => draw(0);
     once(); addEventListener("resize", once);
     return () => removeEventListener("resize", once);

@@ -3,8 +3,11 @@ import { EMAIL, RESUME_URL, SOCIAL } from "../shared/links";
 import { NepalSkyline } from "../shared/NepalSkyline";
 import { STILL, setMotion } from "./motion";
 import "./nav.css";
+import { PROJECTS } from "./projects";
 import { sectionAt } from "./spy";
 import { TextLink } from "./ui";
+
+const GAMES = PROJECTS.filter((p) => p.links.some(([t]) => t === "Play it")); // the ones that open and run in the browser
 
 export type NavLink = [id: string, label: string, ne?: string];
 
@@ -39,6 +42,13 @@ export function Header({ name, links }: { name: string; links: NavLink[] }) {
     return () => { stop.abort(); cancelAnimationFrame(raf); };
   }, [ids]);
 
+  // flags and stars out of sight hold still (nav.css)
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => { for (const e of es) (e.target as HTMLElement).toggleAttribute("data-away", !e.isIntersecting); });
+    for (const el of document.querySelectorAll("main > section, .work > .hang, .skills .scene")) io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   // One line under the links: it rests under the current section and slides to whatever is pointed at or focused.
   const rest = () => slide(nav.current!.querySelector<HTMLElement>("[aria-current]"));
   const slide = (a: HTMLElement | null) => {
@@ -58,6 +68,8 @@ export function Header({ name, links }: { name: string; links: NavLink[] }) {
         <div className="wrap">
           <a className="nav-name" href="#top">{name}</a>
           <nav aria-label="Main" ref={nav} onPointerOver={over} onPointerLeave={rest} onFocus={over} onBlur={rest}>{links.map((l, i) => link(l, i))}<i ref={mark} aria-hidden="true" /></nav>
+          <button type="button" className="nav-play" popoverTarget="games"><i aria-hidden="true" />Play</button>
+          <div className="nav-games" id="games" popover="auto">{GAMES.map((p) => <a key={p.id} href={p.links[0][1]}>{p.name}<span>{p.type}</span></a>)}</div>
           <button type="button" className="burger" aria-haspopup="dialog" onClick={() => menu.current!.showModal()}>Menu<i aria-hidden="true" /></button>
         </div>
         <i className="read" aria-hidden="true" />

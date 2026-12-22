@@ -146,13 +146,13 @@ export function Experience() {
 }
 
 const YT = "https://www.youtube.com/watch?v=6bCW7ueh8qU";
-export function Gameplay() {
+export function Gameplay({ auto = false }: { auto?: boolean }) {
   return (
     <section id="gameplay" data-ch="05" data-name="Gameplay">
       <div className="wrap">
         <Chapter en="Gameplay" dv="खेलाइ" ch="CH.05" />
         <p className="lead" style={{ marginBottom: 40 }}>A full playthrough of Super World Saga, all 24 levels, recorded by <a href="https://www.youtube.com/@AngryEmma" target="_blank" rel="noopener">Angry Emma</a> on YouTube.</p>
-        <PlaythroughTV />
+        <PlaythroughTV auto={auto} />
         <div className="jump">
           <span>Jump to</span>
           {[["0:00", 0], ["19:11", 1151], ["38:22", 2302], ["57:33", 3453], ["1:13:00", 4380]].map(([label, t]) => (
@@ -165,14 +165,26 @@ export function Gameplay() {
 }
 
 // The TV shows the poster; pressing play swaps in the YouTube player (only when asked, so the page stays light).
-function PlaythroughTV() {
-  const [playing, setPlaying] = useState(false);
+// With auto, it starts by itself without sound (browsers block sound) once half of it is on screen, and pauses off screen.
+function PlaythroughTV({ auto }: { auto: boolean }) {
+  const [playing, setPlaying] = useState<false | "sound" | "muted">(false);
+  const screen = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!auto) return;
+    const io = new IntersectionObserver((es) => {
+      const seen = es.at(-1)!.isIntersecting;
+      if (seen) setPlaying((p) => p || "muted");
+      screen.current!.querySelector("iframe")?.contentWindow?.postMessage(JSON.stringify({ event: "command", func: seen ? "playVideo" : "pauseVideo", args: [] }), "https://www.youtube-nocookie.com");
+    }, { threshold: 0.5 });
+    io.observe(screen.current!);
+    return () => io.disconnect();
+  }, [auto]);
   return (
     <div className="tvset rv">
-      <div className="screen">
+      <div className="screen" ref={screen}>
         {playing ? (
           <iframe
-            src="https://www.youtube-nocookie.com/embed/6bCW7ueh8qU?autoplay=1&rel=0"
+            src={`https://www.youtube-nocookie.com/embed/6bCW7ueh8qU?autoplay=1&rel=0&playsinline=1&enablejsapi=1${playing === "muted" ? "&mute=1" : ""}`}
             title="Super World Saga full playthrough by Angry Emma"
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             referrerPolicy="strict-origin-when-cross-origin"
@@ -181,7 +193,7 @@ function PlaythroughTV() {
         ) : (
           <>
             <img src="img/super-world-saga.jpg" alt="Super World Saga cover art" />
-            <button type="button" className="play" aria-label="Play the Super World Saga playthrough" onClick={() => setPlaying(true)} style={{ border: 0, background: "none", cursor: "pointer" }}>
+            <button type="button" className="play" aria-label="Play the Super World Saga playthrough" onClick={() => setPlaying("sound")} style={{ border: 0, background: "none", cursor: "pointer" }}>
               <span aria-hidden="true">▶</span>
             </button>
           </>

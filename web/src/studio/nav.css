@@ -5,7 +5,13 @@
 .nav > div { height: 100%; display: flex; align-items: center; justify-content: space-between; }
 .nav-name, .nav nav a, .burger { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--t-small); font-weight: 550; text-decoration: none; }
 .nav nav { position: relative; display: flex; gap: clamp(1.25rem, 2.4vw, 2.5rem); }
-.nav nav a { color: #cfc8be; transition: color var(--d-hover); } .nav nav a:hover, .nav nav a[aria-current] { color: var(--text); }
+.nav nav a { color: #cfc8be; transition: color var(--d-hover); } .nav nav a[aria-current] { color: var(--text); } @media (hover: hover) { .nav nav a:hover { color: var(--text); } }
+/* the two games that run right here, one tap away at every size */
+.nav > div { gap: clamp(1rem, 2.4vw, 2.5rem); } .nav-name { margin-right: auto; white-space: nowrap; } @media (max-width: 400px) { .nav > div { gap: .75rem; } .nav .nav-play { padding: 0 .7rem; } }
+.nav-play { display: inline-flex; align-items: center; gap: .5rem; min-height: var(--tap); padding: 0 .9rem; border: 1px solid var(--accent); border-radius: var(--radius); font-size: var(--t-small); font-weight: var(--w-strong); transition: background var(--d-hover), color var(--d-hover); } .nav-play i { border: solid transparent; border-width: 5px 0 5px 8px; border-left-color: currentColor; }
+.nav-play:active, .nav-play:has(+ .nav-games:popover-open) { background: var(--accent); color: var(--on-accent); } @media (hover: hover) { .nav-play:hover { background: var(--accent); color: var(--on-accent); } }
+.nav-games { position: fixed; inset: calc(var(--nav-h) + .25rem) max(var(--gutter), 50vw - var(--page) / 2) auto auto; margin: 0; padding: var(--s-2); width: min(20rem, 100vw - 2 * var(--gutter)); background: var(--bg-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow); }
+.nav-games a { display: grid; gap: .1rem; padding: var(--s-3) var(--s-4); text-decoration: none; font-weight: var(--w-strong); transition: background var(--d-hover); } .nav-games a span { font-weight: var(--w-text); font-size: var(--t-small); color: var(--text-2); } .nav-games a:active { background: var(--bg-3); } @media (hover: hover) { .nav-games a:hover { background: var(--bg-3); } }
 .nav nav > i { position: absolute; left: 0; bottom: .45rem; width: 100px; height: 2px; background: var(--accent); transform-origin: 0 50%; pointer-events: none; transition: translate var(--d-enter) var(--ease-out), scale var(--d-enter) var(--ease-out); }
 /* how far down the page, in the five colours of a string of prayer flags */
 .read { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: linear-gradient(90deg, #1e5bb8 20%, #f5f1e6 20% 40%, #d8262e 40% 60%, #2f9e44 60% 80%, #f4c20d 80%); clip-path: inset(0 calc((1 - var(--read)) * 100%) 0 0); }
@@ -42,3 +48,4 @@ html:not(.still) .menu[open] {
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-4) var(--s-6); margin-top: var(--s-section); padding-block: var(--s-5) var(--s-6); border-top: 1px solid var(--line); } .foot > div { display: flex; flex-wrap: wrap; gap: 0 var(--s-5); }
 .up-top i { display: inline-block; margin-left: .5rem; font-style: normal; transition: translate var(--d-hover) var(--ease-out); }
 @media (hover: hover) { .up-top:hover i { translate: 0 -4px; } }
+[data-away] :is(.flag, .tw, .flag-cat, .pulse, .scroll i)::after, [data-away] :is(.flag, .tw, .flag-cat, .pulse) { animation-play-state: paused !important; }

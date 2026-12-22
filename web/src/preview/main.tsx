@@ -49,7 +49,7 @@ createRoot(document.getElementById("root")!).render(
       <Layers />
       <Skills />
       <Experience />
-      <div className="keep"><Achievements /><Gameplay /><Art /></div>
+      <div className="keep"><Achievements /><Gameplay auto={!STILL} /><Art /></div>
     </main>
     <Contact />
     <Tone />

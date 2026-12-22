@@ -10,7 +10,7 @@
 .idea .wrap { width: 100%; pointer-events: none; } .idea .wrap > * { max-width: 9.2em; } .idea .t-lead { max-width: 27rem; margin-top: var(--s-5); }
 .idea-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); margin-top: var(--s-6); visibility: hidden; color: var(--text-2); } .idea.live .idea-act { visibility: visible; max-width: none; } .idea-act button { pointer-events: auto; }
 @media (orientation: portrait) {
-  .idea { --s: min(136vw, max(80svh, 33.6rem)); align-items: flex-end; min-height: 42rem; padding-bottom: var(--s-7); }
+  .idea { --s: min(136vw, max(80svh, 33.6rem)); align-items: flex-end; min-height: 47rem; padding-bottom: var(--s-7); }
   .idea-still { height: auto; width: var(--s); left: 50%; top: calc(.478 * var(--s)); translate: -50% -50%; }
   .idea .sky { background: radial-gradient(ellipse 80% 34% at 50% 40%, rgb(194 60 120 / .3), transparent), linear-gradient(var(--bg), #0c0c2a 22%, #1b1a4a 50%, #251a42 68%, var(--bg)); } .idea .mtn { bottom: 26%; height: 20%; }
   .idea::after { content: ""; position: absolute; inset: 52% 0 0; z-index: -1; pointer-events: none; background: linear-gradient(transparent, rgb(20 16 48 / .82) 34%, var(--bg)); }

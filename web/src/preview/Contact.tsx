@@ -11,7 +11,7 @@ export function Contact() {
   const mail = useRef<HTMLAnchorElement>(null), timer = useRef(0);
   const [said, setSaid] = useState("");
   const copy = async () => {
-    setSaid((await copyText(EMAIL, mail.current)) ? "Copied" : "Selected, press Ctrl+C");
+    setSaid((await copyText(EMAIL, mail.current)) ? "Copied" : matchMedia("(pointer: coarse)").matches ? "Hold to copy" : "Press Ctrl+C");
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setSaid(""), 2400);
   };
