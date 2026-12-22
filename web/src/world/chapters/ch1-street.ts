@@ -182,6 +182,24 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   };
   const BOX = new THREE.BoxGeometry(1, 1, 1), TIN = new THREE.CylinderGeometry(1, 1, 1, 9), BAND = new THREE.CylinderGeometry(1, 1, 1, 9, 1, true);
   const DRAPE = new THREE.BoxGeometry(0.03, 1, 1, 1, 1, 8); { const p = DRAPE.getAttribute("position"); for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + Math.cos(p.getZ(i) * Math.PI * 4) * 0.028); DRAPE.computeVertexNormals(); } // hanging cloth: two soft folds
+  /** A shop awning (code-made: no kit has a striped one): one striped cloth from the wall over the front beam into its scalloped edge, so every stripe runs on; under it a timber frame that carries it: wall plate, rafters, front beam, on braces from the wall or (posts) on two posts to the ground. */
+  const canopy = (side: number, zc: number, L: number, yw: number, posts = false) => {
+    const D = 1.42, drop = 0.48, out = (k: number) => side * (WALK - k), top = (d: number) => yw - drop * (d / D), pos: number[] = [], uv: number[] = [];
+    const tri = (...p: [number, number, number, number][]) => { for (const [d, y, z, i] of p) { pos.push(out(d), y, zc - L / 2 + z * L); uv.push(d / D, (i + 0.5) / 16); } }; // (i: its stripe, for the whole length of the cloth)
+    const quad = (i: number, a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number]) => tri([...a, i], [...b, i], [...c, i], [...a, i], [...c, i], [...d, i]);
+    for (let i = 0; i < 16; i++) {
+      const z0 = i / 16, z1 = (i + 1) / 16, sag = (d: number) => top(d) - 0.05 * Math.sin((d / D) * Math.PI);
+      for (let k = 0; k < 4; k++) { const d0 = 0.04 + (k / 4) * (D - 0.04), d1 = 0.04 + ((k + 1) / 4) * (D - 0.04); quad(i, [d0, sag(d0), z0], [d1, sag(d1), z0], [d1, sag(d1), z1], [d0, sag(d0), z1]); }
+      for (let j = 0; j < 4; j++) { const u0 = j / 4, u1 = (j + 1) / 4, low = (u: number) => top(D) - 0.13 - 0.12 * Math.sin(u * Math.PI); quad(i, [D, top(D), z0 + u0 / 16], [D + 0.02, low(u0), z0 + u0 / 16], [D + 0.02, low(u1), z0 + u1 / 16], [D, top(D), z0 + u1 / 16]); }
+    }
+    for (const [z, i] of [[0, 0], [1, 15]]) tri([0.04, yw, z, i], [0.04, top(D) - 0.1, z, i], [D, top(D), z, i], [0.04, top(D) - 0.1, z, i], [D, top(D) - 0.1, z, i], [D, top(D), z, i]); // the closed ends
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); put("awning", g, 0, 0, 0);
+    const bar = (d0: number, y0: number, d1: number, y1: number, z: number, t: number) => { const x0 = out(d0), x1 = out(d1); put("wood", BOX, (x0 + x1) / 2, (y0 + y1) / 2, z, 0, 0, Math.atan2(y1 - y0, x1 - x0), Math.hypot(x1 - x0, y1 - y0), t, t); };
+    const beam = top(1.3) - 0.13, end = L / 2 - 0.1, n = Math.max(2, Math.round(L / 1.2));
+    put("wood", BOX, out(0.05), yw - 0.12, zc, 0, 0, 0, 0.09, 0.12, L - 0.06); put("wood", BOX, out(1.3), beam, zc, 0, 0, 0, 0.09, 0.1, L - 0.06);
+    for (let k = 0; k <= n; k++) bar(0.05, yw - 0.1, 1.36, top(1.36) - 0.09, zc - end + (k / n) * end * 2, 0.05);
+    for (const e of [-end, end]) { if (posts) { const x = out(1.3); put("wood", BOX, x, (beam + 0.16) / 2, zc + e, 0, 0, 0, 0.09, beam - 0.16, 0.09); solidBox(x - 0.08, zc + e - 0.08, x + 0.08, zc + e + 0.08, 2.2); bar(0.95, beam + 0.02, 1.28, beam - 0.34, zc + e, 0.05); } else bar(0.06, yw - 1.0, 1.24, beam - 0.03, zc + e, 0.075); }
+  };
 
   // ground, road, sidewalks
   put("ground", new THREE.PlaneGeometry(900, 900), 0, 0, -300, 0, -Math.PI / 2);
@@ -304,16 +322,10 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
         }
         const shade = rnd() < 0.6 && !(cafe && kitBrick);
         if (shade) {
-          put("awning", BOX, out(0.7), 2.75, sc, 0, 0, side * -0.32, 1.5, 0.06, sw + 0.4);
-          { // the cloth's scalloped edge, one scallop to a stripe, and the iron arms that hold it out
-            const L = sw + 0.4, pos: number[] = [], uv: number[] = [], E = 1.41, top = 2.52;
-            for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) for (const [a, low2] of [[j, 0], [j + 1, 0], [j + 1, 1], [j, 0], [j + 1, 1], [j, 1]]) { const u = a / 4; pos.push(out(E), top - low2 * (0.12 + 0.13 * Math.sin(u * Math.PI)), sc - L / 2 + ((i + u) / 16) * L); uv.push(0.5, (i + 0.5) / 16); }
-            const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); put("awning", g, 0, 0, 0);
-            for (const e of [-1, 1]) v(BOX, 0x2a2622, out(0.7), 2.38, sc + e * (L / 2 - 0.12), 0, 0, side * -0.06, 1.38, 0.035, 0.035);
-          }
+          canopy(side, sc, sw + 0.4, 2.7, tea);
           if (live) colliders.push(new THREE.Box3(new THREE.Vector3(Math.min(face, out(1.4)), 2.5, sc - sw / 2 - 0.2), new THREE.Vector3(Math.max(face, out(1.4)), 3.1, sc + sw / 2 + 0.2)));
         }
-        if (!(cafe && kitBrick) && !tea) { const L = Math.min(sw, w * 0.55), row = houses.length % SHOPS.length, g = BOX.clone(), uv = g.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setY(i, (SHOPS.length - 1 - row + uv.getY(i)) / SHOPS.length); put("sign", g, out(shade ? 1.38 : low ? 1.0 : 0.12), shade ? 2.8 : low ? 2.84 : 2.93, sc, 0, 0, 0, 0.08, 0.5, L); } // the board stands on the awning's front edge, or hangs from the balcony's: nothing in front of it
+        if (!(cafe && kitBrick) && !tea) { const L = Math.min(sw, w * 0.55), row = houses.length % SHOPS.length, g = BOX.clone(), uv = g.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setY(i, (SHOPS.length - 1 - row + uv.getY(i)) / SHOPS.length); const d = low ? 1.02 : 0.2, y = low ? 2.86 : shade ? 3.03 : 2.95; put("sign", g, out(d), y, sc, 0, 0, 0, 0.08, 0.46, L); put("wood", BOX, out(d - 0.05), y, sc, 0, 0, 0, 0.07, 0.54, L + 0.08); for (const e of [-0.36, 0.36]) put("wood", BOX, low ? out(d - 0.04) : out(0.08), low ? 3.12 : y, sc + e * L, 0, 0, 0, low ? 0.05 : 0.18, low ? 0.2 : 0.07, 0.05); } // the board on its own frame: on the wall above the awning, or hung from the balcony. Never on the cloth
       }
       if (live) { // a tiled eave along the front on carved struts, shallower where a pole stands
         skip = false;
@@ -384,7 +396,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     put("trim", rbox(0.34, 0.45, wk, 0.04), face - 0.02, 2.9, cz); // the beam over the shopfront
     put("wood", BOX, face - 0.04, 0.07, cz, 0, 0, 0, 0.14, 0.14, wk); // the sill
     for (let k = 0; k <= nm; k++) put("wood", BOX, face - 0.05, 1.4, cz - wk / 2 + k * 2, 0, 0, 0, 0.12, 2.7, 0.12); // the frame's posts between the panes
-    put("awning", BOX, X0 - 0.7, 3.25, cz, 0, 0, -0.32, 1.5, 0.06, wk - 0.4);
+    canopy(1, cz, wk - 0.4, 3.42);
     colliders.push(new THREE.Box3(new THREE.Vector3(X0 - 1.4, 2.9, cz - wk / 2), new THREE.Vector3(X0, 3.5, cz + wk / 2)));
     put("k-floor", tint(new THREE.PlaneGeometry(7.2, wk - 0.6), 0x7a6046), X0 + 4, 0.03, cz, 0, -Math.PI / 2);
     const n = wk >= 8 ? 4 : 3;
@@ -532,7 +544,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     c.fillText("चिया · Tea", 128, 50);
   });
   const teaBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.64), new THREE.MeshStandardMaterial({ map: teaTex, roughness: 0.8 }));
-  teaBoard.rotation.y = Math.PI / 2; teaBoard.position.set(-3.16, 2.86, TEA_Z); scene.add(teaBoard);
+  teaBoard.rotation.y = Math.PI / 2; teaBoard.position.set(-WALK + 0.26, 3.1, TEA_Z + 0.85); scene.add(teaBoard);
   const teaBack = new THREE.Mesh(BOX, mats.wood); teaBack.scale.set(1.78, 0.72, 0.05); teaBack.position.z = -0.03; teaBoard.add(teaBack); // a solid board from behind
   const blob = blobTexture();
   const steam = [-0.55, 0.55].flatMap((dz) => [0, 0.5].map((off) => {
