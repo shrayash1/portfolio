@@ -22,10 +22,11 @@ const MAT = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness
 export const arcadeBox = (x: number, z: number, ry = 0) => { const a = Math.abs(Math.sin(ry)) > 0.5, hw = a ? 0.38 : 0.36, hd = a ? 0.36 : 0.38; return new THREE.Box3(V(x - hw, 0, z - hd), V(x + hw, 1.8, z + hd)); };
 /** An arcade cabinet in the game's colour, its screen showing the title. */
 export function arcade(scene: THREE.Object3D, x: number, z: number, ry: number, title: string, colour: string, y = 0) {
+  const paint = new THREE.Color(colour).lerp(new THREE.Color(0x1b2026), 0.82).getHex(); // the cabinet itself: the game's colour, deep (the screen keeps the bright one)
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
   const body = new THREE.Mesh(boxes([
     [0.7, 1.1, 0.7, 0, 0.55, 0, 0x22252b], [0.72, 0.62, 0.5, 0, 1.4, -0.1, 0x22252b], // the base, the head
-    [0.74, 0.08, 0.75, 0, 1.75, -0.02, new THREE.Color(colour).getHex()], [0.04, 1.7, 0.72, -0.37, 0.88, 0, new THREE.Color(colour).getHex()], [0.04, 1.7, 0.72, 0.37, 0.88, 0, new THREE.Color(colour).getHex()], // the marquee, the side panels
+    [0.74, 0.08, 0.75, 0, 1.75, -0.02, paint], [0.04, 1.7, 0.72, -0.37, 0.88, 0, paint], [0.04, 1.7, 0.72, 0.37, 0.88, 0, paint], // the marquee, the side panels
     [0.66, 0.06, 0.3, 0, 1.08, 0.3, 0x3a3d44], [0.05, 0.08, 0.05, -0.12, 1.15, 0.3, 0xc0392b], [0.05, 0.05, 0.05, 0.1, 1.13, 0.3, 0xf2c230], [0.05, 0.05, 0.05, 0.18, 1.13, 0.3, 0x2a55a8], // the control deck, stick, buttons
   ]), MAT()); body.castShadow = true; g.add(body);
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.42).rotateX(-0.18), new THREE.MeshBasicMaterial({ color: 0xffffff, map: titleTexture(title, colour), toneMapped: false }));

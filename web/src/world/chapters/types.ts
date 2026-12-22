@@ -61,6 +61,7 @@ export interface ChapterScene {
   sky?: Partial<Record<TimeName, Partial<Preset>>>; // this chapter's own fog / exposure / light per time of day
   build(scene: THREE.Scene): Promise<void>;
   spawn: THREE.Vector3;
+  spawnYaw?: number; // which way you start facing (0 = -z, π/2 = -x)
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   interactables: Interactable[];
   objectives: Objective[];

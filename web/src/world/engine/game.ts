@@ -117,6 +117,7 @@ export class Game {
     this.pc = await loadPlayer(chapter.era ?? CHAPTERS[chapter.id - 1].era, (note) => store.set({ note }));
     if (this.disposed) return;
     this.pc.root.position.copy(chapter.spawn);
+    this.yaw = this.pc.root.rotation.y = chapter.spawnYaw ?? 0;
     this.scene.add(this.pc.root);
     for (const spec of chapter.npcs) {
       const c = await loadNpc(spec.url, spec.tint, spec.clip).catch(() => null); // a missing NPC model just leaves that NPC out

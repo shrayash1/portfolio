@@ -20,7 +20,7 @@ const INTERNS: Record<string, number> = { intern1: 0, intern2: 1, intern3: 2 }; 
 const NOT_YET: DialogueLine[] = [{ who: "You", text: "Seven empty frames. First, get everyone unstuck." }];
 const THOUGHT = "Leading isn't knowing everything. It's helping everyone get unstuck.";
 export const WALL_MOMENT: Moment = { title: "Seven games, one team", sub: "Arithmetica · Wack-a-Rat · Spell-Splatter · Frog Jump · Vidhya's Adventure · Rhythm Game · Multi-Brawl", kind: "wall" };
-const SPAWN = new THREE.Vector3(IX1 - 1.4, Y, -1.7);
+const SPAWN = new THREE.Vector3(2.4, Y, -1.7); // in from the door, looking down the room: windows on the right, the brick poster wall on the left
 
 // the pan: along the poster wall at eye height, then back and up for the whole wall, filled
 const ALONG = [6.3, 4.5, 2.7, 0.9, -0.9, -2.7, -4.5, -6.3]; // left to right as you face the wall (+z): from +x to -x
@@ -69,11 +69,11 @@ export const chapter4: ChapterScene = {
     MEM.build(scene);
     visit++;
     helped = new Set(); asking = new Set(); panning = false;
-    const ns = natureNow(); if (ns) kitPotsOn(); kitTreesOn(ns); const village = await loadVillage(); room = buildRoom(scene, village); kitTreesFlush(scene); if (ns) placeNature(scene, ns, kitPotsTake(), false, true); // the CC0 nature kit's trees and potted bushes, if in
+    const ns = natureNow(); if (ns) kitPotsOn(); kitTreesOn(ns); const village = await loadVillage(); room = buildRoom(scene, village); kitTreesFlush(scene); if (ns) placeNature(scene, ns, kitPotsTake().map((p) => ({ ...p, c: 0x5d7a45 })), false, true); // the CC0 nature kit's trees and potted bushes, if in
     { const g = GAMES.find((g) => g.n === "Frog Jump")!; arcade(scene, ...CAB4, g.n, g.c, Y); } pingTable(scene, ...TT, Y); // a cabinet with one of yours; the table-tennis table
   },
   update(t) { MEM.update(t); room?.update(t); },
-  spawn: SPAWN,
+  spawn: SPAWN, spawnYaw: Math.PI / 2,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.85, maxZ: IZ1 - 0.4 }, // minZ: the camera never slips past the window glass (M3)
   objectives: [
     { id: "intern1", text: "Help the interns", group: "interns", target: "intern1" },

@@ -78,7 +78,7 @@ const placed = (g: THREE.BufferGeometry, r: RoomSpec, c: THREE.Vector3, s: THREE
   for (let i = 0; i < p.count; i++) a.set([((c.x + p.getX(i) * s.x - r.x) * 2) / r.w, (c.y + p.getY(i) * s.y) / r.h, ((c.z + p.getZ(i) * s.z - r.z) * 2) / r.d], i * 3);
   return g.setAttribute("aRoom", new THREE.BufferAttribute(a, 3));
 };
-export function room(r: RoomSpec, o: { wall?: number; floor?: number; holes?: THREE.Box3[] } = {}): THREE.Box3[] {
+export function room(r: RoomSpec, o: { wall?: number; floor?: number; holes?: THREE.Box3[]; panels?: boolean } = {}): THREE.Box3[] { // panels: false = no light panels (a loft hangs its own lamps)
   const boxes = roomBoxes(r), s = new THREE.Vector3(), c = new THREE.Vector3(), wall = o.wall ?? 0xd6cab4;
   for (const b0 of carve(boxes, o.holes ?? [])) {
     const b = b0.clone(); if (b.min.y < 1e-6) b.min.y = -0.05; // walls sink 5 cm below the floor: no sunlit sliver under them (the drawn copies only; colliders stay as they are)
@@ -87,7 +87,7 @@ export function room(r: RoomSpec, o: { wall?: number; floor?: number; holes?: TH
   put("k-boards", placed(tint(new THREE.PlaneGeometry(r.w, r.d).rotateX(-Math.PI / 2), o.floor ?? 0x5c6066), r, c.set(r.x, 0.021, r.z), s.set(1, 1, 1)), r.x, 0.021, r.z);
   for (const dz of [-r.d / 2 + 0.015, r.d / 2 - 0.015]) put("k-in", tint(BOX, 0x6b5a48), r.x, 0.06, r.z + dz, 0, 0, 0, r.w, 0.12, 0.03); // skirting
   // two rows of ceiling light panels, each in a metal trim
-  const n = Math.max(1, Math.round(r.w / 3));
+  const n = o.panels === false ? 0 : Math.max(1, Math.round(r.w / 3));
   for (let i = 0; i < n; i++) for (const dz of [-r.d / 4, r.d / 4]) {
     const x = r.x + (i - (n - 1) / 2) * 3;
     put("k-in-metal", tint(BOX, METAL), x, r.h - 0.012, r.z + dz, 0, 0, 0, 1.3, 0.02, 0.4);

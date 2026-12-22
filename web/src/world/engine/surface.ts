@@ -28,13 +28,19 @@ export function terrain(color: number, other: number, size: number) {
 const WALL = `vec3 c0 = 1. - abs(vRoom); float hi = 1. - vRoom.y;
   float shut = mix(mix(.62, 1., smoothstep(0., .16, c0.x)), 1., vFace.x) * mix(mix(.62, 1., smoothstep(0., .2, c0.z)), 1., vFace.z) * mix(mix(.6, 1., smoothstep(0., .22, vRoom.y)) * mix(.74, 1., smoothstep(0., .16, hi)), 1., vFace.y);
   vec2 q = vFace.x > .5 ? vAt.zy : vFace.y > .5 ? vAt.xz : vAt.xy; float px = length(fwidth(q));
-  if (vFace.y > .5) { vec2 t = abs(fract(q / .6) - .5); diffuseColor.rgb *= (1. - .3 * smoothstep(.487 - px, .497, max(t.x, t.y)) * (1. - smoothstep(.02, .09, px))) * mix(.95, 1.03, h2(floor(q / .6))); }
+  if (abs(diffuseColor.r - diffuseColor.b) < .002) { // a pure grey: raw concrete, the joints and tie holes of its shuttering
+    vec2 s = q / vec2(2.4, 1.2), e = min(fract(s), 1. - fract(s)) * vec2(2.4, 1.2), h = (fract(q / vec2(1.2, .6)) - .5) * vec2(1.2, .6); float near = 1. - smoothstep(.01, .05, px);
+    diffuseColor.rgb *= vec3(1.03, 1., .95) * mix(.74, 1.16, vn(q * .9) * .5 + vn(q * 3.1) * .3 + vn(q * 13.) * .2) * mix(.94, 1.05, h2(floor(s))) * (1. - near * max(.4 * (1. - smoothstep(.003, .009 + px, min(e.x, e.y))), .5 * (1. - smoothstep(.014, .02 + px, length(h)))));
+  } else if (vFace.y > .5) { vec2 t = abs(fract(q / .6) - .5); diffuseColor.rgb *= (1. - .3 * smoothstep(.487 - px, .497, max(t.x, t.y)) * (1. - smoothstep(.02, .09, px))) * mix(.95, 1.03, h2(floor(q / .6))); }
   else diffuseColor.rgb *= mix(vec3(1.), texture2D(tPlaster, q / 2.2).rgb / vec3(.43, .34, .21), .3) * (.93 + .12 * vn(q * .8));
   diffuseColor.rgb *= shut;`;
 const FLOOR = `vec3 c0 = 1. - abs(vRoom); vec2 q = vAt.xz; float px = length(fwidth(q)), keep = 1. - smoothstep(.02, .1, px);
   if (max(diffuseColor.r, diffuseColor.g) < .07) { // a dark one: carpet tiles, their ribs turned every other tile
     vec2 id = floor(q / .5), t = abs(fract(q / .5) - .5); float rib = vn(vec2((mod(id.x + id.y, 2.) > .5 ? q.x : q.y) * 110., id.x + id.y)); rugK = 1.;
     diffuseColor.rgb *= mix(.84, 1.12, h2(id)) * (.88 + .24 * vn(q * 1.3)) * mix(1., mix(.62, 1.36, vn(q * 170.) * .55 + rib * .45), 1. - smoothstep(.003, .014, px)) * (1. - .35 * keep * smoothstep(.49 - px, .497, max(t.x, t.y)));
+  } else if (abs(diffuseColor.r - diffuseColor.b) < .002) { // a pure grey: poured concrete, trowelled smooth, sawn every 3 m
+    vec2 t = 1.5 - abs(fract(q / 3.) - .5) * 3.;
+    diffuseColor.rgb *= vec3(1.1, 1., .87) * mix(.66, 1.22, vn(q * .55) * .45 + vn(q * 1.9 + 7.) * .3 + vn(q * 8.) * .25) * (1. - .35 * keep * (1. - smoothstep(.002, .004 + px * .7, min(t.x, t.y))));
   } else if (diffuseColor.r > diffuseColor.b * 1.8) { // a warm colour: planks
     float row = floor(q.x / .17), run = q.y / 1.6 + h2(vec2(row, 3.)), id = h2(vec2(row, floor(run))), a = fract(q.x / .17), b = fract(run), gap = min(min(a, 1. - a) * .17, min(b, 1. - b) * 1.6);
     diffuseColor.rgb *= mix(.74, 1.2, id) * mix(1., mix(.8, 1.14, vn(vec2(q.x * 70., q.y * 3.5) + id * 40.)), 1. - smoothstep(.004, .02, px)) * (1. - .6 * keep * (1. - smoothstep(.0015, .003 + px, gap)));

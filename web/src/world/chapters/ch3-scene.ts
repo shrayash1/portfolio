@@ -70,7 +70,7 @@ function whiteboard(g: CanvasRenderingContext2D) {
   });
 }
 
-function unityScreen(g: CanvasRenderingContext2D) { // an engine editor: toolbar, hierarchy, the scene view (the cave level), inspector, project
+export function unityScreen(g: CanvasRenderingContext2D) { // an engine editor: toolbar, hierarchy, the scene view (the cave level), inspector, project
   g.fillStyle = "#1e1e1e"; g.fillRect(0, 0, 512, 296);
   g.fillStyle = "#3c3c3c"; g.fillRect(0, 0, 512, 22);
   g.fillStyle = "#c8c8c8"; for (const x of [230, 252, 274]) g.fillRect(x, 6, 12, 10);

@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
-import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
-import { counterRun, furnish } from "../engine/kit-interior";
+import { room, desk, monitor, heroScreen, TWIN, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
+import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
+import { brickFronts } from "../engine/surface";
+import { unityScreen } from "./ch3-scene";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { buildVillage, villageNow, PAINTS, type House, type VillageSet } from "../engine/kit-village";
 import { farCity } from "./ch1-street";
@@ -14,7 +16,7 @@ import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
 // the west, the kettle corner by the door (east).
 export const Y = 0.025;
 export const DOOR_Z = -1.7;
-export const OFFICE: RoomSpec = { x: 0, z: 0, w: 14, d: 10, h: 3.3, t: 0.3, door: { side: "e", width: 1.4, height: 2.2, at: DOOR_Z } }; // inner x -7..7, z -5..5
+export const OFFICE: RoomSpec = { x: 0, z: 0, w: 14, d: 10, h: 3.9, t: 0.3, door: { side: "e", width: 1.4, height: 2.2, at: DOOR_Z } }; // inner x -7..7, z -5..5
 const IX0 = OFFICE.x - OFFICE.w / 2, IX1 = OFFICE.x + OFFICE.w / 2, IZ0 = OFFICE.z - OFFICE.d / 2, IZ1 = OFFICE.z + OFFICE.d / 2;
 export const INTERN_X = [-4.6, -2.4, -0.2];
 export const DESK_Z = IZ0 + 1.0, INTERN_Z = DESK_Z + 0.75; // the interns' desks face the windows (-z), their chairs behind
@@ -27,7 +29,7 @@ export const POSTERS: { title: string; img?: string }[] = [
 ];
 /** The north windows: real openings, glazed (x centre, width). */
 export const WINDOWS = [{ x: -3.5, w: 3.4 }, { x: 0.9, w: 2.6 }, { x: 4.6, w: 2.4 }];
-const SILL = 0.85, HEAD = 2.6;
+const SILL = 0.85, HEAD = 2.95;
 export const MATES = { beanbag: [-5.3, 0.8] as [number, number], kettle: [5.5, 2.3] as [number, number] }; // where the two teammates are
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -145,6 +147,17 @@ const DRAW: Record<string, (g: CanvasRenderingContext2D, x: number, y: number, i
     titleBlock(g, x, y, "Multi-Brawl", "#ffffff", "#1a1a1a", 54, 0.12);
   },
 };
+function kanban(g: CanvasRenderingContext2D) { // the team's board: four columns of sticky notes
+  g.fillStyle = "#f4f5f3"; g.fillRect(0, 0, 1024, 432); g.textAlign = "left"; g.textBaseline = "middle";
+  ["TO DO", "BUILDING", "TESTING", "DONE"].forEach((t, k) => {
+    g.fillStyle = "#2b3440"; g.font = "700 26px Arial, sans-serif"; g.fillText(t, 30 + k * 252, 32); g.fillStyle = "#8b96a3"; g.fillRect(28 + k * 252, 52, 214, 3); if (k) g.fillRect(8 + k * 252, 16, 2, 400);
+    for (let i = 0; i < [6, 5, 4, 7][k]; i++) {
+      const x = 30 + k * 252 + (i % 3) * 72 + ((i * 7 + k) % 4), y = 70 + Math.floor(i / 3) * 112 + ((i * 5 + k * 3) % 9);
+      g.save(); g.translate(x + 31, y + 44); g.rotate((((i * 3 + k) % 5) - 2) * 0.025); g.fillStyle = "rgba(40,50,60,.16)"; g.fillRect(-28, -39, 62, 88);
+      g.fillStyle = ["#ffd84d", "#ff9ec4", "#8fd6ff", "#9be08a", "#ffb566"][(i * 2 + k) % 5]; g.fillRect(-31, -44, 62, 88); g.fillStyle = "rgba(30,40,50,.6)"; for (let l = 0; l < 4; l++) g.fillRect(-23, -28 + l * 15, 28 + ((l * 13 + i * 7) % 19), 4); g.restore();
+    }
+  });
+}
 function bubble(g: CanvasRenderingContext2D) { // a small speech bubble with a "?"
   g.fillStyle = "#ffffff"; g.strokeStyle = "#2a2f3a"; g.lineWidth = 6;
   g.beginPath(); g.roundRect(10, 8, 108, 86, 26); g.fill(); g.stroke();
@@ -171,12 +184,27 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   // ---------- the room ----------
   const T = OFFICE.t!, gz = IZ0 - T / 2; // the glass sits mid-wall
   const holes = WINDOWS.map(({ x, w }) => new THREE.Box3(V(x - w / 2, SILL, IZ0 - T - 0.05), V(x + w / 2, HEAD, IZ0 + 0.05)));
-  room(OFFICE, { wall: 0xefebe3, floor: 0xb08a62, holes });
+  room(OFFICE, { wall: 0xb4b4b4, floor: 0x939393, holes, panels: false }); // a loft in raw concrete
+  // overhead: concrete beams, a round air duct with its outlets, a square one, two rails of spotlights (code-made: the kits have none)
+  for (const x of [-3.5, 0, 3.5]) c("k-in", BOX, 0x9b9892, x, OFFICE.h - 0.17, 0, 0, 0, 0, 0.36, 0.36, OFFICE.d);
+  c("k-in-metal", new THREE.CylinderGeometry(0.2, 0.2, OFFICE.w, 20), 0xaab0b4, 0, 3.32, 1.7, 0, 0, Math.PI / 2);
+  for (let x = -6.3; x < 7; x += 1.4) c("k-in-metal", new THREE.CylinderGeometry(0.216, 0.216, 0.035, 20), 0x8d9397, x, 3.32, 1.7, 0, 0, Math.PI / 2);
+  for (const x of [-4.9, -0.7, 4.9]) { c("k-in-metal", new THREE.CylinderGeometry(0.12, 0.12, 0.3, 16), 0xaab0b4, x, 3.02, 1.7); c("k-in-metal", new THREE.CylinderGeometry(0.12, 0.23, 0.1, 18), 0x9aa0a4, x, 2.84, 1.7); c("k-in", new THREE.CylinderGeometry(0.2, 0.2, 0.01, 18), 0x1c1e21, x, 2.786, 1.7); }
+  c("k-in-metal", BOX, 0x9aa0a4, 0, 3.36, -3.7, 0, 0, 0, OFFICE.w, 0.3, 0.5); for (let x = -6; x < 7; x += 2) c("k-in-metal", BOX, 0x83898d, x, 3.36, -3.7, 0, 0, 0, 0.05, 0.34, 0.54);
+  for (const [z, a] of [[-1.0, 0.5], [2.9, -0.62]]) { // a: which way the spots lean (the south rail lights the poster wall)
+    c("k-in-metal", BOX, 0x17181b, 0, 3.0, z, 0, 0, 0, 12.6, 0.04, 0.05);
+    for (const x of [-5.6, -1.9, 1.9, 5.6]) c("k-in-metal", BOX, 0x17181b, x, 3.45, z, 0, 0, 0, 0.015, 0.9, 0.015);
+    for (let k = 0; k < 7; k++) {
+      const x = -5.4 + k * 1.8, up = Math.cos(a) * 0.09, back = Math.sin(a) * 0.09;
+      c("k-in-metal", BOX, 0x17181b, x, 2.94, z, 0, 0, 0, 0.02, 0.1, 0.02);
+      c("k-in", new THREE.CylinderGeometry(0.055, 0.06, 0.18, 14), 0x17181b, x, 2.84, z, 0, a); c("k-glow", new THREE.CylinderGeometry(0.046, 0.046, 0.006, 14), 0xffedcc, x, 2.84 - up, z - back, 0, a);
+    }
+  }
   for (const { x, w } of WINDOWS) {
     put("pane", BOX, x, (SILL + HEAD) / 2, gz, 0, 0, 0, w, HEAD - SILL, 0.02);
     for (let k = 0; k <= 3; k++) c("k-in-metal", BOX, 0x2b2f35, x - w / 2 + (w * k) / 3, (SILL + HEAD) / 2, gz, 0, 0, 0, 0.06, HEAD - SILL, 0.09);
-    for (const y of [SILL, HEAD, SILL + (HEAD - SILL) * 0.72]) c("k-in-metal", BOX, 0x2b2f35, x, y, gz, 0, 0, 0, w + 0.06, 0.05, 0.09);
-    c("k-in", BOX, 0xf6f3ec, x, SILL - 0.02, IZ0 + 0.08, 0, 0, 0, w + 0.12, 0.04, 0.2); // inside sill
+    for (const y of [0, 1, 2, 3, 4].map((k) => SILL + ((HEAD - SILL) * k) / 4)) c("k-in-metal", BOX, 0x2b2f35, x, y, gz, 0, 0, 0, w + 0.06, 0.05, 0.09);
+    c("k-in", BOX, 0x8f8c86, x, SILL - 0.02, IZ0 + 0.08, 0, 0, 0, w + 0.12, 0.04, 0.2); // inside sill
     c("vc", BOX, 0xbab4a8, x, SILL - 0.05, IZ0 - T - 0.06, 0, 0, 0, w + 0.2, 0.06, 0.16); // outside sill
   }
   // the door: a solid wooden door with a steel handle, a mat
@@ -185,7 +213,13 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   c("k-in", BOX, 0x4a4f57, IX1 - 0.6, 0.024, DOOR_Z, 0, 0, 0, 1.0, 0.006, 1.4);
 
   // the interns' desks under the windows; a frog figurine, flash cards, a phone on a stand
-  INTERN_X.forEach((x) => { desk(x, DESK_Z); monitor(x, DESK_Z); chair(x, INTERN_Z); });
+  const art = canvasTexture(512, 296, unityScreen), tw = interiorNow() ? TWIN : 0, SCREEN = new THREE.MeshBasicMaterial({ map: art, color: new THREE.Color(1.1, 1.1, 1.1), toneMapped: false });
+  if (typeof Image !== "undefined") { const img = new Image(); img.onload = () => { (art.image as HTMLCanvasElement).getContext("2d")!.drawImage(img, 0, img.height * 0.2, img.width, img.width * 0.59, 104, 26, 302, 178); art.needsUpdate = true; }; img.src = "img/frog-jump.jpg"; } // the team's own game, open in the editor
+  const station = (x: number, z: number, ry: number, game: boolean) => { // two screens: the engine and code, or code on both
+    monitor(x, z, ry, !game, true); if (!game) return;
+    const s = ry ? -1 : 1, h = heroScreen(SCREEN, x - tw * s, z, ry); put("game", h.geometry, h.position.x, h.position.y, h.position.z, ry, h.rotation.x * s);
+  };
+  INTERN_X.forEach((x, k) => { desk(x, DESK_Z); station(x, DESK_Z, 0, k !== 1); chair(x, INTERN_Z); });
   c("k-in", new THREE.IcosahedronGeometry(0.06, 1), 0x4cbf3a, INTERN_X[0] - 0.5, 0.8, DESK_Z + 0.05, 0, 0, 0, 1.2, 0.8, 1);
   for (const s of [-1, 1]) c("k-in", new THREE.SphereGeometry(0.018, 8, 6), 0xffffff, INTERN_X[0] - 0.5 + s * 0.03, 0.84, DESK_Z + 0.08);
   for (let k = 0; k < 5; k++) c("k-in", BOX, k % 2 ? 0xfff4c8 : 0xffffff, INTERN_X[1] - 0.48, 0.77 + k * 0.006, DESK_Z + 0.1, 0.15 * k, 0, 0, 0.12, 0.005, 0.08);
@@ -193,31 +227,41 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   c("k-in", rbox(0.075, 0.155, 0.01, 0.004), 0x15171b, INTERN_X[2] - 0.5, 0.88, DESK_Z + 0.07, 0, -0.2);
   c("k-glow", BOX, 0x5ac8ff, INTERN_X[2] - 0.5, 0.881, DESK_Z + 0.077, 0, -0.2, 0, 0.066, 0.138, 0.002);
 
-  // the team table: one long top on trestles, six chairs, laptops, mugs, notebooks, a plant
-  c("k-in", rbox(7.0, 0.05, 1.2, 0.02), 0xcfae84, 0, 0.745, TABLE_Z);
+  // the team bench: one long oak top on black steel, six places back to back with a felt screen between them, drawers, mugs, notebooks, a plant
+  c("k-in", rbox(7.0, 0.05, 1.5, 0.02), 0xae7d49, 0, 0.745, TABLE_Z);
   for (const x of [-3.1, 0, 3.1]) {
-    c("k-in-metal", BOX, 0x2b2f35, x, 0.36, TABLE_Z, 0, 0, 0, 0.05, 0.72, 1.0);
-    c("k-in-metal", BOX, 0x2b2f35, x, 0.04, TABLE_Z, 0, 0, 0, 0.08, 0.04, 1.1);
+    c("k-in-metal", BOX, 0x2b2f35, x, 0.36, TABLE_Z, 0, 0, 0, 0.05, 0.72, 1.3);
+    c("k-in-metal", BOX, 0x2b2f35, x, 0.04, TABLE_Z, 0, 0, 0, 0.08, 0.04, 1.4);
   }
   for (const x of [-2.4, 0, 2.4]) {
     chair(x, TABLE_Z + 1.0); chair(x, TABLE_Z - 1.0, Math.PI);
-    for (const [side, ry, rx] of [[1, 0, -0.28], [-1, Math.PI, 0.28]] as const) { // a laptop for each seat, open toward it
-      const lz = TABLE_Z + side * 0.28, hz = lz - side * 0.12;
-      c("k-in-metal", rbox(0.34, 0.018, 0.24, 0.006), 0xb9bec6, x, 0.779, lz, ry);
-      c("k-in-metal", rbox(0.34, 0.23, 0.012, 0.006), 0xb9bec6, x, 0.89, hz, ry, rx);
-      put("k-screen", new THREE.PlaneGeometry(0.3, 0.19), x, 0.892, hz + side * 0.008, ry, rx);
-    }
+    station(x, TABLE_Z + 0.4, 0, x === 0); station(x, TABLE_Z - 0.4, Math.PI, x !== 0);
+    c("k-in", rbox(1.5, 0.36, 0.03, 0.01), 0x50565c, x, 0.95, TABLE_Z); // felt
   }
-  for (const [x, z, col] of [[-1.2, 0.45, 0xf4efe6], [1.3, 0.8, 0xc0392b], [3.0, 0.35, 0x2a55a8], [-3.0, 0.85, 0xf2c230]] as const) c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), col, x, 0.815, z);
-  c("k-in", BOX, 0x2a55a8, -0.9, 0.775, 0.9, 0.3, 0, 0, 0.2, 0.012, 0.28); c("k-in", BOX, 0xe8e4da, 1.9, 0.775, 0.35, -0.2, 0, 0, 0.21, 0.012, 0.29);
-  c("k-in", new THREE.CylinderGeometry(0.09, 0.07, 0.14, 12), 0x9a4e34, 0.2, 0.84, TABLE_Z); // a small plant in the middle
-  for (let k = 0; k < 3; k++) c("k-in", new THREE.IcosahedronGeometry(0.1, 1), [0x3f6b34, 0x4d7d3b, 0x5b8a40][k], 0.2 + Math.sin(k * 2.1) * 0.05, 0.97 + k * 0.03, TABLE_Z + Math.cos(k * 2.1) * 0.05);
+  for (const x of [-1.2, 1.2]) for (const s of [-1, 1]) { // drawers between the places
+    c("k-in", rbox(0.4, 0.56, 0.6, 0.012), 0x34383e, x, 0.32, TABLE_Z + s * 0.36);
+    for (let d = 0; d < 3; d++) c("k-in-metal", BOX, 0x8e949c, x, 0.14 + d * 0.18, TABLE_Z + s * 0.666, 0, 0, 0, 0.13, 0.012, 0.014);
+  }
+  for (const [x, s] of [[-0.62, -1], [1.75, -1], [3.1, 1]]) { // headphones, put down
+    c("k-in", new THREE.TorusGeometry(0.085, 0.011, 8, 18, Math.PI), 0x17181b, x, 0.79, TABLE_Z + s * 0.5, 0.4, -Math.PI / 2);
+    for (const e of [-1, 1]) c("k-in", new THREE.CylinderGeometry(0.042, 0.042, 0.036, 14), 0x202227, x + e * 0.078, 0.79, TABLE_Z + s * 0.5 - e * 0.033);
+  }
+  furnish("desklamp", -3.2, TABLE_Z - 0.2, 0.6, 0.77, 1.35); furnish("desklamp", 1.2, TABLE_Z + 0.2, -0.5, 0.77, 1.35);
+  for (const [x, z, col] of [[-1.3, 0.35, 0xf4efe6], [1.3, 1.0, 0xa8443a], [3.25, 0.2, 0x2f5f7a], [-3.2, 0.95, 0xd9a93c]] as const) c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), col, x, 0.815, z);
+  c("k-in", BOX, 0x2f5f8a, -1.15, 0.775, 1.05, 0.3, 0, 0, 0.2, 0.012, 0.28); c("k-in", BOX, 0xe8e4da, 1.2, 0.775, 0.15, -0.2, 0, 0, 0.21, 0.012, 0.29);
+  c("k-in", new THREE.CylinderGeometry(0.09, 0.07, 0.14, 12), 0x9a4e34, -1.2, 0.84, TABLE_Z); // a small plant in the middle
+  for (let k = 0; k < 3; k++) c("k-in", new THREE.IcosahedronGeometry(0.1, 1), [0x3f6b34, 0x4d7d3b, 0x5b8a40][k], -1.2 + Math.sin(k * 2.1) * 0.05, 0.97 + k * 0.03, TABLE_Z + Math.cos(k * 2.1) * 0.05);
 
   // bean bags on a round rug, and the two big plants by the windows and the poster wall
   put("k-floor", tint(new THREE.CircleGeometry(1.5, 32), 0x7a8aa0), IX0 + 1.4, 0.023, 0.75, 0, -Math.PI / 2);
   const bag = (x: number, z: number, col: number, s: number) => c("k-in", new THREE.IcosahedronGeometry(0.5, 2), col, x, 0.26 * s, z, rnd() * 3, 0, 0, 0.95 * s, 0.55 * s, 0.9 * s);
   bag(MATES.beanbag[0] - 0.2, MATES.beanbag[1], 0xd99a2a, 1); bag(IX0 + 0.75, -0.05, 0x2f8a8a, 0.95); bag(IX0 + 0.8, 1.6, 0xd8584a, 0.9);
   for (const [x, z, s] of PLANTS) plant(x, z, s);
+  for (const x of [-4.9, -2.1, 0.1, 5.5]) plant(x, IZ0 + 0.09, 0.34, SILL); // on the sills
+  // the west wall: the team's board of sticky notes, a cork board of papers under the sign
+  c("k-in-metal", BOX, 0xb9bec6, IX0 + 0.02, 1.75, -2.5, 0, 0, 0, 0.04, 1.5, 3.4); poster(scene, IX0 + 0.045, 1.75, -2.5, Math.PI / 2, 3.3, 1.4, canvasTexture(1024, 432, kanban), 0, true);
+  c("k-in", BOX, 0x4a2f1e, IX0 + 0.02, 1.8, 0.8, 0, 0, 0, 0.03, 1.2, 2.5); c("k-in", BOX, 0x9a7048, IX0 + 0.035, 1.8, 0.8, 0, 0, 0, 0.02, 1.1, 2.4);
+  for (let k = 0; k < 14; k++) c("k-in", BOX, [0xf1eee4, 0xe8d27a, 0xf1eee4, 0xb9d3e6, 0xf1eee4, 0xe6b9c4][k % 6], IX0 + 0.05, 2.07 - Math.floor(k / 7) * 0.52 + ((k * 7) % 5) * 0.02, -0.2 + (k % 7) * 0.33, 0, (((k * 5) % 7) - 3) * 0.02, 0, 0.006, 0.3, 0.22);
   furnish("floorlamp", IX0 + 0.3, 2.7); furnish("tallshelf", IX0 + 0.25, 3.4, -Math.PI / 2); // a reading lamp and a shelf by the bean bags (the CC0 interior, if in)
 
   // the kettle corner by the door: a counter, the kettle, mugs, the blue water jar on its stand
@@ -232,8 +276,8 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   c("k-in-metal", BOX, 0x8e949c, IX1 - 0.32, 0.45, 4.05, 0, 0, 0, 0.36, 0.9, 0.36); // the water stand
   c("k-in", new THREE.CylinderGeometry(0.15, 0.15, 0.42, 16), 0x4a8ad8, IX1 - 0.32, 1.12, 4.05); // the jar
 
-  // the poster wall: a dark feature wall, seven frames with picture lights, the posters (filled later)
-  c("k-in", BOX, 0x24303e, 0, OFFICE.h / 2, IZ1 - 0.012, 0, 0, 0, OFFICE.w - 0.02, OFFICE.h - 0.02, 0.02);
+  // the poster wall: old red brick, seven frames with picture lights, the posters (filled later)
+  c("brick", BOX, 0x9a4632, 0, OFFICE.h / 2, IZ1 - 0.012, 0, 0, 0, OFFICE.w - 0.02, OFFICE.h - 0.02, 0.02);
   for (const x of FRAME_X) {
     c("k-in", rbox(1.3, 1.75, 0.04, 0.01), 0x1a1410, x, 1.72, IZ1 - 0.035);
     c("k-in", BOX, 0x3a4656, x, 1.72, IZ1 - 0.055, 0, 0, 0, 1.16, 1.58, 0.005); // the empty mat
@@ -257,7 +301,7 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   const posters = new THREE.Mesh(posterGeo, new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.45, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.12, envMapIntensity: 0.35 }));
   posters.name = "posters"; posters.receiveShadow = true; scene.add(posters);
 
-  poster(scene, IX0 + 0.02, 2.35, MATES.beanbag[1], Math.PI / 2, 2.6, 0.65, canvasTexture(640, 160, chimpvine), 0.3, true);
+  poster(scene, IX0 + 0.02, 2.95, MATES.beanbag[1], Math.PI / 2, 2.6, 0.65, canvasTexture(640, 160, chimpvine), 0.3, true);
 
   // the interns' ? bubbles (sprites: not in the shadow or AO passes)
   const bubbleTex = canvasTexture(128, 128, bubble);
@@ -267,7 +311,7 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   });
 
   // morning room light: a little warm under the panels (the sun comes in through the windows)
-  for (const x of [-4, 4]) for (const z of [-2, 2.6]) { const l = new THREE.PointLight(0xfff0e0, 5, 10, 1.6); l.position.set(x, OFFICE.h - 0.4, z); scene.add(l); }
+  for (const x of [-3.6, 3.6]) { const l = new THREE.PointLight(0xffe9cc, 15, 13, 1.6); l.position.set(x, 2.75, 1.5); scene.add(l); } // (two: every surface pays for each)
 
   // ---------- Gairidhara outside the windows ----------
   const YARD = IZ0 - T - 3.0, LANE0 = YARD - 0.4, LANE1 = LANE0 - 3.8, FRONT = LANE1 - 3.2; // our yard wall, the lane, the houses' fronts (z)
@@ -341,7 +385,7 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
     const w = 8 + rnd() * 4; house(x + w / 2, FRONT - 13, w, 9, 3 + Math.floor(rnd() * 2), BODY[Math.floor(rnd() * BODY.length)], false);
     x += w + 1.5 + rnd() * 3;
   }
-  if (village && kitHouses.length) buildVillage(scene, village, kitHouses);
+  if (village && kitHouses.length) for (const m of buildVillage(scene, village, kitHouses)) { m.renderOrder = 2; if (m.name === "village-stone") brickFronts(m); }
   for (const [x, z, s] of [[-11, YARD + 1.5, 1.1], [11.5, YARD + 1.6, 0.95], [-20, LANE1 - 1, 1.2], [18, LANE1 - 1.2, 1.0]]) broadleaf("vc", x, 0, z, s, rnd);
   // a pole and wires along the lane, two scooters parked by the walls
   {
@@ -367,7 +411,9 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
     put("far", mountainRange(0, -640, 2400, 260, 380, 4), 0, 0, 0);
   }
 
-  mergeBuckets(scene, { ...kitMats(), ...mats });
+  const merged = mergeBuckets(scene, { ...kitMats(), game: SCREEN, brick: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.35 }), ...mats });
+  brickFronts(merged.brick, false, [0.98, 0.76, 0.68], 1.6); merged.brick.castShadow = merged.game.castShadow = false;
+  for (const [k, order] of [["vc", 2], ["vc-metal", 2], ["bike", 2], ["flat", 3], ["far", 4]] as const) if (merged[k]) merged[k].renderOrder = order; // the room first, then the lane behind its walls, the land last
 
   return {
     update(t: number) { bubbles.forEach((b, k) => { b.position.y = 1.72 + Math.sin(t * 2.2 + k * 1.7) * 0.03; }); },
