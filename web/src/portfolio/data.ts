@@ -11,7 +11,7 @@ export const GAMES: Game[] = [
   { n: "Ludo Super", c: "#60a5fa", k: "LS", tag: ["Board game", "Android"], d: "Digital Ludo with pawn pathing, dice rolling and animation, a random number generator and board selection menus.", s: "Unity, C#, Android", l: [] },
   { n: "2 Player Football", c: "#86efac", k: "2P", tag: ["Local multiplayer", "Android"], d: "A quick local two-player football game for mobile.", s: "Unity, C#, Android", l: [] },
   { n: "Super World Saga", i: "super-world-saga.jpg", c: "#ffb703", k: "SW", tag: ["Platform runner", "Android"], d: "A free platform runner with a jetpack twist. My first published game: gameplay, game design, level design and testing.", s: "Unity, C#, Android", l: [["Full playthrough on YouTube", "https://www.youtube.com/watch?v=6bCW7ueh8qU"]] },
-  { n: "Rally Racer", c: "#f87171", k: "RR", tag: ["Racing prototype", "Open source"], d: "A racing game prototype with source code on GitHub.", s: "Unity, C#", l: [["Source on GitHub", "https://github.com/shrayash1/Rally-Racer"]] },
+  { n: "Rally Racer", c: "#f87171", k: "RR", tag: ["Racing prototype", "Unity"], d: "A racing game prototype made in Unity.", s: "Unity, C#", l: [["Source on GitHub", "https://github.com/shrayash1/Rally-Racer"]] },
   { n: "Bot Runner", c: "#94a3b8", k: "BR", tag: ["Endless runner", "Desktop build"], d: "An endless runner for desktop.", s: "Unity, C#", l: [] },
 ];
 

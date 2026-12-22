@@ -721,6 +721,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     /** The cabinets' colours (and their screens' glow, dimmer once found). */
     tintCabinets(colors: number[], found: boolean[]) {
       colors.forEach((c, k) => { cabs.setColorAt(k, new THREE.Color(c)); screens.setColorAt(k, new THREE.Color(c).lerp(new THREE.Color(0xffffff), found[k] ? 0.1 : 0.45).multiplyScalar(found[k] ? 0.6 : 1.6)); });
+      for (let k = colors.length; k < CABINETS.length; k++) { cabs.setColorAt(k, new THREE.Color(0x2b2b33)); screens.setColorAt(k, new THREE.Color(0x0b0b10)); } // more cabinets than games: these are switched off
       if (cabs.instanceColor) cabs.instanceColor.needsUpdate = true; if (screens.instanceColor) screens.instanceColor.needsUpdate = true;
     },
     /** The lights at time t: only re-tinted when a phase (or a knocked-down pole) changes. dark: junctions whose lights are out. */

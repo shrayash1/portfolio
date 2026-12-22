@@ -127,3 +127,12 @@ it("walker vs cars: the exit spot after Get out, and a player beside any car (pa
     for (const s of [-1.1, 1.1]) { const x = v.body.x - Math.sin(v.body.yaw) * s, z = v.body.z - Math.cos(v.body.yaw) * s; expect(x > own.min.x && x < own.max.x && z > own.min.z && z < own.max.z).toBe(true); }
   }
 });
+
+it("arcade cabinets without a game are switched off, not blank white", () => {
+  const scene = new THREE.Scene(), t = buildTown(scene), n = CABINETS.length - 2, c = new THREE.Color();
+  t.tintCabinets(Array(n).fill(0xffffff), Array(n).fill(false));
+  const tinted: THREE.InstancedMesh[] = [];
+  scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (m.isInstancedMesh && m.count === CABINETS.length && m.instanceColor) { m.getColorAt(0, c); if (c.r >= 1) tinted.push(m); } });
+  expect(tinted).toHaveLength(2); // bodies and screens
+  for (const m of tinted) for (let k = n; k < CABINETS.length; k++) { m.getColorAt(k, c); expect(Math.max(c.r, c.g, c.b)).toBeLessThan(0.1); }
+});
