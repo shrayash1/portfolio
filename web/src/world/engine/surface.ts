@@ -52,6 +52,15 @@ const FLOOR = `vec3 c0 = 1. - abs(vRoom); vec2 q = vAt.xz; float px = length(fwi
     vec2 t = abs(fract(q / .6) - .5); diffuseColor.rgb *= mix(.93, 1.05, h2(floor(q / .6))) * (.9 + .16 * vn(q * 7.)) * (1. - .32 * keep * smoothstep(.49 - px, .497, max(t.x, t.y)));
   }
   diffuseColor.rgb *= mix(.6, 1., smoothstep(0., .13, c0.x)) * mix(.6, 1., smoothstep(0., .16, c0.z));`;
+/** Snow country: where snowy ground is steep, dark rock breaks through, in streaks down the face, crisp at any distance. */
+const CRAG = `
+  { vec2 w = vAt.xz; float st = 1. - normalize(vFace).y, sn = smoothstep(.42, .62, min(diffuseColor.r, diffuseColor.b)), pw = length(fwidth(vAt)),
+      n = vn(w * .045) * .34 + vn(vec2(w.x * .16, vAt.y * .1 + w.y * .1)) * .33 + mix(.5, vn(vec2(w.x * .5 + w.y * .4, vAt.y * .35)), 1. - smoothstep(1., 3., pw)) * .33,
+      rock = smoothstep(.2, .3, st + (n - .5) * .34) * max(sn, .8 * smoothstep(.4, .6, st)), tone = vn(vec2(vAt.y * .22 + n * 3., w.x * .03)) * .6 + n * .4;
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.052, .054, .062), vec3(.2, .19, .185), tone), rock); }`;
+/** The banks just above a stream along x (at z, its bed y = a + b·x): dark and glossy with spray. */
+const WET = ([z, a, b]: number[]) => `
+  { float up = vAt.y - (${a.toFixed(2)} + ${b.toFixed(3)} * vAt.x) - vn(vAt.xz * .9) * 1.6; wetK = (1. - smoothstep(1.2, 3.4, up)) * step(abs(vAt.z - (${z.toFixed(1)})), 14.); diffuseColor.rgb *= 1. - .5 * wetK; }`;
 const LAND = (step: number) => `vec3 c0 = diffuseColor.rgb; vec2 q = vAt.xz; float px = length(fwidth(q)), big = vn(q * .035) * .6 + vn(q * .13) * .4,
     grass = smoothstep(.02, .22, (c0.g - max(c0.r, c0.b)) / max(c0.g, .001)), fine = mix(.5, vn(q * vec2(21., 27.)), 1. - smoothstep(.25, .7, px * 27.)), mid = mix(.5, vn(q * 1.7), 1. - smoothstep(.25, .7, px * 1.7));
   c0 = mix(c0, c0 * vec3(1.3, .96, .72), grass * smoothstep(.4, .7, big) * .8); // dry patches
@@ -72,17 +81,18 @@ const PAINT = `bool brick = ${BRICK.map((h) => `distance(diffuseColor.rgb, ${gls
 
 /** Close-up detail on a plain or vertex-coloured material, its colour kept: a room's "wall" (plaster, a tiled ceiling, dark corners) and "floor" (planks or tiles),
  *  both placed by the aRoom attribute (see room() in kit.ts), "paint" (weathered walls and props) and "land" (dry patches, bare earth; `step`: terraced fields every so many metres of height). */
-export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall" | "floor" | "land" | "paint", step = 0): M {
+export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall" | "floor" | "land" | "paint" | "crag", step = 0, wet?: number[]): M {
   if (typeof document === "undefined") return m;
-  const pic = kind === "wall" ? load("village/plaster") : null, inside = kind === "wall" || kind === "floor", shader = { wall: WALL, floor: FLOOR, paint: PAINT, land: LAND(step) }[kind];
+  const pic = kind === "wall" ? load("village/plaster") : null, inside = kind === "wall" || kind === "floor", shader = { wall: WALL, floor: FLOOR, paint: PAINT, land: LAND(step), crag: LAND(step) + CRAG + (wet ? WET(wet) : "") }[kind];
   m.onBeforeCompile = (sh) => {
     if (pic) sh.uniforms.tPlaster = { value: pic };
     sh.vertexShader = sh.vertexShader.replace("void main() {", `${inside ? "attribute vec3 aRoom; varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;\nvoid main() {`)
       .replace("#include <uv_vertex>", `#include <uv_vertex>\n  vAt = ${kind === "paint" ? "position" : "(modelMatrix * vec4(position, 1.)).xyz"}; vFace = abs(normal);${inside ? " vRoom = aRoom;" : ""}`);
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `${pic ? "uniform sampler2D tPlaster; " : ""}${inside ? "varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;\nvoid main() {`)
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `${pic ? "uniform sampler2D tPlaster; " : ""}${inside ? "varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;${wet ? " float wetK = 0.;" : ""}\nvoid main() {`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n  { ${shader} }`);
+    if (wet) sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, .3, wetK);");
   };
-  m.customProgramCacheKey = () => `detailed${kind}${step}`; return m;
+  m.customProgramCacheKey = () => `detailed${kind}${step}${wet ?? ""}`; return m;
 }
 
 /** A painted plaster wall: the kit's plaster picture in world space, damp grime at the foot and rain streaks from above. */
@@ -143,10 +153,28 @@ export function leafMat(file = "leaves") {
   if (typeof document === "undefined") return m;
   m.map = new THREE.TextureLoader().load(`journey/nature/${file}.png`);
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;")
+    // leaves between the camera and you dissolve, so a crown never fills the screen; sun shines through the rest a little
+    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;\n  { float nd = length(vViewPosition); if (nd < 7. && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) > smoothstep(3.2, 7., nd)) discard; }")
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;"); // (both sides lit as the round crown)
   };
   m.customProgramCacheKey = () => "leafMat"; return m;
+}
+
+/** Weathered timber: the village kit's wood under each piece's own colour. */
+export function timber() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 }); if (typeof document !== "undefined") { m.map = load("village/wood"); } return m; }
+
+/** A glacial stream along x: milky and pale at the banks, light rippling on the bed (caustics), streaks running with the current. Set `.t` each frame. */
+export function stream(color: number) {
+  const u = { t: { value: 0 } }, m = Object.assign(new THREE.MeshStandardMaterial({ color, roughness: 0.2, metalness: 0.02 }), { u });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = u.t;
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt; varying float vSide;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vSide = abs(uv.y * 2. - 1.);");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform float uT; varying vec3 vAt; varying float vSide;\nvoid main() {").replace("#include <color_fragment>", `
+  { vec2 q = vAt.xz; q.x -= uT * 1.6; float w = vn(q * vec2(.5, 1.4)) * 2.2, a = vn(q * vec2(1.1, 2.4) + w), b = vn(q * vec2(1.3, 2.1) - w + 7.3), ca = pow(1. - abs(a - b), 9.),
+      foam = smoothstep(.52, .8, vn(q * vec2(.35, 3.2)) * .55 + vn(q * vec2(1.4, 6.)) * .25 + smoothstep(.45, 1., vSide) * .45);
+    diffuseColor.rgb *= mix(.55, 1.05, smoothstep(0., .8, vSide)); diffuseColor.rgb += vec3(.16, .24, .22) * ca * (1. - vSide * .6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .88, .88), foam * .85); }`);
+  };
+  m.customProgramCacheKey = () => "stream"; return m;
 }
 
 /** Snow peaks on the horizon as one ridged range (x, z, height, foot radius each), pale with distance (no fog: it would swallow them). */

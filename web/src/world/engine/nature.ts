@@ -50,13 +50,13 @@ export const grassRock = (seed: number) => (y: number, steep: number, x: number,
   lerpHex(lerpHex(0x4d7a3a, 0x7a9a4a, wave(x * 2, z * 2, seed)), lerpHex(0x6e665c, 0x8a8174, wave(z, x, seed)), THREE.MathUtils.smoothstep(steep, 0.28, 0.5) + (y > 22 ? 0.2 : 0));
 
 /** A snowy range: ridged peaks along x, falling away toward its front edge; rock below, snow on the tops. */
-export function mountainRange(cx: number, cz: number, w: number, d: number, peak: number, seed: number) {
+export function mountainRange(cx: number, cz: number, w: number, d: number, peak: number, seed: number, step = 12) {
   const ridge = (x: number) => {
     let v = 0;
     for (const [f, a] of [[0.004, 1], [0.011, 0.5], [0.027, 0.22]]) v += a * (1 - Math.abs(Math.sin(x * f + seed * a * 7)));
     return v / 1.72;
   };
-  return heightfield(cx, cz, w, d, Math.round(w / 12), 24, (x, z) => {
+  return heightfield(cx, cz, w, d, Math.round(w / step), 24, (x, z) => {
     const across = 1 - Math.abs((z - cz) / (d / 2)); // 0 at the front and back edges, 1 on the crest line
     return peak * ridge(x) ** 1.6 * THREE.MathUtils.smoothstep(across, 0, 0.75) * (0.85 + 0.3 * wave(x, z, seed)) - 6;
   }, (y, steep, x, z) => (y > peak * (0.42 + 0.12 * wave(x, z, seed + 5)) - steep * peak * 0.25 ? 0xeef1f8 : lerpHex(0x6d6a86, 0x8d86ad, wave(x, z, seed))));

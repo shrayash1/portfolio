@@ -52,8 +52,19 @@ export const SUNRISE: SequenceSpec = {
 let world: ReturnType<typeof buildBreak> | null = null;
 // the fog thickens as you climb: thin at the trailhead, hazier by the bridge and the snowline, the preset's own (approved)
 // density at camp. It scales whatever fog the current time of day set (a new FogExp2 from setTime is the new maximum).
-let fogScene: THREE.Scene | null = null, fogRef: THREE.FogExp2 | null = null, fogMax = 0, fogK = -1;
+let fogScene: THREE.Scene | null = null, fogRef: THREE.FogExp2 | null = null, fogMax = 0, fogK = -1, litY = 0;
 const FOG_LOW = 0.32;
+// the light changes as you climb: green and soft in the forest, cooler at the bridge, crisp with deep shadows on the snow (how much sky light fills the shade, its colour, the haze's tint)
+const ZONES: { y: number; fill: number; sky: number; ground: number; air: number }[] = [
+  { y: 6, fill: 6.4, sky: 0xe2efd2, ground: 0x5c6a3e, air: 0xe4f2de }, { y: 19, fill: 3.6, sky: 0xcfdff0, ground: 0x6a665c, air: 0xf0f6fa }, { y: 40, fill: 0.7, sky: 0xb4cdf0, ground: 0x8a9ab0, air: 0xffffff },
+];
+let hemi: THREE.HemisphereLight | null = null, hemiBase = 0; const airBase = new THREE.Color(), _c = new THREE.Color();
+function light(y: number, fog: THREE.FogExp2) {
+  let i = 0; while (i < ZONES.length - 2 && y > ZONES[i + 1].y) i++;
+  const a = ZONES[i], b = ZONES[i + 1], k = THREE.MathUtils.smoothstep(y, a.y, b.y);
+  if (hemi) { hemi.intensity = hemiBase * (a.fill + (b.fill - a.fill) * k); hemi.color.setHex(a.sky).lerp(_c.setHex(b.sky), k); hemi.groundColor.setHex(a.ground).lerp(_c.setHex(b.ground), k); }
+  fog.color.copy(airBase).multiply(_c.setHex(a.air).lerp(new THREE.Color(b.air), k));
+}
 const fogTarget = (y: number) => FOG_LOW + (1 - FOG_LOW) * THREE.MathUtils.smoothstep(y, 0, campY - 2);
 let reached = new Set<string>(), introStarted = false, rising = false, campDone = false, visit = 0;
 
@@ -91,8 +102,9 @@ export const chapterBreak: ChapterScene = {
   ambience: AMB5,
   // a clear, crisp mountain morning (the valley is long: thin haze, so Api reads), and a sunrise from the east for the camp
   sky: {
-    morning: { az: 120, elev: 32, si: 4.6, hemi: 0.5, fog: 0xc8d4e0, dens: 0.0007, exp: 0.58, clouds: 0.6 },
-    golden: { az: 95, elev: 5, sun: 0xffb07a, si: 4.2, hemi: 0.42, fog: 0xe6c4ae, dens: 0.0008, exp: 0.66 },
+    // amb: the sky's own light on the snow was what washed base camp out (snow over 1 / exp blooms over everything); hemi then lights each zone
+    morning: { az: 122, elev: 38, si: 4.4, hemi: 0.5, fog: 0x9fb6d0, dens: 0.0009, exp: 0.58, clouds: 0.45, amb: 0.35, dome: 0.62 },
+    golden: { az: 95, elev: 5, sun: 0xffb07a, si: 4.2, hemi: 0.42, fog: 0xd9a98c, dens: 0.0009, exp: 0.66, amb: 0.5 },
     dusk: { fog: 0x4a4466, dens: 0.0009, exp: 1.0 }, // never the shared dusk fog (≈3.7× this): no whiteout at Api; altitude still scales it
   },
   colliders: [...roomBoxes(ROOM), ROOM_DOOR, ...ROOM_FURNITURE, ...TRAIL_FURNITURE, ...SEAT_BOXES],
@@ -109,10 +121,10 @@ export const chapterBreak: ChapterScene = {
     world?.update(t); if (player) world?.cull?.(player.x, player.z);
     const fog = fogScene?.fog as THREE.FogExp2 | null | undefined;
     if (!fog || !("density" in fog) || !player) return;
-    if (fog !== fogRef) { fogRef = fog; fogMax = fog.density; } // a new time of day: its density is the new maximum
+    if (fog !== fogRef) { fogRef = fog; fogMax = fog.density; airBase.copy(fog.color); fogScene!.traverse((o) => { if ((o as THREE.HemisphereLight).isHemisphereLight) hemi = o as THREE.HemisphereLight; }); hemiBase = hemi?.intensity ?? 0; } // a new time of day: its density is the new maximum
     const target = player.x < -300 ? 1 : fogTarget(player.y);
-    fogK = fogK < 0 ? target : fogK + (target - fogK) * (1 - Math.exp(-dt * 0.8)); // eased: no pops, even after a cut
-    fog.density = fogMax * fogK;
+    const first = fogK < 0; fogK = first ? target : fogK + (target - fogK) * (1 - Math.exp(-dt * 0.8)); // eased: no pops, even after a cut
+    fog.density = fogMax * fogK; litY = first ? player.y : litY + (player.y - litY) * (1 - Math.exp(-dt * 0.8)); if (player.x > -300) light(litY, fog);
   },
   bag: (x) => x > -300, // on the trek, not in your room
   spawn: SPAWN,

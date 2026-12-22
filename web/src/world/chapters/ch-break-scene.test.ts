@@ -13,8 +13,8 @@ const inst = meshes.filter((m) => (m as THREE.InstancedMesh).isInstancedMesh) as
 
 it("the valley, the trail, the room: a few merged meshes and instanced forest and flags (draw-call budget)", () => {
   for (const m of meshes) expect(m.geometry?.getAttribute("position")?.count, "every bucket merged").toBeGreaterThan(0);
-  expect(meshes.length).toBeLessThanOrEqual(26); // incl. the study's props (in the room: frustum-culled on the trail)
-  expect(meshes.filter((m) => m.castShadow).length).toBeLessThanOrEqual(8);
+  expect(meshes.length).toBeLessThanOrEqual(27); // incl. the study's props (in the room: frustum-culled on the trail)
+  expect(meshes.filter((m) => m.castShadow).length).toBeLessThanOrEqual(9); // (the bridge's timber casts too)
   expect(() => world.update(2)).not.toThrow();
 });
 
@@ -26,14 +26,15 @@ it("a dense rhododendron forest (instanced), red blossoms on it, and prayer flag
   expect(reds, "red blossoms").toBeDefined();
 });
 
-it("the land: the trail climbs to a camp at ~45 m, the gorge drops under the bridge, and Api is a broad wall of snow far up the valley", () => {
+it("the land: the trail climbs to a camp at ~45 m, the gorge drops under the bridge, and Api's summits stand up the valley with sky over them", () => {
   expect(campY).toBeGreaterThan(40);
   const mid = (BRIDGE.z0 + BRIDGE.z1) / 2;
   expect(land(0, mid) - riverBed(0)).toBeLessThan(2); // the gorge bottom, at the river
-  // the massif: high across a wide front, not one peak
-  const crest = [-300, -150, 0, 150, 300].map((x) => land(x, -760));
-  expect(Math.min(...crest)).toBeGreaterThan(campY + 250);
-  expect(Math.max(...crest) - Math.min(...crest)).toBeLessThan(250);
+  for (let z = -103; z >= -121; z -= 1) { const p = TRAIL.reduce((a, b) => (Math.abs(b.z - z) < Math.abs(a.z - z) ? b : a)); expect(p.y - land(p.x, p.z), `the deck hangs clear at ${z}`).toBeGreaterThan(0.4); }
+  // the massif, from the eye at camp: separate summits with saddles between, high but inside the picture (it used to fill it: no sky)
+  const rise = (deg: number) => { let best = -9; const a = (deg * Math.PI) / 180; for (let r = 60; r < 750; r += 8) best = Math.max(best, (Math.atan2(land(Math.sin(a) * r, CAMP.z - Math.cos(a) * r) - campY - 2, r) * 180) / Math.PI); return best; };
+  const sky = Array.from({ length: 21 }, (_, i) => rise(-20 + i * 2)); // the middle of the view
+  expect(Math.max(...sky)).toBeGreaterThan(14); expect(Math.max(...sky)).toBeLessThan(27); expect(Math.max(...sky) - Math.min(...sky)).toBeGreaterThan(4);
   expect(TRAIL[TRAIL.length - 1].z).toBeLessThan(CAMP.z + CAMP.r);
   // and it is snow there: the terrain's colours include near-white
   const ground = meshes.find((m) => m.geometry.getAttribute("position").count > 100000)!;
@@ -63,8 +64,8 @@ it("S-snow: the forest stops below the snowline; stones and the trail turn white
   const flat = meshes.find((m) => m.geometry.getAttribute("position").count < 40000 && m.geometry.getAttribute("position").count > 8000 && !(m as THREE.InstancedMesh).isInstancedMesh && m.castShadow === false && m.geometry.getAttribute("color"))!;
   const pos = flat.geometry.getAttribute("position"), col = flat.geometry.getAttribute("color");
   let hi = 0, hiWhite = 0;
-  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > campY - 1.5) { hi++; if (col.getX(i) > 0.75 && col.getZ(i) > 0.78) hiWhite++; }
-  expect(hiWhite).toBeGreaterThan(hi * 0.7); // the trail and its steps at camp: snow
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > campY - 1.5) { hi++; if (col.getX(i) > 0.28 && col.getZ(i) >= col.getX(i)) hiWhite++; }
+  expect(hiWhite).toBeGreaterThan(hi * 0.7); // the trail and its steps at camp: trodden snow, a cool grey you can follow on the white
   const flags = inst.find((m) => m.material && (m.material as THREE.MeshStandardMaterial).side === THREE.DoubleSide)!;
   const c = new THREE.Color(); flags.getColorAt(2, c); expect(c.r).toBeGreaterThan(c.b * 2); // still red, blue, green…
 });
@@ -74,7 +75,7 @@ it("perf: the terrain casts no shadow, distant crowns are low-detail and don't c
   expect(ground.castShadow).toBe(false);
   const tris = (m: THREE.Mesh) => (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute("position").count) / 3 * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
   const all = meshes.reduce((a, m) => a + tris(m), 0), casting = meshes.filter((m) => m.castShadow).reduce((a, m) => a + tris(m), 0);
-  expect(all * 2 + casting).toBeLessThan(520000); // main + AO + shadow passes, before the characters (~220k)
+  expect(all * 2 + casting).toBeLessThan(575000); // (with the characters: under 800k) main + AO + shadow passes, before the characters (~220k)
   const crowns = inst.filter((m) => m.count > 300 && m.geometry.getAttribute("position").count >= 60 && m.geometry.getAttribute("position").count <= 240);
   expect(crowns.length).toBe(2); // near (cast) and far (low-detail, no shadow)
   const [near, far] = crowns.sort((a, b) => b.geometry.getAttribute("position").count - a.geometry.getAttribute("position").count);

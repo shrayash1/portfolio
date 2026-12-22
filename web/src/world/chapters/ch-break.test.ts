@@ -254,6 +254,10 @@ it("I2: its own dusk (and morning): never the shared dusk fog's whiteout at Api;
   }
 });
 
+it("no whiteout: the sky's own light on the snow stays low enough that it never blooms over the picture", () => {
+  for (const t of ["morning", "golden"] as const) expect(chapterBreak.sky![t]!.amb!, t).toBeLessThanOrEqual(0.5);
+});
+
 it("B3: the sitting trekkers sit on something (a log bench under each)", async () => {
   const { SEATS } = await import("./ch-break-scene");
   for (const n of chapterBreak.npcs.filter((n) => n.clip?.includes("sitting"))) {

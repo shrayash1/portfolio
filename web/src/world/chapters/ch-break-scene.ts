@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { brickFronts, detailed, leafCrown, leafMat } from "../engine/surface";
+import { brickFronts, detailed, leafCrown, leafMat, stream, timber } from "../engine/surface";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
-import { wave } from "../engine/nature";
+import { mountainRange, wave } from "../engine/nature";
 import { natureNow, hillsNow, placeNature, placeNatureNear, type Plant } from "../engine/kit-nature";
 import { furnish, interiorNow } from "../engine/kit-interior";
 import { villageNow, buildVillage, houseBox, roofLines, PAINTS, type House } from "../engine/kit-village";
@@ -40,7 +40,7 @@ export const ROOM_FURNITURE = [
 
 // ---------- the land ----------
 // the valley floor's height along z: the teahouse flat, the forest climb, the gorge banks, the scree climb, the camp plateau, the moraine
-const FLOOR: [number, number][] = [[80, 0], [-10, 0], [-98, 18], [-126, 19], [-200, 42], [-214, 45.2], [-244, 46.5], [-420, 78], [-560, 120]];
+const FLOOR: [number, number][] = [[80, 0], [-10, 0], [-98, 18], [-126, 19], [-200, 42], [-214, 45.2], [-244, 46.5], [-420, 58], [-640, 88]];
 function floorY(z: number) {
   if (z >= FLOOR[0][0]) return FLOOR[0][1];
   for (let i = 0; i < FLOOR.length - 1; i++) {
@@ -51,19 +51,28 @@ function floorY(z: number) {
 }
 export const RIVER_Z = -112;
 export const riverBed = (x: number) => 3.4 + 0.012 * x;
+// Api and its neighbours: x, z, height above the valley floor, foot radius (from camp the summits stand ~14–21° up, with sky over them)
+const PEAKS: [number, number, number, number][] = [[-75, -800, 150, 270], [105, -745, 84, 180], [-265, -715, 92, 190], [285, -775, 138, 250], [-480, -740, 140, 260], [510, -720, 125, 250], [15, -640, 26, 120]];
+const vhash = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+const vnoise = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = smooth(0, 1, x - i), v = smooth(0, 1, y - j); return (vhash(i, j) * (1 - u) + vhash(i + 1, j) * u) * (1 - v) + (vhash(i, j + 1) * (1 - u) + vhash(i + 1, j + 1) * u) * v; };
+/** Sharp ridges and gullies (ridged noise), about 0..1. */
+export const crag = (x: number, z: number, oct = 5) => { let a = 0.55, s = 0, w = 1; for (let o = 0; o < oct; o++) { const n = (1 - Math.abs(2 * vnoise(x, z) - 1)) ** 2 * w; s += a * n; w = Math.min(1, n * 1.8); [x, z] = [x * 1.72 + z * 1.1 + 3.7, z * 1.72 - x * 1.1 + 9.2]; a *= 0.48; } return s; };
 /** The raw land: valley floor, walls rising to snowy ridges, the river gorge cut across, and the Api massif at the head. */
 export function land(x: number, z: number) {
   const cx = 3 * Math.sin(z * 0.02), d = Math.abs(x - cx);
   let h = floorY(z)
     + smooth(13, 78, d) * (36 + 30 * wave(x, z, 3))
-    + smooth(70, 280, d) * (150 + 90 * wave(x * 0.6, z * 0.6, 5))
+    + smooth(70, 280, d) * (150 + 90 * wave(x * 0.6, z * 0.6, 5)) * (1 - 0.8 * smooth(-262, -430, z)) // the valley opens beyond camp
     + smooth(22, 68, z) * (44 + 26 * wave(x, z, 3)) // a wooded hill closes the valley behind the hamlet
     + 1.3 * (wave(x * 4, z * 4, 9) - 0.5);
-  // the massif: a broad wall of snow and ice with several summits, rising from the moraine to a crest ~760 m north
-  const ridge = 0.55 + 0.25 * Math.sin(x * 0.0105 + 1.1) + 0.2 * (1 - Math.abs(Math.sin(x * 0.026 + 0.4)));
-  h += Math.pow(smooth(-470, -760, z), 1.25) * (360 + 150 * ridge) * (1 - smooth(520, 950, Math.abs(x)));
-  // the gorge: a V cut along the river (x), below everything else
-  return Math.min(h, riverBed(x) + 0.95 * Math.pow(Math.abs(z - RIVER_Z), 1.5));
+  if (z < -262) { // the massif: separate summits, their ridges and gullies cut into the walls either side too
+    const k = smooth(-262, -420, z), r = crag(x / 150 + 4.2, z / 150 + 1.7); let up = 0;
+    for (const [px, pz, ph, pr] of PEAKS) up = Math.max(up, ph * Math.pow(Math.max(0, 1 - Math.hypot(x - px, (z - pz) * 0.9) / pr), 1.12));
+    h += k * (up * (0.72 + 0.62 * r) + (r - 0.3) * 34 * smooth(60, 150, d + up));
+  }
+  // the gorge: cut along the river (x), below everything else; steep sides, wide enough to hang the bridge over
+  const dz = Math.abs(z - RIVER_Z);
+  return Math.min(h, riverBed(x) + THREE.MathUtils.lerp(16.4 * Math.pow(Math.max(0, dz - 1.2) / 9.8, 1.35), 0.95 * Math.pow(dz, 1.5), smooth(10, 11, dz)));
 }
 
 // ---------- the trail ----------
@@ -272,7 +281,7 @@ export function snowAt(y: number, x: number, z: number) {
   const s = smooth(SNOW_START, SNOW_FULL, y + 5 * (wave(x * 1.7, z * 1.7, 11) - 0.5));
   return s <= 0 ? 0 : smooth(-0.06, 0.06, s * 1.15 - wave(x * 3.1, z * 2.7, 13));
 }
-const SNOW = (n: number) => lerpHex(0xedf2f8, 0xf9fbfe, n);
+const SNOW = (n: number) => lerpHex(0xdbe4ee, 0xeef3f9, n); // (a shade under white: pure white leaves the light no room)
 export function landColor(y: number, steep: number, x: number, z: number) {
   const bare = bareColor(y, steep, x, z), sn = snowAt(y, x, z);
   if (sn <= 0 || (Math.abs(z - RIVER_Z) < 16 && y < 16)) return bare;
@@ -282,13 +291,13 @@ function bareColor(y: number, steep: number, x: number, z: number) {
   const n = wave(x * 2, z * 2, 4), snowLine = 150 + 40 * wave(x * 0.5, z * 0.5, 6) - Math.max(0, -z - 400) * 0.35;
   if (z < -470 || y > snowLine) { // snow and ice; bare rock only on the steepest faces; blue-white glacier low on the massif
     if (steep > 0.72) return lerpHex(0x4f4c55, 0x6a6670, n);
-    return z < -470 && y < 220 ? lerpHex(0xcfdde9, 0xe6eef6, n) : lerpHex(0xe9eef6, 0xfbfcff, n);
+    return z < -470 && y < 220 ? lerpHex(0xc8d7e5, 0xdfe8f2, n) : SNOW(n);
   }
   if (Math.abs(z - RIVER_Z) < 16 && y < 16) return lerpHex(0x3e3c3a, 0x5a5650, n); // wet gorge rock
   const t = nearest(x, z, 3.5);
   if (t && !t.p.bridge) return lerpHex(0x6e5a44, 0x82705a, n); // the worn edges of the trail
   const forest = z > -104 && y < 70, rock = smooth(0.42, 0.62, steep);
-  const base = forest ? lerpHex(0x2f3a22, 0x4a5530, n) : y < 80 ? lerpHex(0x6f6a5c, lerpHex(0x6a7244, 0x8a8574, wave(z, x, 2)), n) : lerpHex(0x6c6660, 0x8a8278, n);
+  const litter = vnoise(x * 0.4, z * 0.4) * 0.6 + vnoise(x * 1.3 + 5, z * 1.3) * 0.4, base = forest ? lerpHex(lerpHex(0x34452a, 0x5d7038, n), lerpHex(0x5a4630, 0x7a6040, n), smooth(0.45, 0.68, litter)) : y < 80 ? lerpHex(0x6f6a5c, lerpHex(0x6a7244, 0x8a8574, wave(z, x, 2)), n) : lerpHex(0x6c6660, 0x8a8278, n);
   return lerpHex(base, lerpHex(0x5c5852, 0x7a7570, n), rock);
 }
 
@@ -296,7 +305,7 @@ export function buildBreak(scene: THREE.Scene) {
   const edgeStones: (Plant & { frost: boolean })[] = []; let cullNature = (_x: number, _z: number) => {}; // (the hills kit's pieces near you: see the climb below)
   const rnd = seeded(41);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
-  const mats: Record<string, THREE.Material> = { ground3d: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }), "land") };
+  const mats: Record<string, THREE.Material> = { ground3d: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }), "crag", 0, [RIVER_Z, 3.4, 0.012]), timber: timber() };
 
   // ---------- the study ----------
   room(ROOM, { wall: 0xd9cdb8, floor: 0x7a5a3e });
@@ -343,8 +352,12 @@ export function buildBreak(scene: THREE.Scene) {
   }
 
   // ---------- the valley ----------
-  const xs = axis(-820, 820, [-45, 45], 2, 0.07), zs = axis(-1050, 70, [-240, 30], 2, 0.08);
+  const xs = axis(-820, 820, [-45, 45], 2, 0.07), zs = axis(-300, 70, [-240, 30], 2, 0.08);
   put("ground3d", gridField(xs, zs, terrain, landColor), 0, 0, 0);
+  // the head of the valley on a grid of its own, fine enough for ridges (tucked under the near one where they meet), and two farther ranges in the haze
+  const even = (lo: number, hi: number, n: number) => Array.from({ length: n + 1 }, (_, i) => lo + ((hi - lo) * i) / n);
+  put("ground3d", gridField(even(-760, 760, 152), even(-960, -282, 66), (x, z) => land(x, z) - 4 * smooth(-298, -286, z), landColor), 0, 0, 0);
+  put("ground3d", mountainRange(60, -1420, 2600, 420, 470, 3, 30), 0, 0, 0); put("ground3d", mountainRange(-200, -2050, 3600, 520, 760, 8, 40), 0, 0, 0);
 
   // the trail: a worn earth ribbon, stone steps where it climbs, stones along its edges
   {
@@ -357,7 +370,7 @@ export function buildBreak(scene: THREE.Scene) {
       const q = [L(a, 1), L(a, -1), L(b, 1), L(b, -1)];
       pos.push(...q[0], ...q[2], ...q[1], ...q[1], ...q[2], ...q[3]);
       const sn = snowAt(a.y, a.x, a.z) * 0.6 + smooth(SNOW_START + 6, SNOW_FULL, a.y) * 0.4; // trodden snow higher up
-      for (let k = 0; k < 6; k++) { cc.setHex(lerpHex(lerpHex(0x6a5844, 0x8a7458, wave(a.x * 6 + k, a.z * 6, 2)), lerpHex(0xe8eef5, 0xf4f7fb, wave(a.z, a.x, 3)), sn)); col.push(cc.r, cc.g, cc.b); }
+      for (let k = 0; k < 6; k++) { cc.setHex(lerpHex(lerpHex(0x6a5844, 0x8a7458, wave(a.x * 6 + k, a.z * 6, 2)), lerpHex(lerpHex(0x98a4b2, 0xb2bdc9, wave(a.z, a.x, 3)), 0xdbe4ee, smooth(-208, -212, a.z)), sn)); col.push(cc.r, cc.g, cc.b); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)); g.computeVertexNormals();
@@ -369,10 +382,10 @@ export function buildBreak(scene: THREE.Scene) {
       since += 0.3;
       if (grade > 0.1 && since >= 0.6) { // a stone step, set level, its front lip toward the downhill side
         since = 0;
-        c("flat", BOX, lerpHex(lerpHex(0x6e6a64, 0x8e8a82, rnd()), 0xeef3f8, smooth(SNOW_START + 4, SNOW_FULL - 4, p.y)), p.x, p.y + 0.02, p.z, Math.atan2(p.dx, p.dz) + (rnd() - 0.5) * 0.08, 0, 0, 2.0 + (rnd() - 0.5) * 0.3, 0.16, 0.5);
+        c("flat", BOX, lerpHex(lerpHex(0x6e6a64, 0x8e8a82, rnd()), 0xc3cdd8, 0.55 * smooth(SNOW_START + 4, SNOW_FULL - 4, p.y)), p.x, p.y + 0.02, p.z, Math.atan2(p.dx, p.dz) + (rnd() - 0.5) * 0.08, 0, 0, 2.0 + (rnd() - 0.5) * 0.3, 0.16, 0.5);
       }
       if (i % 6 === 0) for (const s of [-1, 1]) { // edge stones (snow-capped up high)
-        const o = 1.25 + rnd() * 0.35, r = 0.16 + rnd() * 0.22, cc = lerpHex(lerpHex(0x5e5a54, 0x8a857c, rnd()), 0xeaf0f6, snowAt(p.y, p.x, p.z) * 0.85), ex = p.x - p.dz * s * o, ez = p.z + p.dx * s * o, rx = rnd() * 3, ry = rnd() * 3;
+        const o = 1.25 + rnd() * 0.35, r = 0.16 + rnd() * 0.22, cc = lerpHex(lerpHex(0x5e5a54, 0x8a857c, rnd()), 0xeaf0f6, snowAt(p.y, p.x, p.z) * 0.2), ex = p.x - p.dz * s * o, ez = p.z + p.dx * s * o, rx = rnd() * 3, ry = rnd() * 3;
         if (hillsNow()) edgeStones.push({ kind: "pebble", x: ex, y: p.y - 0.02, z: ez, s: r * 2.6, ry: rx + ry, frost: snowAt(p.y, p.x, p.z) > 0.35 }); // the kit's pebbles (the same draws)
         else c("vc", new THREE.DodecahedronGeometry(r, 0), cc, ex, p.y + r * 0.3, ez, rx, ry, 0, 1, 0.7, 1);
       }
@@ -382,7 +395,7 @@ export function buildBreak(scene: THREE.Scene) {
   // boulders: on the slopes and the scree, never on the trail
   // (with the hills set: its boulders, frosted where the snow lies; ferns in the forest, pines above it, a few dead trees
   // on the scree; the same random draws either way, so the rest keeps its numbers)
-  const hills = hillsNow(), rocks: Plant[] = [], snowy: Plant[] = [];
+  const hills = hillsNow(), rocks: Plant[] = [], snowy: Plant[] = [], placed: Plant[] = [];
   for (let k = 0; k < 260; k++) {
     const x = (rnd() - 0.5) * 140, z = 10 - rnd() * 260;
     if (nearest(x, z, 4) || Math.abs(z - RIVER_Z) < 10 || Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.r + 2 || Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < TEAHOUSE.r) continue;
@@ -404,48 +417,58 @@ export function buildBreak(scene: THREE.Scene) {
       rocks.push({ kind: "fern", x, y: terrain(x, z) - 0.05, z, s: 0.35 + rr() * 0.2, ry: rr() * 6 });
     }
     for (const e of edgeStones) (e.frost ? snowy : rocks).push(e);
-    const far = (k: string) => (k === "pine" || k === "deadtree" ? 150 : k === "boulder" ? 110 : 50); // drawn near you only (like Ch.8's)
-    for (const l of [rocks, snowy]) l.sort((a, b) => b.z - a.z); // nearest first as you climb: the ones behind are then never shaded
-    const near1 = placeNatureNear(scene, hills, rocks, false, far), near2 = placeNatureNear(scene, hills, snowy, true, far);
-    cullNature = (x, z) => { near1(x, z); near2(x, z); };
+    const fr = seeded(131); // the forest's own mix: dark pines among the rhododendrons on both slopes, more ferns
+    for (let k = 0, n = 0; k < 400 && n < 22; k++) { const x = (fr() - 0.5) * 100, z = 2 - fr() * 98, s = 0.55 + fr() ** 2 * 0.8, ry = fr() * 6; if (nearest(x, z, 4.6) || Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < 16 || Math.abs(z - RIVER_Z) < 12) continue; rocks.push({ kind: "pine", x, y: terrain(x, z) - 0.25, z, s, ry }); n++; }
+    for (let k = 0, n = 0; k < 700 && n < 110; k++) { const p = TRAIL[Math.floor(fr() * 330)], a = fr() * 6.28, d = 1.7 + fr() * 6, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, s = 0.22 + fr() * 0.34, ry = fr() * 6; if (p.bridge || nearest(x, z, 1.5) || Math.abs(z - RIVER_Z) < 12 || Math.hypot(x - TEAHOUSE.x, z - TEAHOUSE.z) < TEAHOUSE.r) continue; rocks.push({ kind: "fern", x, y: terrain(x, z) - 0.05, z, s, ry }); n++; }
+    // big rocks half buried in the snow around the last climb and the camp
+    for (let k = 0, n = 0; k < 500 && n < 34; k++) { const a = fr() * 6.28, d = 14 + fr() ** 1.5 * 46, x = CAMP.x + Math.cos(a) * d, z = CAMP.z + 14 + Math.sin(a) * d, s = 0.5 + fr() ** 2 * 1.9, ry = fr() * 6; if (nearest(x, z, 3 + s * 2) || Math.hypot(x - CAMP.x, z - CAMP.z) < CAMP.r + 2 + s * 2) continue; snowy.push({ kind: "boulder", x, y: terrain(x, z) - s * 0.5, z, s, ry }); n++; }
   }
-
-  // the gorge: the milky glacial river, and rocks in the water
-  const streak = canvasTexture(256, 64, (g) => {
-    g.fillStyle = "#b8dcd8"; g.fillRect(0, 0, 256, 64);
-    const r = seeded(7);
-    for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`; g.fillRect(r() * 256, r() * 64, 20 + r() * 60, 1 + r() * 2); }
-  });
-  streak.wrapS = streak.wrapT = THREE.RepeatWrapping; streak.repeat.set(40, 1);
-  const riverGeo = new THREE.PlaneGeometry(110, 7, 44, 1).rotateX(-Math.PI / 2), rp = riverGeo.getAttribute("position");
-  for (let i = 0; i < rp.count; i++) rp.setY(i, riverBed(rp.getX(i)) + 0.55);
+  // the gorge: the milky glacial river (engine/surface: stream), and rocks in the water
+  const riverGeo = new THREE.PlaneGeometry(110, 6.4, 44, 2).rotateX(-Math.PI / 2), rp = riverGeo.getAttribute("position");
+  for (let i = 0; i < rp.count; i++) rp.setY(i, riverBed(rp.getX(i)) + 1.0);
   riverGeo.translate(0, 0, RIVER_Z); riverGeo.computeVertexNormals();
-  const river = new THREE.Mesh(riverGeo, new THREE.MeshStandardMaterial({ color: 0x9fd0cc, map: streak, roughness: 0.22, metalness: 0.05, emissive: 0x4a7a78, emissiveIntensity: 0.12 }));
+  const water = stream(0x5fa5a6), river = new THREE.Mesh(riverGeo, water);
   river.receiveShadow = true; scene.add(river);
   for (const [sx, sy, sz, ry] of SEATS) { // log benches for the sitting trekkers (seat top at sy)
     c("vc", new THREE.CylinderGeometry(0.2, 0.22, 1.3, 10), 0x6a4a2e, sx, sy - 0.2, sz, ry, 0, Math.PI / 2);
   }
-  for (let k = 0; k < 26; k++) { const x = (rnd() - 0.5) * 120, r = 0.4 + rnd() * 1.1; c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(0x4a4642, 0x6a6560, rnd()), x, riverBed(x) + 0.4, RIVER_Z + (rnd() - 0.5) * 4, rnd() * 3, rnd() * 3); }
+  for (let k = 0; k < 26; k++) { const x = (rnd() - 0.5) * 120, r = 0.4 + rnd() * 1.1; c("vc", new THREE.DodecahedronGeometry(r, 0), lerpHex(0x4a4642, 0x6a6560, rnd()), x, riverBed(x) + 0.75, RIVER_Z + (rnd() - 0.5) * 4, rnd() * 3, rnd() * 3); }
 
-  // the suspension bridge: towers, a plank deck that sags, hand cables, hangers
+  // the suspension bridge (code-made: no kit has one): a masonry abutment and piers dug into each bank, timber towers, the
+  // main cables over them and back to their anchor stones, hangers down to the deck, two long beams and cross beams under the planks
   const flagLines: { a: THREE.Vector3; b: THREE.Vector3; sag: number }[] = [];
   {
-    const zA = BRIDGE.z0 + 0.6, zB = BRIDGE.z1 - 0.6;
-    for (let z = BRIDGE.z0; z >= BRIDGE.z1; z -= 0.28) c("vc", BOX, lerpHex(0x6a5844, 0x8a7458, rnd()), (rnd() - 0.5) * 0.03, deckAt(z) - 0.035, z, (rnd() - 0.5) * 0.04, 0, 0, 1.3, 0.05, 0.22);
-    for (const s of [-1, 1]) {
-      c("vc-metal", new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, k) => { const z = BRIDGE.z0 - ((BRIDGE.z0 - BRIDGE.z1) * k) / 12; return V(s * 0.6, deckAt(z) - 0.09, z); })), 40, 0.03, 5), 0x4a4d52, 0, 0, 0); // deck rope
-      const top = (z: number) => deckAt(z) + 1.05 + 0.25 * Math.sin((Math.PI * (BRIDGE.z0 - z)) / (BRIDGE.z0 - BRIDGE.z1));
-      const rail = Array.from({ length: 13 }, (_, k) => { const z = BRIDGE.z0 - ((BRIDGE.z0 - BRIDGE.z1) * k) / 12; return V(s * 0.7, top(z), z); });
-      c("vc-metal", new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 40, 0.025, 5), 0x5a5e64, 0, 0, 0); // hand cable
-      c("vc-metal", new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail.map((p) => V(p.x, p.y - 0.45, p.z))), 40, 0.015, 4), 0x5a5e64, 0, 0, 0);
-      for (let z = BRIDGE.z0 - 1.2; z > BRIDGE.z1 + 0.6; z -= 1.3) c("vc-metal", BOX, 0x5a5e64, s * 0.66, (deckAt(z) + top(z)) / 2, z, 0, 0, 0, 0.02, top(z) - deckAt(z), 0.02);
-      for (const [z, y] of [[zA, land(0, BRIDGE.z0)], [zB, land(0, BRIDGE.z1)]]) { // the towers: stone footings, steel posts
-        c("vc", rbox(0.7, 1.2, 0.7, 0.08), 0x7a756c, s * 0.95, y + 0.3, z);
-        c("vc-metal", BOX, 0x3a3d42, s * 0.85, y + 1.2, z, 0, 0, 0, 0.12, 2.0, 0.12);
-      }
-      flagLines.push({ a: V(s * 0.75, top(BRIDGE.z0 - 0.5) + 0.15, BRIDGE.z0 - 0.5), b: V(s * 0.75, top(BRIDGE.z1 + 0.5) + 0.15, BRIDGE.z1 + 0.5), sag: 0.3 });
+    const br = seeded(97), L = BRIDGE.z0 - BRIDGE.z1, at = (k: number) => BRIDGE.z0 - L * k; // (its own numbers, after the planks' three each: the valley's stay)
+    for (let z = BRIDGE.z0; z >= BRIDGE.z1; z -= 0.28) { // the planks: no two the same length, shade or lie; a few split short, a few new
+      const tone = rnd(), dx = (rnd() - 0.5) * 0.03, ry = (rnd() - 0.5) * 0.04, old = br(), len = 1.34 + (br() - 0.5) * 0.16 - (old < 0.06 ? 0.3 : 0);
+      c("timber", BOX, old > 0.93 ? 0xe0c49a : lerpHex(0x8f8272, 0xc7ae8e, tone), dx + (old < 0.06 ? 0.13 : 0), deckAt(z) - 0.035 + (br() - 0.5) * 0.012, z, ry * 1.6, (br() - 0.5) * 0.02, (br() - 0.5) * 0.015, len, 0.055, 0.2 + br() * 0.045);
     }
-    c("vc-metal", BOX, 0x3a3d42, 0, land(0, BRIDGE.z0) + 2.15, zA, 0, 0, 0, 1.9, 0.1, 0.1); c("vc-metal", BOX, 0x3a3d42, 0, land(0, BRIDGE.z1) + 2.15, zB, 0, 0, 0, 1.9, 0.1, 0.1);
+    const line = (s: number, x: number, y: (z: number, k: number) => number, r: number, hex: number, key = "vc-metal") => c(key, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 17 }, (_, i) => V(s * x, y(at(i / 16), i / 16), at(i / 16)))), 28, r, 5), hex, 0, 0, 0);
+    const tower = 3.0, main = (z: number) => { const k = (BRIDGE.z0 - 0.6 - z) / (L - 1.2), a = land(0, BRIDGE.z0) + tower, b = land(0, BRIDGE.z1) + tower; return a + (b - a) * k - 1.95 * 4 * k * (1 - k); };
+    for (let z = BRIDGE.z0 - 0.5; z > BRIDGE.z1 + 0.4; z -= 1.3) { // cross beams, a hanger at each end up to the main cable
+      c("timber", BOX, lerpHex(0x6f6252, 0x8c7a62, br()), 0, deckAt(z) - 0.21, z, 0, 0, 0, 1.78, 0.13, 0.13);
+      for (const s of [-1, 1]) { const y0 = deckAt(z) - 0.2, y1 = main(z); c("vc-metal", BOX, 0x6a6e74, s * 0.8, (y0 + y1) / 2, z, 0, 0, 0, 0.022, y1 - y0, 0.022); c("vc-metal", BOX, 0x3e4146, s * 0.8, y0 + 0.02, z, 0, 0, 0, 0.07, 0.17, 0.17); }
+    }
+    for (const s of [-1, 1]) {
+      line(s, 0.42, (z) => deckAt(z) - 0.115, 0.05, 0x7d6c56, "timber"); // the long beams under the planks
+      line(s, 0.8, (z) => main(Math.min(BRIDGE.z0 - 0.6, Math.max(BRIDGE.z1 + 0.6, z))), 0.04, 0x54585e); // the main cable
+      line(s, 0.78, (z) => deckAt(z) + 1.02, 0.024, 0x9a8a6c); line(s, 0.78, (z) => deckAt(z) + 0.55, 0.016, 0x9a8a6c); // hand ropes
+      flagLines.push({ a: V(s * 0.84, main(BRIDGE.z0 - 0.7) - 0.25, BRIDGE.z0 - 0.7), b: V(s * 0.84, main(BRIDGE.z1 + 0.7) - 0.25, BRIDGE.z1 + 0.7), sag: 1.9 });
+    }
+    for (const [z, out] of [[BRIDGE.z0 - 0.6, 1], [BRIDGE.z1 + 0.6, -1]] as const) { // each bank (out: away from the river)
+      const y = land(0, z + out * 0.6);
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 7; k++) for (let j = 0; j < 2; j++) c("vc", BOX, lerpHex(0x5f5b54, 0x938c80, br()), s * 1.02 + (br() - 0.5) * 0.05, y + 0.72 - k * 0.29, z + (j - 0.5) * 0.5, (br() - 0.5) * 0.12, 0, 0, 0.52 + br() * 0.08, 0.28, 0.5 + br() * 0.1); // a pier in courses, down into the bank
+        c("timber", BOX, 0x8a765c, s * 0.98, y + 0.8 + (tower - 0.7) / 2, z, 0, 0, 0, 0.2, tower - 0.6, 0.2); // its post
+        c("vc-metal", BOX, 0x3a3d42, s * 0.98, y + 0.92, z, 0, 0, 0, 0.25, 0.12, 0.25); c("vc-metal", BOX, 0x3a3d42, s * 0.98, y + tower, z, 0, 0, 0, 0.26, 0.1, 0.26);
+        c("timber", BOX, 0x7a684f, s * 0.68, y + tower - 0.42, z, 0, 0, s * 0.8, 0.1, 0.8, 0.1); // a brace to the beam
+        const a = V(s * 0.8, y + tower, z), b = V(s * 2.5, terrain(s * 2.5, z + out * 5.2) + 0.15, z + out * 5.2); // the back stay to its anchor stone
+        c("vc-metal", new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, 0.035, 6), 0x54585e, 0, 0, 0); c("vc", rbox(0.8, 0.7, 0.9, 0.1), 0x8a8378, b.x, b.y - 0.1, b.z, br());
+      }
+      c("timber", BOX, 0x8a765c, 0, y + tower - 0.05, z, 0, 0, 0, 2.5, 0.2, 0.2);
+      for (let k = 0; k < 7; k++) for (let j = 0; j < 5; j++) c("vc", BOX, lerpHex(0x55514b, 0x8b8478, br()), (j - 2 + (k % 2) * 0.4 - 0.2) * 0.58, deckAt(z) - 0.42 - k * 0.31, z - out * (0.45 - k * 0.09), (br() - 0.5) * 0.1, 0, 0, 0.56 + br() * 0.05, 0.3, 0.55); // the abutment the deck lands on
+    }
+    if (hillsNow()) for (let k = 0; k < 26; k++) { const s = k % 2 ? 1 : -1, out = k % 4 < 2 ? 1 : -1, x = s * (2.2 + br() * 7), z = RIVER_Z + out * (5.5 + br() * 5.5); placed.push({ kind: "boulder", x, y: terrain(x, z) - 0.3, z, s: 0.35 + br() * 0.75, ry: br() * 6 }); } // rocks shoring up the banks
   }
 
   // the teahouse at the trailhead: stone walls, a blue tin roof, a bench; a mani wall beside the trail
@@ -477,6 +500,13 @@ export function buildBreak(scene: THREE.Scene) {
     if (villageNow()) flagLines.push(...roofLines(HAMLET)); // prayer flags strung roof to roof
   }
 
+  if (hills) {
+    rocks.push(...placed);
+    const far = (k: string) => (k === "pine" || k === "deadtree" ? 105 : k === "boulder" ? 95 : 36); // drawn near you only (like Ch.8's)
+    for (const l of [rocks, snowy]) l.sort((a, b) => b.z - a.z); // nearest first as you climb: the ones behind are then never shaded
+    const near1 = placeNatureNear(scene, hills, rocks, false, far), near2 = placeNatureNear(scene, hills, snowy, true, far);
+    cullNature = (x, z) => { near1(x, z); near2(x, z); };
+  }
   // the forest: red rhododendrons, dense below the gorge, thinning into scree shrubs above it (instanced: 3 draw calls)
   const trees: { x: number; y: number; z: number; s: number }[] = [], shrubs: { x: number; y: number; z: number; s: number }[] = [];
   for (let k = 0; k < 4000 && trees.length < 540; k++) {
@@ -494,6 +524,7 @@ export function buildBreak(scene: THREE.Scene) {
     if (snowAt(y, x, z) > 0.3) continue; // only on the bare patches
     shrubs.push({ x, y, z, s: 0.3 + rnd() * 0.45 });
   }
+  trees.forEach((t, i) => { const h = vhash(i, 7); t.s *= nearest(t.x, t.z, 5) ? 0.75 + 0.3 * h : 0.62 + 0.95 * h ** 1.7; }); // saplings to old giants (small ones by the trail)
   const own = trees.length, south = seeded(53); // the wooded hill behind the hamlet (its own numbers: the layout's stay)
   for (let k = 0; k < 1500 && trees.length < own + 70; k++) { const x = (south() - 0.5) * 90, z = 15 + south() * 40, y = terrain(x, z); if (y > SNOW_START - 1 || Math.hypot(x + 14, z - 9) < 13 || Math.hypot(x, z - 8) < 9) continue; trees.push({ x, y, z, s: 0.9 + south() * 0.6 }); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3(), col = new THREE.Color();
@@ -584,7 +615,7 @@ export function buildBreak(scene: THREE.Scene) {
     /** The hills kit's pieces near (x, z) only. */
     cull(x: number, z: number) { cullNature(x, z); },
     update(t: number) {
-      streak.offset.x = -t * 0.35;
+      water.u.t.value = t;
       spots.forEach((f, i) => { fe.set(Math.sin(t * 2.4 + f.ph) * 0.4, Math.atan2(f.dir.x, f.dir.z) + Math.PI / 2, 0); flags.setMatrixAt(i, fm.compose(f.p, fq.setFromEuler(fe), one)); });
       flags.instanceMatrix.needsUpdate = true;
     },

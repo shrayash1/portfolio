@@ -37,12 +37,15 @@ let hillsReady: NatureSet | null = null;
 export const hillsNow = () => hillsReady;
 if (typeof fetch === "function" && typeof location !== "undefined" && /^https?:/.test(location.protocol)) void loadHills().then((s) => { hillsReady = s; });
 let frost: Record<string, THREE.Material> | null = null;
-/** The same materials, frosted (snow country): every texture mixed well toward a cold white. */
+/** The same materials in snow country: snow lies on what faces up, the sides stay bare. */
 export function frostMats(): Record<string, THREE.Material> {
   return (frost ??= Object.fromEntries(Object.entries(natureMats()).map(([k, m]) => {
     const f = (m as THREE.MeshStandardMaterial).clone();
-    f.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.9, 0.97 ), 0.55 );"); };
-    f.customProgramCacheKey = () => "frost";
+    f.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace("void main() {", "varying float vUp;\nvoid main() {").replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n  vUp = normalize( mat3( modelMatrix ) * mat3( instanceMatrix ) * objectNormal ).y;");
+      sh.fragmentShader = sh.fragmentShader.replace("void main() {", "varying float vUp;\nvoid main() {").replace("#include <color_fragment>", "#include <color_fragment>\n" + (/rock|path/.test(k) ? "  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .95, .97, 1.06 ) * dot( diffuseColor.rgb, vec3( .4, .5, .4 ) ), .85 );\n" : "") + "  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.68, 0.75, 0.84 ), .04 + .88 * smoothstep( .3, .6, vUp + ( diffuseColor.g - .1 ) * .6 ) );"); // (no moss up there: grey rock)
+    };
+    f.customProgramCacheKey = () => `frost-${/rock|path/.test(k)}`;
     return [k, f];
   })));
 }

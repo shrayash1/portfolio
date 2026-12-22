@@ -9,7 +9,7 @@ export const TIMES = {
   dusk: { elev: -1.5, az: 230, sun: 0x9a7ac0, si: 0.5, hemi: 0.4, fog: 0x5b4870, dens: 0.0026, exp: 1.25, lamps: 1 },
 };
 
-export type Preset = (typeof TIMES)[TimeName] & { dome?: number; clouds?: number }; // dome: how bright the sky itself is drawn (its light on the street stays); clouds 0..1
+export type Preset = (typeof TIMES)[TimeName] & { dome?: number; clouds?: number; amb?: number; haze?: number; blue?: number }; // dome: how bright the sky itself is drawn; amb: how strong its light on things is (less = deeper shadows; snow must stay under 1 / exp or it glows white); clouds 0..1; haze and blue: the air's dust and depth (7, 2.2)
 /** A time-of-day preset with a chapter's own tweaks (fog, exposure, light) laid over it. */
 export const preset = (name: TimeName, over?: Partial<Preset>): Preset => ({ ...TIMES[name], ...over });
 
@@ -33,8 +33,6 @@ void main() {`).replace("gl_FragColor = vec4( retColor, 1.0 );", `vec3 cd = norm
   gl_FragColor = vec4( skyC, 1.0 );`);
   };
   scene.add(sky);
-  Object.entries(SKY_PARAMS).forEach(([k, v]) => (sky.material.uniforms[k].value = v));
-
   const sun = new THREE.DirectionalLight(0xffd2a0, 3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -56,6 +54,8 @@ void main() {`).replace("gl_FragColor = vec4( retColor, 1.0 );", `vec3 cd = norm
     sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - t.elev), THREE.MathUtils.degToRad(t.az));
     sky.material.uniforms.sunPosition.value.copy(sunDir);
     look.dome.value = t.dome ?? 1; look.clouds.value = t.clouds ?? 0;
+    const air = { ...SKY_PARAMS, turbidity: t.haze ?? SKY_PARAMS.turbidity, rayleigh: t.blue ?? SKY_PARAMS.rayleigh };
+    Object.entries(air).forEach(([k, v]) => (sky.material.uniforms[k].value = v));
     sun.color.set(t.sun);
     sun.intensity = t.si;
     hemi.intensity = t.hemi;
@@ -66,7 +66,9 @@ void main() {`).replace("gl_FragColor = vec4( retColor, 1.0 );", `vec3 cd = norm
     const s2 = new Sky();
     s2.scale.setScalar(4500);
     s2.material.uniforms.sunPosition.value.copy(sunDir);
-    Object.entries(SKY_PARAMS).forEach(([k, v]) => (s2.material.uniforms[k].value = v));
+    Object.entries(air).forEach(([k, v]) => (s2.material.uniforms[k].value = v));
+    s2.material.uniforms.amb = { value: t.amb ?? 1 };
+    s2.material.fragmentShader = "uniform float amb;\n" + s2.material.fragmentShader.replace("vec4( retColor, 1.0 )", "vec4( retColor * amb, 1.0 )");
     envScene.add(s2);
     envRT?.dispose();
     envRT = pmrem.fromScene(envScene);
