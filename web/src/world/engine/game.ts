@@ -278,7 +278,7 @@ export class Game {
     thought: (text) => { if (this.disposed) return; this.thoughtT = 4.5; store.set({ thought: text }); },
     dialogue: (lines) => (this.disposed ? Promise.resolve() : this.open(lines)),
     setTime: (name, over) => { if (!this.disposed) { this.held = true; this.applyTime(name, over); } }, // a story change of light; the player's pick is kept
-    restoreTime: () => { if (!this.disposed) this.held = false, this.applyTime(this.baseTime ?? this.chapter.time); },
+    restoreTime: (p) => { if (this.disposed) return; this.held = false; if (p !== undefined) this.clock = p; if (this.chapter.day && this.autoTime) this.lamps = -1, this.runDay(0); else this.applyTime(this.baseTime ?? this.chapter.time); },
     placePlayer: (x, z, yaw) => {
       if (this.disposed) return;
       const p = this.player.position;

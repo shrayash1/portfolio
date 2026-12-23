@@ -34,7 +34,7 @@ export function isRoad(x: number, z: number): boolean {
   }
   return LINES.some((l) => { const a = l.axis === "x" ? x : z, c = l.axis === "x" ? z : x; return Math.abs(c - l.at) <= RH && a >= l.from - RH && a <= l.to + RH; });
 }
-export const groundY = (x: number, z: number) => (isRoad(x, z) ? 0 : SLAB);
+export const groundY = (x: number, z: number) => (isRoad(x, z) ? 0 : onJetty(x, z) ? JETTY.y : SLAB);
 
 // ---------- districts ----------
 export type District = "dt" | "north" | "east" | "south" | "west";
@@ -68,6 +68,9 @@ export const PLOTS: (Rect & { d: District })[] = (() => {
 })();
 export const PARK_PLOT = PLOTS[PLOTS.length - 1];
 export const LAKE = { x: 14, z: 83, rx: 17, rz: 6.5 };
+/** The jetty: out over the lake from its south shore, looking up the street into downtown. x its middle, hw half its width, z0 the end over the water, y its deck. */
+export const JETTY = { x: 20, hw: 0.95, z0: 84.3, z1: 90.4, y: 0.52 };
+const onJetty = (x: number, z: number) => Math.abs(x - JETTY.x) < JETTY.hw + 0.15 && z > JETTY.z0 - 0.3 && z < JETTY.z1;
 export const JOG = { x: 6, z: 82, rx: 33, rz: 11 }; // the jogging path, an ellipse round the lake
 export const TENT = { x: -44, z: 80, w: 9, d: 6 }; // the career fair, in the park
 export const POLICE = { x0: -94, x1: -74, z0: -50, z1: -34, h: 8 }; // the station, facing the street to the east
@@ -188,6 +191,12 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   const lake = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
   put("lake", lake, LAKE.x, SLAB + 0.03, LAKE.z, 0, 0, 0, LAKE.rx, 1, LAKE.rz);
   put("vc", tint(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), 0xa99a7a), LAKE.x, SLAB + 0.02, LAKE.z, 0, 0, 0, LAKE.rx + 1.2, 1, LAKE.rz + 1.2); // its sandy rim
+  { // the jetty (code-made: no kit has one): weathered planks on two beams, round posts, a step up from the grass
+    const J = JETTY, n = Math.round((J.z1 - J.z0) / 0.2), shade = [0x8b7a64, 0x7d6d59, 0x96846c, 0x857560, 0x736452];
+    for (let k = 0; k < n; k++) put("vc", tint(BOX, shade[(k * 7) % 5]), J.x + (((k * 13) % 7) - 3) * 0.008, J.y - 0.025, J.z0 + 0.1 + k * 0.2, (((k * 5) % 3) - 1) * 0.006, 0, 0, J.hw * 2 + ((k * 11) % 5) * 0.012, 0.05, 0.182);
+    for (const s of [-1, 1]) { put("vc", tint(BOX, 0x5f5142), J.x + s * (J.hw - 0.18), J.y - 0.12, (J.z0 + J.z1) / 2, 0, 0, 0, 0.12, 0.15, J.z1 - J.z0); for (const [k, z] of [J.z0 + 0.12, J.z0 + 2.2, J.z0 + 4.3].entries()) { const h = k ? J.y + 0.5 : J.y + 1.35; put("vc", tint(new THREE.CylinderGeometry(0.075, 0.085, h, 10), 0x64543f), J.x + s * (J.hw + 0.05), h / 2 - 0.35, z); put("vc", tint(new THREE.CylinderGeometry(0.082, 0.082, 0.05, 10), 0xd8d0c0), J.x + s * (J.hw + 0.05), h - 0.34, z); } }
+    put("vc", tint(BOX, 0x7d6d59), J.x, 0.3, J.z1 + 0.16, 0, 0, 0, J.hw * 2, 0.09, 0.3);
+  }
   for (let k = 0; k < 56; k++) { const a = (k / 56) * Math.PI * 2, b = ((k + 1) / 56) * Math.PI * 2, x0 = JOG.x + Math.cos(a) * JOG.rx, z0 = JOG.z + Math.sin(a) * JOG.rz, x1 = JOG.x + Math.cos(b) * JOG.rx, z1 = JOG.z + Math.sin(b) * JOG.rz; put("vc", tint(BOX, 0xc2a886), (x0 + x1) / 2, SLAB + 0.03, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), 0, 0, 2.2, 0.04, Math.hypot(x1 - x0, z1 - z0) + 0.2); }
   for (let k = 0; k < 40; k++) { const x = PARK_PLOT.x0 + 4 + rnd() * (PARK_PLOT.x1 - PARK_PLOT.x0 - 8), z = PARK_PLOT.z0 + 4 + rnd() * (PARK_PLOT.z1 - PARK_PLOT.z0 - 8); const e = ((x - JOG.x) / JOG.rx) ** 2 + ((z - JOG.z) / JOG.rz) ** 2; if (e > 0.75 && e < 1.3) continue; if (((x - LAKE.x) / (LAKE.rx + 2)) ** 2 + ((z - LAKE.z) / (LAKE.rz + 2)) ** 2 < 1) continue; if (Math.abs(x - TENT.x) < 7 && Math.abs(z - TENT.z) < 6) continue; if (x > -45 && x < -23 && z > 85) continue; /* the underpass */ if (x > 40 && z < 78) continue; /* the hoop (ch8-play) */ tree(x, z, 1 + rnd() * 0.4); }
   for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) { const x = TENT.x + (sx * TENT.w) / 2, z = TENT.z + (sz * TENT.d) / 2; put("vc-metal", tint(new THREE.CylinderGeometry(0.045, 0.045, 2.75, 8), 0x8d9298), x, SLAB + 1.37, z); if (sx) put("vc-metal", tint(new THREE.CylinderGeometry(0.012, 0.012, 3.2, 4), 0x6d7277), x + sx * 0.75, SLAB + 1.35, z, 0, 0, sx * 0.5); } // poles and guy ropes
@@ -274,6 +283,7 @@ export const DISTRICT_COLLIDERS: THREE.Box3[] = (() => {
     ...DUMPSTERS.map((d) => B(d.x - DUMPSTER_HALF[0], d.z - DUMPSTER_HALF[1], d.x + DUMPSTER_HALF[0], d.z + DUMPSTER_HALF[1], 1.3)),
     ...YARD.filter((y) => y.h > 0).map((y) => B(y.x - y.hw, y.z - y.hd, y.x + y.hw, y.z + y.hd, y.h)),
     ...[HIDE_SITES.underpass.z0, HIDE_SITES.underpass.z1].map((z) => B(HIDE_SITES.underpass.x0, z - 0.35, HIDE_SITES.underpass.x1, z + 0.35, 3.2)),
+    B(-68.9, 5.2, -68.5, 5.6, 3.7), // the price board's post
   ];
 })();
 
@@ -281,6 +291,7 @@ export const DISTRICT_COLLIDERS: THREE.Box3[] = (() => {
 export function outOfLake(p: { x: number; z: number }, r = 0.5): boolean {
   const ax = LAKE.rx + r, az = LAKE.rz + r, dx = (p.x - LAKE.x) / ax, dz = (p.z - LAKE.z) / az, e = Math.hypot(dx, dz);
   if (e >= 1) return false;
+  if (r < 1 && Math.abs(p.x - JETTY.x) < JETTY.hw + 0.35 && p.z > JETTY.z0 - 0.6) { p.x = Math.min(JETTY.x + JETTY.hw - 0.25, Math.max(JETTY.x - JETTY.hw + 0.25, p.x)); p.z = Math.max(JETTY.z0 + 0.3, p.z); return true; } // out on the jetty: its edges stop you instead
   const k = e > 1e-6 ? 1 / e : 0; p.x = LAKE.x + dx * k * ax + (k ? 0 : ax); p.z = LAKE.z + dz * k * az;
   return true;
 }

@@ -111,8 +111,11 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - Story: class, then a town to figure out: jobs, a car, a life.
 - [x] detailed city: cars, shopfronts, houses, street furniture, hills
 - [x] moving day: sunset, lit night, morning, noon
-- [ ] lecture and walk-out as directed scenes · [ ] an ending beat after the last application · [ ] police stop
-- [ ] leftovers: police light bar height on the new car · solid price-board post · arcade cabinet looks like a slab from the side · Lite counts at night · frame timing at two spots and at sunset
+- [x] Opening: the hall and its maples in the wind, the lecture (five shots; a rebuilt seminar room with sash windows, real sun through them, the Observer pattern on the board, his first game's square jumping across his notebook), the walk-out under the clock to the kerb and the car
+- [x] The evening after the fifth application: out along a new jetty as the sun goes, the town lighting up in the lake, then the card; play goes on from that evening
+- [x] Police stop: over the officer's shoulder, then his face, on foot and at the wheel · getting into the car: two short shots
+- [ ] sound pass · checks on tablet and landscape phone
+- [x] leftovers: police light bar height · solid price-board post · switched-off arcade cabinets have a colour · Lite counts by day and night (≤107 draws, under 600k triangles) · frame timing at two spots and through sunset (median 17.6 ms, worst 28 ms, no hitch)
 
 ## 5. Also still open
 - [ ] Menu, chapter select and loading screens with his pictures

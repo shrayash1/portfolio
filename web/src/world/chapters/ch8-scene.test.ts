@@ -134,7 +134,7 @@ it("arcade cabinets without a game are switched off, not blank white", () => {
   const tinted: THREE.InstancedMesh[] = [];
   scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (m.isInstancedMesh && m.count === CABINETS.length && m.instanceColor) { m.getColorAt(0, c); if (c.r >= 1) tinted.push(m); } });
   expect(tinted).toHaveLength(2); // bodies and screens
-  for (const m of tinted) for (let k = n; k < CABINETS.length; k++) { m.getColorAt(k, c); expect(Math.max(c.r, c.g, c.b)).toBeLessThan(0.1); }
+  for (const m of tinted) for (let k = n; k < CABINETS.length; k++) { m.getColorAt(k, c); expect(Math.max(c.r, c.g, c.b)).toBeLessThan((m.material as THREE.Material).type === "MeshBasicMaterial" ? 0.1 : 0.4); } // the screens dark, the bodies a plain colour
 });
 
 it("the campus path is clear from the street up to the porch, which stands a step higher", async () => {

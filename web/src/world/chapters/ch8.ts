@@ -6,7 +6,7 @@ import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec, Here } from "../engine/ambience";
 import {
   buildTown, groundY, SIGNALS, type Town, BOUNDS, CAR_BOUNDS, COLLIDERS, LIT, LOOPS, AI_START, PARKED, PLAYER_CAR, SPAWN, SLAB, ROADS, RH, EDGE,
-  APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
+  APPLY, CABINETS, BUS_STOP, CLASS, DESK_X, DESK_Z, MY_SEAT, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
 } from "./ch8-scene";
 import { HOUSES, houseFront } from "./ch8-districts";
 import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
@@ -21,6 +21,8 @@ import { makeTowRig, TOW_MODEL } from "./ch8-tow";
 import { buildPlay, Course, Jump, JOG_PTS, RACE_PTS, HOOP, DUCK_SPOT, RAMP } from "./ch8-play";
 import { memoryCount } from "../story/memories";
 import { dressOfficer } from "./ch8-officer";
+import { ARRIVE, enterShot, EVENING, EVENING_P, leafFall, lakeMirror, LECTURE, set, stopShot, WALK_OUT } from "./ch8-film";
+import { qualityNow } from "../engine/renderer";
 import { PROP_R } from "../engine/props";
 import { fineFor } from "../engine/wanted";
 import { canFight, isFeisty } from "../engine/fight-back";
@@ -74,30 +76,8 @@ export const questCard = (k: number): Moment => {
 };
 const hex = (c: string) => parseInt(c.slice(1), 16);
 
-// ---------- the opening ----------
+export { ARRIVE, EVENING, LECTURE, WALK_OUT };
 const CX = CLASS.x, CZ = CLASS.z;
-/** The lecture: from the back of the room, past your seat, up to the board. */
-export const LECTURE: SequenceSpec = {
-  duration: 10, hideWorld: true, hidePlayer: true, group: "intro", groupLabel: "Skip intro",
-  points: [[CX + 4.8, 2.4, CZ + 4.4], [CX + 2.2, 1.9, CZ + 3.2], [MY_SEAT[0] + 0.9, 1.5, MY_SEAT[1] + 1.1], [CX - 1.2, 1.7, CZ - 0.6], [CX + 0.6, 1.75, CZ - 1.8]],
-  look: [[CX, 1.4, CZ - 2], [MY_SEAT[0], 1.0, MY_SEAT[1] - 0.6], [MY_SEAT[0], 1.0, MY_SEAT[1] - 0.8], BOARD, BOARD],
-  lines: [
-    { at: 0.6, who: "Professor", text: "Okay everyone: design patterns today. And yes, it's on the exam." },
-    { at: 4.2, who: "You", text: "Maryland. A classroom on the other side of the world." },
-    { at: 7.4, who: "You", text: "Software Design & Management. Okay. Let's do this." },
-  ],
-  onFrame(t01) { if (t01 < 1) seatActor(); },
-};
-const WALK_FROM: [number, number] = [WUST_DOOR[0], WUST_DOOR[1] + 5.4], WALK_TO: [number, number] = [SPAWN[0], SPAWN[1] - 0.8];
-/** Class is out: from the hall down the path between the maples, out to the street. */
-export const WALK_OUT: SequenceSpec = {
-  duration: 8.5, hidePlayer: true, group: "intro", groupLabel: "Skip intro",
-  points: [[1.1, 1.5, -24.4], [0.8, 1.6, -24.8], [1.6, 1.75, -24.6]],
-  look: [[-0.2, 9.6, -46], [-0.1, 6, -44], [WALK_TO[0], 1.7, WALK_TO[1] - 3]],
-  lines: [{ at: 0.45, who: "You", text: "Class done. Now: a job, a car, and this whole town to figure out." }],
-  onFrame(t01) { walkActor(t01); },
-};
-
 // ---------- the sound: a small downtown at golden hour ----------
 const inTown = (h: Here) => (h.seq >= 0 && Math.abs(h.z - CZ) < 20 ? 0 : 1);
 /** What the tyres (and feet) are on: grass in the parks, the sidewalks' stone, else road. */
@@ -166,13 +146,13 @@ function pedFighter(p: Ped, k: number): Fighter {
   return f;
 }
 const FIGHTERS: Fighter[] = [];
-let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false, pedFigs: Character[] = [];
+let sandbox: Sandbox | null = null, officer: Character | null = null, station: Character[] = [], arrestShot = false, evening = false, pedFigs: Character[] = [];
 /** The pedestrians' sidewalks (x0, z0, x1, z1): up and down a block each. */
 export const PED_PATHS: [number, number, number, number][] = [[-14, -27.6, 12, -27.6], [27.6, 26, 27.6, 54], [-14, 12.4, 14, 12.4], [26, -12.4, 54, -12.4], [-27.6, -54, -27.6, -26], [-54, 27.6, -26, 27.6]];
 const PED_CAST = ["male-32", "female-09", "male-15", "female-31", "male-06", "male-32"]; // ids hash: ped 0 is feisty; 0 and 3 are the adults added so someone can fight back
 let sims = new Map<number, Sim>(), hood = false, lastShift = 0, lastGround = 0, manual = false; // each car's sim state; the hood cam; the manual gearbox
 let applied = new Set<Job>(), found = new Set<number>();
-let actor: Character | null = null, people: Character[] = [], walkers: { c: Character; w: Walker | null; t: number }[] = [];
+let people: Character[] = [], walkers: { c: Character; w: Walker | null; t: number }[] = [];
 // capable devices only (pointer + above Lite): Jolt ragdolls for a car hit, a Recast navmesh for the people's detours. Elsewhere both stay null: the pose tumble and the straight walks.
 let rag: RagdollPool | null = null, nav: Navigator | null = null; const pedLast = new WeakMap<Ped, Ped["state"]>();
 export const NAV_BUILD_DELAY = 1500; // ms after the chapter is up (the build is one synchronous WASM call: keep it off the first frames)
@@ -187,19 +167,6 @@ const me = new THREE.Vector3();
 const COLS: THREE.Box3[] = [...COLLIDERS]; // static walls, then the parked cars (refreshed each frame)
 const STATIC_N = COLLIDERS.length;
 const carIt: Interactable = { id: "car", label: "Drive", position: [9999, 0, 9999], radius: 3.4 };
-
-function seatActor() { if (!actor) return; actor.root.visible = true; wearBag(actor.root, false); actor.root.position.set(MY_SEAT[0], 0, MY_SEAT[1]); actor.root.rotation.y = 0; }
-let walking = false;
-function walkActor(t01: number) {
-  if (!actor) return;
-  if (t01 >= 1) { actor.root.visible = false; actor.setMotion(0); return; } // out of shot, and off its sitting loop for good
-  if (!walking) { walking = true; actor.setMotion(1.15); wearBag(actor.root, true); }
-  const k = Math.min(1, t01 / 0.85);
-  actor.root.visible = true;
-  actor.root.position.set(WALK_FROM[0] + (WALK_TO[0] - WALK_FROM[0]) * k, SLAB, WALK_FROM[1] + (WALK_TO[1] - WALK_FROM[1]) * k); // down the path
-  actor.root.rotation.y = Math.PI; // facing the street (+z)
-  if (k >= 1) actor.setMotion(0);
-}
 
 /** The fleet as it starts: your blue car at the kerb outside WUST, the parked cars, the traffic. */
 export function startFleet(): Fleet {
@@ -225,10 +192,9 @@ function release(w: Walker) {
   slot.w = { ...w }; slot.t = 0;
   slot.c.root.visible = true; slot.c.root.position.set(w.x, groundY(w.x, w.z), w.z); slot.c.setMotion(1.3);
 }
-const enterShot = (c: CarState): SequenceSpec => {
-  const [fx, fz] = forward(c.yaw), [dx, dz] = driverDoor(c, 3.2);
-  return { duration: 0.9, points: [[dx - fx * 1.5, 1.9, dz - fz * 1.5], [c.x - fx * 7.5, 3.2, c.z - fz * 7.5]], look: [[c.x, 1.1, c.z], [c.x + fx * 4, 1.2, c.z + fz * 4]] };
-};
+/** Whether a camera (or a person) can stand here: clear of the walls and of every car. */
+const roomAt = (x: number, z: number, r = 0.35) => !COLS.some((b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r);
+const FRONT = (c: CarState) => { const [fx, fz] = forward(c.yaw), [x, z] = driverDoor(c, 3.6); return roomAt(x + fx * 2.4, z + fz * 2.4) ? 1 : -1; };
 
 /** Clocking off the cab: the takings on a small card (the shift plays on until you get out, like a mini game). */
 function endShift(api: ChapterApi) {
@@ -270,12 +236,13 @@ export const chapter8: ChapterScene = {
     MEM.build(scene);
     const mine = ++visit;
     sims = new Map(); hood = false; manual = false; lastGround = 0;
-    fleet = startFleet(); driving = null; entering = false; rules = new Rules(); shake = bumpCd = respawnT = 0; meterKey = ""; introStarted = false; walking = false;
-    applied = new Set(); found = new Set(); cab = null; pending = null; play = buildPlay(scene); jog = new Course(JOG_PTS, 4.5); race = new Course(RACE_PTS, 7); jump = new Jump(); jogging = false; towed = makeTowRig(scene); cabFigs = []; dropFig = null; actor = null; people = []; walkers = []; seed = 1;
+    fleet = startFleet(); driving = null; entering = false; rules = new Rules(); shake = bumpCd = respawnT = 0; meterKey = ""; introStarted = false;
+    applied = new Set(); found = new Set(); cab = null; pending = null; play = buildPlay(scene); jog = new Course(JOG_PTS, 4.5); race = new Course(RACE_PTS, 7); jump = new Jump(); jogging = false; towed = makeTowRig(scene); cabFigs = []; dropFig = null; evening = false; people = []; walkers = []; seed = 1;
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     const kits = await loadKits(); if (mine !== visit) return; // the brick downtown and the houses (the town's own boxes if they fail)
     town = buildTown(scene, kits);
+    Object.assign(set, { me: null, prof: undefined, officer: null, leaves: leafFall(), mirror: qualityNow === "lite" ? null : lakeMirror() }); scene.add(set.leaves!.mesh); if (set.mirror) scene.add(set.mirror.mesh);
     sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS; sandbox.peds = PED_PATHS.map((p, k) => newPed(p, (k * 0.37) % 1)); pedFigs = [];
     rag?.dispose(); nav?.dispose(); nav = null; rag = new RagdollPool(); void rag.warm();
     if (import.meta.env.DEV) (globalThis as unknown as { __ch8: unknown }).__ch8 = { get sandbox() { return sandbox; }, get rag() { return rag; }, get nav() { return nav; }, get driving() { return driving; }, replan };
@@ -291,9 +258,9 @@ export const chapter8: ChapterScene = {
     const seats = DESK_X.flatMap((x) => DESK_Z.map((z) => [x, z + 0.75] as [number, number])).filter(([x, z]) => !(x === MY_SEAT[0] && z === MY_SEAT[1]));
     const ok = <T,>(p: Promise<T>) => p.catch((e) => { console.warn("ch8: a figure failed to load", e); return null; });
     await Promise.all([
-      ok(loadNpc(NPC("male-32"))).then((c) => { if (!c || mine !== visit) return; c.root.position.set(CX - 2.6, 0, CZ - CLASS.d / 2 + 1.1); c.root.rotation.y = Math.PI * 0.92; c.play("talk"); lecture.add(c.root); myPeople.push(c); }), // the professor, at the board
+      ok(loadNpc(NPC("male-32"))).then((c) => { if (!c || mine !== visit) return; c.root.position.set(CX - 2.6, 0, CZ - CLASS.d / 2 + 1.1); c.root.rotation.y = Math.PI * 0.92; c.play("talk"); lecture.add(c.root); myPeople.push(c); set.prof = c; }), // the professor, at the board
       ...CAST.map(([n, clip], k) => ok(loadNpc(NPC(n), undefined, CLIP(clip))).then((c) => { if (!c || mine !== visit) return; const [x, z] = seats[[0, 2, 3, 5, 6, 7][k]]; c.root.position.set(x, 0, z); lecture.add(c.root); myPeople.push(c); })),
-      ok(loadAvatarActor("college", CLIP("sitting-writing"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); actor = c; }), // you, in class and walking out
+      ok(loadAvatarActor("college", CLIP("sitting-writing"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; wearBag(c.root, false); c.root.position.set(MY_SEAT[0], 0, MY_SEAT[1]); c.root.rotation.y = 0; scene.add(c.root); set.me = c; }), // you, in class
       ...["male-05", "female-08"].map((n) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out
       ok(loadNpc(NPC("male-10"))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.visible = false; scene.add(c.root); officer = c; }), // the officer on foot (and at an arrest)
       ...PED_CAST.map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.setMotion(1.25); scene.add(c.root); pedFigs[k] = c; })), // people on the sidewalks
@@ -307,7 +274,7 @@ export const chapter8: ChapterScene = {
     now = t;
     if (player) me.copy(player);
     for (const c of people) c.update(dt);
-    actor?.update(dt);
+    if (set.me?.root.visible) set.me.update(dt);
     const dark = darkJunctions(); // knocked-down traffic lights: their junction is a 4-way stop
     fleet.step(LIT, t, dt, driving || !player ? [] : [player], dark);
     if ((respawnT -= dt) <= 0) { respawnT = 1; fleet.respawn(N_AI, me, rnd); }
@@ -347,6 +314,7 @@ export const chapter8: ChapterScene = {
       c.setMotion(fg ? (fg.speed ?? 0) : p.state === "down" || p.state === "shaken" ? 0 : p.state === "up" ? 0.3 : p.state === "run" || p.state === "flee" || p.state === "dodge" ? 4.2 : 1.25);
       c.update(dt);
     });
+    if (arrestShot) officer?.update(dt);
     if (officer && sandbox && !arrestShot) { const o = sandbox.officer; officer.root.visible = o.active; if (o.active) { officer.root.position.set(o.x, groundY(o.x, o.z), o.z); officer.root.rotation.y = Math.atan2(-(me.x - o.x), -(me.z - o.z)); officer.setMotion(Math.hypot(me.x - o.x, me.z - o.z) > 1 ? 3 : 0); officer.pose?.({ punch: officerFighter.punch }); officer.update(dt); } }
     // the "E · Drive" prompt sits on the nearest car you could take (or yours, to get out)
     const v = driving ?? (entering ? null : fleet.nearest(me.x, me.z));
@@ -365,7 +333,7 @@ export const chapter8: ChapterScene = {
   },
   drive(dt, ctl, api): DriveView | null {
     // the world's rules run every frame (on foot too): props and shops growing back, smoke and spray, the police
-    if (sandbox && !arresting) handle(sandbox.step(dt, now, driving ? driving.body : me, driving), api);
+    if (sandbox && !arresting && !evening) handle(sandbox.step(dt, now, driving ? driving.body : me, driving), api);
     if (sandbox) api.wanted(sandbox.wanted.stars, sandbox.wanted.searching);
     stepPlay(dt, api);
     if (!driving) return null;
@@ -494,11 +462,10 @@ export const chapter8: ChapterScene = {
       if (introStarted) return true;
       introStarted = true;
       void (async () => {
-        await api.sequence(LECTURE);
-        if (mine !== visit) return;
-        await api.sequence(WALK_OUT);
-        if (mine !== visit) return;
-        if (actor) actor.root.visible = false;
+        await api.sequence(ARRIVE); if (mine !== visit) return;
+        await api.sequence(LECTURE); if (mine !== visit) return;
+        api.restoreTime(); // (the classroom had its own light)
+        await api.sequence(WALK_OUT); if (mine !== visit) return;
         api.placePlayer(SPAWN[0], SPAWN[1], -Math.PI / 2); // on the sidewalk, facing your car down the street
         await api.moment(INTRO_CARD); // holds the screen: a skipped opening never hands back control mid-shot
       })();
@@ -517,7 +484,7 @@ export const chapter8: ChapterScene = {
       const [dx, dz] = driverDoor(v.body);
       api.placePlayer(dx, dz, v.body.yaw); // at the driver's door
       void (async () => {
-        await api.sequence(enterShot(v.body)); // in, and the camera slides round behind
+        await api.sequence(enterShot(v.body, FRONT(v.body))); // in, and the camera slides round behind
         if (mine !== visit) return;
         entering = false; driving = v; camYaw = v.body.yaw;
         if (!cab && pending) { // a shift you signed up for on foot: in any car
@@ -535,7 +502,11 @@ export const chapter8: ChapterScene = {
         await api.dialogue([{ who: "You", text: APPLY_LINES[job] }]);
         if (mine !== visit) return;
         api.complete(`app-${job}`);
-        if (applied.size === JOBS.length) await api.moment(OPEN_TO_ROLES); // then the town carries on
+        if (applied.size !== JOBS.length) return;
+        evening = true; await api.sequence(EVENING); evening = false; // the lake at dusk; nobody chases you there
+        if (mine !== visit) return;
+        await api.moment(OPEN_TO_ROLES);
+        if (mine === visit) api.restoreTime(EVENING_P); // then the town carries on, from that evening
       })();
       return true;
     }
@@ -594,10 +565,12 @@ function arrest(api: ChapterApi) {
   arresting = true;
   const mine = visit, stars = sandbox.wanted.stars;
   void (async () => {
-    // the officer at your side first (a short shot), then the card
-    const at = driving ? driverDoor(driving.body, 2.2) : [me.x, me.z] as [number, number], ox = at[0] + 1.1, oz = at[1];
-    if (officer) { arrestShot = true; officer.root.visible = true; officer.root.position.set(ox, groundY(ox, oz), oz); officer.root.rotation.y = Math.atan2(-(at[0] - ox), -(at[1] - oz)); officer.play("talk"); }
-    await api.sequence({ duration: 2.2, points: [[at[0] - 3.5, 1.9, at[1] + 3.2], [at[0] - 2.8, 1.8, at[1] + 2.6]], look: [[ox - 0.5, 1.3, oz], [ox - 0.5, 1.4, oz]], lines: [{ at: 0.2, who: "Officer", text: driving ? "Step out of the car, please. License and registration." : "Hold it right there. You're coming with me." }] });
+    // out of the car, the officer in front of you (the side with room for them and the camera), then the card
+    const wasDriving = !!driving, [x, z] = driving ? driverDoor(driving.body, 2.2) : [me.x, me.z] as [number, number];
+    if (driving) { fleet.leave(driving); driving = null; meterKey = ""; api.setMeter(null); api.gauge(null); }
+    const a = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4).find((q) => { const ux = Math.sin(q), uz = Math.cos(q); return [[1.35, 0], [2.5, 0.75], [1.1, -0.7]].every(([f, s]) => roomAt(x + ux * f - uz * s, z + uz * f + ux * s)); }) ?? 0, dir: [number, number] = [Math.sin(a), Math.cos(a)];
+    if (officer) { arrestShot = true; const ox = x + dir[0] * 1.35, oz = z + dir[1] * 1.35; officer.root.visible = true; officer.root.position.set(ox, groundY(ox, oz), oz); officer.root.rotation.y = Math.atan2(dir[0], dir[1]); officer.play("talk"); }
+    await api.sequence(stopShot([x, z], dir, wasDriving ? "Step out of the car, please. License and registration." : "Hold it right there. You're coming with me."));
     if (mine !== visit) return;
     await api.moment(arrestCard(stars, arrests++));
   })().then(() => {

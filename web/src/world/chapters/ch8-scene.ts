@@ -16,6 +16,8 @@ import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groun
 import { awningRun, joiner, shopfront, upper } from "./ch8-fronts";
 import { cabinetShape, farTrunk, propShapes, youngTrunk } from "./ch8-props";
 import { WUST_DOOR, COLUMNS, CAMPUS_LAMPS, CAMPUS_COLLIDERS, CAMPUS_TREES, CAMPUS_BENCHES, HEDGES, buildCampus, campusMats, campusY, fallenLeaves } from "./ch8-campus";
+import { buildClass } from "./ch8-class";
+export { CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD } from "./ch8-class";
 export { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, TENT, POLICE_DOOR, WUST_DOOR, COLUMNS };
 /** The ground's height (the town's, and the campus porch's). */
 export const groundY = (x: number, z: number) => Math.max(townY(x, z), Math.abs(x) < 14 && z < -30 && z > -54 ? campusY(x, z) : 0);
@@ -65,11 +67,6 @@ export const CABINETS: [number, number, number][] = [ // on the sidewalks, a ste
   [-51.6, -74, Math.PI / 2], [45, 28.4, 0], [-86, 10.6, Math.PI], [30, 72, 0], // ... and out in the districts: a front yard, the gas station, the park
 ];
 
-// ---------- the lecture room (off the map: only seen in the opening) ----------
-export const CLASS: RoomSpec = { x: 0, z: 420, w: 12, d: 10, h: 3.6, door: { side: "s", width: 1.6, height: 2.4 } };
-export const DESK_X = [-3.4, 0, 3.4].map((x) => CLASS.x + x), DESK_Z = [-1.6, 0.6, 2.8].map((z) => CLASS.z + z);
-export const MY_SEAT: [number, number] = [DESK_X[1], DESK_Z[1] + 0.75]; // middle row, middle desk
-export const BOARD: [number, number, number] = [CLASS.x, 1.75, CLASS.z - CLASS.d / 2 + 0.03];
 
 // ---------- traffic ----------
 const rect = (x0: number, z0: number, x1: number, z1: number): [number, number][] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; // in this order every turn is a right turn
@@ -264,14 +261,6 @@ function autumnTree(x: number, z: number, s: number, rnd: () => number) {
 }
 
 /** The whiteboard: the course title, a little UML. */
-const boardTex = () => canvasTexture(1024, 360, (g) => {
-  g.fillStyle = "#f7f7f2"; g.fillRect(0, 0, 1024, 360);
-  g.fillStyle = "#1f3b73"; g.textAlign = "center"; fitFont(g, "Software Design & Management", 940, 64, "700", "'Comic Sans MS', 'Segoe Print', cursive"); g.fillText("Software Design & Management", 512, 80);
-  g.strokeStyle = "#2a2a2a"; g.lineWidth = 4; g.font = "600 26px 'Segoe Print', cursive"; g.fillStyle = "#2a2a2a";
-  for (const [x, label] of [[180, "Requirements"], [512, "Design"], [844, "Sprint"]] as [number, string][]) { g.strokeRect(x - 120, 160, 240, 90); g.fillText(label, x, 215); }
-  g.beginPath(); g.moveTo(300, 205); g.lineTo(392, 205); g.moveTo(632, 205); g.lineTo(724, 205); g.stroke();
-  g.fillStyle = "#b3261e"; g.font = "600 24px 'Segoe Print', cursive"; g.fillText("Week 3 · UML + design patterns", 512, 320);
-});
 
 const groundTex = (f: string) => { const t = new THREE.TextureLoader().load(`journey/downtown/${f}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 /** Trees within NEAR_TREES (m) are all drawn, those within SHADOW_TREES casting shadows; beyond, every other one. */
@@ -296,12 +285,8 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   };
   // ---- the lecture room, in its own group (shown only in the opening) ----
   const lecture = new THREE.Group(); lecture.visible = false; scene.add(lecture);
-  room(CLASS, { wall: 0xe6dfd0, floor: 0x7a6a58 });
-  for (const x of DESK_X) for (const z of DESK_Z) { desk(x, z); chair(x, z + 0.75); } // facing the board (-z), the back behind the sitter, as in every chapter
-  put("k-in", tint(BOX, 0x8a6a48), CLASS.x - 3.5, 0.5, CLASS.z - 3.6, 0, 0, 0, 1.2, 1.0, 0.6); // the lectern
-  put("k-in-metal", tint(BOX, 0x9aa0a8), BOARD[0], BOARD[1], BOARD[2] - 0.01, 0, 0, 0, 4.4, 1.7, 0.04); // the board's frame
+  buildClass(lecture); mats["k-wall"].shadowSide = THREE.FrontSide; // (no sunlit seam where the walls meet the ceiling)
   mergeBuckets(lecture, mats);
-  poster(lecture, BOARD[0], BOARD[1], BOARD[2] + 0.02, 0, 4.2, 1.48, boardTex(), 0.05, true);
 
   // ---- the town ----
   const town = new THREE.Group(); scene.add(town);
@@ -450,11 +435,12 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     for (const [kind, sets] of Object.entries(kits.nature)) {
       const list = plants[kind]; if (!list?.length || !sets) continue;
       for (const [set, geo] of Object.entries(sets)) {
-        const tinted = set === "leaves" || set === "bush", bands = kind === "tree" ? [{ from: 0, to: () => SHADOW_TREES, every: 1, cast: true }, { from: SHADOW_TREES, to: () => NEAR_TREES, every: 1, cast: false }, { from: NEAR_TREES, to: (l: boolean) => (l ? NEAR_TREES : 90), every: 2, cast: false }] : [{ from: 0, to: () => (kind === "stone" || kind === "rock" ? 70 : 55), every: 1, cast: false }];
+        const tinted = set === "leaves" || set === "bush", bands = kind === "tree" ? [{ from: 0, to: () => SHADOW_TREES, every: 1, cast: true }, { from: SHADOW_TREES, to: () => NEAR_TREES, every: 1, cast: false }, { from: NEAR_TREES, to: (l: boolean) => (l ? NEAR_TREES : 90), every: 2, cast: false }] : [{ from: 0, to: (l: boolean) => (kind === "stone" && l ? 38 : kind === "stone" || kind === "rock" ? 70 : 55), every: 1, cast: false }];
         for (const b of bands) {
           const m = new THREE.InstancedMesh(kind !== "tree" ? geo : set === "leaves" ? crownOf(geo) : b.from ? farTrunk(9.4) : qualityNow === "lite" ? farTrunk(9.4, 9) : geo, kind === "tree" && set === "leaves" ? crownMat : nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
           m.castShadow = b.cast; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${set}${b.from ? `-${b.from}` : ""}`;
           if (tinted) list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? GREENS[i % GREENS.length]))); // the leaves' (and bushes') colour
+          if (kind === "tree" && !b.from) { const q8 = new THREE.InstancedMesh(m.geometry, m.material, 3); [[-10.6, 416.4, 1.25, 0.4], [-11.6, 420.9, 1.1, 2.1], [-10.2, 425.2, 1.35, 4]].forEach(([x, z, s, a], i) => { q8.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, -1.1, z), new THREE.Quaternion().setFromAxisAngle(up, a), new THREE.Vector3(s, s, s))); if (tinted) q8.setColorAt(i, col.setHex([0xc9461c, 0xe0962a, 0xb8351a][i])); }); q8.frustumCulled = false; lecture.add(q8); } // the maples outside the lecture room's windows
           town.add(m); meshes.push({ m, list, tinted, from: b.from, to: b.to, every: b.every });
         }
       }
@@ -710,7 +696,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     /** The cabinets' colours (and their screens' glow, dimmer once found). */
     tintCabinets(colors: number[], found: boolean[]) {
       colors.forEach((c, k) => { cabs.setColorAt(k, new THREE.Color(c)); screens.setColorAt(k, new THREE.Color(c).lerp(new THREE.Color(0xffffff), found[k] ? 0.1 : 0.45).multiplyScalar(found[k] ? 0.6 : 1.6)); });
-      for (let k = colors.length; k < CABINETS.length; k++) { cabs.setColorAt(k, new THREE.Color(0x2b2b33)); screens.setColorAt(k, new THREE.Color(0x0b0b10)); } // more cabinets than games: these are switched off
+      for (let k = colors.length; k < CABINETS.length; k++) { cabs.setColorAt(k, new THREE.Color(0x4a7c86)); screens.setColorAt(k, new THREE.Color(0x0b0b10)); } // more cabinets than games: these are switched off
       if (cabs.instanceColor) cabs.instanceColor.needsUpdate = true; if (screens.instanceColor) screens.instanceColor.needsUpdate = true;
     },
     /** The lights at time t: only re-tinted when a phase (or a knocked-down pole) changes. dark: junctions whose lights are out. */

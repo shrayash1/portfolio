@@ -72,7 +72,7 @@ export interface ChapterApi {
   thought(text: string): void;
   dialogue(lines: DialogueLine[]): Promise<void>;
   setTime(name: TimeName, over?: Partial<Preset>): void; // over: this scene's own light in place of the chapter's
-  restoreTime(): void; // back to the player's own time of day (their pause-menu pick, else the chapter's)
+  restoreTime(p?: number): void; // p: a chapter with a moving day goes on from here in it (0..1). Back to the player's own time of day (their pause-menu pick, else the chapter's)
   miniGame(kind?: MiniKind): Promise<boolean>; // a mini game overlay (default: the lab PC's "square that jumps"): true if a level was cleared, false on Quit / Esc without one
   toast(text: string): void;
   setObjective?(text: string, optional?: string | null): void; // the objective lines for now (a stop off the objective list, e.g. Ch.7's lounge); the next complete() resets them

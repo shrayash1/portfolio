@@ -14,11 +14,13 @@ vi.mock("../engine/characters", async () => {
   };
 });
 
-import { chapter8, ch8State, JOBS, OPEN_TO_ROLES, QUESTS, N_AI, LECTURE, WALK_OUT, INTRO_CARD } from "./ch8";
+import { chapter8, ch8State, JOBS, OPEN_TO_ROLES, QUESTS, N_AI, ARRIVE, EVENING, LECTURE, WALK_OUT, INTRO_CARD } from "./ch8";
+import { EVENING_P, set } from "./ch8-film";
+import { dayAt } from "./ch8-day";
 import { PROPS, POLICE_DOOR, SIGNALS } from "./ch8-scene";
 import { HIDEOUTS, GAS } from "./ch8-districts";
 import { forward } from "../engine/car";
-import { APPLY, PLAYER_CAR, SPAWN, COLLIDERS, BOUNDS, SLAB } from "./ch8-scene";
+import { APPLY, PLAYER_CAR, SPAWN, COLLIDERS, BOUNDS, SLAB, MY_SEAT } from "./ch8-scene";
 import { CHAPTERS } from "../story/chapters";
 import { Objectives } from "../story/objectives";
 import { pickTarget } from "../engine/markers";
@@ -31,9 +33,9 @@ const fakeApi = () => {
   const api = {
     complete: vi.fn((id: string) => { log.push(`complete:${id}`); }),
     moment: vi.fn(async (m: Moment) => { log.push(`moment:${m.title}`); }),
-    sequence: vi.fn(async (s: SequenceSpec) => { log.push(s === LECTURE ? "lecture" : s === WALK_OUT ? "walk-out" : "seq"); s.onFrame?.(1); }),
+    sequence: vi.fn(async (s: SequenceSpec) => { log.push(s === ARRIVE ? "arrive" : s === LECTURE ? "lecture" : s === WALK_OUT ? "walk-out" : s === EVENING ? "evening" : "seq"); }),
     thought: vi.fn(), dialogue: vi.fn(async (l: { text: string }[]) => { log.push(`dialogue:${l[0].text}`); }),
-    setTime: vi.fn(), restoreTime: vi.fn(), miniGame: vi.fn(async () => false),
+    setTime: vi.fn(), restoreTime: vi.fn((p?: number) => { log.push(p === undefined ? "time" : "time:evening"); }), miniGame: vi.fn(async () => false),
     toast: vi.fn((t: string) => { log.push(`toast:${t}`); }),
     placePlayer: vi.fn((x: number, z: number) => { log.push(`place:${x.toFixed(2)},${z.toFixed(2)}`); }),
     setMeter: vi.fn(), sfx: vi.fn((n: string) => { log.push(`sfx:${n}`); }), wanted: vi.fn(), gauge: vi.fn(),
@@ -56,36 +58,26 @@ describe("Ch.8 · Now · Maryland", () => {
     expect(o.allRequiredDone()).toBe(false); // the town carries on
   });
 
-  it("opens in the WUST lecture room, walks you out into the street, then hands over under a card", async () => {
+  it("opens on the campus and in the lecture room, walks you out into the street, then hands over under a card", async () => {
     const { api, log } = fakeApi();
     expect(chapter8.onInteract?.("intro", api)).toBe(true);
     chapter8.onInteract?.("intro", api); await flush();
-    expect(log).toEqual(["lecture", "walk-out", `place:${SPAWN[0].toFixed(2)},${SPAWN[1].toFixed(2)}`, `moment:${INTRO_CARD.title}`]);
-    expect(LECTURE.hideWorld && LECTURE.hidePlayer && WALK_OUT.hidePlayer).toBe(true);
-    expect(LECTURE.group).toBe("intro"); expect(WALK_OUT.group).toBe("intro"); // holding Esc skips the whole opening
+    expect(log).toEqual(["arrive", "lecture", "time", "walk-out", `place:${SPAWN[0].toFixed(2)},${SPAWN[1].toFixed(2)}`, `moment:${INTRO_CARD.title}`]);
+    expect([ARRIVE.opening, LECTURE.hideWorld, WALK_OUT.hideWorld]).toEqual([true, true, undefined]); for (const s of [ARRIVE, LECTURE, WALK_OUT]) { expect(s.group).toBe("intro"); expect(s.hidePlayer).toBeUndefined(); } // he's in every one of them; holding Esc skips the whole opening
   });
 
-  it("you sit in class (the actor's sitting loop), then stand and walk out (walk), and the actor is gone once you have control", async () => {
-    expect(actor.made).toBeGreaterThan(0);
-    const { api } = fakeApi();
-    let during = "", afterClass = "";
-    api.sequence.mockImplementation(async (s: SequenceSpec) => {
-      if (s === LECTURE) { s.onFrame?.(0.5); expect(actor.clip).toBe("loop"); s.onFrame?.(1); afterClass = actor.clip; }
-      if (s === WALK_OUT) { s.onFrame?.(0.3); during = actor.clip; s.onFrame?.(1); }
-    });
-    chapter8.onInteract?.("intro", api); await flush();
-    expect(afterClass).toBe("loop"); // still in class until the walk-out starts...
-    expect(during).toBe("walk"); // ...then on their feet, walking
-    expect(actor.clip).not.toBe("loop"); // never seated again
-    expect(api.placePlayer).toHaveBeenCalled(); // the real player takes over, standing (the game shows them after a hidePlayer shot)
+  it("the seated you waits at your own table, out of sight until class and after it", async () => {
+    expect(actor.made).toBeGreaterThan(0); const r = set.me!.root; expect(r.position.toArray()).toEqual([MY_SEAT[0], 0, MY_SEAT[1]]); expect(r.visible).toBe(false);
+    r.visible = true; LECTURE.finish!({} as never); expect(r.visible).toBe(false);
   });
 
-  it("five applications, each a line in your voice; after the fifth, the Open to roles card with the contact link", async () => {
+  it("five applications, each a line in your voice; after the fifth, an evening by the lake and the Open to roles card with the contact link", async () => {
     const { api, log } = fakeApi();
     for (const j of JOBS) { chapter8.onInteract?.(`apply-${j}`, api); await flush(); }
     expect(log.filter((l) => l.startsWith("complete:"))).toEqual(JOBS.map((j) => `complete:app-${j}`));
     expect(log.filter((l) => l.startsWith("dialogue:"))).toHaveLength(5);
-    expect(log.at(-1)).toBe("moment:Open to roles");
+    expect(log.slice(-3)).toEqual(["evening", "moment:Open to roles", "time:evening"]); expect(log.filter((l) => l === "evening")).toHaveLength(1); // the lake at dusk, once; then the town goes on from that evening
+    expect(dayAt(EVENING_P).lamps).toBe(1);
     expect(OPEN_TO_ROLES.links![0].href).toBe("portfolio.html#contact");
     chapter8.onInteract?.("apply-tech", api); await flush();
     expect(log.at(-1)).toMatch(/Already sent/); expect(api.complete).toHaveBeenCalledTimes(5);

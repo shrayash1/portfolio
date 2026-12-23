@@ -78,7 +78,6 @@ export function PauseMenu({ chapter, objective, settings, onSettings, onResume, 
         <Seg label="Time of day" value={settings.time} onChange={(time) => set({ time })} options={[["auto", "Auto"], ["morning", "Morning"], ["golden", "Golden hour"], ["dusk", "Dusk"]]} />
         <Seg label="Backpack" value={settings.bag ?? "auto"} onChange={(bag) => set({ bag })} options={[["auto", "Auto"], ["on", "On"], ["off", "Off"]]} />
         <Seg label="Subtitles" value={settings.subtitles} onChange={(subtitles) => set({ subtitles })} options={[[true, "On"], [false, "Off"]]} />
-        {isCapable() && <Seg label="Film intros" value={settings.film !== false} onChange={(film) => set({ film })} options={[[true, "On"], [false, "Off"]]} />}
         <Seg label="Sound" value={settings.sound} onChange={(sound) => set({ sound })} options={[[true, "On"], [false, "Off"]]} />
         <label className="setting">
           <span className="label">Volume</span>

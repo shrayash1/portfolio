@@ -18,6 +18,7 @@ vi.mock("./engine/game", async () => {
 });
 const cap = vi.hoisted(() => ({ on: false }));
 vi.mock("./engine/capable", () => ({ isCapable: () => cap.on }));
+vi.mock("./ui/film/gate", async (o) => ({ ...(await o<typeof import("./ui/film/gate")>()), IN_WORLD: new Set([1, 2, 3, 4, 5, 6, 7]) })); // (every chapter opens in its own world now; Chapter 8 stands in here for one with drawn films)
 vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -57,7 +58,7 @@ const finishChapter = async (seen = true) => {
   localStorage.setItem("journey-seen", JSON.stringify(seen ? ["8/film", "8/closing"] : ["8/film"]));
   const el = document.createElement("div"); document.body.append(el); root = createRoot(el);
   await act(async () => { root!.render(<WorldApp />); });
-  await click("Chapter select"); await click("Chapter 8"); // (still has its drawn films)
+  await click("Chapter select"); await click("Chapter 8");
   if (cap.on) { await until(() => !!document.querySelector(".film")); await act(async () => { dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); }); } // skip the intro film first
   await act(async () => { await Promise.resolve(); });
   await act(async () => { store.set({ complete: true }); });
