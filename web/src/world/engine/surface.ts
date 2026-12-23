@@ -70,20 +70,30 @@ const LAND = (step: number) => `vec3 c0 = diffuseColor.rgb; vec2 q = vAt.xz; flo
   diffuseColor.rgb = c0 * (.72 + .3 * mid + .3 * fine);`;
 
 export const BRICK = [0x9a4632, 0x9a3b2b, 0x74352a]; // painted in exactly these, a "paint" wall is laid in bricks
+export const SIDING = [0x76868c, 0x9c8d6c, 0x6f7f66, 0xa59c89], SHINGLE = [0x4b4e54, 0x5c4a40, 0x40474d]; // the same for a wall of lap boards and a shingled roof
 const glsl = (hex: number) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`; };
-const PAINT = `bool brick = ${BRICK.map((h) => `distance(diffuseColor.rgb, ${glsl(h)}) < .001`).join(" || ")};
+const isOne = (l: number[]) => l.map((h) => `distance(diffuseColor.rgb, ${glsl(h)}) < .001`).join(" || ");
+const PAINT = `bool brick = ${isOne(BRICK)}, lap = ${isOne(SIDING)}, tile = ${isOne(SHINGLE)};
   vec2 q = vFace.x > max(vFace.y, vFace.z) ? vAt.zy : vFace.y > vFace.z ? vAt.xz : vAt.xy; float px = length(fwidth(q)), up = step(max(vFace.x, vFace.z), vFace.y);
   diffuseColor.rgb *= (.88 + .17 * vn(q * .7) + .07 * mix(.5, vn(q * 19.), 1. - smoothstep(.25, .7, px * 19.))) * (1. - .13 * (1. - up) * smoothstep(.55, .9, vn(vec2(q.x * 2.4, q.y * .2))));
   if (brick) { // (laid flat too: a path's edging)
     float row = floor(q.y / .075); vec2 b = vec2(q.x / .23 + .5 * mod(row, 2.), q.y / .075), f = fract(b); float keep = 1. - smoothstep(.015, .06, px), gap = min(min(f.x, 1. - f.x) * .23, min(f.y, 1. - f.y) * .075);
     diffuseColor.rgb *= mix(1., mix(.68, 1.3, h2(floor(b))), .35 + .65 * keep) * mix(.8, 1.15, vn(q * 1.3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .36, .3), .75 * keep * (1. - smoothstep(.003, .006 + px, gap)));
+  } else if (lap && up < .5) { // boards, each over the next: a shadow under its edge
+    float v = vAt.y / .15, r = floor(v); diffuseColor.rgb *= mix(1., mix(.55, 1., smoothstep(0., .14, fract(v))) * mix(.93, 1.05, h2(vec2(r, floor(q.x / 2.7 + r * .37)))), 1. - smoothstep(.02, .09, px));
+  } else if (tile) { // rows of shingles, by height
+    float v = vAt.y / .1, r = floor(v), u = (vFace.x > vFace.z ? vAt.z : vAt.x) / .3 + .5 * mod(r, 2.); diffuseColor.rgb *= mix(1., mix(.72, 1.28, h2(vec2(floor(u), r))) * mix(.6, 1., smoothstep(0., .25, fract(v))) * mix(.7, 1., smoothstep(0., .06, fract(u))), 1. - smoothstep(.03, .12, px));
   }`;
+
+/** Wooded hills seen from afar: tree crowns five metres across, green, gold and rust, dark between them (a grey wall among them, a far city's, stays as it is). */
+const WOODS = `if (diffuseColor.g > diffuseColor.b * 1.35) { vec2 q = vFace.y > .6 ? vAt.xz : vFace.x > vFace.z ? vAt.zy : vAt.xy, g = q / 4.2 + (vec2(vn(q * .09), vn(q * .09 + 7.)) - .5) * 2.; vec2 c = floor(g), f = fract(g) - .5 - (vec2(h2(c), h2(c + 3.7)) - .5) * .5; float k = h2(c + 9.1), crown = 1. - smoothstep(.16, .6, length(f)), px = smoothstep(.25, .8, length(fwidth(g)));
+  vec3 leaf = k < .58 ? vec3(.075, .09, .036) : k < .74 ? vec3(.2, .135, .045) : k < .88 ? vec3(.18, .075, .032) : vec3(.12, .1, .045); diffuseColor.rgb = mix(leaf * mix(.3, 1.15, crown), vec3(.115, .085, .03), px * .7) * (.75 + .5 * vn(q * .02)); }`;
 
 /** Close-up detail on a plain or vertex-coloured material, its colour kept: a room's "wall" (plaster, a tiled ceiling, dark corners) and "floor" (planks or tiles),
  *  both placed by the aRoom attribute (see room() in kit.ts), "paint" (weathered walls and props), "prop" (indoor furniture: wood grain) and "land" (dry patches, bare earth; `step`: terraced fields every so many metres of height). */
-export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall" | "floor" | "land" | "paint" | "crag" | "prop", step = 0, wet?: number[]): M {
+export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall" | "floor" | "land" | "paint" | "crag" | "prop" | "woods", step = 0, wet?: number[]): M {
   if (typeof document === "undefined") return m;
-  const pic = kind === "wall" ? load("village/plaster") : null, inside = kind === "wall" || kind === "floor", shader = { wall: WALL, floor: FLOOR, paint: PAINT, prop: PROP, land: LAND(step), crag: LAND(step) + CRAG + (wet ? WET(wet) : "") }[kind];
+  const pic = kind === "wall" ? load("village/plaster") : null, inside = kind === "wall" || kind === "floor", shader = { wall: WALL, floor: FLOOR, paint: PAINT, prop: PROP, woods: WOODS, land: LAND(step), crag: LAND(step) + CRAG + (wet ? WET(wet) : "") }[kind];
   const gloss = kind === "floor" ? ["rugK", ".97"] : kind === "prop" ? ["woodK", ".48"] : null; // where the picture says so, another roughness: carpet is matte, wood is satin
   m.onBeforeCompile = (sh) => {
     if (pic) sh.uniforms.tPlaster = { value: pic };
@@ -191,16 +201,16 @@ export function leafCrown(cards: number, core = true) {
   return g;
 }
 /** The cards' material: the picture gives only the outline (`file`: leaves, or bush for petals); the colour is the instance's. */
-export function leafMat(file = "leaves") {
+export function leafMat(file = "leaves", near = 7) { // near: within this (m) of the camera the leaves dissolve
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, envMapIntensity: 0.6, side: THREE.DoubleSide, alphaTest: 0.4 });
   if (typeof document === "undefined") return m;
   m.map = new THREE.TextureLoader().load(`journey/nature/${file}.png`);
   m.onBeforeCompile = (sh) => {
     // leaves between the camera and you dissolve, so a crown never fills the screen; sun shines through the rest a little
-    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;\n  { float nd = length(vViewPosition); if (nd < 7. && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) > smoothstep(3.2, 7., nd)) discard; }")
+    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `diffuseColor.a *= texture2D(map, vMapUv).a;\n  { float nd = length(vViewPosition); if (nd < ${near.toFixed(1)} && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) > smoothstep(${(near * 0.45).toFixed(2)}, ${near.toFixed(1)}, nd)) discard; }`)
       .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n  normal = normalize(vNormal); nonPerturbedNormal = normal;"); // (both sides lit as the round crown)
   };
-  m.customProgramCacheKey = () => "leafMat"; return m;
+  m.customProgramCacheKey = () => `leafMat${near}`; return m;
 }
 
 /** Dappled shade on the ground at `spots`: leaf crowns out of sight between them and the sun (its azimuth and height, in degrees), drawn only into the shadow map (so not on Lite). */
@@ -267,4 +277,15 @@ export function polished(map: THREE.Texture | null, color: number, { panels: p, 
   };
   m.customProgramCacheKey = () => code;
   return m;
+}
+
+/** A tiling normal map of soft crossing ripples (a data texture: no canvas). */
+export function ripples() {
+  const N = 64, data = new Uint8Array(N * N * 4), h = (x: number, y: number) => Math.sin((x / N) * Math.PI * 2 * 3 + Math.sin((y / N) * Math.PI * 2) * 1.5) + 0.6 * Math.sin((y / N) * Math.PI * 2 * 5 + (x / N) * Math.PI * 2 * 2);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = h(x + 1, y) - h(x - 1, y), dy = h(x, y + 1) - h(x, y - 1), l = Math.hypot(dx, dy, 2);
+    data.set([(-dx / l * 0.5 + 0.5) * 255, (-dy / l * 0.5 + 0.5) * 255, (2 / l * 0.5 + 0.5) * 255, 255], (y * N + x) * 4);
+  }
+  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
+  return t;
 }

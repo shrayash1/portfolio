@@ -3,6 +3,7 @@ import { tint } from "../engine/build";
 import { canvasTexture } from "../engine/kit";
 import { BRICK } from "../engine/surface";
 import { SLAB } from "./ch8-districts";
+import { drawFronts, joiner, IRON, STONE, WHITE } from "./ch8-fronts";
 
 // Ch.8's campus (after the owner's picture): a brick quad on the block north of the first street. The hall with its clock
 // tower stands at the back, a wing down each side, and a brick-edged path runs up the lawn between maples, lamps and
@@ -26,14 +27,13 @@ export const CAMPUS_COLLIDERS = [B(WUST, WUST.h + 3), ...COLUMNS.map((c) => post
 /** The ground's height on campus: the hall's porch and its step, else the sidewalk's. */
 export const campusY = (x: number, z: number) => (Math.abs(x) < PORCH.x && z > WUST.z1 && z < PORCH.z1 + 0.7 ? (z < PORCH.z1 ? PORCH.y : 0.3) : SLAB);
 
-export const WHITE = 0xbdb7a9;
-const STONE = 0xa39b8c, SLATE = 0x575e69, COPPER = 0x4c7a68, IRON = 0x1b1e22;
+const SLATE = 0x575e69, COPPER = 0x4c7a68;
 const BOX = new THREE.BoxGeometry(1, 1, 1);
-const PIC = { sash: [0, 192, 384], door: [192, 256, 384], clock: [448, 256, 256], round: [704, 256, 256] } as const; // x, width, height in the 1024 × 512 picture
-/** The campus's joinery in one picture: a sash window, the panelled doors, the clock's face, a round window. */
+/** The town's joinery in one picture (its places: PIC in ch8-fronts.ts): a sash window, the panelled doors, the clock's face, a round window; below them the shops' windows and doors. */
 function joinery(lit: boolean) {
-  return canvasTexture(1024, 512, (g) => {
-    if (lit) { g.fillStyle = "#000"; g.fillRect(0, 0, 1024, 512); }
+  return canvasTexture(1024, 1024, (g) => {
+    if (lit) { g.fillStyle = "#000"; g.fillRect(0, 0, 1024, 1024); }
+    drawFronts(g, lit);
     const pane = (x: number, y: number, w: number, h: number, k: number) => { // old glass: the sky above, trees below, each pane tilted its own way
       if (lit) { g.fillStyle = k % 5 === 3 ? "#34200b" : "#9c7648"; g.fillRect(x, y, w, h); return; }
       const s = g.createLinearGradient(x, y, x + w * 0.3, y + h), v = ((k * 37) % 17) - 8; s.addColorStop(0, `rgb(${120 + v}, ${142 + v}, ${160 + v})`); s.addColorStop(1, `rgb(${62 + v}, ${68 + v}, ${72 + v})`); g.fillStyle = s; g.fillRect(x, y, w, h);
@@ -82,17 +82,7 @@ export function fallenLeaves(put: Put, spots: [number, number, number][]) {
 }
 
 export function buildCampus(put: Put) {
-  const box = (key: string, col: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => put(key, tint(BOX, col), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0, 0, Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0));
-  const pic = (k: keyof typeof PIC, x: number, y: number, z: number, ry: number, w: number, h: number) => {
-    const g = new THREE.PlaneGeometry(w, h), uv = g.getAttribute("uv"), [u, pw, ph] = PIC[k];
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (u + uv.getX(i) * pw) / 1024, 1 - ((1 - uv.getY(i)) * ph) / 512);
-    put("sash", g, x, y, z, ry);
-  };
-  /** A window on a wall facing ry at (x, z): the sash, its stone sill and lintel. */
-  const sash = (x: number, y: number, z: number, ry: number, w = 1.05, h = 2.0) => {
-    const nx = Math.sin(ry), nz = Math.cos(ry); pic("sash", x + nx * 0.05, y, z + nz * 0.05, ry, w, h);
-    for (const [dy, t, over] of [[-h / 2 - 0.07, 0.14, 0.26], [h / 2 + 0.11, 0.22, 0.34]]) put("vc", tint(BOX, STONE), x + nx * 0.06, y + dy, z + nz * 0.06, ry, 0, 0, w + over, t, 0.2);
-  };
+  const { box, pic, sash } = joiner(put);
   /** Brick walls on a stone base, a white cornice, and a slate roof with brick gables (its ridge along x, or along z). */
   const hall = (r: Rect, h: number, rise: number, alongX: boolean) => {
     box("vc", BRICK[2], r.x0, r.x1, 0, h, r.z0, r.z1); box("vc", STONE, r.x0 - 0.08, r.x1 + 0.08, 0, 0.75, r.z0 - 0.08, r.z1 + 0.08);
@@ -147,7 +137,7 @@ export function buildCampus(put: Put) {
   }
   for (const [x, z] of CAMPUS_LAMPS) { // iron lanterns
     put("vc-metal", tint(new THREE.CylinderGeometry(0.045, 0.065, 2.9, 10), IRON), x, SLAB + 1.45, z); put("vc-metal", tint(new THREE.CylinderGeometry(0.12, 0.17, 0.5, 12), IRON), x, SLAB + 0.25, z); put("vc-metal", tint(new THREE.CylinderGeometry(0.17, 0.09, 0.08, 6), IRON), x, SLAB + 2.94, z);
-    const glass = new THREE.CylinderGeometry(0.17, 0.12, 0.42, 6), uv = glass.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setXY(i, 32 / 1024, 1 - 432 / 512); put("sash", glass, x, SLAB + 3.19, z); // (in the joinery's picture, so it's one mesh)
+    const glass = new THREE.CylinderGeometry(0.17, 0.12, 0.42, 6), uv = glass.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setXY(i, 32 / 1024, 1 - 432 / 1024); put("sash", glass, x, SLAB + 3.19, z); // (in the joinery's picture, so it's one mesh)
     put("vc-metal", tint(new THREE.ConeGeometry(0.25, 0.24, 6), IRON), x, SLAB + 3.52, z); put("vc-metal", tint(new THREE.SphereGeometry(0.04, 6, 5), IRON), x, SLAB + 3.67, z);
   }
   let n = 5; const r = () => (n = (n * 16807) % 2147483647) / 2147483647; // (a count of its own: the town's layout stays as it is)

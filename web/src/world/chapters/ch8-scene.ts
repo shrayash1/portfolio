@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { detailed, dapple, fineLeaves, leafCrown, leafMat } from "../engine/surface";
+import { detailed, dapple, fineLeaves, leafCrown, leafMat, ripples } from "../engine/surface";
 import { put as rawPut, rbox, tint, mergeBuckets } from "../engine/build";
+import { qualityNow } from "../engine/renderer";
 import { room, desk, chair, canvasTexture, poster, fitFont, kitMats, type RoomSpec } from "../engine/kit";
 import { light, makeLoop, type Loop } from "../engine/traffic";
 import type { Vehicle } from "../engine/fleet";
@@ -9,8 +10,10 @@ import { newProp, DEBRIS_CAP, type Prop, type PropKind, type Bit } from "../engi
 import type { CarState } from "../engine/car";
 import { splitWheels, CHARRED, KENNEY_CARS, Q_CARS, type CarModel } from "./ch8-cars";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits, type PropModel } from "./ch8-kits";
+import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits } from "./ch8-kits";
 import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY as townY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
+import { awningRun, joiner, shopfront, upper } from "./ch8-fronts";
+import { cabinetShape, farTrunk, propShapes, youngTrunk } from "./ch8-props";
 import { WUST_DOOR, COLUMNS, CAMPUS_COLLIDERS, CAMPUS_TREES, CAMPUS_BENCHES, HEDGES, buildCampus, campusMats, campusY, fallenLeaves } from "./ch8-campus";
 export { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, TENT, POLICE_DOOR, WUST_DOOR, COLUMNS };
 /** The ground's height (the town's, and the campus porch's). */
@@ -159,7 +162,7 @@ export const PROPS: Prop[] = (() => {
   for (const [x, z] of [[-9, 8], [9, -8], [-8.5, -9], [8.5, 9]]) add("bench", x, z, Math.atan2(x, z));
   for (const h of HOUSES) {
     const f = houseFront(h); add("mailbox", f.x - Math.cos(f.ry) * 3.2, f.z + Math.sin(f.ry) * 3.2, f.ry);
-    for (const s of [-1, 1]) add("fence", f.x - Math.sin(f.ry) * 1.6 + Math.cos(f.ry) * s * 2.2, f.z - Math.cos(f.ry) * 1.6 - Math.sin(f.ry) * s * 2.2, f.ry);
+    for (const u of [-3.05, 0.32]) add("fence", f.x - Math.sin(f.ry) * 1.6 + Math.cos(f.ry) * u, f.z - Math.cos(f.ry) * 1.6 - Math.sin(f.ry) * u, f.ry); // either side of the walk to the door, clear of the drive
   }
   for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.3, x = JOG.x + Math.cos(a) * (JOG.rx + 2), z = JOG.z + Math.sin(a) * (JOG.rz + 2); if (z < PARK_PLOT.z1 - 3.5 && z > PARK_PLOT.z0 + 3.5) add("bench", x, z, Math.atan2(x - JOG.x, z - JOG.z)); }
   for (const [x, z] of [[-20, 72], [-4, 95], [40, 95], [-50, 90]]) add("trash", x, z);
@@ -192,32 +195,6 @@ function mergeGeoms(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 /** A shop front's breakable parts: the glass panes, the awnings (and how each hangs once torn), the sign (and where it lands). */
 export type ShopParts = { glass: Range[]; awning: { r: Range; m: THREE.Matrix4 }[]; sign: { r: Range; m: THREE.Matrix4 } | null; at: [number, number]; drop?: THREE.Matrix4 };
-
-/** Each breakable prop's look (base at the origin, up +y, facing +z), vertex coloured; the lamp head and sign face apart. */
-function propGeometries(signUv: { u0: number; u1: number; v0: number; v1: number }): Record<string, THREE.BufferGeometry> {
-  const T = (g: THREE.BufferGeometry, c: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => tint(g, c).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
-  const cyl = (rt: number, rb: number, h: number, n = 8) => new THREE.CylinderGeometry(rt, rb, h, n), box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-  const face = new THREE.PlaneGeometry(0.62, 0.76), uv = face.getAttribute("uv");
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, signUv.u0 + uv.getX(i) * (signUv.u1 - signUv.u0), signUv.v0 + uv.getY(i) * (signUv.v1 - signUv.v0));
-  face.translate(0, 2.25, 0.05);
-  return {
-    lamp: mergeGeoms([T(cyl(0.06, 0.09, 4.4), 0x1f2328, 0, 2.2, 0)]),
-    lampHead: new THREE.SphereGeometry(0.26, 12, 8).translate(0, 4.5, 0),
-    sign: mergeGeoms([T(cyl(0.04, 0.04, 2.4, 6), 0x8e949c, 0, 1.2, 0), T(box(0.66, 0.8, 0.02), 0x8e949c, 0, 2.25, 0.03)]),
-    signFace: face,
-    hydrant: mergeGeoms([T(cyl(0.17, 0.2, 0.55, 10), 0xc8302a, 0, 0.28, 0), T(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xc8302a, 0, 0.55, 0), T(cyl(0.06, 0.06, 0.5, 6), 0xd8d8d8, 0, 0.35, 0, 0, 0, Math.PI / 2)]),
-    mailbox: mergeGeoms([T(box(0.09, 1.0, 0.09), 0x4a3426, 0, 0.5, 0), T(box(0.32, 0.3, 0.52), 0x2f4a6e, 0, 1.12, 0)]),
-    trash: mergeGeoms([T(cyl(0.3, 0.26, 0.9, 12), 0x2f5d3a, 0, 0.45, 0), T(cyl(0.33, 0.33, 0.06, 12), 0x24482d, 0, 0.92, 0)]),
-    bench: mergeGeoms([T(box(1.6, 0.07, 0.45), 0x8a5a34, 0, 0.45, 0), T(box(1.6, 0.36, 0.05), 0x8a5a34, 0, 0.75, -0.2), ...[-0.7, 0.7].map((x) => T(box(0.06, 0.45, 0.42), 0x2b2f35, x, 0.22, 0))]),
-    fence: mergeGeoms([...[-0.9, -0.45, 0, 0.45, 0.9].map((x) => T(box(0.08, 0.95, 0.04), 0xf4f1ea, x, 0.47, 0)), ...[0.3, 0.75].map((y) => T(box(1.9, 0.07, 0.03), 0xf4f1ea, 0, y, -0.03))]),
-    chair: mergeGeoms([T(box(0.42, 0.04, 0.42), 0x2b2f35, 0, 0.45, 0), T(box(0.42, 0.4, 0.04), 0x2b2f35, 0, 0.67, -0.19), ...[[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].map(([x, z]) => T(box(0.03, 0.45, 0.03), 0x2b2f35, x, 0.22, z))]),
-    meter: mergeGeoms([T(cyl(0.04, 0.05, 1.1, 6), 0x5a5f66, 0, 0.55, 0), T(box(0.2, 0.32, 0.16), 0x7a8088, 0, 1.25, 0)]),
-    stall: mergeGeoms([T(box(2.2, 0.9, 0.9), 0x8a5a34, 0, 0.45, 0), ...[[-1.05, -0.4], [1.05, -0.4], [-1.05, 0.4], [1.05, 0.4]].map(([x, z]) => T(box(0.08, 2.3, 0.08), 0x5a3a24, x, 1.15, z)), ...[0, 1, 2, 3, 4].map((k) => T(box(0.46, 0.06, 1.3), k % 2 ? 0xf4f1ea : 0xc0262d, -0.92 + k * 0.46, 2.32, 0.1, 0.18)), T(box(1.8, 0.3, 0.5), 0xe8b33a, 0, 1.05, -0.1)]),
-    signal: mergeGeoms([T(cyl(0.08, 0.1, 4.6, 8), 0x22262b, 0, 2.3, 0), T(box(0.42, 1.3, 0.32), 0x1a1c1f, 0, 4.0, -0.22)]),
-    tent: mergeGeoms([T(new THREE.ConeGeometry(1.4, 1.5, 4), 0xd8692a, 0, 0.75, 0, 0, Math.PI / 4), T(box(0.5, 0.9, 0.02), 0x3a2418, 0, 0.45, 0.98)]),
-    sapling: mergeGeoms([T(cyl(0.07, 0.11, 2.6, 7), 0x4a3426, 0, 1.3, 0), T(new THREE.IcosahedronGeometry(0.85, 1), 0xd9822b, 0, 2.9, 0), T(new THREE.IcosahedronGeometry(0.6, 1), 0xc4501f, 0.45, 2.5, 0.2), T(new THREE.IcosahedronGeometry(0.6, 1), 0xe8b33a, -0.4, 2.6, -0.25)]),
-  };
-}
 
 type Sign = { text: string; bg: string; fg: string; aspect: number };
 /** The signs, all on one canvas (one draw call): each sign is a row, as wide as its aspect needs; its plane's UVs pick it. */
@@ -273,7 +250,7 @@ function crownOf(kit: THREE.BufferGeometry) {
   return mergeGeometries(Array.from({ length: 5 }, (_, k) => { const a = k * 1.57 + 0.4, o = k ? 0.52 * w : 0, r = w * (k ? 0.56 + 0.06 * Math.sin(k * 2.3) : 0.66); return fineLeaves(leafCrown(24)).rotateY(a * 2).scale(r, r * 0.84, r).translate(c.x + Math.cos(a) * o, c.y + h.y * (k ? -0.2 + 0.16 * Math.sin(k * 2.6) : 0.42), c.z + Math.sin(a) * o); }))!;
 }
 const barkMat = () => { const m = (natureMats().bark as THREE.MeshStandardMaterial).clone(); m.color.setRGB(0.36, 0.48, 0.56); return m; }; // greyer than the kit's
-const crowns = () => { const m = leafMat(); if (m.map) m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; return m; };
+const crowns = (near?: number) => { const m = leafMat("leaves", near); if (m.map) m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; return m; };
 function autumnTree(x: number, z: number, s: number, rnd: () => number) {
   const h = (2.8 + rnd()) * s, y = SLAB;
   if (tracking && Math.max(Math.abs(x), Math.abs(z)) < BOUNDS.maxX) TREES.push({ x, z, r: 0.22 * s });
@@ -306,18 +283,6 @@ const quality = { lite: false };
 const BAR_Y = 1.52;
 /** How far the kit's facades stand out from a lot's line (m). */
 const RELIEF = 0.45;
-/** A shop's awning run: Kenney's wide awning repeated along `len` m (stretched to fit whole pieces, 1.2 m out), shaded in the shop's colour. */
-function awningRun(geo: THREE.BufferGeometry, len: number, color: number): THREE.BufferGeometry {
-  const n = Math.max(1, Math.round(len / 4)), w = len / n, c = new THREE.Color(color), parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < n; i++) {
-    const g = geo.clone().applyMatrix4(new THREE.Matrix4().makeScale(w / 0.8, 1.5, 8).setPosition(-len / 2 + (i + 0.5) * w, 0, 0)), col = g.getAttribute("color");
-    for (let k = 0; k < col.count; k++) col.setXYZ(k, col.getX(k) * c.r, col.getY(k) * c.g, col.getZ(k) * c.b);
-    parts.push(g);
-  }
-  return mergeGeometries(parts);
-}
-/** Kenney's fence module at 4x: 1.9 m long and ~1.1 m high, the old picket box fence's footprint, its origin on the ground. */
-const fenceRun = (geo: THREE.BufferGeometry) => geo.clone().scale(4, 4, 4);
 export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const mats: Record<string, THREE.Material> = {
     ...kitMats(), ...campusMats(),
@@ -325,6 +290,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     walk: kits.downtown ? detailed(new THREE.MeshStandardMaterial({ map: groundTex("concrete"), color: new THREE.Color(1.5, 1.42, 1.28), roughness: 0.94 }), "land") : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
     ground: detailed(new THREE.MeshStandardMaterial({ color: 0x55663a, roughness: 1 }), "land"),
     win: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.4, emissive: 0xffc27a, emissiveIntensity: 0 }),
+    far: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "woods"),
     lamp: new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffc070, emissiveIntensity: 0.4 }),
   };
   // ---- the lecture room, in its own group (shown only in the opening) ----
@@ -363,7 +329,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     if (Math.abs(ax) > 64 || Math.abs(az) > 64) continue; // no arm off the map
     for (let s = -5; s <= 5; s += 1.1) dx ? strip(ax, jz + s, 2.4, 0.5, 0xf2f2ea) : strip(jx + s, az, 0.5, 2.4, 0xf2f2ea);
   }
-  // shops: the box, a storefront (glass, awning) on each street side, a sign over the front, window bands above
+  // shops: a brick building, a timber shopfront with canvas awnings on each street side, a sign over the front
   const signs: Sign[] = [];
   const signAt: { k: number; x: number; y: number; z: number; ry: number; w: number; h: number; d?: District; range?: Range; shop?: number }[] = [];
   const faceOf = (s: { x0: number; x1: number; z0: number; z1: number }, f: Shop["front"]) => ({ n: { x: (s.x0 + s.x1) / 2, z: s.z0, ry: Math.PI, len: s.x1 - s.x0 }, s: { x: (s.x0 + s.x1) / 2, z: s.z1, ry: 0, len: s.x1 - s.x0 }, e: { x: s.x1, z: (s.z0 + s.z1) / 2, ry: Math.PI / 2, len: s.z1 - s.z0 }, w: { x: s.x0, z: (s.z0 + s.z1) / 2, ry: -Math.PI / 2, len: s.z1 - s.z0 } })[f];
@@ -392,11 +358,11 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     const onStreet = (c: number) => ROADS.some((R) => Math.abs(Math.abs(c - R) - SIDE) < 0.1); // a face 3 m back from a kerb
     const sides = (["n", "s", "e", "w"] as const).filter((f) => onStreet({ n: s.z0, s: s.z1, e: s.x1, w: s.x0 }[f]));
     for (const side of sides) {
-      const f = faceOf(s, side), len = f.len - 1;
-      const [gx, gz] = onFace(f, 0.04); if (!kit) part.glass.push(put("k-glass", tint(new THREE.PlaneGeometry(len, 2.4), 0x2c3a44), gx, SLAB + 1.6, gz, f.ry)); // (the kit has its own shop windows)
-      const [ax, az] = onFace(f, 0.6 + out0), [wx0, wz0] = onFace(f, out0);
-      part.awning.push({ r: kp?.["awning-wide"] ? put("vc", awningRun(kp["awning-wide"], len, s.awning), ax, SLAB + 2.7, az, f.ry) : put("vc", tint(BOX, s.awning), ax, SLAB + 3.1, az, f.ry, 0, 0, len, 0.08, 1.2), m: tilt(f, [wx0, SLAB + 3.1, wz0], 1.15) }); // torn: it hangs off the wall
-      if (!kit) for (let y = 4.6; y < s.h - 0.8; y += 3.2) { const [wx, wz] = onFace(f, 0.03); put("win", tint(new THREE.PlaneGeometry(len - 0.6, 1.4), 0x3d4c5a), wx, y, wz, f.ry); }
+      const f = faceOf(s, side), len = f.len - 1, turn = Math.round((f.ry - STRIP[k].ry) / (Math.PI / 2)) & 3; // 0 its front, 1 its right-hand side, 2 its back, 3 its left
+      const [gx, gz] = onFace(f, 0.25), [bx, bz] = onFace(f, s.model === "large" ? -0.12 : 0), [ax, az] = onFace(f, 0.36), [wx0, wz0] = onFace(f, out0);
+      part.glass.push(...shopfront(put, gx, gz, f.ry, f.len + 0.2, s.sign, k, s.model === "small" && !turn ? 2.1 : 0.42)); // (over the kit's ground floor: its doors are open holes, its sides bare; the small one's front stands 1.5 m back)
+      if (!kit || (turn && !(turn === 3 && s.model === "large"))) upper(put, bx, bz, f.ry, f.len, s.h); // the kit's blank walls
+      part.awning.push({ r: put("vc", awningRun(len, s.awning), ax, 2.52, az, f.ry), m: tilt(f, [wx0, SLAB + 3.1, wz0], 1.15) }); // torn: it hangs off the wall
     }
     const f = faceOf(s, s.front), w = Math.min(f.len - 1.5, 10.5), [sx, sz] = onFace(f, 0.06 + out0);
     signAt.push({ k: signs.length, x: sx, y: SLAB + 3.75, z: sz, ry: f.ry, w, h: 0.9, shop: parts.length - 1 }); signs.push({ text: s.sign, bg: s.signBg, fg: s.signFg, aspect: w / 0.9 });
@@ -418,19 +384,28 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // (the poles and heads are breakable props, "signal"; their bulbs are instanced below)
   const heads = SIGNALS.map((s) => ({ x: s.x - s.dx * 0.46, z: s.z - s.dz * 0.46, axis: s.axis, dx: s.dx, dz: s.dz, j: s.j, prop: PROPS.find((p) => p.kind === "signal" && p.x === s.x && p.z === s.z)! }));
   // the bus stop (its ad shows the NYC vlog)
-  put("vc-metal", tint(BOX, 0x2b2f35), BUS_STOP.x, SLAB + 2.55, BUS_STOP.z, 0, 0, 0, 4.2, 0.1, 1.6);
-  put("k-glass", tint(BOX, 0x9fb4c0), BUS_STOP.x, SLAB + 1.3, BUS_STOP.z - 0.75, 0, 0, 0, 4, 2.4, 0.05);
-  put("vc", tint(BOX, 0x6b4a2a), BUS_STOP.x, SLAB + 0.45, BUS_STOP.z - 0.45, 0, 0, 0, 3, 0.08, 0.45);
-  put("vc", tint(BOX, 0x23272c), BUS_STOP.x + 2.02, SLAB + 1.35, BUS_STOP.z - 0.3, 0, 0, 0, 0.05, 2, 1.2); // the ad's panel
+  { const { x, z } = BUS_STOP, metal = (w: number, h: number, d: number, dx: number, y: number, dz: number, c = 0x1f2327, rx = 0) => put("vc-metal", tint(BOX, c), x + dx, SLAB + y, z + dz, 0, rx, 0, w, h, d);
+    metal(4.4, 0.07, 1.75, 0, 2.56, -0.02); metal(4.3, 0.12, 0.06, 0, 2.47, 0.82); metal(4.44, 0.03, 1.79, 0, 2.61, -0.02, 0x5a636b); // a thin roof on slim posts
+    for (const dx of [-1.98, -0.66, 0.66, 1.98]) metal(0.06, 2.5, 0.06, dx, 1.25, -0.75); for (const dx of [-1.98, 1.98]) metal(0.05, 2.5, 0.05, dx, 1.25, 0.62);
+    for (const y of [0.3, 2.3]) metal(4, 0.05, 0.05, 0, y, -0.75); for (const dx of [-1.32, 0, 1.32]) metal(1.24, 1.94, 0.02, dx, 1.3, -0.75, 0x74868f);
+    for (const dz of [-0.58, -0.46, -0.34]) put("vc", tint(BOX, 0x7a5232), x - 0.2, SLAB + 0.47, z + dz, 0, 0, 0, 2.9, 0.035, 0.1); for (const dx of [-1.4, 0, 1.0]) { metal(0.05, 0.45, 0.05, dx, 0.23, -0.46); metal(0.05, 0.03, 0.36, dx, 0.44, -0.46); }
+    metal(0.14, 2.2, 1.3, 2.02, 1.3, -0.3, 0x15181b); metal(0.3, 0.16, 1.1, 2.02, 0.1, -0.3); // the lit ad case
+    metal(0.05, 2.9, 0.05, -2.5, 1.45, 0.6); put("vc", tint(BOX, 0x23405f), x - 2.5, SLAB + 2.72, z + 0.6, 0, 0, 0, 0.05, 0.42, 0.42); put("vc", tint(BOX, 0xc4bca9), x - 2.5, SLAB + 2.72, z + 0.6, 0, 0, 0, 0.056, 0.2, 0.3); } // the stop's flag
   // the districts round downtown, then the far, low backdrop: hills and a hazy skyline
-  buildDistricts(put, (d) => { zone = d; }, (x, z, sc) => autumnTree(x, z, sc, rnd), rnd, (d, text, bg, fg, x, y, z, ry, w, h) => { signAt.push({ k: signs.length, x, y, z, ry, w, h, d }); signs.push({ text, bg, fg, aspect: w / h }); }, kits.houses, kits.props);
+  buildDistricts(put, (d) => { zone = d; }, (x, z, sc) => autumnTree(x, z, sc, rnd), rnd, (d, text, bg, fg, x, y, z, ry, w, h) => { signAt.push({ k: signs.length, x, y, z, ry, w, h, d }); signs.push({ text, bg, fg, aspect: w / h }); }, kits.props);
   zone = "far";
-  for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, r = 230 + (k % 3) * 40; put("far", tint(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0x6c7a5a), Math.cos(a) * r, -2, Math.sin(a) * r, 0, 0, 0, 70 + (k % 4) * 20, 18 + (k % 5) * 5, 50); }
-  for (let k = 0; k < 14; k++) { const x = -120 + k * 18, h = 20 + ((k * 37) % 30); put("far", tint(BOX, 0x8a93a0), x, h / 2, -200 - (k % 3) * 12, 0, 0, 0, 12, h, 12); } // a hazy city to the north
+  // the hills: rolling, wooded in autumn colours (each corner its own tree); before the northern ones a hazy city, its floors in bands
+  { const c = new THREE.Color(), WOODS = [0x5d6a43, 0x7a6b3a, 0x8f5a2e, 0x6b7346, 0x94703a, 0x7f4a2c], h1 = (x: number) => { const v = Math.sin(x * 127.1) * 43758.5; return v - Math.floor(v); };
+    for (let k = 0; k < 18; k++) {
+      const a = (k / 18) * Math.PI * 2, r = 230 + (k % 3) * 40, g = tint(new THREE.SphereGeometry(1, 34, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff), p = g.getAttribute("position"), col = g.getAttribute("color");
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), id = Math.round(x * 50) * 7.3 + Math.round(z * 50) * 3.1 + k, n = h1(id), roll = 1 + 0.1 * Math.sin(x * 5 + k) * Math.cos(z * 4 + k * 2) + 0.045 * n; p.setXYZ(i, x * roll, y * (roll + 0.03 * n), z * roll); c.setHex(WOODS[Math.floor(h1(id + 9) * 6)]).multiplyScalar(0.72 + 0.4 * h1(id + 3)); col.setXYZ(i, c.r, c.g, c.b); }
+      g.computeVertexNormals(); put("far", g, Math.cos(a) * r, -2, Math.sin(a) * r, 0, 0, 0, 70 + (k % 4) * 20, 18 + (k % 5) * 5, 50);
+    }
+    for (let k = 0; k < 14; k++) { const x = -120 + k * 18, h = 20 + ((k * 37) % 30), z = -200 - (k % 3) * 12, w = 9 + (k % 4) * 2, wall = [0x8b8f98, 0x9a8f86, 0x7f8792, 0xa09a90][k % 4], glass = [0x5f6b7a, 0x6b7180][k % 2]; put("far", tint(BOX, glass), x, h / 2, z, 0, 0, 0, w, h, w); for (let y = 2.4; y < h; y += 3.2) put("far", tint(BOX, wall), x, y, z, 0, 0, 0, w + 0.5, 1.5, w + 0.5); for (const e of [-1, 0, 1]) put("far", tint(BOX, wall), x + (e * w) / 2.05, h / 2, z, 0, 0, 0, 1, h, w + 0.6); put("far", tint(BOX, wall), x, h + 1.4, z, 0, 0, 0, w * 0.55, 3.4, w * 0.55); if (k % 3 === 0) put("far", tint(BOX, 0x6f757d), x, h + 6, z, 0, 0, 0, 0.35, 8, 0.35); } }
   // the signs, as one atlas
   signs.push({ text: "SPEED LIMIT 25", bg: "#ffffff", fg: "#111111", aspect: 52 / 64 });
   const atlas = signAtlas(signs), speedRow = signs.length - 1;
-  mats.lake = new THREE.MeshStandardMaterial({ color: 0x3f6f8a, roughness: 0.12, metalness: 0.2, envMapIntensity: 1.2 });
+  { const n = ripples(); n.repeat.set(13, 7); n.rotation = 0.5; mats.lake = new THREE.MeshStandardMaterial({ color: 0x1d3a40, roughness: 0.2, metalness: 0, envMapIntensity: 0.62, normalMap: n, normalScale: new THREE.Vector2(0.13, 0.13) }); } // dark water, the sky in its ripples
   for (const s of signAt) { zone = s.d ?? "dt"; s.range = decal("signs", s.x, s.y, s.z, s.ry, s.w, s.h, atlas.uv(s.k)); if (s.shop !== undefined) parts[s.shop].sign = { r: s.range, m: parts[s.shop].drop! }; }
   mats.signs = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: atlas.tex, emissiveIntensity: 0.12 });
   tracking = false;
@@ -476,7 +451,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       for (const [set, geo] of Object.entries(sets)) {
         const tinted = set === "leaves" || set === "bush", bands = kind === "tree" ? [{ from: 0, to: () => SHADOW_TREES, every: 1, cast: true }, { from: SHADOW_TREES, to: () => NEAR_TREES, every: 1, cast: false }, { from: NEAR_TREES, to: (l: boolean) => (l ? NEAR_TREES : 90), every: 2, cast: false }] : [{ from: 0, to: () => (kind === "stone" || kind === "rock" ? 70 : 55), every: 1, cast: false }];
         for (const b of bands) {
-          const m = new THREE.InstancedMesh(kind === "tree" && set === "leaves" ? crownOf(geo) : geo, kind === "tree" && set === "leaves" ? crownMat : nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
+          const m = new THREE.InstancedMesh(kind !== "tree" ? geo : set === "leaves" ? crownOf(geo) : b.from ? farTrunk(9.4) : qualityNow === "lite" ? farTrunk(9.4, 9) : geo, kind === "tree" && set === "leaves" ? crownMat : nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
           m.castShadow = b.cast; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${set}${b.from ? `-${b.from}` : ""}`;
           if (tinted) list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? GREENS[i % GREENS.length]))); // the leaves' (and bushes') colour
           town.add(m); meshes.push({ m, list, tinted, from: b.from, to: b.to, every: b.every });
@@ -501,7 +476,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
 
   // the bus-stop ad: the vlog's thumbnail
   const ad = new THREE.TextureLoader().load(localThumb(VLOGS.nycCelebrities.id)); ad.colorSpace = THREE.SRGBColorSpace;
-  poster(town, BUS_STOP.x + 2.06, SLAB + 1.35, BUS_STOP.z - 0.3, Math.PI / 2, 1.1, 1.9, ad, 0.35);
+  poster(town, BUS_STOP.x + 2.1, SLAB + 1.35, BUS_STOP.z - 0.3, Math.PI / 2, 1.1, 1.9, ad, 0.35);
 
   // cars, by model (car-1, car-2, the rare truck, police): one instanced mesh each, every car its own paint. They start as
   // the procedural car; setCarModels() swaps in the owner's models once loaded
@@ -537,32 +512,24 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     }
   };
   // breakable props: one instanced mesh per kind (the lamps' heads and the signs' faces apart)
-  const PG = propGeometries(atlas.uv(speedRow)), propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+  const PG = propShapes(atlas.uv(speedRow)), propMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const slot = new Map<Prop, number>(), byKind: Record<string, Prop[]> = {};
   for (const pr of PROPS) { const l = (byKind[pr.kind] ??= []); slot.set(pr, l.length); l.push(pr); }
   const propMeshes: Record<string, THREE.InstancedMesh> = {};
-  // the young kerb trees (they go over if hit): the nature kit's tree, small and green, when it loaded
+  // the young kerb trees (they go over if hit): the nature kit's leaves, when it loaded, on a slim trunk
   const kitTree = kits.nature?.tree, nmat = kitTree ? natureMats() : null;
-  if (kitTree?.bark && kitTree.leaves) { PG.sapling = kitTree.bark.clone().scale(0.32, 0.32, 0.32); PG.saplingLeaves = crownOf(kitTree.leaves).scale(0.32, 0.32, 0.32); }
-  if (kits.props?.fence) PG.fence = fenceRun(kits.props.fence); // the houses' picket fences: Kenney's, (still the same breakable prop)
-  // Kenney's street furniture (the roads kit's lamp, traffic light and sign post; the furniture kit's bench and bin), at street size,
-  // the same breakable props: the lamp's glow, the signs' faces and the signals' bulbs stay ours (they follow the day and the signal logic)
-  const KP = kits.props, kg = (n: PropModel, sx: number, sy = sx, sz = sx, ry = 0) => KP![n]!.clone().rotateY(ry).scale(sx, sy, sz);
-  if (KP?.["light-curved"]) { PG.lamp = kg("light-curved", 5, 6.4, 5); PG.lampHead = new THREE.BoxGeometry(0.24, 0.04, 0.46).translate(0, 4.13, -0.75); }
-  if (KP?.["traffic-light"]) PG.signal = kg("traffic-light", 9.1, 9.1, 9.1, -Math.PI / 2); // (its head toward local -z, its three lamps where our bulbs sit)
-  if (KP?.["road-sign-empty"]) PG.sign = mergeGeoms([kg("road-sign-empty", 3, 5, 3).toNonIndexed(), tint(new THREE.BoxGeometry(0.66, 0.8, 0.02), 0x8e949c).translate(0, 2.25, 0.03)]);
-  if (KP?.bench) { PG.bench = kg("bench", 3.2, 2, 2.4); const cl = PG.bench.getAttribute("color"); for (let i = 0; cl && i < cl.count; i++) cl.setXYZ(i, cl.getX(i) * 0.42, cl.getY(i) * 0.32, cl.getZ(i) * 0.25); } // (stained dark)
-  if (KP?.trashcan) PG.trash = kg("trashcan", 2.1);
+  if (kitTree?.leaves) { PG.sapling = youngTrunk(); PG.saplingLeaves = crownOf(kitTree.leaves).scale(0.32, 0.32, 0.32); }
   for (const k of Object.keys(PG)) {
     const base = k === "lampHead" ? "lamp" : k === "signFace" ? "sign" : k === "saplingLeaves" ? "sapling" : k, n = byKind[base]?.length ?? 0;
     if (!n) continue;
-    const m = new THREE.InstancedMesh(PG[k], k === "lampHead" ? mats.lamp : k === "signFace" ? mats.signs : nmat && k === "sapling" ? barkMat() : nmat && k === "saplingLeaves" ? crowns() : propMat, n);
+    const m = new THREE.InstancedMesh(PG[k], k === "lampHead" ? mats.lamp : k === "signFace" ? mats.signs : nmat && k === "saplingLeaves" ? crowns(2.4) : propMat, n);
     if (nmat && k === "saplingLeaves") for (let i = 0; i < n; i++) m.setColorAt(i, col.setHex(AUTUMN[(i * 5) % 6]));
     m.castShadow = false; m.receiveShadow = true; propMeshes[k] = m; town.add(m); // small things: no shadow pass
   }
   const ax = new THREE.Vector3(), qf = new THREE.Quaternion(), qy = new THREE.Quaternion();
   const drawProp = (pr: Prop) => {
-    const i = slot.get(pr)!, y = groundY(pr.x, pr.z);
+    const i = slot.get(pr); if (i === undefined) return; // (too far to see: drawn when you come near)
+    const y = groundY(pr.x, pr.z);
     qy.setFromAxisAngle(up, pr.ry);
     if (pr.down) { ax.set(pr.fz, 0, -pr.fx).normalize(); qf.setFromAxisAngle(ax, pr.fall * Math.PI * 0.47); q.copy(qf).multiply(qy); } else q.copy(qy);
     m4.compose(v.set(pr.x, y, pr.z), q, pr.down && pr.kind === "hydrant" ? zero : one); // a burst hydrant is gone (its spray stays)
@@ -570,6 +537,16 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   };
   for (const pr of PROPS) drawProp(pr);
   for (const m of Object.values(propMeshes)) m.computeBoundingSphere();
+  /** Draws only the props you can make out from (x, z): the small ones within 80 m, the tall ones farther. */
+  let px = 1e9, pz = 1e9;
+  const nearProps = (x: number, z: number) => {
+    if (Math.hypot(x - px, z - pz) < 8) return; px = x; pz = z;
+    for (const [kind, list] of Object.entries(byKind)) {
+      const far = kind === "lamp" || kind === "signal" ? 130 : 80, ms = [kind, kind === "lamp" ? "lampHead" : kind === "sign" ? "signFace" : kind === "sapling" ? "saplingLeaves" : ""].flatMap((k) => propMeshes[k] ?? []); let n = 0;
+      for (const [i, pr] of list.entries()) { if (Math.hypot(pr.x - x, pr.z - z) > far) { slot.delete(pr); continue; } if (propMeshes.saplingLeaves && kind === "sapling") propMeshes.saplingLeaves.setColorAt(n, col.setHex(AUTUMN[(i * 5) % 6])); slot.set(pr, n++); drawProp(pr); }
+      for (const m of ms) { m.count = n; m.visible = n > 0; if (n) m.computeBoundingSphere(); if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    }
+  };
   // debris: a capped pool of little boxes, one instanced mesh
   const debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.6 }), DEBRIS_CAP);
   for (let i = 0; i < DEBRIS_CAP; i++) { debris.setColorAt(i, col.setHex(0xffffff)); debris.setMatrixAt(i, m4.compose(v.set(0, -10, 0), q.identity(), zero)); }
@@ -598,8 +575,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   heads.forEach((h, k) => [4.4, 4.0, 3.6].forEach((y, i) => bulbs.setMatrixAt(k * 3 + i, m4.compose(v.set(h.x, SLAB + y, h.z), q.identity(), one))));
   town.add(bulbs);
   // arcade cabinets: bodies (tinted per game) and glowing screens, two instanced meshes
-  const cabGeo = mergeGeoms([tint(rbox(0.8, 1.75, 0.75, 0.05), 0xffffff).translate(0, 0.875, 0), tint(BOX.clone().scale(0.84, 0.3, 0.8), 0xffffff).translate(0, 1.9, -0.02), tint(BOX.clone().scale(0.7, 0.06, 0.3), 0x202020).translate(0, 1.05, -0.45)]);
-  const cabs = new THREE.InstancedMesh(cabGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), CABINETS.length);
+  const cabs = new THREE.InstancedMesh(cabinetShape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), CABINETS.length);
   const screens = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.5), new THREE.MeshBasicMaterial({ toneMapped: false }), CABINETS.length);
   CABINETS.forEach(([x, z, ry], k) => {
     q.setFromAxisAngle(up, ry);
@@ -713,7 +689,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     cull(x: number, z: number) {
       const near = new Set<string>(districtsInView(x, z)); for (const [d, g] of Object.entries(groups)) g!.visible = d === "far" || near.has(d);
       for (const b of metalMeshes) b.m.visible = !quality.lite && Math.hypot(b.x - x, b.z - z) < METAL_NEAR; // farther (or on Lite) the brick, trim and glass carry the facade
-      drawPlants(x, z, quality.lite);
+      drawPlants(x, z, quality.lite); nearProps(x, z);
     },
     /** The cabinets' colours (and their screens' glow, dimmer once found). */
     tintCabinets(colors: number[], found: boolean[]) {

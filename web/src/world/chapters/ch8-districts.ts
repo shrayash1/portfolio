@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { tint } from "../engine/build";
 import type { Line } from "../engine/police";
-import { HOUSE_DIMS, fit, type HouseModel, type Kits, type PropModel } from "./ch8-kits";
-const HOUSE_MODELS = Object.keys(HOUSE_DIMS) as HouseModel[];
+import { type Kits, type PropModel } from "./ch8-kits";
+import { house, joiner, STONE, WHITE } from "./ch8-fronts";
+import { BRICK, SHINGLE } from "../engine/surface";
 
 // Ch.8's world beyond downtown (about 3× the area): the downtown grid's streets run on out to an arterial loop, and
 // between them lie a residential grid of houses and lawns (north and east), a park with a lake and a jogging path
@@ -89,10 +90,9 @@ export const HIDEOUTS = [
 const special = (p: Rect) => [POLICE, GAS.canopy, HIDE_SITES.alley, HIDE_SITES.garage, HIDE_SITES.carwash, HIDE_SITES.garages].some((s) => s.x0 >= p.x0 - 1 && s.x1 <= p.x1 + 1 && s.z0 >= p.z0 - 1 && s.z1 <= p.z1 + 1) || p === PARK_PLOT;
 
 /** Houses: four per residential plot, set back behind a lawn and facing the nearer street. */
-export type House = Rect & { h: number; color: number; front: "n" | "s" | "e" | "w"; d: District; model: HouseModel }; // h: to the roof's ridge
+export type House = Rect & { h: number; front: "n" | "s" | "e" | "w"; d: District }; // h: to the roof's ridge
 export const HOUSES: House[] = (() => {
-  const out: House[] = [], COLORS = [0xe8dcc2, 0xc9d6df, 0xd9c2a8, 0xf0e6d6, 0xb8c9a8, 0xd8b4a0, 0xa9b8c9];
-  let n = 0;
+  const out: House[] = [];
   for (const p of PLOTS) {
     if (special(p)) continue;
     const mx = (p.x0 + p.x1) / 2, mz = (p.z0 + p.z1) / 2;
@@ -100,8 +100,7 @@ export const HOUSES: House[] = (() => {
       const wide = p.x1 - p.x0 > p.z1 - p.z0, front = (wide ? (qz ? "s" : "n") : qx ? "e" : "w") as House["front"];
       const cx = qx ? (mx + p.x1) / 2 : (p.x0 + mx) / 2, cz = qz ? (mz + p.z1) / 2 : (p.z0 + mz) / 2;
       const off = { n: [0, 2], s: [0, -2], e: [-2, 0], w: [2, 0] }[front]; // back from the street: a front lawn
-      const model = HOUSE_MODELS[(n * 5) % HOUSE_MODELS.length], al = front === "n" || front === "s"; // a Kenney house fitted to the 8 × 7 m lot
-      out.push({ x0: cx + off[0] - 4, x1: cx + off[0] + 4, z0: cz + off[1] - 3.5, z1: cz + off[1] + 3.5, h: +fit(HOUSE_DIMS[model], al ? 8 : 7, al ? 7 : 8).h.toFixed(2), color: COLORS[n++ % COLORS.length], front, d: p.d, model });
+      out.push({ x0: cx + off[0] - 4, x1: cx + off[0] + 4, z0: cz + off[1] - 3.5, z1: cz + off[1] + 3.5, h: 7.4, front, d: p.d }); // (a house on an 8 × 7 m lot: ch8-fronts.ts)
     }
   }
   return out;
@@ -113,6 +112,21 @@ export function houseFront(h: House): { x: number; z: number; ry: number } {
 }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
+/** The kit's pale lilac and cream pieces in real paint: their cool parts in one colour, the warm ones in another, their own light and dark kept. */
+const YARD_PAINT: Partial<Record<PropModel, [number, number]>> = { "container-a": [0x7d3526, 0x7d3526], "container-b": [0x2b4a63, 0x2b4a63], "container-c": [0x3f5a45, 0x3f5a45], "tank-large": [0x8a8f90, 0x7d3526], "chimney-medium": [0x6b6660, 0x7a3a2a] };
+function repaint(geo: THREE.BufferGeometry, cool: number, warm: number): THREE.BufferGeometry {
+  const g = geo.clone(), col = g.getAttribute("color"); if (!col) return g; const a = new THREE.Color(cool), b = new THREE.Color(warm); g.setAttribute("color", col.clone());
+  for (let i = 0, c = g.getAttribute("color"); i < c.count; i++) { const l = Math.min(1.25, 0.45 + 0.8 * (col.getX(i) * 0.3 + col.getY(i) * 0.59 + col.getZ(i) * 0.11)), k = col.getX(i) > col.getZ(i) * 1.12 ? b : a; c.setXYZ(i, k.r * l, k.g * l, k.b * l); }
+  return g;
+}
+/** A marquee's canvas roof (w × d, its peak at h): it sags from the peak to the eaves; striped, with a scalloped edge hanging down. Seen from below too. */
+function marquee(w: number, d: number, h: number): THREE.BufferGeometry {
+  const N = 12, pos: number[] = [], col: number[] = [], a = new THREE.Color(0xc4bca9), b = new THREE.Color(0x7d2a20), at = (u: number, v: number) => [u * w / 2, h * Math.pow(1 - Math.max(Math.abs(u), Math.abs(v)), 1.5), v * d / 2];
+  const quad = (c: THREE.Color, p: number[][]) => { for (const [q, m] of [[[0, 1, 2, 0, 2, 3], 1], [[2, 1, 0, 3, 2, 0], 0.5]] as const) for (const i of q) { pos.push(p[i][0], p[i][1] - (m < 1 ? 0.012 : 0), p[i][2]); col.push(c.r * m, c.g * m, c.b * m); } };
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const f = (k: number) => (k / N) * 2 - 1, u = f(i + 0.5), v = f(j + 0.5); quad((Math.abs(u) > Math.abs(v) ? j : i) % 2 ? b : a, [at(f(i), f(j)), at(f(i), f(j + 1)), at(f(i + 1), f(j + 1)), at(f(i + 1), f(j))]); }
+  for (const s of [-1, 1]) for (let i = 0; i < N; i++) { const f = (k: number) => (k / N) * 2 - 1, m = f(i + 0.5), c = i % 2 ? b : a, drop = (k: number) => (k === m ? -0.42 : -0.3); for (const [p, q] of [[f(i), m], [m, f(i + 1)]]) { const e = s > 0 ? [p, q] : [q, p]; quad(c, [[e[0] * w / 2, 0, s * d / 2], [e[0] * w / 2, drop(e[0]), s * d / 2], [e[1] * w / 2, drop(e[1]), s * d / 2], [e[1] * w / 2, 0, s * d / 2]]); const g = [e[1], e[0]]; quad(c, [[s * w / 2, 0, g[0] * d / 2], [s * w / 2, drop(g[0]), g[0] * d / 2], [s * w / 2, drop(g[1]), g[1] * d / 2], [s * w / 2, 0, g[1] * d / 2]]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.computeVertexNormals(); return g;
+}
 /** The gas station's yard, east of the canopy between the street and the pumps (Kenney industrial; the streets at z = ±20 keep their lanes): k the piece, its spot, turn, scale (kit units -> m) and lift; hw/hd: half sizes of its collider, h its height. */
 /** Two dumpsters in the alley lane (the roads kit's; a collider each): spot, turn. */
 export const DUMPSTERS: { x: number; z: number; ry: number }[] = [{ x: -2.1, z: -80, ry: 0 }, { x: 2.1, z: -88, ry: Math.PI }];
@@ -135,7 +149,7 @@ const CLUTTER: { k: PropModel; x: number; z: number; ry: number; s: number; up?:
 export type Put = (key: string, geo: THREE.BufferGeometry, x: number, y: number, z: number, ry?: number, rx?: number, rz?: number, sx?: number, sy?: number, sz?: number) => unknown;
 
 /** Everything outside downtown, into put() (whose key gets "@<district>" from the caller's zone). zone(d) switches it. */
-export function buildDistricts(put: Put, zone: (d: District | "far") => void, tree: (x: number, z: number, s: number) => void, rnd: () => number, signs: (d: District, text: string, bg: string, fg: string, x: number, y: number, z: number, ry: number, w: number, h: number) => void, houses: Kits["houses"] = null, props: Kits["props"] = null) {
+export function buildDistricts(put: Put, zone: (d: District | "far") => void, tree: (x: number, z: number, s: number) => void, rnd: () => number, signs: (d: District, text: string, bg: string, fg: string, x: number, y: number, z: number, ry: number, w: number, h: number) => void, props: Kits["props"] = null) {
   // the streets out and the arterial: asphalt strips, a dashed centre line
   for (const l of LINES) {
     const span: [number, number][] = [];
@@ -157,26 +171,16 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   // beyond the arterial: a grass verge to the world's edge (the ground plane), a low wall of trees
   zone("far");
   for (let a = -WORLD; a <= WORLD; a += 9) for (const s of [-1, 1]) { tree(a + rnd() * 3, s * (ART + RH + 3), 1.1 + rnd() * 0.4); tree(s * (ART + RH + 3), a + rnd() * 3, 1.1 + rnd() * 0.4); }
-  // houses: walls, a gable roof, a door, windows, a chimney; a driveway
-  for (const h of HOUSES) {
+  // houses (code-made, ch8-fronts.ts: the kit's are white boxes with mint roofs), each its own colours; a driveway
+  for (const [k, h] of HOUSES.entries()) {
     zone(h.d);
     const cx = (h.x0 + h.x1) / 2, cz = (h.z0 + h.z1) / 2, w = h.x1 - h.x0, d = h.z1 - h.z0, ry = { n: Math.PI, s: 0, e: Math.PI / 2, w: -Math.PI / 2 }[h.front];
-    const along = h.front === "n" || h.front === "s", gw = along ? w : d, gd = along ? d : w, kit = houses?.[h.model];
+    const along = h.front === "n" || h.front === "s", gw = along ? w : d, gd = along ? d : w;
     const fx = Math.sin(ry), fz = Math.cos(ry), fd = (along ? d : w) / 2;
-    if (kit) { const sc = fit(HOUSE_DIMS[h.model], gw, gd); put("vc", kit, cx, SLAB, cz, ry, 0, 0, sc.sx, sc.sy, sc.sz); } else {
-    const wall = h.h - 2.4; put("vc", tint(BOX, h.color), cx, SLAB + wall / 2, cz, 0, 0, 0, w, wall, d);
-    const roof = new THREE.Shape([new THREE.Vector2(-gw / 2 - 0.4, 0), new THREE.Vector2(gw / 2 + 0.4, 0), new THREE.Vector2(0, 2.4)]);
-    const rg = new THREE.ExtrudeGeometry(roof, { depth: gd + 0.6, bevelEnabled: false }).translate(0, 0, -(gd + 0.6) / 2);
-    put("vc", tint(rg, 0x5a4a44), cx, SLAB + wall, cz, along ? 0 : Math.PI / 2);
-    put("vc", tint(BOX, 0x6b3a2a), cx + fx * (fd + 0.02), SLAB + 1.1, cz + fz * (fd + 0.02), ry, 0, 0, 1.1, 2.1, 0.06); // the door
-    for (const s of [-1, 1]) put("win", tint(new THREE.PlaneGeometry(1.4, 1.1), 0x3d4c5a), cx + fx * (fd + 0.03) + Math.cos(ry) * s * 2.3, SLAB + 2.0, cz + fz * (fd + 0.03) - Math.sin(ry) * s * 2.3, ry);
-    put("vc", tint(BOX, 0x8a4a3a), cx - Math.cos(ry) * gw * 0.3, SLAB + wall + 2.0, cz + Math.sin(ry) * gw * 0.3, 0, 0, 0, 0.6, 1.6, 0.6); } // a chimney
-    const dx = cx + fx * (fd + 1.6) + Math.cos(ry) * 2.6, dz = cz + fz * (fd + 1.6) - Math.sin(ry) * 2.6;
-    if (props?.["driveway-long"]) { // Kenney's driveway, a stepping-stone walk to the door and a planter by it (flat or small: no colliders)
-      put("vc", props["driveway-long"], dx, SLAB, dz, ry, 0, 0, 2.6 / 0.36, 4, 3.2 / 0.4);
-      if (props["path-stones-long"]) put("vc", props["path-stones-long"], cx + fx * (fd + 1.6), SLAB, cz + fz * (fd + 1.6), ry, 0, 0, 8, 4, 8);
-      if (props.planter) put("vc", props.planter, cx + fx * (fd + 0.5) - Math.cos(ry) * 2.8, SLAB, cz + fz * (fd + 0.5) + Math.sin(ry) * 2.8, ry, 0, 0, 3, 3, 3);
-    } else put("vc", tint(BOX, 0x9a958c), dx, SLAB + 0.02, dz, ry, 0, 0, 2.6, 0.04, 3.2); // the driveway
+    house(put, cx, cz, ry, gw, gd, SLAB, k);
+    const off = gw / 2 - 1.35, dx = cx + fx * (fd + 1.4) + Math.cos(ry) * off, dz = cz + fz * (fd + 1.4) - Math.sin(ry) * off; // (up to the garage)
+    { const u = -1.35, px = cx + fx * (fd + 2.3) + Math.cos(ry) * u, pz = cz + fz * (fd + 2.3) - Math.sin(ry) * u; put("vc", tint(BOX, 0x99938a), px, SLAB + 0.015, pz, ry, 0, 0, 1.15, 0.03, 1.8); for (const e of [-1, 1]) put("vc", tint(BOX, BRICK[0]), px + Math.cos(ry) * e * 0.65, SLAB + 0.02, pz - Math.sin(ry) * e * 0.65, ry, 0, 0, 0.16, 0.04, 1.8); } // a brick-edged walk to the door
+    put("vc", tint(BOX, 0x8f8a80), dx, SLAB + 0.02, dz, ry, 0, 0, 2.5, 0.04, 3.4); for (const e of [-0.42, 0.42]) put("vc", tint(BOX, 0x6f6b63), dx + Math.cos(ry) * e * 1.9, SLAB + 0.041, dz - Math.sin(ry) * e * 1.9, ry, 0, 0, 0.32, 0.004, 3.4); // the drive, worn by the wheels
     if (rnd() < 0.7) tree(cx + fx * (fd + 2.2) - Math.cos(ry) * 2.8, cz + fz * (fd + 2.2) + Math.sin(ry) * 2.8, 0.9 + rnd() * 0.3);
   }
   // the park: the lake, the jogging path round it, trees, the career fair's tent
@@ -186,64 +190,71 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   put("vc", tint(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), 0xa99a7a), LAKE.x, SLAB + 0.02, LAKE.z, 0, 0, 0, LAKE.rx + 1.2, 1, LAKE.rz + 1.2); // its sandy rim
   for (let k = 0; k < 56; k++) { const a = (k / 56) * Math.PI * 2, b = ((k + 1) / 56) * Math.PI * 2, x0 = JOG.x + Math.cos(a) * JOG.rx, z0 = JOG.z + Math.sin(a) * JOG.rz, x1 = JOG.x + Math.cos(b) * JOG.rx, z1 = JOG.z + Math.sin(b) * JOG.rz; put("vc", tint(BOX, 0xc2a886), (x0 + x1) / 2, SLAB + 0.03, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), 0, 0, 2.2, 0.04, Math.hypot(x1 - x0, z1 - z0) + 0.2); }
   for (let k = 0; k < 40; k++) { const x = PARK_PLOT.x0 + 4 + rnd() * (PARK_PLOT.x1 - PARK_PLOT.x0 - 8), z = PARK_PLOT.z0 + 4 + rnd() * (PARK_PLOT.z1 - PARK_PLOT.z0 - 8); const e = ((x - JOG.x) / JOG.rx) ** 2 + ((z - JOG.z) / JOG.rz) ** 2; if (e > 0.75 && e < 1.3) continue; if (((x - LAKE.x) / (LAKE.rx + 2)) ** 2 + ((z - LAKE.z) / (LAKE.rz + 2)) ** 2 < 1) continue; if (Math.abs(x - TENT.x) < 7 && Math.abs(z - TENT.z) < 6) continue; if (x > -45 && x < -23 && z > 85) continue; /* the underpass */ if (x > 40 && z < 78) continue; /* the hoop (ch8-play) */ tree(x, z, 1 + rnd() * 0.4); }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put("vc-metal", tint(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 8), 0xdddddd), TENT.x + sx * TENT.w / 2, SLAB + 1.4, TENT.z + sz * TENT.d / 2);
-  put("vc", tint(new THREE.ConeGeometry(TENT.w * 0.74, 1.6, 4, 1), 0xf7f7f7), TENT.x, SLAB + 3.6, TENT.z, Math.PI / 4, 0, 0, 1, 1, TENT.d / TENT.w);
-  for (const x of [-2.6, 0, 2.6]) put("vc", tint(BOX, 0x2a4a7a), TENT.x + x, SLAB + 0.4, TENT.z + 1.2, 0, 0, 0, 2.2, 0.8, 0.8);
+  for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) { const x = TENT.x + (sx * TENT.w) / 2, z = TENT.z + (sz * TENT.d) / 2; put("vc-metal", tint(new THREE.CylinderGeometry(0.045, 0.045, 2.75, 8), 0x8d9298), x, SLAB + 1.37, z); if (sx) put("vc-metal", tint(new THREE.CylinderGeometry(0.012, 0.012, 3.2, 4), 0x6d7277), x + sx * 0.75, SLAB + 1.35, z, 0, 0, sx * 0.5); } // poles and guy ropes
+  put("vc", marquee(TENT.w + 0.3, TENT.d + 0.3, 1.9), TENT.x, SLAB + 2.72, TENT.z);
+  for (const [i, x] of [-2.6, 0, 2.6].entries()) { const cloth = [0x23405f, 0x7d2a20, 0x2f4a3a][i], z = TENT.z + 1.2; put("vc", tint(BOX, cloth), TENT.x + x, SLAB + 0.39, z, 0, 0, 0, 2.1, 0.76, 0.74); put("vc", tint(BOX, cloth), TENT.x + x, SLAB + 0.78, z, 0, 0, 0, 2.2, 0.03, 0.84); put("vc", tint(BOX, 0xc4bca9), TENT.x + x, SLAB + 0.8, z, 0, 0, 0, 0.6, 0.012, 0.845); // draped tables with a runner
+    put("vc", tint(BOX, 0x9aa0a6), TENT.x + x - 0.6, SLAB + 0.8, z, 0.2, 0, 0, 0.34, 0.016, 0.24); put("vc", tint(BOX, 0x17191c), TENT.x + x - 0.6, SLAB + 0.91, z + 0.13, 0.2, 0.25, 0, 0.34, 0.22, 0.012); for (let j = 0; j < 4; j++) put("vc", tint(BOX, [0xc4bca9, 0xb8862c, 0x7d2a20, 0x3a5a6e][j]), TENT.x + x + 0.35 + (j % 2) * 0.3, SLAB + 0.81 + j * 0.006, z - 0.12 + (j > 1 ? 0.24 : 0), j * 0.3, 0, 0, 0.21, 0.02, 0.28); // a laptop, leaflets
+    put("vc", tint(BOX, cloth), TENT.x + x + 0.9, SLAB + 1.05, z - 1.5, 0, 0, 0, 0.75, 1.9, 0.03); put("vc", tint(BOX, 0xc4bca9), TENT.x + x + 0.9, SLAB + 1.55, z - 1.48, 0, 0, 0, 0.55, 0.3, 0.02); } // a banner behind each
   signs("south", "Career Fair Today · Tech & Games", "#c0262d", "#ffffff", TENT.x, SLAB + 2.55, TENT.z + TENT.d / 2 + 0.02, 0, 6, 0.6);
-  // the police station: a plain two-storey block, blue trim, a flagless mast, a sign; a lot out front
+  // the police station: brick over a stone base, tall sashes, a glazed entrance under a flat porch, a lot out front
   zone("west");
-  const P = POLICE, pcx = (P.x0 + P.x1) / 2, pcz = (P.z0 + P.z1) / 2;
-  put("vc", tint(BOX, 0xd6d2c8), pcx, SLAB + P.h / 2, pcz, 0, 0, 0, P.x1 - P.x0, P.h, P.z1 - P.z0);
-  put("vc", tint(BOX, 0x1f3f74), pcx, SLAB + 3.2, pcz, 0, 0, 0, P.x1 - P.x0 + 0.2, 0.5, P.z1 - P.z0 + 0.2); // the blue band
-  put("k-glass", tint(new THREE.PlaneGeometry(10, 2.4), 0x2c3a44), P.x1 + 0.04, SLAB + 1.4, pcz, Math.PI / 2);
-  for (let fl = 0; fl < 2; fl++) put("win", tint(new THREE.PlaneGeometry(P.z1 - P.z0 - 2, 1.2), 0x3d4c5a), P.x1 + 0.03, SLAB + 4.8 + fl * 0.01, pcz, Math.PI / 2);
-  put("vc", tint(BOX, 0x6c6f74), P.x1 + 3.2, SLAB + 0.01, pcz, 0, 0, 0, 5, 0.02, 14); // the lot
-  signs("west", "POLICE · Precinct 8", "#1f3f74", "#ffffff", P.x1 + 0.06, SLAB + 2.75, pcz, Math.PI / 2, 8, 0.8);
-  // the gas station: a canopy on four posts, pumps, the shop
+  { const P = POLICE, w = P.z1 - P.z0, d = P.x1 - P.x0, J = joiner(put).at((P.x0 + P.x1) / 2, (P.z0 + P.z1) / 2, Math.PI / 2), f = d / 2, y = SLAB;
+    J.box(BRICK[2], 0, 0, y, y + P.h, w, d); J.box(STONE, 0, 0, y, y + 0.9, w + 0.16, d + 0.16); J.box(STONE, 0, 0, y + 4.1, y + 4.36, w + 0.14, d + 0.14); J.box(WHITE, 0, 0, y + P.h - 0.55, y + P.h - 0.2, w + 0.24, d + 0.24); J.box(STONE, 0, 0, y + P.h - 0.2, y + P.h, w + 0.5, d + 0.5); J.box(0x4a4d50, 0, 0, y + P.h, y + P.h + 0.05, w, d);
+    for (const yy of [2.5, 5.9]) { for (const u of [-6.6, -4.8, 4.8, 6.6]) J.sash(u, y + yy, f, 1.15, 2.1); for (let v = -8; v <= 8.1; v += 3.2) for (const s of [-1, 1]) J.sash((s * w) / 2, y + yy, v, 1.15, 2.1, (s * Math.PI) / 2); for (const u of [-6, -3, 0, 3, 6]) J.sash(u, y + yy, -f, 1.15, 2.1, Math.PI); }
+    for (const u of [-2.2, 0, 2.2]) J.sash(u, y + 6.1, f, 1.5, 2.2);
+    for (const u of [-2.05, 2.05]) J.pic("office", u, y + 1.95, f + 0.05, 1.9, 2.1); J.pic("shopdoor", -0.53, y + 1.45, f + 0.06, 1.05, 2.6); J.pic("shopdoor", 0.53, y + 1.45, f + 0.06, 1.05, 2.6); J.box(0x1f3354, 0, f + 0.05, y + 2.78, y + 3.02, 6.4, 0.16);
+    J.box(STONE, 0, f + 0.9, y, y + 0.14, 6.8, 1.8); J.box(0x1f3354, 0, f + 0.95, y + 3.1, y + 3.96, 7.2, 1.9); J.box(WHITE, 0, f + 0.95, y + 3.96, y + 4.08, 7.4, 2.1); for (const u of [-3.2, 3.2]) { J.box(STONE, u, f + 1.6, y + 0.14, y + 3.1, 0.42, 0.42); J.geo(new THREE.CylinderGeometry(0.1, 0.07, 0.3, 8), 0x2f5fa8, u, y + 2.4, f + 1.95); }
+    J.box(0x55585c, 0, f + 3.6, y, y + 0.02, 15, 3.4); for (let k = -3; k <= 3; k++) J.box(0xc9c4b6, k * 2.4, f + 3.6, y + 0.02, y + 0.026, 0.1, 3.2); // the lot and its bays
+    for (const [u, v] of [[-5, -4], [4.6, 3]]) { J.box(0x7d838a, u, v, y + P.h, y + P.h + 1.1, 2.2, 1.6); J.geo(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 12), 0x3a4048, u, y + P.h + 1.14, v); } // the roof's machines
+    signs("west", "POLICE · Precinct 8", "#1f3354", "#ffffff", P.x1 + 1.92, SLAB + 3.53, (P.z0 + P.z1) / 2, Math.PI / 2, 5.6, 0.62); }
+  // the gas station: a slim lit canopy on four posts, two pump islands, the shop, a price board by the street
   const C = GAS.canopy, ccx = (C.x0 + C.x1) / 2, ccz = (C.z0 + C.z1) / 2, S = GAS.shop;
-  put("vc", tint(BOX, 0xf2f2f2), ccx, SLAB + 4.6, ccz, 0, 0, 0, C.x1 - C.x0, 0.6, C.z1 - C.z0);
-  put("vc", tint(BOX, 0xc0262d), ccx, SLAB + 4.2, ccz, 0, 0, 0, C.x1 - C.x0 + 0.1, 0.2, C.z1 - C.z0 + 0.1);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put("vc-metal", tint(new THREE.CylinderGeometry(0.18, 0.18, 4.4, 10), 0xd8d8d8), ccx + sx * 6, SLAB + 2.2, ccz + sz * 6);
-  for (const z of [-3, 3]) put("vc", tint(BOX, 0x2a2f36), ccx, SLAB + 0.75, ccz + z, 0, 0, 0, 0.7, 1.5, 0.5); // pumps
-  put("vc", tint(BOX, 0xe6dccb), (S.x0 + S.x1) / 2, SLAB + S.h / 2, (S.z0 + S.z1) / 2, 0, 0, 0, S.x1 - S.x0, S.h, S.z1 - S.z0);
-  put("k-glass", tint(new THREE.PlaneGeometry(S.z1 - S.z0 - 2, 2.2), 0x2c3a44), S.x1 + 0.04, SLAB + 1.3, (S.z0 + S.z1) / 2, Math.PI / 2);
-  signs("west", "FUEL · Snacks · Coffee", "#c0262d", "#ffffff", ccx, SLAB + 4.6, C.z1 + 0.32, 0, 9, 0.55);
+  { const J = joiner(put).at(ccx, ccz, Math.PI / 2), w = C.z1 - C.z0, d = C.x1 - C.x0, y = SLAB;
+    J.box(0xc4c0b4, 0, 0, y + 4.32, y + 4.9, w, d); J.box(0x8f2a20, 0, 0, y + 4.4, y + 4.62, w + 0.08, d + 0.08); J.box(0x8d9298, 0, 0, y + 4.9, y + 4.96, w + 0.16, d + 0.16);
+    for (const u of [-5, 0, 5]) for (const v of [-4.6, 0, 4.6]) joiner(put).glow(ccx + v, y + 4.31, ccz + u, 0, 1.3, 0.04, 0.7); // lights in its underside
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { J.box(0xb0aca0, sz * 6, sx * 6, y, y + 4.32, 0.34, 0.34); J.box(0x8f2a20, sz * 6, sx * 6, y, y + 0.9, 0.38, 0.38); }
+    for (const u of [-3, 3]) { J.box(STONE, u, 0, y, y + 0.13, 0.9, 2.4); J.box(0x2a2f36, u, 0, y + 0.13, y + 1.62, 0.5, 0.7); J.box(0x8f2a20, u, 0, y + 1.62, y + 1.86, 0.54, 0.74); for (const s of [-1, 1]) { J.pic("pump", u + s * 0.26, y + 1.2, 0, 0.62, 0.62, (s * Math.PI) / 2); J.box(0x14171a, u + s * 0.29, 0.22, y + 0.7, y + 0.95, 0.07, 0.1); J.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 1.55, 0.36], [s * 0.2, 1.0, 0.5], [s * 0.24, 0.45, 0.42], [s * 0.3, 0.85, 0.24]].map((p) => new THREE.Vector3(...(p as [number, number, number])))), 8, 0.02, 5), 0x14171a, u, y, 0); } for (const v of [-1.05, 1.05]) J.geo(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), 0xc9962e, u, y + 0.58, v); }
+    const K = joiner(put).at((S.x0 + S.x1) / 2, (S.z0 + S.z1) / 2, Math.PI / 2), sw = S.z1 - S.z0, sd = S.x1 - S.x0, f = sd / 2;
+    K.box(BRICK[0], 0, 0, y, y + S.h, sw, sd); K.box(STONE, 0, 0, y, y + 0.5, sw + 0.1, sd + 0.1); K.box(WHITE, 0, 0, y + S.h - 0.75, y + S.h - 0.1, sw + 0.2, sd + 0.2); K.box(0x8f2a20, 0, 0, y + S.h - 0.6, y + S.h - 0.32, sw + 0.24, sd + 0.24);
+    for (const [u, p] of [[-4.1, "goods"], [-1.9, "food"], [3.6, "goods"]] as const) { K.box(0x25282d, u, f + 0.03, y + 0.5, y + 2.75, 2.2, 0.08); K.pic(p, u, y + 1.63, f + 0.08, 2.0, 2.05); } K.box(0x25282d, 0.9, f + 0.03, y, y + 2.75, 1.7, 0.08); K.pic("shopdoor", 0.9, y + 1.35, f + 0.08, 1.4, 2.6); K.pic("roller", 0, y + 1.4, -f - 0.03, 2.4, 2.6, Math.PI);
+    joiner(put).at(-68.7, 5.4, Math.PI / 2).box(0x25282d, 0, 0, y, y + 1.5, 0.3, 0.3); for (const s of [1, -1]) joiner(put).at(-68.7, 5.4, 0).pic("menu", 0, y + 2.5, s * 0.13, 1.7, 2.1, s > 0 ? 0 : Math.PI); joiner(put).at(-68.7, 5.4, 0).box(0x25282d, 0, 0, y + 1.4, y + 3.62, 1.82, 0.24); }
+  signs("west", "FUEL · Snacks · Coffee", "#8f2a20", "#ffffff", ccx, SLAB + 4.61, C.z1 + 0.09, 0, 7, 0.42); signs("west", "FUEL · Snacks · Coffee", "#8f2a20", "#ffffff", C.x1 + 0.09, SLAB + 4.61, ccz, Math.PI / 2, 7, 0.42);
   // the yard behind the gas station: a water tower, tanks, a stack of containers, a chimney (Kenney's industrial kit; see YARD for the colliders)
-  if (props) for (const y of YARD) if (props[y.k]) put("vc", props[y.k]!, y.x, SLAB + (y.up ?? 0), y.z, y.ry, 0, 0, y.s, y.s, y.s);
+  if (props) for (const y of YARD) if (props[y.k]) put("vc", repaint(props[y.k]!, ...(YARD_PAINT[y.k] ?? [0x5b646b, 0x6e4a34])), y.x, SLAB + (y.up ?? 0), y.z, y.ry, 0, 0, y.s, y.s, y.s);
   // the hideouts
   const H = HIDE_SITES, box = (c: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => put("vc", tint(BOX, c), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0, 0, x1 - x0, y1 - y0, z1 - z0);
-  zone("north"); // the alley: two brick walls, fire escapes, a dumpster
-  for (const sx of [-1, 1]) { box(0x8a4a3a, sx * 3.5 - 0.5, sx * 3.5 + 0.5, SLAB, 9, H.alley.z0, H.alley.z1); for (let z = H.alley.z0 + 4; z < H.alley.z1 - 2; z += 8) box(0x2b2f35, sx * 2.6 - 0.4, sx * 2.6 + 0.4, 4, 4.12, z - 1.2, z + 1.2); }
-  box(0x2f5d3a, 1.4, 2.8, SLAB, SLAB + 1.3, -78, -76);
-  zone("east"); // the parking deck
-  const G = H.garage; box(0x9a958c, G.x0, G.x1, 3.3, 3.6, G.z0, G.z1);
-  for (let x = G.x0 + 1; x <= G.x1 - 1; x += 7.6) for (const z of [G.z0 + 1, G.z1 - 1]) box(0x8a857c, x - 0.3, x + 0.3, SLAB, 3.3, z - 0.3, z + 0.3);
-  box(0x8a857c, G.x0, G.x1, SLAB, 1.1, G.z0, G.z0 + 0.3); signs("east", "PARKING · Lower deck", "#1f3f74", "#ffffff", (G.x0 + G.x1) / 2, 3.45, G.z1 + 0.02, 0, 7, 0.5);
-  const R = H.garages; // four lock-ups, open to the west
-  box(0xd8cfc0, R.x1 - 0.4, R.x1, SLAB, 3.2, R.z0, R.z1); box(0x6b5a48, R.x0 + 6, R.x1, 3.2, 3.5, R.z0, R.z1);
-  for (let k = 0; k <= 4; k++) { const z = R.z0 + (k * (R.z1 - R.z0)) / 4; box(0xd8cfc0, R.x0 + 6, R.x1, SLAB, 3.2, z - 0.15, z + 0.15); }
-  zone("west"); // the car wash: a blue and white tunnel
-  const W = H.carwash; for (const x of [W.x0, W.x1]) box(0xe8f0f6, x - 0.3, x + 0.3, SLAB, 3.8, W.z0, W.z1);
-  box(0x2a6ab0, W.x0 - 0.4, W.x1 + 0.4, 3.8, 4.3, W.z0, W.z1); signs("west", "CAR WASH", "#2a6ab0", "#ffffff", (W.x0 + W.x1) / 2, 4.05, W.z1 + 0.42, 0, 6, 0.5); signs("west", "CAR WASH", "#2a6ab0", "#ffffff", (W.x0 + W.x1) / 2, 4.05, W.z0 - 0.42, Math.PI, 6, 0.5); // a second board for the road side
-  // the wash bay itself (code-made: no kit piece is a wash tunnel; all merged into the existing "vc"/"vc-metal" meshes, so no extra draw calls): a wet dark floor with two guide rails, three arch frames, side and top brush rollers (static)
+  zone("north"); // the alley: the backs of two brick buildings: shutters, windows, fire escapes, a dumpster
+  for (const sx of [-1, 1]) { const len = H.alley.z1 - H.alley.z0, zc = (H.alley.z0 + H.alley.z1) / 2; box(BRICK[2], sx * 3.5 - 0.5, sx * 3.5 + 0.5, SLAB, 9, H.alley.z0, H.alley.z1); box(STONE, sx * 3.5 - 0.6, sx * 3.5 + 0.6, 8.8, 9.05, H.alley.z0 - 0.1, H.alley.z1 + 0.1); box(STONE, sx * 3.5 - 0.56, sx * 3.5 + 0.56, SLAB, 0.7, H.alley.z0 - 0.06, H.alley.z1 + 0.06);
+    for (const side of [-1, 1]) { const J = joiner(put).at(sx * 3.5 + side * 0.5, zc, (side * Math.PI) / 2); for (let k = 0; k < 8; k++) { const u = (k - 3.5) * (len / 8.4); for (const y of [4.9, 7.4]) J.sash(u, y, 0, 1.1, 1.6); if (k % 3 === 1) { J.pic("roller", u, SLAB + 1.3, 0.04, 2.3, 2.6); J.box(0x54595f, u, 0.1, SLAB + 2.6, SLAB + 2.85, 2.5, 0.22); } else J.sash(u, 2.3, 0, 1.1, 1.5); } }
+    for (let z = H.alley.z0 + 4; z < H.alley.z1 - 2; z += 8) for (const y of [3.7, 6.2]) { box(0x1d2024, sx * 2.55 - 0.45, sx * 2.55 + 0.45, y, y + 0.06, z - 1.5, z + 1.5); for (const yy of [0.5, 1.0]) box(0x1d2024, sx * 2.12 - 0.02, sx * 2.12 + 0.02, y + yy, y + yy + 0.04, z - 1.5, z + 1.5); for (let i = 0; i <= 6; i++) box(0x1d2024, sx * 2.12 - 0.015, sx * 2.12 + 0.015, y, y + 1.0, z - 1.5 + i * 0.5 - 0.015, z - 1.5 + i * 0.5 + 0.015); put("vc", tint(BOX, 0x1d2024), sx * 2.6, y - 1.2, z, 0, 0.75, 0, 0.5, 0.05, 3.1); } } // iron landings and stairs
+  zone("east"); // the parking deck: two floors of concrete on columns, the upper one walled in brick
+  const G = H.garage, gz = [G.z0 + 1, G.z1 - 1]; box(0x8f8a80, G.x0, G.x1, 3.3, 3.62, G.z0, G.z1); box(0x8f8a80, G.x0, G.x1, 6.5, 6.8, G.z0, G.z1);
+  for (let x = G.x0 + 1; x <= G.x1 - 1; x += 7.6) for (const z of gz) { box(0x857f75, x - 0.3, x + 0.3, SLAB, 6.5, z - 0.3, z + 0.3); box(0xc9962e, x - 0.31, x + 0.31, SLAB, 1.0, z - 0.31, z + 0.31); }
+  for (const y of [3.62, 6.8]) { for (const z of [G.z0, G.z1 - 0.24]) box(BRICK[0], G.x0, G.x1, y, y + 0.95, z, z + 0.24); for (const x of [G.x0, G.x1 - 0.24]) box(BRICK[0], x, x + 0.24, y, y + 0.95, G.z0, G.z1); box(STONE, G.x0 - 0.05, G.x1 + 0.05, y + 0.95, y + 1.05, G.z1 - 0.3, G.z1 + 0.06); box(STONE, G.x0 - 0.05, G.x0 + 0.3, y + 0.95, y + 1.05, G.z0, G.z1); }
+  box(0x8a857c, G.x0, G.x1, SLAB, 1.1, G.z0, G.z0 + 0.3); for (let x = G.x0 + 2.6; x < G.x1 - 1; x += 2.7) box(0xc9c4b6, x - 0.05, x + 0.05, SLAB + 0.012, SLAB + 0.018, G.z0 + 0.6, G.z0 + 5.4); // its bays
+  for (let x = G.x0 + 4; x < G.x1; x += 5.3) for (const z of [G.z0 + 5, G.z1 - 5]) joiner(put).glow(x, 3.26, z, 0, 1.5, 0.06, 0.16); // strip lights
+  signs("east", "PARKING · Lower deck", "#1f3354", "#ffffff", (G.x0 + G.x1) / 2, 4.12, G.z1 + 0.03, 0, 7, 0.6);
+  const R = H.garages; // four lock-ups, open to the west: brick walls, a shingled roof, each door rolled up under its lintel
+  { const x0 = R.x0 + 6, w = R.x1 - x0, d = R.z1 - R.z0, zc = (R.z0 + R.z1) / 2; box(BRICK[0], R.x1 - 0.4, R.x1, SLAB, 3.2, R.z0, R.z1); joiner(put).at((x0 + R.x1) / 2, zc, Math.PI / 2).gable(BRICK[0], SHINGLE[0], 0, 0, 3.2, d, w, 2.4); box(WHITE, x0 - 0.06, x0 + 0.24, 2.72, 3.24, R.z0, R.z1); box(0x7a756b, x0, R.x1, SLAB, SLAB + 0.02, R.z0, R.z1);
+    for (let k = 0; k <= 4; k++) { const z = R.z0 + (k * d) / 4; box(BRICK[0], x0, R.x1, SLAB, 3.2, z - 0.15, z + 0.15); if (k < 4) { joiner(put).pic("roller", x0 - 0.08, 2.55, z + d / 8, -Math.PI / 2, d / 4 - 0.3, 0.55); joiner(put).pic("office", R.x1 + 0.03, 1.9, z + d / 8, Math.PI / 2, 1.5, 0.9); } } }
+  zone("west"); // the car wash: a glazed tunnel under a deep blue parapet
+  const W = H.carwash; for (const x of [W.x0, W.x1]) { const s = x === W.x0 ? -1 : 1, J = joiner(put).at(x + s * 0.3, (W.z0 + W.z1) / 2, (s * Math.PI) / 2); box(0xb9bcb8, x - 0.3, x + 0.3, SLAB, 3.8, W.z0, W.z1); J.box(BRICK[0], 0, 0, SLAB, 1.0, W.z1 - W.z0, 0.1); for (let k = 0; k < 4; k++) J.pic("office", (k - 1.5) * 3.8, 2.25, 0.03, 3.2, 1.9); }
+  box(0x1f4a7a, W.x0 - 0.45, W.x1 + 0.45, 3.8, 4.7, W.z0 - 0.1, W.z1 + 0.1); box(WHITE, W.x0 - 0.5, W.x1 + 0.5, 4.7, 4.82, W.z0 - 0.15, W.z1 + 0.15); for (const [z, ry] of [[W.z1 + 0.13, 0], [W.z0 - 0.13, Math.PI]]) signs("west", "CAR WASH", "#1f4a7a", "#ffffff", (W.x0 + W.x1) / 2, 4.25, z, ry, 6, 0.62);
+  // the wash bay itself: a wet dark floor with two guide rails, three arch frames, side and top brush rollers (static)
   { const cx = (W.x0 + W.x1) / 2, iw = W.x1 - W.x0 - 0.6, len = W.z1 - W.z0, brush = (c: number, r: number, h: number) => tint(new THREE.CylinderGeometry(r, r, h, 10), c);
     box(0x3a3f46, W.x0 + 0.3, W.x1 - 0.3, SLAB, SLAB + 0.03, W.z0, W.z1);
     for (const sx of [-1, 1]) box(0xe0b23a, cx + sx * 2.1 - 0.07, cx + sx * 2.1 + 0.07, SLAB + 0.03, SLAB + 0.1, W.z0 + 1, W.z1 - 1);
     for (const z of [W.z0 + len * 0.3, W.z0 + len * 0.5, W.z0 + len * 0.7]) {
-      box(0xe8f0f6, W.x0 + 0.3, W.x1 - 0.3, 3.2, 3.5, z - 0.2, z + 0.2); // arch beam
-      put("vc-metal", brush(0x2a6ab0, 0.3, 2.4), W.x0 + 1.5, SLAB + 1.2, z); put("vc-metal", brush(0x2a6ab0, 0.3, 2.4), W.x1 - 1.5, SLAB + 1.2, z); // side brushes
-      put("vc-metal", brush(0xe8f0f6, 0.22, iw - 4), cx, 2.9, z, 0, 0, Math.PI / 2); // top brush
+      box(0xb9bcb8, W.x0 + 0.3, W.x1 - 0.3, 3.2, 3.5, z - 0.2, z + 0.2); // arch beam
+      put("vc-metal", brush(0x1f4a7a, 0.34, 2.4), W.x0 + 1.5, SLAB + 1.2, z); put("vc-metal", brush(0x1f4a7a, 0.34, 2.4), W.x1 - 1.5, SLAB + 1.2, z); // side brushes
+      put("vc-metal", brush(0x8f2a20, 0.26, iw - 4), cx, 2.9, z, 0, 0, Math.PI / 2); // top brush
     }
     for (const [x, z, ry] of [[W.x0 - 1.2, W.z0 + 4, 0.3], [W.x1 + 1.2, W.z1 - 4, 1.2]]) if (props?.trashcan) put("vc", props.trashcan, x, SLAB, z, ry, 0, 0, 2, 2, 2); } // bins by the walls (Kenney props)
-  // Kenney's commercial awnings (wide, 4 m a piece) shade the open bays: a run over each tunnel mouth, the lock-ups' open front
-  const awn = (x: number, z: number, ry: number, len: number, top: number) => { if (!props?.["awning-wide"]) return; const n = Math.round(len / 4), w = len / n; for (let i = 0; i < n; i++) { const o = (i + 0.5) * w - len / 2; put("vc", props["awning-wide"], x + Math.cos(ry) * o, top - 1.6, z - Math.sin(ry) * o, ry, 0, 0, w / 0.8, 4, 8); } };
-  const wcx = (W.x0 + W.x1) / 2, wl = W.x1 - W.x0; awn(wcx, W.z1 + 0.1, 0, wl, 3.8); awn(wcx, W.z0 - 0.1, Math.PI, wl, 3.8);
-  awn(R.x0 + 6, (R.z0 + R.z1) / 2, -Math.PI / 2, R.z1 - R.z0, 3.2);
   zone("south"); // the underpass: two walls and a deck under the path
-  const U = H.underpass; for (const z of [U.z0, U.z1]) box(0x9a958c, U.x0, U.x1, SLAB, 3.2, z - 0.35, z + 0.35);
-  box(0x8a857c, U.x0 - 0.5, U.x1 + 0.5, 3.2, 3.7, U.z0 - 0.5, U.z1 + 0.5);
-  if (props?.dumpster) for (const d of DUMPSTERS) put("vc", props.dumpster, d.x, SLAB, d.z, d.ry, 0, 0, DUMPSTER_SCALE, DUMPSTER_SCALE, DUMPSTER_SCALE);
-  if (props) for (const c of CLUTTER) if (props[c.k]) put("vc", props[c.k]!, c.x, SLAB + (c.up ?? 0), c.z, c.ry, 0, 0, c.s, c.s, c.s); // cones and crates round the hideouts
+  const U = H.underpass; for (const z of [U.z0, U.z1]) { box(BRICK[2], U.x0, U.x1, SLAB, 3.2, z - 0.35, z + 0.35); box(STONE, U.x0 - 0.05, U.x1 + 0.05, SLAB, 0.8, z - 0.4, z + 0.4); }
+  box(STONE, U.x0 - 0.5, U.x1 + 0.5, 3.2, 3.6, U.z0 - 0.5, U.z1 + 0.5); for (const z of [U.z0 - 0.4, U.z1 + 0.4]) { box(BRICK[2], U.x0 - 0.5, U.x1 + 0.5, 3.6, 4.3, z - 0.1, z + 0.1); box(STONE, U.x0 - 0.6, U.x1 + 0.6, 4.3, 4.42, z - 0.18, z + 0.18); }
+  if (props?.dumpster) for (const d of DUMPSTERS) put("vc", repaint(props.dumpster, 0x2f4a3a, 0x2f4a3a), d.x, SLAB, d.z, d.ry, 0, 0, DUMPSTER_SCALE, DUMPSTER_SCALE, DUMPSTER_SCALE);
+  if (props) for (const c of CLUTTER) if (props[c.k]) put("vc", repaint(props[c.k]!, 0xc9c5ba, c.k === "box" ? 0x7a5636 : 0xc24d1a), c.x, SLAB + (c.up ?? 0), c.z, c.ry, 0, 0, c.s, c.s, c.s); // cones and crates round the hideouts
 }
 
 /** Wall boxes outside downtown: houses, the station, the gas shop and canopy posts. */

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ripples } from "../engine/surface";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { poster, canvasTexture, kitMats } from "../engine/kit";
@@ -30,17 +31,6 @@ function fishtail(cx: number, cz: number, H: number) {
     const shoulder = H * 0.42 * Math.max(0, 1 - Math.abs(z - cz) / 200 - Math.abs(x - cx) / 520) ** 1.2;
     return Math.max(a, b, shoulder) * (0.94 + 0.12 * wave(x * 3, z * 3, 13)) - 6;
   };
-}
-
-// a tiling normal map of soft crossing ripples (data texture: no canvas)
-function ripples() {
-  const N = 64, data = new Uint8Array(N * N * 4), h = (x: number, y: number) => Math.sin((x / N) * Math.PI * 2 * 3 + Math.sin((y / N) * Math.PI * 2) * 1.5) + 0.6 * Math.sin((y / N) * Math.PI * 2 * 5 + (x / N) * Math.PI * 2 * 2);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const dx = h(x + 1, y) - h(x - 1, y), dy = h(x, y + 1) - h(x, y - 1), l = Math.hypot(dx, dy, 2);
-    data.set([(-dx / l * 0.5 + 0.5) * 255, (-dy / l * 0.5 + 0.5) * 255, (2 / l * 0.5 + 0.5) * 255, 255], (y * N + x) * 4);
-  }
-  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
-  return t;
 }
 
 export const GRADS = [ // young graduates; the two friends face the camera's last framing, the rest face the stage

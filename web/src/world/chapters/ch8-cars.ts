@@ -4,6 +4,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { floatGeo, parseGlb, type Read } from "./ch8-kits";
 import { qualityNow, isHigh } from "../engine/renderer";
+import { AUTOS, makeCar } from "./ch8-autos";
 
 // The owner's car models (journey/cars/, made by web/scripts/convert-cars.mjs from the FBX files): car-1 and car-2 (an
 // unbranded low-poly pack, UV-mapped to its colour atlas car-texture-1/2.png) for the traffic, the parked cars and the
@@ -54,29 +55,6 @@ export function bandColours(g: THREE.BufferGeometry, police = false): THREE.Buff
 
 /** The instance colour that marks a burnt-out shell (linear ~0.003: below every paint). */
 export const CHARRED = 0x0a0908;
-
-/** Lets an atlas car take each instance's colour on its body paint only (the texels matching `ref`, sRGB 0-255): glass,
- *  lights, chrome and tyres keep the atlas's own colours. */
-export function paintable(m: CarModel | null, ref: [number, number, number]): CarModel | null {
-  if (!m) return m;
-  const mat = m.material as THREE.MeshStandardMaterial, lin = new THREE.Color().setRGB(ref[0] / 255, ref[1] / 255, ref[2] / 255, THREE.SRGBColorSpace);
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.paintRef = { value: lin };
-    sh.fragmentShader = "uniform vec3 paintRef;\n" + sh.fragmentShader.replace("#include <color_fragment>", `
-#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
-  #ifdef USE_MAP
-    float paintMask = 1.0 - smoothstep( 0.02, 0.06, distance( sampledDiffuseColor.rgb, paintRef ) );
-    diffuseColor.rgb = mix( diffuseColor.rgb, vColor, paintMask );
-    // CHARRED (near black, darker than any paint): a burnt-out shell, the whole car scorched
-    diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.12 + vColor, 1.0 - step( 0.005, max( vColor.r, max( vColor.g, vColor.b ) ) ) );
-  #else
-    diffuseColor.rgb *= vColor;
-  #endif
-#endif`);
-  };
-  mat.customProgramCacheKey = () => `paint-${ref.join(",")}`;
-  return { ...m, paintable: true };
-}
 
 /** Kenney's cars (Car Kit, CC0; journey/cars/kenney-cars.glb by web/scripts/convert-cc0.mjs), in Vehicle.model order from 4. */
 export const KENNEY_CARS = ["sedan", "sedan-sports", "hatchback-sports", "suv", "suv-luxury", "taxi", "van", "delivery", "truck", "ambulance", "garbage-truck", "firetruck"];
@@ -166,24 +144,17 @@ function kenneyPaint(m: CarModel): CarModel {
   return { ...m, paintable: true };
 }
 
-/** car-1, car-2, the truck, the police car, then Kenney's cars (Vehicle.model 4..); null for any that fails (Kenney's fall
- *  back on car-1). read: tests pass their own file reader. */
+/** Every car by Vehicle.model (see fleet.ts). The town's cars are ours (ch8-autos.ts: no kit has a car that isn't toy-like);
+ *  the owner's truck and Kenney's four working lorries are models from files; a null keeps the procedural fallback. read:
+ *  tests pass their own file reader. */
 export async function loadCarModels(read?: Read): Promise<(CarModel | null)[]> {
-  const load = (f: string) => loader.loadAsync(`journey/cars/${f}.glb`).then((g) => g.scene).catch((e) => { console.warn(`car model ${f} failed to load`, e); return null; });
-  // car-1's atlas glazes its windows orange: they become dark glass (so only the paint takes a colour)
-  const glaze = (t: THREE.Texture) => { const img = t.image as HTMLImageElement | undefined, cv = typeof document !== "undefined" ? document.createElement("canvas") : null, g = cv?.getContext("2d"); if (!img || !cv || !g) return; cv.width = img.width; cv.height = img.height; g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height); for (let i = 0; i < d.data.length; i += 4) { if (d.data[i] === 255 && d.data[i + 1] === 101 && d.data[i + 2] === 50) { d.data[i] = 34; d.data[i + 1] = 44; d.data[i + 2] = 54; } } g.putImageData(d, 0, 0); t.image = cv; t.needsUpdate = true; };
-  const atlas = (n: number) => { const t = new THREE.TextureLoader().load(`journey/cars/car-texture-${n}.png`, n === 1 ? glaze : undefined); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; }; // a palette atlas: nearest keeps its colours clean
-  const [a, b, t, kenney, qc] = await Promise.all([load("car-1"), load("car-2"), load("cybertruck"), loadCarSet("kenney-cars.glb", ["police", ...KENNEY_CARS], read), loadCarSet("q-cars.glb", Q_CARS, read)]);
-  const textured = (r: THREE.Object3D | null, n: number): CarModel | null => { const p = r && partsOf(r, ["position", "normal", "uv"]); return p ? { ...p, material: new THREE.MeshStandardMaterial({ map: atlas(n), roughness: 0.5, metalness: 0.2 }), textured: true } : null; };
-  const pa = a && partsOf(a, ["position", "normal"]), pt = t && partsOf(t, ["position", "normal", "color"]);
-  const colours = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.3 });
-  const car1 = paintable(textured(a, 1), [70, 86, 85]);
+  const own = Object.fromEntries(AUTOS.map((n) => [n, makeCar(n)])), { sedan, coupe, hatch, suv, wagon, van, pickup, taxi, police } = own;
+  const [t, lorries] = await Promise.all([loader.loadAsync("journey/cars/cybertruck.glb").then((g) => g.scene).catch((e) => { console.warn("car model cybertruck failed to load", e); return null; }), loadCarSet("kenney-cars.glb", ["delivery", "ambulance", "garbage-truck", "firetruck"], read)]);
+  const pt = t && partsOf(t, ["position", "normal", "color"]), [delivery, ...rare] = [0, 1, 2, 3].map((k) => lorries[k] ?? van);
   return [
-    car1, textured(b, 2), // car-1 (its paint takes each car's colour); car-2 is a police cruiser (a light bar on the roof)
-    pt ? { ...pt, material: colours, textured: false } : null,
-    kenney[0] ?? qc[6] ?? textured(b, 2) ?? (pa ? { ...pa, instanced: bandColours(pa.instanced, true), body: bandColours(pa.body, true), material: colours, textured: false } : null), // police: Kenney's (white and black, unmarked), else car-2
-    ...KENNEY_CARS.map((_, k) => kenney[k + 1] ?? car1),
-    ...Q_CARS.map((_, k) => qc[k] ?? car1),
+    sedan, hatch, pt ? { ...pt, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.3 }), textured: false } : null, police,
+    sedan, coupe, hatch, suv, wagon, taxi, van, delivery, pickup, ...rare, // Kenney's places (KENNEY_CARS)
+    sedan, hatch, coupe, coupe, suv, taxi, police, // Quaternius's (Q_CARS)
   ];
 }
 
