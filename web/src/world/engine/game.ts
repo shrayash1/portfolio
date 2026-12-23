@@ -637,7 +637,7 @@ export class Game {
     this.tiredPose(dt, !!ride, speed);
     if (this.tk.tilt > 0) { this.pc.root.rotation.order = "YXZ"; this.pc.root.rotation.x = this.tk.tilt; } // tackled: on your back, then up
     const sq = this.seq;
-    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: acting ? this.heroV : busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride && !ride.sit && !ride.scooter ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
+    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: acting ? this.heroV : busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride && !ride.sit && !ride.scooter ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, score: sq.spec.score, t: sq.t, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     if (!sq && !this.dialogue) this.runDay(dt); // (a cutscene or a talk keeps its light)
     this.chapter.update?.(this.t, dt, p); wearBag(this.pc.root, this.bag === "auto" ? !!this.chapter.bag?.(p.x, p.z) : this.bag === "on");
     // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless

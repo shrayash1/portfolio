@@ -52,7 +52,7 @@ export const RIDE = film([
     start: (h) => { h.at(F + 0.05, W + 18.6, 0, 0.05); h.gaze([F, 17, W]); }, play: (u, _dt, h) => { if (u > 0.5) { h.gaze([F - 1.6, 1.55, W + 10]); h.mood("happy"); } },
   },
 ], {
-  finish: home, clip: CLIPS.ride, hideWorld: true, rec: true, ambience: AMB_RIDE, title: "Shrayash's Vlogs · Way to Simba Falls", // the real ride plays, muted, in a corner
+  finish: home, clip: CLIPS.ride, hideWorld: true, rec: true, ambience: AMB_RIDE, score: [[3.2, "full"]], title: "Shrayash's Vlogs · Way to Simba Falls", // the real ride plays, muted, in a corner
   lines: [
     { at: 4.2, for: 3.4, who: "You", text: "Hey everyone, welcome back to the channel!" },
     { at: 8.5, for: 2.6, who: "Friend", text: "Wave for the camera!" },
@@ -84,7 +84,7 @@ export const POKHARA = film([
     play: (u, _dt, h) => { if (u > 0.94 && !snapped) { snapped = true; h.sfx("click"); } },
   },
 ], {
-  clip: CLIPS.pokhara, hideWorld: true, title: "Graduation day · Pokhara", ambience: AMB_POKHARA,
+  clip: CLIPS.pokhara, hideWorld: true, title: "Graduation day · Pokhara", ambience: AMB_POKHARA, score: [[4.6, "warm", 0, 6]],
   lines: [{ at: 0.9, for: 3.6, who: "You", text: "Pokhara. The whole class, one last time." }, { at: 12.5, for: 3.6, who: "You", text: "Even Machhapuchhre showed up for the photo." }],
   finish: (h) => { home(h); snapped = false; hall.me?.gaze?.(null); for (const c of hall.class.values()) c.gaze?.(null); },
 });
@@ -137,7 +137,7 @@ export const FIRST_DAY = film([
     dur: 3, cam: (u, h) => lerp3([h.pos.x + 0.8, 1.2, h.pos.z + 1.9], h.follow().pos, u), look: (u, h) => lerp3([h.pos.x - 0.2, 2.1, h.pos.z - 6], h.follow().look, u), fov: [36, 58],
     start: (h) => { h.at(0, IN + 1.6, 0); h.gaze(null); }, play: (_u, dt, h) => void h.walk(0, IN, 1.05, dt),
   },
-], { opening: true, lines: [{ at: 7.6, for: 4.8, who: "You", text: "NCIT. Four years of code, deadlines and too much chiya start here." }], finish: (h) => h.at(0, IN, 0) });
+], { opening: true, score: [[4.4, "warm", 0, 4]], lines: [{ at: 7.6, for: 4.8, who: "You", text: "NCIT. Four years of code, deadlines and too much chiya start here." }], finish: (h) => h.at(0, IN, 0) });
 
 export const coder: { me?: Character; frame: number; glow?: boolean } = { frame: 0 }; // him at the lab's computer (a second copy, seated); glow: the screen lights his face
 const DESK = ROW_A + 0.75, GLASS: V3 = [HERO_X, 1.12, ROW_A - 0.2], brow = (): V3 => { const h = coder.me?.headAt?.(new THREE.Vector3()); return h ? [h.x, h.y - 0.07, h.z] : [HERO_X, 1.25, DESK]; };
@@ -149,4 +149,4 @@ export const IT_WORKS = film([
     play: (u) => { const c = coder.me; if (!c) return; if (u < 0.34) c.gaze?.(new THREE.Vector3(HERO_X + 0.12 * Math.sin(u * 40), 1.12 + 0.05 * Math.abs(Math.sin(u * 26)), GLASS[2])); else if (u < 0.62) c.face?.mood("awe"); else { c.face?.mood("happy"); if (u > 0.8) c.gaze?.(new THREE.Vector3(HERO_X - 1.4, 1.35, ROW_A + 1)); } if (u > 0.36) c.face?.say(u < 0.8 ? "It works. It actually works!" : null); },
   },
   { dur: 3, cam: [[HERO_X + 3.4, 1.85, DESK + 4.6], [HERO_X + 3.6, 2, DESK + 5]], look: [[HERO_X + 0.4, 1.1, DESK], [HERO_X + 0.6, 1.1, DESK]], fov: 38, ease: "none", start: () => { coder.glow = false; } },
-], { hidePlayer: true, lines: [{ at: 4.5, for: 3.2, who: "You", text: "It works. It actually works!" }], finish: (h) => { coder.glow = false; coder.me?.gaze?.(null); coder.me?.face?.say(null); h.at(HERO_X, ROW_A + 1.1, 0); } });
+], { hidePlayer: true, score: [[2.8, "thought", 4, 8]], lines: [{ at: 4.5, for: 3.2, who: "You", text: "It works. It actually works!" }], finish: (h) => { coder.glow = false; coder.me?.gaze?.(null); coder.me?.face?.say(null); h.at(HERO_X, ROW_A + 1.1, 0); } });

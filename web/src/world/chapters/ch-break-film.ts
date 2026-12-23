@@ -8,7 +8,7 @@ import { CAMP, DESK, ROOM, STUDY_PROPS, TRAIL_START, campY, groundY, type buildB
 // Chapter 5's scenes: the last evening at the desk before the walk, and first light at Api Base Camp. `set` is filled by build();
 // if the seated copy of him failed to load, the desk is simply empty.
 type World = Pick<ReturnType<typeof buildBreak>, "door" | "lamp" | "key" | "dawn" | "breathe">;
-export const set: { world?: World; me?: Character; packed: boolean; time: number } = { packed: false, time: 0 };
+export const set: { world?: World; me?: Character; packed: boolean; time: number; coldAt: number } = { packed: false, time: 0, coldAt: -9 };
 const ease = (u: number, a: number, b: number) => THREE.MathUtils.smoothstep(u, a, b);
 const mix3 = (a: V3, b: V3, u: number) => a.map((v, i) => v + (b[i] - v) * u) as V3;
 const v3 = (p: V3) => new THREE.Vector3(...p);
@@ -43,7 +43,7 @@ export const GETTING_READY = film([
   { // the bag is packed; the lamp is off; the door
     dur: 4.4, cam: [[ROOM.x - 0.62, 1.12, -1.1], [ROOM.x - 0.5, 1.2, -0.75]], look: [[ROOM.x + 0.02, 1.2, 2], [ROOM.x + 0.02, 1.25, 2]], fov: 42, white: true, fade: [0, 1.1],
     start: (h) => { if (set.me) set.me.root.visible = false; set.packed = true; set.world?.lamp(null, 0); h.at(ROOM.x, 0.62, Math.PI); h.gaze(null); h.mood("calm"); h.sfx("click", 0.7); },
-    play: (u, dt, h) => { set.world?.door(ease(u, 0.16, 0.5)); if (u > 0.16 && u < 0.18) h.sfx("thunk", 0.8); if (u > 0.5) h.walk(ROOM.x, 4, 0.9, dt); },
+    play: (u, dt, h) => { set.world?.door(ease(u, 0.16, 0.5)); if (u > 0.16 && u < 0.18) h.sfx("door"); if (u > 0.5) h.walk(ROOM.x, 4, 0.9, dt); },
   },
   { // out of the white: the valley
     dur: 4.6, cam: [[1.9, 3.7, 20.5], [1.4, 2.7, 18.6]], look: [[-0.8, 11, -40], [-0.5, 5.4, -40]], fov: 44, white: true, fade: [1.3, 0], ease: "out",
@@ -54,7 +54,7 @@ export const GETTING_READY = film([
     start: (h) => { h.at(0.1, 9.4, 0); h.gaze([0, 40, -300]); h.mood("awe"); }, play: (u, dt, h) => { h.walk(TRAIL_START[0], TRAIL_START[1], 0.7, dt); if (u > 0.25) h.mood("happy"); if (u > 0.5) h.gaze(null); },
   },
 ], {
-  opening: true,
+  opening: true, score: [[8.6, "thought", 0, 4], [23.2, "warm", 0, 4]],
   lines: [{ at: 4.6, for: 4, who: "You", text: "Six months. One test, one big decision." }, { at: 16, for: 4.6, who: "You", text: "Getting ready for the USA… but first, one long walk." }],
   finish: (h) => { set.packed = false; set.world?.door(0); set.world?.lamp(); if (set.me) { set.me.root.visible = false; set.me.gaze?.(null); } h.gaze(null); h.mood("calm"); h.at(TRAIL_START[0], TRAIL_START[1], 0); },
 });
@@ -70,7 +70,7 @@ export const dawnAt = (u: number) => THREE.MathUtils.lerp(186, Y - 8, u ** 0.8);
 export const reveal = (u: number, aspect: number): { cam: V3; look: V3 } => ({ cam: mix3([EX - 0.9, EY + 1.5, EZ + 2.7], [EX - 1.05, EY + 1.62, EZ + 3.3], u), look: [EX + THREE.MathUtils.lerp(13, -11, Math.min(1, aspect / 1.6)), EY + 17 + u, EZ - 90] });
 const screen = () => innerWidth / innerHeight;
 const SKY: V3 = [EX - 0.6, EY + 28, EZ - 60];
-const cold = (h: Hero) => set.world?.breathe(h.head(), h.yaw(), set.time);
+const cold = (h: Hero) => { set.coldAt = set.time; set.world?.breathe(h.head(), h.yaw(), set.time); };
 /** Before the sun: k 1 = stars, less = the sky already paling. */
 const night = (h: Hero, k: number) => h.light("dusk", { az: 95, elev: -1.2, sun: 0x9fb4ee, si: 1.3, hemi: 1.1, fog: k > 0.6 ? 0x26355c : 0x4a5c8c, dens: 0.0009, exp: 1.15, night: k, blue: 0.9 });
 export const SUNRISE = film([
@@ -98,6 +98,6 @@ export const SUNRISE = film([
     start: (h) => { h.light("golden"); set.world?.dawn(0, 0); set.world?.key(null); set.world?.lamp(); h.at(EX, EZ, 0); h.gaze(SKY); h.npc(3)?.gaze?.(v3(SKY)); h.sfx("flag", 0.9); }, play: (_u, _dt, h) => cold(h),
   },
 ], {
-  ambience: AMB_SUNRISE,
+  ambience: AMB_SUNRISE, score: [[10.2, "alone", 0, 2], [18.6, "full"]],
   finish: (h) => { h.light("golden"); set.world?.dawn(0, 0); set.world?.key(null); set.world?.lamp(); set.world?.breathe(null); h.npc(3)?.gaze?.(null); h.gaze(null); h.mood("proud"); h.at(WATCH[0], WATCH[1], 0); },
 });

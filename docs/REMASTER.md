@@ -44,11 +44,11 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [ ] Actors: him on screen in every cutscene, able to walk, stop, look and turn on cue
 - [x] A scene's last frame no longer shows the packed-up set or lifts the fade early (all chapters)
 - [x] Relaxed, open hands for everyone (all chapters)
-- [ ] Breathing and small weight shifts for everyone who stands still
+- [x] Breathing and small weight shifts for everyone who stands still
 - [~] Listeners look at the speaker and nod
 - [ ] Better people for the close shots (needs a download: waiting for the owner's yes)
 - [ ] More acting clips: greeting, nod, listening, turning, sitting down, namaste (needs a download: waiting for the owner's yes)
-- [ ] Sound for the cutscenes: cloth, breath, room tone, music that enters late
+- [~] Sound for the cutscenes: his own footsteps, cloth, paper, pen, doors, the stamp, wind, room echo, and one tune written for the game that enters where each scene asks for it (`engine/score.ts`). Cues, timing and levels are measured; nobody has listened to it yet: needs the owner's ears
 
 ### Menus and the skip rule
 - [x] start, chapter select, loading, pause, settings, end card, memories archive: one look, from the owner's three pictures (looked at in 1920x1080, 1366x768, 1280x720, 820x1180, 768x1024, 390x844 and 844x390)
@@ -64,14 +64,14 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - New opening: prayer flags against the sun, crane down the street → a low shot along the bricks as his shoes step in → his face looking up the road → over his shoulder, and you are playing.
 - New ending: the bell; he stops at the gate and looks back at the street; a long silhouette walking in.
 - Light and sound: low gold sun, dust, temple bell, shutters, a kettle.
-- [x] opening · [x] tea-shop conversation · [x] gate ending · [x] tested (photos on a wide screen and an upright phone, tests); still to add: sound pass
+- [x] opening · [x] tea-shop conversation · [x] gate ending · [x] tested (photos on a wide screen and an upright phone, tests); sound pass `[~]`
 
 ### 2 · Engineer in training (NCIT)
 - Story: his first game in the lab, the ride to Simba Falls, graduation in Pokhara, the class trip.
 - Now: four camera glides past an empty road and views; he is hidden in all of them.
 - New: the screen's light on his face as the square jumps → the ride from beside the bike, wind and handheld → graduation as a slow walk into the group photo → the trip as four short memories, each with him in it.
 - [x] opening · [x] lab · [x] ride · [x] Pokhara · [x] four trip stops · [x] tested (played through in the browser from the opening to the end card, with the mini game's win stood in for; photos; tests; phone quality 24–70 draw calls and at most 568k triangles in its scenes)
-- [ ] still to add: sound pass · checks on tablet and landscape phone
+- [~] sound pass · [ ] checks on tablet and landscape phone
 
 ### 3 · First studio (Neo Digital)
 - Story: his first shipped work goes up on a billboard.
@@ -79,25 +79,25 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - New: he steps out at dusk, tired, phone in hand → he stops; close on his face as light changes on it → what he sees → small figure under the big sign, people walking past not knowing.
 - [x] opening (new) · [x] billboard, now "the sign goes on" · [x] talk with the lead · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 56 draw calls and 513k triangles)
 - [x] street at dusk: lit rooms and studio, light on the pavement, a door that opens, people and a motorbike
-- [ ] on an upright phone the last wide shot shows the street and the sign but not him · [ ] sound pass
+- [ ] on an upright phone the last wide shot shows the street and the sign but not him · [~] sound pass
 
 ### 4 · Team lead (ChimpVine)
 - Story: he helps three interns; the wall of posters fills.
 - New: he walks the wall with the interns behind him, posters filling as he passes → he turns, sees them looking → holds.
 - [x] opening (new: he comes in through the door on his first day) · [x] wall · [x] intern conversations (each has its own shots; the bug is live on the screen and starts working as he answers) · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 49 draw calls and 382k triangles)
-- [ ] sound pass
+- [~] sound pass
 
 ### 5 · The break (Api Base Camp)
 - Story: six months, one test, one big decision; the walk to base camp; sunrise.
 - New: hands and papers on the desk by window light → the door → at camp: black ridge, his breath, first light on his face before we see the mountain, then the mountain. Base camp keeps its fog.
 - [x] getting ready (the desk by lamplight, his face, the door, the valley) · [x] sunrise (night and stars, his breath, the light coming down Api, then reaching him) · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 53 draw calls and 477k triangles)
-- [ ] breath in the cold while playing, above the snow line · [ ] sound pass
+- [x] breath in the cold while playing, above the snow line · [~] sound pass
 
 ### 6 · The yeti (DarkMatter)
 - Story: a yeti steps out of the screen; he finds the shapes; the game launches and colour returns.
 - New: grey room, he is alone with the monitor's glow → a hand of light on the glass → the yeti ducks under the frame; he steps back → at the launch, colour starts from his face outwards.
 - [x] opening (his desk late in the day, his face in the monitor's light, the grey village at the end of the room) · [x] the yeti himself (real hair, a sculpted face that blinks, talks and looks at you) · [x] arrival (a shape walking up inside the painting, rings in the glass, the hand, the snow, two faces) · [x] the talk · [x] launch (shapes into the screen, a dark beat, colour spreading from him across the room, the hand on his shoulder) · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 42 draw calls and 180k triangles)
-- [ ] sound pass
+- [~] sound pass
 
 ### 7 · Take-off
 - Story: the visa interview, goodbyes, the airport, the flight, dawn in America.
@@ -105,7 +105,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - New: interview in three sizes that close in as the questions go on; the pause before "approved" is the scene → goodbyes seen from the taxi → his face in the plane window, city lights sliding across it → dawn on the same face.
 - [x] opening (the waiting row from behind the glass, the board, token 27) · [x] interview (each question a closer shot, a silence, the stamp) · [x] goodbyes (the studio waving, home and its gate, out of the back of the taxi, the doors at the airport) · [x] flight (the runway, prayer flags, the range with cloud in its valleys, a cabin with real passengers, the sea by moonlight, city lights over his face) · [x] touchdown (dawn on the same face) · [x] tested (played start to end in the browser, watched and skipped, and its opening from a fresh start; tests; phone quality at most 45 draw calls and 448k triangles)
 - Code-made because no kit has it: the plane's cabin, suitcases, trolleys, papers and stamp, the taxi's rear window, clouds, sea and mountains.
-- [ ] sound pass
+- [~] sound pass
 
 ### 8 · Now (Maryland)
 - Story: class, then a town to figure out: jobs, a car, a life.
@@ -114,7 +114,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Opening: the hall and its maples in the wind, the lecture (five shots; a rebuilt seminar room with sash windows, real sun through them, the Observer pattern on the board, his first game's square jumping across his notebook), the walk-out under the clock to the kerb and the car
 - [x] The evening after the fifth application: out along a new jetty as the sun goes, the town lighting up in the lake, then the card; play goes on from that evening
 - [x] Police stop: over the officer's shoulder, then his face, on foot and at the wheel · getting into the car: two short shots
-- [ ] sound pass · checks on tablet and landscape phone
+- [~] sound pass · [ ] checks on tablet and landscape phone
 - [x] leftovers: police light bar height · solid price-board post · switched-off arcade cabinets have a colour · Lite counts by day and night (≤107 draws, under 600k triangles) · frame timing at two spots and through sunset (median 17.6 ms, worst 28 ms, no hitch)
 
 ## 5. Also still open

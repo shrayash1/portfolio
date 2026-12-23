@@ -21,6 +21,7 @@ export const MORNING = film([
     start: (h) => { h.at(X, SPAWN_Z + 1.9, 0); h.gaze(null); }, play: (_u, dt, h) => void h.walk(X, SPAWN_Z, 1.05, dt),
   },
 ], {
+  score: [[4.6, "alone", 0, 4]], // the first time it is heard
   lines: [{ at: 8.4, for: 4.4, who: "You", text: "Golden light on the bricks again. Another school day in Kathmandu." }],
   opening: true, finish: (h) => h.at(X, SPAWN_Z, 0),
 });
@@ -45,6 +46,6 @@ export const atTheGate = (said: string) => film([
     },
   },
 ], {
-  lines: [{ at: 6.4, for: 5.4, who: "You", text: said }],
+  score: [[3.8, "warm", 4, 8]], lines: [{ at: 6.4, for: 5.4, who: "You", text: said }],
   finish: (h) => { h.at(0.3, GATE_Z + 1.7, 0); const f = h.npc(FRIEND); if (f) { f.root.position.set(1.4, 0.16, GATE_Z + 0.6); f.root.rotation.y = 0.9; f.gaze?.(null); f.play("idle"); } },
 });

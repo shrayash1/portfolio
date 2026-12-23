@@ -57,7 +57,7 @@ export const NUMBER = film([
     start: (h) => { if (set.me) set.me.root.visible = false; if (set.desk) set.desk.slip.visible = false; h.at(CHAIR[0] + 0.9, 1.35, -Math.PI / 2); h.mood("focus"); h.gaze(BOARD); }, play: (u, dt, h) => { if (h.walk(START.x, START.z, 1.35, dt)) h.face(0, dt); if (u > 0.85) h.gaze(null); },
   },
 ], {
-  opening: true, lines: [{ at: 8.6, for: 4.4, who: "You", text: "Token 27. Now serving 24. Three to go." }],
+  opening: true, score: [], lines: [{ at: 8.6, for: 4.4, who: "You", text: "Token 27. Now serving 24. Three to go." }],
   finish: (h) => { set.hero = h; if (set.me) set.me.root.visible = false; if (set.desk) set.desk.slip.visible = false; set.lamp?.(0, null); set.serving?.(24, 3); h.gaze(null); h.mood("calm"); h.at(START.x, START.z, 0); },
 });
 
@@ -90,10 +90,10 @@ export const VERDICT = film([
   },
   {
     dur: 2, cam: [[MY_WINDOW + 0.4, 1.44, COUNTER_Z + 0.16], [MY_WINDOW + 0.36, 1.4, COUNTER_Z + 0.12]], look: [MY_WINDOW + 0.02, 1.1, COUNTER_Z - 0.2], fov: 31, ease: "none", blur: 0.6, start: () => { if (set.desk) set.desk.stamp.visible = true; },
-    play: (u, dt, h) => { const d = set.desk; if (d) { d.stamp.position.y = 1.115 + 0.32 * (u < 0.4 ? 1 - ease(u, 0.12, 0.4) ** 2 : ease(u, 0.55, 0.95)); if (u >= 0.4) d.mark.visible = true; } if (once(u, dt, 2, 0.4)) h.sfx("thunk", 1); },
+    play: (u, dt, h) => { const d = set.desk; if (d) { d.stamp.position.y = 1.115 + 0.32 * (u < 0.4 ? 1 - ease(u, 0.12, 0.4) ** 2 : ease(u, 0.55, 0.95)); if (u >= 0.4) d.mark.visible = true; } if (once(u, dt, 2, 0.4)) h.sfx("stamp"); },
   },
 ], {
-  ambience: AMB_HUSH,
+  ambience: AMB_HUSH, score: [], // nothing at all under it
   finish: (h) => { set.hero = h; h.at(ME[0], ME[2], 0); set.officer?.gaze?.(null); set.lamp?.(0, null); if (set.desk) { set.desk.stamp.visible = false; set.desk.papers.visible = set.desk.mark.visible = true; } },
 });
 export const APPROVAL: DialogueLine[] = [
@@ -124,7 +124,7 @@ export const DM_GOODBYE = film([
     dur: 4, cam: [[-0.5, 1.5, 5.15], [-0.35, 1.52, 5.05]], look: [[0.15, 1.45, -1], [0.05, 1.5, -1]], fov: [40, 36], fade: [0, 0.8], blur: 0.3, focus: [0, 1.5, -3],
     start: (h) => { h.at(0.35, 2.4, Math.PI); set.studio?.key(null); }, play: (u, dt, h) => { if (u < 0.3) h.walk(0.45, 3.3, 1.1, dt); else { h.face(0.25, dt); h.wave?.(ease(u, 0.4, 0.5) * (1 - ease(u, 0.85, 0.95))); h.gaze([-0.5, 1.7, -3]); } },
   },
-], { ...GOODBYE, title: "DarkMatter · the last day", lines: [{ at: 8, for: 4, who: "You", text: "One launch, one yeti, a lot of chiya. I'll miss you all." }], finish: clear });
+], { ...GOODBYE, title: "DarkMatter · the last day", score: [[7.4, "low", 0, 4]], lines: [{ at: 8, for: 4, who: "You", text: "One launch, one yeti, a lot of chiya. I'll miss you all." }], finish: clear });
 
 const HX = HOME.x, HZ = HOME.z, GATE: V3 = [HX, 1.5, HZ + 2.5], MORNING: Air = { elev: 16, az: 128, sun: 0xffd9a8, si: 4.4, hemi: 0.7, fog: 0xe9d9c6, dens: 0.0035, exp: 0.6 };
 const taxiX = (u: number) => HX - 8 - 8 * u ** 1.6;
@@ -145,7 +145,7 @@ export const HOME_GOODBYE = film([
     start: (h) => { wave(set.home, true); set.cars.forEach((c) => { c.visible = false; }); if (set.back) set.back.visible = true; h.mood("worried"); h.sfx("shift", 0.5); },
     play: (u, _dt, h) => { const x = taxiX(u); h.at(x - 0.22, HZ - 1.4, -2.0, -0.42); h.gaze([HX, 1.4, HZ + 2.5]); if (set.back) set.back.position.set(x + 0.2, 1.31, HZ - 1.6); },
   },
-], { ...GOODBYE, title: "Home", lines: [{ at: 4.9, for: 4, who: "You", text: "I'll call every Sunday. And yes, I packed the achar." }], finish: (h) => { if (set.hood) h.wear?.(set.hood); clear(h); } });
+], { ...GOODBYE, title: "Home", score: [[4, "alone", 0, 5]], lines: [{ at: 4.9, for: 4, who: "You", text: "I'll call every Sunday. And yes, I packed the achar." }], finish: (h) => { if (set.hood) h.wear?.(set.hood); clear(h); } });
 
 const CX = CURB.x, CZ = CURB.z, FOLK: V3 = [CX, 1.6, CZ - 0.55], GOLD: Air = { elev: 9, az: 205, fog: 0xf0c8a8, dens: 0.0011, hemi: 0.7 };
 const turnFolk = (away: boolean) => set.curb.forEach((c, i) => { c.root.rotation.y = (away ? Math.PI : 0) + (i ? -0.2 : 0.12); });
@@ -166,7 +166,7 @@ export const AIRPORT = film([
     start: (h) => { turnFolk(true); h.at(CX + 0.1, CZ + 1, Math.PI, 0.12); h.gaze(null); },
     play: (u, dt, h) => { if (u < 0.5) h.walk(CX + 0.1, CZ + 5.4, 1.7, dt); else { h.face(0, dt); h.gaze([CX, 1.6, CZ - 0.5]); h.wave?.(ease(u, 0.62, 0.7)); } if (once(u, dt, 5.6, 0.62)) wave(set.curb, true); },
   },
-], { ...GOODBYE, title: "Tribhuvan International Airport", clip: CLIPS.usa, lines: [{ at: 4.7, for: 3.6, who: "You", text: "Don't cry. I'll be back, with stories." }], finish: (h) => { if (set.hood) h.wear?.(set.hood); turnFolk(false); clear(h); } });
+], { ...GOODBYE, title: "Tribhuvan International Airport", score: [[3.8, "low", 4, 8]], clip: CLIPS.usa, lines: [{ at: 4.7, for: 3.6, who: "You", text: "Don't cry. I'll be back, with stories." }], finish: (h) => { if (set.hood) h.wear?.(set.hood); turnFolk(false); clear(h); } });
 
 // ---------- the flight ----------
 const flies = (at: (s: number) => PlaneAt, s: number, off: V3 = [0, 0, 0]): V3 => { const p = at(s); return [p.x + off[0], p.y + off[1], p.z + off[2]]; };
@@ -200,7 +200,7 @@ export const AWAY_WE_GO = film([
     dur: 5, cam: [[CABIN.x + 0.56, 1.36, CABIN.z + 0.2], [CABIN.x + 0.48, 1.34, CABIN.z + 0.16]], look: [[CABIN.x - 0.4, 1.19, CABIN.z - 0.16], [CABIN.x - 0.4, 1.19, CABIN.z - 0.2]], fov: 40, ease: "none", blur: 0.3, focus: [CABIN.x - 0.4, 1.2, CABIN.z - 0.3], fade: [0, 1], shake: 0.2,
     start: (h) => { inside(h, "gold"); set.cabin?.view("range", 0); set.cabin?.cove(0.5); set.seat?.face?.mood("proud"); set.seat?.gaze?.(v3([CABIN.x - 9, 1, CABIN.z - 4])); }, play: (u, dt, h) => { if (once(u, dt, 5, 0.3)) h.sfx("chime", 0.25); },
   },
-], { ...GOODBYE, ambience: AMB_FLIGHT, title: "Wheels up", clip: CLIPS.usa, lines: [{ at: 15, for: 6.4, who: "You", text: "Everything I'd built so far started in that city. Now it was time to see how far it could go." }], finish: clear });
+], { ...GOODBYE, ambience: AMB_FLIGHT, score: [[10, "full"]], title: "Wheels up", clip: CLIPS.usa, lines: [{ at: 15, for: 6.4, who: "You", text: "Everything I'd built so far started in that city. Now it was time to see how far it could go." }], finish: clear });
 
 export const ARRIVAL = film([
   {
@@ -230,4 +230,4 @@ export const ARRIVAL = film([
     start: (h) => { inside(h, "dawn"); set.cabin?.ahead(false); set.cabin?.view("dawn", -0.02); set.cabin?.cove(0.8, 0xffe6c8); set.lamp?.(1, [CABIN.x + 0.7, 1.7, CABIN.z - 1.3], 0xffe0c0, 1.6); set.seat?.gaze?.(v3([CABIN.x - 6, 1.2, CABIN.z - 4])); set.seat?.face?.mood("warm"); },
     play: (u, dt) => { if (once(u, dt, 4.4, 0.3)) set.seat?.face?.say("Hello, America."); if (once(u, dt, 4.4, 0.62)) { set.seat?.face?.say(null); set.seat?.face?.mood("happy"); } },
   },
-], { ...GOODBYE, ambience: AMB_FLIGHT, title: "Somewhere over the ocean", lines: [{ at: 26.3, for: 2.6, who: "You", text: "Hello, America." }], finish: (h) => { set.seat?.face?.say(null); clear(h); } });
+], { ...GOODBYE, ambience: AMB_FLIGHT, score: [[4.8, "alone", 0, 3], [14.6, "warm", 4, 8]], title: "Somewhere over the ocean", lines: [{ at: 26.3, for: 2.6, who: "You", text: "Hello, America." }], finish: (h) => { set.seat?.face?.say(null); clear(h); } });

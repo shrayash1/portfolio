@@ -41,13 +41,13 @@ export const FIRST_DESK = film([
   },
   {
     dur: 3.4, cam: [[-5.9, 1.46, -1.5], [-5.6, 1.46, -1.6]], look: [[-1.2, 1.34, -2.5], [-1.6, 1.34, -2.4]], fov: 28, blur: 0.35, focus: "hero",
-    start: (h) => { empty(); h.at(1.1, GAP, Math.PI / 2); h.gaze(null); h.sfx("thunk", 0.5); }, play: (u, dt, h) => { street.studio?.door(ease(u, 0, 0.2) - ease(u, 0.66, 0.95)); if (u > 0.1) h.walk(-2.3, GAP + 0.15, 1.2, dt); if (u > 0.6) h.gaze([-6, 1.3, 1]); },
+    start: (h) => { empty(); h.at(1.1, GAP, Math.PI / 2); h.gaze(null); h.sfx("door"); }, play: (u, dt, h) => { street.studio?.door(ease(u, 0, 0.2) - ease(u, 0.66, 0.95)); if (u > 0.1) h.walk(-2.3, GAP + 0.15, 1.2, dt); if (u > 0.6) h.gaze([-6, 1.3, 1]); },
   },
   {
     dur: 3, cam: (u, h) => mix3([h.pos.x + 0.62, 1.55, h.pos.z + 1.5], h.follow().pos, u), look: (u, h) => mix3([h.pos.x - 1.4, 1.2, h.pos.z - 4], h.follow().look, u), fov: [36, 58],
     start: (h) => { street.studio?.door(0); h.at(START.x, START.z + 1.5, 0); h.gaze(null); h.mood("happy"); }, play: (_u, dt, h) => void h.walk(START.x, START.z, 1.05, dt),
   },
-], { opening: true, lines: [{ at: 9.4, for: 4.2, who: "You", text: "Maitidevi. My first real desk at a real studio." }], finish: (h) => { empty(); street.studio?.door(0); h.at(START.x, START.z, 0); } });
+], { opening: true, score: [[4, "thought", 0, 4]], lines: [{ at: 9.4, for: 4.2, who: "You", text: "Maitidevi. My first real desk at a real studio." }], finish: (h) => { empty(); street.studio?.door(0); h.at(START.x, START.z, 0); } });
 
 /** Evening: out of the door, tired. A light he doesn't expect; the sign; his face; and how small he is under it. */
 const S: V3 = [1.35, 0.15, DOOR_Z + 0.35], SIGN: V3 = [S[0] + 7, 4.6, BILLBOARD.z]; // (toward the sign, but no higher than a neck bends comfortably)
@@ -56,7 +56,7 @@ const lit = (t: number, face = true) => { const k = flicker(t); street.studio?.s
 export const SIGN_ON = film([
   {
     dur: 4.4, cam: [[9.6, 1.5, 3.4], [9.1, 1.5, 3]], look: [[0.4, 1.75, -2.7], [0.6, 1.65, -2.7]], fov: 27, blur: 0.25, focus: "hero", fade: [0.7, 0],
-    start: (h) => { h.light("dusk", { hemi: 1.15, exp: 1.12 }); h.at(-1.9, GAP, -Math.PI / 2); h.mood("tired"); h.gaze(null); street.studio?.sign(0); h.sfx("thunk", 0.5); },
+    start: (h) => { h.light("dusk", { hemi: 1.15, exp: 1.12 }); h.at(-1.9, GAP, -Math.PI / 2); h.mood("tired"); h.gaze(null); street.studio?.sign(0); h.sfx("door"); },
     play: (u, dt, h) => { street.studio?.sign(0); traffic(u * 4.4); street.studio?.door(ease(u, 0.02, 0.2) - ease(u, 0.62, 0.86)); if (u > 0.1) h.walk(S[0], S[2], 0.92, dt); },
   },
   {
@@ -78,6 +78,6 @@ export const SIGN_ON = film([
     start: (h) => { street.studio?.key(null); h.at(S[0], S[2], -Math.PI / 2); h.gaze(SIGN); }, play: (u) => traffic(8 + u * 6, 8.2), // (she passes him early on, not knowing)
   },
 ], {
-  ambience: AMB_DUSK, lines: [{ at: 14.4, for: 4.2, who: "You", text: "Super World Saga. My game, lit up over Maitidevi." }],
+  ambience: AMB_DUSK, score: [[9.2, "full"]], lines: [{ at: 14.4, for: 4.2, who: "You", text: "Super World Saga. My game, lit up over Maitidevi." }],
   finish: (h) => { empty(); street.studio?.door(0); street.studio?.key(null); street.studio?.sign(1); h.at(IX1 - 0.8, DOOR_Z, -Math.PI / 2); },
 });

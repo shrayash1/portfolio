@@ -4,6 +4,7 @@ import type { AudioEngine, NoiseColor } from "./audio";
 import { footstep, play, type Out, type SfxName, type Surface } from "./sfx";
 import { Music, type MusicSpec } from "./music";
 import { Footfall } from "./footfall";
+import { Score, type Cue } from "./score";
 
 /** Where the listener is: the player's spot, and the playing sequence's progress (0..1), or -1 when none plays. */
 export type Here = { x: number; y: number; z: number; seq: number };
@@ -16,6 +17,7 @@ export interface AmbienceSpec {
   spots?: Spot[];
   music?: MusicSpec;
   surface?: Surface | ((x: number, z: number, y: number) => Surface); // what the feet walk on (default stone)
+  room?: number | ((x: number, z: number, y: number) => number); // how much the walls give back: 0 outdoors, ~.15 a room, ~.4 a hall
   cues?: { at: number; sfx: SfxName; gain?: number }[]; // a sequence's one-shots, at its progress 0..1
 }
 
@@ -24,7 +26,7 @@ export const stepInterval = (speed: number) => 1 / (1.6 + 0.45 * speed);
 export const STEP_MIN_SPEED = 0.6;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 
-type Outs = { music: GainNode; amb: GainNode; sfx: GainNode; verb: GainNode };
+type Outs = { music: GainNode; score: GainNode; amb: GainNode; sfx: GainNode; verb: GainNode };
 
 class Layer {
   private beds: { spec: Bed; lvl: GainNode; nodes: AudioScheduledSourceNode[] }[] = [];
@@ -84,13 +86,14 @@ class Layer {
 }
 
 /** feet: the foot bones' heights (steps land when a foot plants); without them (the stand-in) a speed cadence stands in. */
-export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number } | null; feet?: [number, number] | null; engine?: number | null; rpm?: number; load?: number; screech?: number; siren?: number }; // siren: police near (0..1), its level // engine: a car's speed (m/s) while the player drives; its hum follows it
+export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number; t?: number; score?: Cue[] } | null; feet?: [number, number] | null; engine?: number | null; rpm?: number; load?: number; screech?: number; siren?: number }; // siren: police near (0..1), its level // engine: a car's speed (m/s) while the player drives; its hum follows it
 
 export class Soundscape {
   private out: Outs | null = null;
   private base: Layer | null = null;
   private seqLayer: Layer | null = null;
   private music: Music | null = null;
+  private score: Score | null = null; private cued = 0; private seqT = 0; private seqK = 1; private walking = false; private hushed = false;
   private phase = 0.5; private side: 1 | -1 = 1;
   private footfall = new Footfall();
   private hum: { o: OscillatorNode[]; f: BiquadFilterNode; g: GainNode } | null = null;
@@ -108,8 +111,9 @@ export class Soundscape {
     if (!ctx || this.disposed) return false;
     try {
       const g = (to: AudioNode) => { const n = ctx.createGain(); n.connect(to); return n; };
-      this.out = { music: g(a.bus.music), amb: g(a.bus.amb), sfx: g(a.bus.sfx), verb: g(a.reverb) };
+      this.out = { music: g(a.bus.music), score: g(a.bus.amb), amb: g(a.bus.amb), sfx: g(a.bus.sfx), verb: g(a.reverb) };
       this.base = new Layer(a, this.spec, this.out);
+      this.score = new Score(a, { dry: this.out.score, wet: this.out.verb });
       if (this.spec.music) this.music = new Music(a, this.spec.music, { dry: this.out.music, wet: this.out.verb });
       return true;
     } catch { this.out = null; return false; }
@@ -133,19 +137,34 @@ export class Soundscape {
     const h: Here = { x: f.x, y: f.y, z: f.z, seq: f.seq ? f.seq.t01 : -1 };
     this.base!.update(dt, h, this.seqLayer ? 0 : 1);
     this.seqLayer?.update(dt, h, 1);
-    this.music?.update(dt);
+    this.tune(dt, f);
     this.engineHum(f.engine ?? null, f.rpm, f.load);
     this.screechVoice(f.engine == null ? 0 : f.screech ?? 0);
     this.sirenVoice(f.siren ?? 0);
-    // footsteps: none standing, turning on the spot, talking or in a sequence (the game passes speed 0 then)
-    if (f.speed < STEP_MIN_SPEED || f.seq) { this.phase = 0.5; this.footfall.reset(); return; }
+    // clothes: as he sets off and as he stops
+    const go = f.speed >= STEP_MIN_SPEED; if (go !== this.walking) { this.walking = go; play(a, "cloth", { dry: out.sfx }, { gain: f.seq ? 0.9 : 0.5 }); }
+    // footsteps: none standing, turning on the spot, talking, or while a scene owns the screen and he isn't walking in it (the game passes speed 0 then)
+    if (!go) { this.phase = 0.5; this.footfall.reset(); return; }
     let sides: (1 | -1)[] = [];
     if (f.feet) sides = this.footfall.update(f.feet, dt).map((i) => (i ? 1 : -1)); // on the frame a foot plants
     else if ((this.phase += dt / stepInterval(f.speed)) >= 1) { this.phase %= 1; this.side = this.side === 1 ? -1 : 1; sides = [this.side]; } // the first half a step after setting off
+    const r = f.seq?.amb?.room ?? this.spec.room, room = typeof r === "function" ? r(f.x, f.z, f.y) : r ?? 0;
     for (const side of sides) {
       this.steps++;
-      if (a.playing) footstep(a, this.surface(f.x, f.z, f.y), { dry: out.sfx }, side, Math.min(1.2, 0.8 + f.speed * 0.06));
+      if (a.playing) footstep(a, this.surface(f.x, f.z, f.y), { dry: out.sfx, wet: out.verb }, side, Math.min(1.2, 0.8 + f.speed * 0.06), room);
+      if (f.seq && this.steps % 2) play(a, "cloth", { dry: out.sfx }, { gain: 0.45 });
     }
+  }
+
+  /** The tune, where a scene asks for it. A scored scene hushes the chapter's own music; a phrase begun in it may finish over the play that follows, but not after a skip. */
+  private tune(dt: number, f: Frame) {
+    const s = this.score!, q = f.seq, t = q?.t ?? 0;
+    if (!q || t < this.seqT) { if (this.seqK < 0.97) s.stop(0.5); this.seqK = 1; this.cued = 0; }
+    this.seqT = t;
+    if (q) { this.seqK = q.t01; const c = q.score ?? []; while (this.cued < c.length && t >= c[this.cued][0]) { const [, as, from, to] = c[this.cued++]; s.start(as, from, to); } }
+    s.update(dt); this.out!.score.gain.setTargetAtTime(f.talking ? 0.5 : 1, this.a.now, 0.3); // it makes room for a voice
+    const hush = !!q?.score || s.playing; if (hush !== this.hushed) { this.hushed = hush; this.out!.music.gain.setTargetAtTime(hush ? 0 : 1, this.a.now, hush ? 0.6 : 2); }
+    if (!hush) this.music?.update(dt);
   }
 
   /** A car engine: two detuned saws through a lowpass, made on first use; pitch and level follow the speed, silent on foot. */

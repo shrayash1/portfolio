@@ -58,6 +58,13 @@ describe("loadNpc with its own looping clip", () => {
     expect(head.quaternion.angleTo(rest)).toBeGreaterThan(0.5); // it does look
   });
 
+  it("nobody is quite still: the chest and head move a little on a frozen clip, stay near the pose, and two people aren't in step", async () => {
+    const body = () => { const s = new THREE.Group(); let p: THREE.Object3D = s; for (const n of ["pelvis", "spine_01", "spine_02", "head"]) { const b = new THREE.Bone(); b.name = n; p.add(b); p = b; } return s; };
+    h.files["body.glb"] = () => ({ scene: body(), animations: [] });
+    const two = [await loadNpc("body.glb"), await loadNpc("body.glb")], rest = new THREE.Quaternion(), most = [0, 0]; let apart = 0;
+    for (let i = 0; i < 600; i++) { const a = two.map((c, k) => { c.update(1 / 60); const q = c.root.getObjectByName("spine_02")!.quaternion; most[k] = Math.max(most[k], q.angleTo(rest)); return q; }); apart = Math.max(apart, a[0].angleTo(a[1])); }
+    for (const m of most) { expect(m).toBeGreaterThan(0.01); expect(m).toBeLessThan(0.05); } expect(apart).toBeGreaterThan(0.0005);
+  });
   it("rejects when the clip is missing, so the caller can leave that person out", async () => {
     await expect(loadNpc("npc.glb", undefined, "journey/clips/none.glb")).rejects.toThrow("404");
   });

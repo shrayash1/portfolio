@@ -58,10 +58,11 @@ describe("the soundscape's footsteps", () => {
     const s = new Soundscape(engine()); walk(s, 2.6, 2.2);
     expect(s.steps).toBeGreaterThanOrEqual(3); expect(s.steps).toBeLessThanOrEqual(4);
   });
-  it("no steps near zero speed (turning on the spot, the blend into idle), nor in a sequence", () => {
+  it("no steps near zero speed (turning on the spot, the blend into idle), nor while a scene plays and he stands in it; when he walks in one, they are heard", () => {
     const a = engine();
     const still = new Soundscape(a); walk(still, 0.3, 3);
-    const seq = new Soundscape(a); walk(seq, 2.6, 3, { t01: 0.5 });
+    const seq = new Soundscape(a); walk(seq, 0, 3, { t01: 0.5 });
+    const acting = new Soundscape(a); walk(acting, 1.4, 3, { t01: 0.5 }); expect(acting.steps).toBeGreaterThan(2);
     expect(still.steps).toBe(0); expect(seq.steps).toBe(0);
   });
 });

@@ -41,7 +41,7 @@ export const AMB2: AmbienceSpec = {
     { sfx: "keys", every: [1.5, 4], level: inLab },
   ],
   music: { root: 164.81, mode: "durga" }, // E
-  surface: (x, z) => ch2Ground(x, z),
+  surface: (x, z) => ch2Ground(x, z), room: (x, z) => 0.14 * inLab({ x, z, y: 0, seq: -1 }),
 };
 /** NCIT's paving (as ch2-scene lays it): the main path, the lab path and floor, the gate path, the court and the sheds' floors;
  *  the bike parking is asphalt; the expo has its carpet; the rest is lawn. */
@@ -78,7 +78,7 @@ export const AMB3: AmbienceSpec = {
   ],
   spots: [{ sfx: "keys", every: [2, 5] }, { sfx: "keys", every: [3, 7], gain: 0.6 }],
   music: { root: 174.61, mode: "bhupali" }, // F
-  surface: "wood",
+  surface: "wood", room: 0.12,
 };
 export const AMB_DUSK: AmbienceSpec = {
   beds: [
@@ -98,7 +98,7 @@ export const AMB4: AmbienceSpec = {
     { sfx: "kettle", every: [28, 50], level: near(MATES.kettle[0], MATES.kettle[1], 2, 9) },
   ],
   music: { root: 146.83, mode: "durga" }, // D
-  surface: "wood", // the warm timber-toned floor
+  surface: "wood", room: 0.12, // the warm timber-toned floor
 };
 
 // ---------- Ch.5 · The break: the study room, the trail, Api Base Camp ----------
@@ -119,7 +119,7 @@ export const AMB5: AmbienceSpec = {
     { sfx: "flag", every: [3, 7], gain: 1.3, level: (h) => (inRoom(h) ? 0 : Math.max(near(TEAHOUSE.x, TEAHOUSE.z, 6, 20)(h), 1 - THREE.MathUtils.smoothstep(Math.abs(h.z - RIVER_Z), 4, 22), atCamp(h))) }, // prayer flags
   ],
   music: { root: 130.81, mode: "durga", level: 0.85 }, // C
-  surface: (x, z, y) => breakGround(x, z, y),
+  surface: (x, z, y) => breakGround(x, z, y), room: (x) => (x < ROOM_ZONE ? 0.14 : 0),
 };
 /** The break's ground, as ch-break-scene lays it: the room's floor, the bridge deck, the teahouse yard, the stone steps where the
  *  trail climbs (snowed over high up), the worn earth-and-gravel trail between (trodden snow higher), snow or scree off it. */
@@ -138,11 +138,10 @@ export function breakGround(x: number, z: number, y: number): Surface {
 }
 export const AMB_SUNRISE: AmbienceSpec = {
   beds: [{ noise: "pink", filter: "bandpass", freq: 1100, q: 0.6, gain: 0.05, wobble: 0.6 }], // the cold wind, and then near silence
-  cues: [{ at: 0.02, sfx: "swell" }],
 };
 
 // ---------- Ch.7 ----------
-export const AMB_HUSH: AmbienceSpec = { beds: [{ noise: "brown", freq: 120, gain: 0.05 }] }; // the visa hall holds its breath
+export const AMB_HUSH: AmbienceSpec = { beds: [{ noise: "brown", freq: 120, gain: 0.05 }], room: 0.35 }; // the visa hall holds its breath
 export const AMB_FLIGHT: AmbienceSpec = { beds: [{ noise: "brown", freq: 170, gain: 0.2 }, { noise: "pink", freq: 900, gain: 0.018 }], music: { root: 174.61, mode: "durga", level: 0.9 } }; // the engines, all night
 
 // ---------- Ch.6 · DarkMatter, the grey studio ----------
@@ -150,7 +149,7 @@ export const AMB6: AmbienceSpec = {
   beds: [{ noise: "brown", freq: 190, gain: 0.12 }], // a muffled, grey room
   spots: [{ sfx: "keys", every: [4, 9], gain: 0.6 }],
   music: { root: 196, mode: "malkauns", level: 0.8 }, // G, and minor: the studio has lost its colour
-  surface: "carpet",
+  surface: "carpet", room: 0.1,
 };
 export const AMB_LAUNCH: AmbienceSpec = {
   beds: [{ noise: "pink", freq: 3000, gain: 0.03, level: (h) => THREE.MathUtils.smoothstep(h.seq, 0.36, 0.6) }], // the room opens up as the colour floods in (ch6-film's LAUNCH: the dark beat ends at 0.37)

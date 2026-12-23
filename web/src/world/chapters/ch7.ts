@@ -67,6 +67,7 @@ const HALL_B = { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: COUNTER_Z, maxZ: IZ1 - 
 export const DEPARTURES: Moment = { title: "Departures", sub: "Ticket, security, gate 3. Look around as long as you like: the plane waits for you.", tag: "Tribhuvan International" };
 
 const AMB7: AmbienceSpec = {
+  room: 0.3, // a big hard hall
   beds: [{ noise: "brown", freq: 220, gain: 0.08 }], // a big quiet hall
   spots: [{ sfx: "murmur", every: [3, 7], gain: 0.7 }],
   music: { root: 174.61, mode: "durga", level: 0.7 }, // F

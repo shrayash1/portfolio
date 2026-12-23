@@ -32,7 +32,7 @@ export const FIRST_DAY = film([
   {
     dur: 5, cam: [[-6.35, 1.42, -2.35], [-5.75, 1.36, -2.3]], look: [[INTERN_X[0], 1.18, INTERN_Z], [INTERN_X[1] + 0.5, 1.2, INTERN_Z + 0.2], [IX1 - 0.3, 1.4, DOOR_Z]], fov: 33, blur: 0.75, fade: [1.4, 0], // the focus goes from them to the door
     start: (h) => { cast.room?.marks(false); h.at(IX1 + 1.5, DOOR_Z, Math.PI / 2, Y); h.mood("worried"); h.gaze(null); },
-    play: (u, dt, h) => { cast.room?.door(ease(u, 0.6, 0.78)); if (u > 0.58 && u < 0.6) h.sfx("thunk", 0.5); if (u > 0.72) h.walk(IX1 - 0.4, DOOR_Z, 1, dt); },
+    play: (u, dt, h) => { cast.room?.door(ease(u, 0.6, 0.78)); if (u > 0.58 && u < 0.6) h.sfx("door", 0.8); if (u > 0.72) h.walk(IX1 - 0.4, DOOR_Z, 1, dt); },
   },
   {
     dur: 3.8, cam: (_u, h) => [h.pos.x - 1.75, 1.5, h.pos.z - 0.62], look: (_u, h) => brow(h, -0.12), fov: 29, ease: "none", blur: 0.85, shake: 0.4,
@@ -54,7 +54,7 @@ export const FIRST_DAY = film([
     start: (h) => { h.at(START.x + 1.9, START.z, Math.PI / 2); h.gaze(null); }, play: (u, dt, h) => { h.walk(START.x, START.z, 1.05, dt); if (u > 0.5) for (let i = 0; i < TEAM.length; i++) h.npc(i)?.gaze?.(null); },
   },
 ], {
-  opening: true, lines: [{ at: 9.4, for: 4.6, who: "You", text: "Gairidhara. My first time leading a team. No pressure." }],
+  opening: true, score: [[8.4, "thought", 0, 4]], lines: [{ at: 9.4, for: 4.6, who: "You", text: "Gairidhara. My first time leading a team. No pressure." }],
   finish: (h) => { for (let i = 0; i < TEAM.length; i++) h.npc(i)?.gaze?.(null); cast.room?.door(0); cast.room?.marks(true); h.at(START.x, START.z, Math.PI / 2); },
 });
 
@@ -113,6 +113,6 @@ export const WALL = film([
     play: (u, _dt, h) => { if (u > 0.4) { cast.team[0]?.gaze?.(h.head()); cast.team[2]?.gaze?.(h.head()); } if (u > 0.55) h.gaze([-1.4, 1.6, 3.6]); },
   },
 ], {
-  ambience: AMB_DUSK, lines: [{ at: 16.6, for: 9, who: "You", text: "Leading isn't knowing everything. It's helping everyone get unstuck." }],
+  ambience: AMB_DUSK, score: [[4.2, "low", 0, 2], [18.6, "full"]], lines: [{ at: 16.6, for: 9, who: "You", text: "Leading isn't knowing everything. It's helping everyone get unstuck." }],
   finish: (h) => { lit = 7; cast.room?.setPosters(7); cast.room?.lamp(null); cast.team.forEach((c) => { if (c) c.root.visible = false; }); watch(null); desks(h, true); h.at(0, 3.35, Math.PI); },
 });

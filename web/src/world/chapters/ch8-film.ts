@@ -6,6 +6,7 @@ import { driverDoor } from "../engine/fleet";
 import { forward, type CarState } from "../engine/car";
 import type { Character } from "../engine/characters";
 import type { Hero, SequenceSpec, V3 } from "./types";
+import type { AmbienceSpec } from "../engine/ambience";
 import { dayAt } from "./ch8-day";
 import { BOARD, CLASS, CLASS_SUN, MY_SEAT, NOTEBOOK } from "./ch8-class";
 import { JETTY, LAKE, SLAB } from "./ch8-districts";
@@ -56,13 +57,15 @@ const CX = CLASS.x, CZ = CLASS.z, PORCH_Z = WUST_DOOR[1] + 2.4;
 export const ARRIVE = film([
   {
     dur: 5.4, cam: [[0.95, 0.5, -27.2], [0.55, 0.95, -29.4]], look: [[-0.1, 7.6, -46], [0, 5.6, -46]], fov: [47, 43], fade: [1.6, 0], blur: 0.12, focus: "hero",
-    start: (h) => { h.at(0.15, -30.6, 0); h.mood("calm"); set.leaves?.at(0.2, -34); }, play: (u, dt, h) => { h.walk(0, PORCH_Z, 1.45, dt); set.leaves?.step(dt); if (once(u, dt, 5.4, 0.55)) h.sfx("bell", 0.35); },
+    start: (h) => { h.at(0.15, -30.6, 0); h.mood("calm"); set.leaves?.at(0.2, -34); }, play: (u, dt, h) => { h.walk(0, PORCH_Z, 1.45, dt); set.leaves?.step(dt); if (once(u, dt, 5.4, 0.55)) h.sfx("bell", 0.35); h.sfx("gust", 0.8); },
   },
-], { opening: true, group: "intro", groupLabel: "Skip intro", finish: () => set.leaves?.off() });
+], { opening: true, group: "intro", groupLabel: "Skip intro", score: [[0.6, "warm", 0, 2]], finish: () => set.leaves?.off() });
 
 const seated = (h: Hero) => { h.at(CX + 5, CZ + 4, 0, -30); if (set.me) { set.me.root.visible = true; } }; // (his standing self is out of the way while the seated one acts)
 const face = (dy = -0.05): V3 => { const p = set.me?.headAt?.(new THREE.Vector3()); return p ? [p.x, p.y + dy, p.z] : [MY_SEAT[0], 1.18 + dy, MY_SEAT[1] - 0.15]; };
 const PROF: V3 = [CX - 2.5, 1.55, CZ - 3.8], WINDOW: V3 = [CX - 6, 2.0, CZ - 0.2];
+/** The seminar room in Maryland: old radiators, a big window, paper. */
+const AMB_CLASS: AmbienceSpec = { beds: [{ noise: "brown", freq: 240, gain: 0.09 }, { tone: { type: "sine", freq: 98 }, freq: 300, gain: 0.006 }], spots: [{ sfx: "paper", every: [3, 7], gain: 0.7 }, { sfx: "chair", every: [7, 14], gain: 0.4 }, { sfx: "pen", every: [3, 6], gain: 0.5 }], surface: "wood", room: 0.18 };
 /** One lecture: the room, his notes, the light on the other side of the world, and a small nod to himself. */
 export const LECTURE = film([
   { // the room: the low sun across nine tables, the board at the far end
@@ -71,7 +74,7 @@ export const LECTURE = film([
   },
   { // what he writes down
     dur: 2.8, cam: [[NOTEBOOK[0] + 0.3, 1.34, NOTEBOOK[2] + 0.3], [NOTEBOOK[0] + 0.22, 1.24, NOTEBOOK[2] + 0.24]], look: [NOTEBOOK[0] + 0.03, NOTEBOOK[1], NOTEBOOK[2] - 0.02], fov: 34, blur: 0.5, shake: 0.2,
-    play: (u, dt, h) => { if (once(u, dt, 2.8, 0.2) || once(u, dt, 2.8, 0.6)) h.sfx("keys", 0.12); },
+    play: (u, dt, h) => { if (once(u, dt, 2.8, 0.15)) h.sfx("pen", 1.4); },
   },
   { // he looks up from it, and out
     dur: 4.2, cam: [[CX - 0.95, 1.24, MY_SEAT[1] - 1.55], [CX - 0.82, 1.25, MY_SEAT[1] - 1.42]], look: () => face(), fov: 25, ease: "none", blur: 0.85, shake: 0.18,
@@ -85,7 +88,7 @@ export const LECTURE = film([
     start: () => { set.me?.gaze?.(v3(WINDOW)); }, play: (u, dt, h) => { if (once(u, dt, 5, 0.16)) set.me?.gaze?.(v3([BOARD[0], BOARD[1], BOARD[2]])); if (once(u, dt, 5, 0.3)) set.me?.face?.mood("proud"); if (once(u, dt, 5, 0.58)) set.me?.nod?.(); if (once(u, dt, 5, 0.86)) h.sfx("bell", 0.6); },
   },
 ], {
-  hideWorld: true, group: "intro", groupLabel: "Skip intro",
+  hideWorld: true, group: "intro", groupLabel: "Skip intro", ambience: AMB_CLASS, score: [],
   lines: [
     { at: 0.8, for: 4, who: "Professor", text: "Okay everyone: design patterns today. And yes, it's on the exam." },
     { at: 8.9, for: 4.8, who: "You", text: "Maryland. A classroom on the other side of the world." },
@@ -113,7 +116,7 @@ export const WALK_OUT = film([
     start: (h) => { h.at(SPAWN[0], SPAWN[1], Math.PI); h.gaze(null); }, play: (u, dt, h) => { if (u > 0.28) h.face(-Math.PI / 2, dt); set.leaves?.step(dt); if (once(u, dt, 3.2, 0.4)) h.sfx("horn", 0.3); },
   },
 ], {
-  group: "intro", groupLabel: "Skip intro", lines: [{ at: 8.5, for: 5, who: "You", text: "Class done. Now: a job, a car, and this whole town to figure out." }],
+  group: "intro", groupLabel: "Skip intro", score: [[4.2, "thought", 0, 4]], lines: [{ at: 8.5, for: 5, who: "You", text: "Class done. Now: a job, a car, and this whole town to figure out." }],
   finish: (h) => { set.leaves?.off(); if (set.me) set.me.root.visible = false; h.gaze(null); h.mood("calm"); h.at(SPAWN[0], SPAWN[1], -Math.PI / 2); },
 });
 
@@ -165,6 +168,7 @@ export const EVENING = film([
     start: (h) => { dusk(h, EVENING_P); h.at(J.x, END_Z, 0); h.sfx("swell", 0.7); }, play: (_u, dt) => water(dt),
   },
 ], {
+  score: [[5.2, "alone", 0, 4], [16.2, "full"]], // the whole tune, everyone, over the lights
   lines: [
     { at: 6.4, for: 3.6, who: "You", text: "Five applications. Sent, sent, sent, sent, sent." },
     { at: 11.4, for: 4.4, who: "You", text: "From a school gate in Kathmandu to a lake in Maryland." },

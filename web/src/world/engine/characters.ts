@@ -142,6 +142,14 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       face?.lids(Math.max(0, -p) * 0.9); // the lids follow the eyes down
     }
   };
+  // nobody is ever quite still: breath in the chest, and the weight going slowly from one foot to the other (on their feet only), on top of any clip and never in step with the next person
+  let age = Math.random() * 60;
+  const alive = (dt: number) => {
+    age += dt; const still = 1 - (weight.walk ?? 0) - (weight.jog ?? 0) - (weight.tiredWalk ?? 0); if (still < 0.05) return;
+    const b = Math.sin(age * 1.55) * still, s = (Math.sin(age * 0.41) + 0.5 * Math.sin(age * 0.93 + 1)) * still * (1 - (weight.loop ?? 0));
+    turnBone(model, bones.spine, [1, 0, 0], -0.016 * b); turnBone(model, bones.head, [1, 0, 0], 0.009 * b);
+    if (Math.abs(s) > 0.02) { turnBone(model, bones.spine0, [0, 0, 1], 0.017 * s); turnBone(model, bones.head, [0, 0, 1], -0.011 * s); }
+  };
   const clipPose: [THREE.Object3D, THREE.Quaternion][] = []; model.traverse((o) => { if ((o as THREE.Bone).isBone) clipPose.push([o, o.quaternion.clone()]); });
   // the foot bones: foot_l/foot_r on the Mesh2Motion rig, LeftFoot/RightFoot (any prefix) on the avatars
   const bone = (m: (n: string) => boolean) => { let b: THREE.Object3D | null = null; model.traverse((o) => { if (!b && m(o.name)) b = o; }); return b as THREE.Object3D | null; };
@@ -167,7 +175,7 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       const k = 1 - Math.exp(-dt * 5); lookYaw += ((want.look?.yaw ?? 0) - lookYaw) * k; lookPitch += ((want.look?.pitch ?? 0) - lookPitch) * k;
       if (Math.abs(lookYaw) > 0.01) { turnBone(model, bones.spine, [0, 1, 0], lookYaw * 0.25); turnBone(model, bones.head, [0, 1, 0], lookYaw * 0.75); }
       if (Math.abs(lookPitch) > 0.01) turnBone(model, bones.head, [1, 0, 0], -lookPitch);
-      watch(dt); face?.update(dt);
+      alive(dt); watch(dt); face?.update(dt);
       if (want.punch || want.jump || want.hurt || want.wave || want.chin) applyPose(model, bones, want);
       model.position.y = want.crouch ? -crouch(model, bones, want.crouch) : 0;
       const loose = want.punch ? 0 : 0.62 * Math.max(0, 1 - (weight.loop ?? 0) - (weight.jog ?? 0)); // standing, walking, talking: the hands hang loosely open (the clips hold fists)

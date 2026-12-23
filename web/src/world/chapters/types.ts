@@ -3,6 +3,7 @@ import type * as THREE from "three";
 import type { Preset, TimeName } from "../engine/sky";
 import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec } from "../engine/ambience";
+import type { Cue } from "../engine/score";
 import type { MiniKind } from "../store";
 import type { Era } from "../story/types";
 import type { SfxName } from "../engine/sfx";
@@ -56,7 +57,7 @@ export interface Hero {
   follow(): { pos: V3; look: V3 }; // where the walking camera would be: end a film there and play goes on without a cut
 }
 
-export type SequenceSpec = { opening?: boolean; /* the chapter's first scene: its name shows over it */ shots?: Shot[]; finish?(h: Hero): void; /* shots: directed shots instead of the one move along points; finish: once, at the end or on a skip */ points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; for?: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; hideWorld?: boolean; ambience?: AmbienceSpec; clip?: Clip; group?: string; groupLabel?: string }; // groupLabel: the group-skip button's words ("Skip trip", "Skip intro"; default "Skip") // group: chained shots of one trip: "Skip trip" (or holding Esc) skips the rest of the group // clip: a muted picture-in-picture of the real vlog while it plays // hideWorld: an off-map scene: the NPCs, the chapter's statics (showWorld) and, unless it is made of shots, the player are hidden while it plays // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
+export type SequenceSpec = { opening?: boolean; /* the chapter's first scene: its name shows over it */ shots?: Shot[]; finish?(h: Hero): void; /* shots: directed shots instead of the one move along points; finish: once, at the end or on a skip */ points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; for?: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; hideWorld?: boolean; ambience?: AmbienceSpec; score?: Cue[]; /* where the game's tune comes in, and how (engine/score.ts); [] = no music at all */ clip?: Clip; group?: string; groupLabel?: string }; // groupLabel: the group-skip button's words ("Skip trip", "Skip intro"; default "Skip") // group: chained shots of one trip: "Skip trip" (or holding Esc) skips the rest of the group // clip: a muted picture-in-picture of the real vlog while it plays // hideWorld: an off-map scene: the NPCs, the chapter's statics (showWorld) and, unless it is made of shots, the player are hidden while it plays // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
 
 /** Someone the player can punch who may hit back (a chapter lists them live; game.ts runs engine/fight-back.ts on them and writes the fields below). */
 export interface Fighter {

@@ -31,7 +31,7 @@ describe("every chapter has its sound", () => {
   it("the set pieces bring their own soundscape", () => {
     for (const s of [RIDE, POKHARA, SIGN_ON, SUNRISE, LAUNCH]) expect(s.ambience?.beds?.length).toBeGreaterThan(0);
     expect(POKHARA.ambience?.cues?.some((c) => c.sfx === "cheer")).toBe(true);
-    expect(SUNRISE.ambience?.cues?.some((c) => c.sfx === "swell")).toBe(true);
+    expect(SUNRISE.score?.[0][0]).toBeGreaterThan(8); // the sunrise is quiet until the light comes
     expect(LAUNCH.ambience?.cues?.some((c) => c.sfx === "cascade")).toBe(true);
   });
 

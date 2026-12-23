@@ -56,7 +56,7 @@ export const LATE = film([
     start: (h) => { if (set.me) set.me.root.visible = false; set.studio?.dim(1); set.studio?.key(null); h.at(START.x, START.z + 1.6, 0); h.mood("calm"); h.gaze(null); }, play: (_u, dt, h) => { h.walk(START.x, START.z, 0.9, dt); },
   },
 ], {
-  opening: true, lines: [{ at: 9.6, for: 4, who: "You", text: "Baneshwor. New studio, bigger dreams." }],
+  opening: true, score: [], lines: [{ at: 9.6, for: 4, who: "You", text: "Baneshwor. New studio, bigger dreams." }],
   finish: (h) => { if (set.me) set.me.root.visible = false; set.studio?.dim(1); set.studio?.key(null); set.studio?.setGlow(1); h.gaze(null); h.at(START.x, START.z, 0); },
 });
 
@@ -117,6 +117,7 @@ export const INTRO = film([
     start: (h) => { h.mood("awe"); h.gaze(yetiEyes()); set.studio?.key([1.7, 2.1, -3], 1.6, 0xdceaff); set.studio?.flakes("snow", [0, 0, 0], -1); }, play: (u, dt, h) => { h.gaze([2.1, 2.2, YETI_END[2]]); if (once(u, dt, 3.4, 0.34)) h.sfx("breath", 0.6); if (u > 0.5) h.mood("warm"); },
   },
 ], {
+  score: [[22.4, "thought", 0, 4]], // nothing, until he smiles
   finish: (h) => {
     const s = set.studio, c = set.yeti, f = set.fur; s?.figure(null); s?.ripple(0, 0, 0, 0); s?.setGlow(1); s?.dim(1); s?.key(null); s?.flakes("snow", [0, 0, 0], -1);
     if (c) { c.root.visible = true; c.root.position.set(...YETI_END); c.root.rotation.y = Math.PI; c.play("idle"); } if (f) { f.stoop = 0; f.reach = null; f.reachK = 0; f.smile = 0.5; f.brow = 0.3; }
@@ -169,14 +170,14 @@ export const LAUNCH = film([
   { // a hand on a shoulder
     dur: 4.4, cam: [[-0.38, 1.7, -4.98], [-0.42, 1.74, -4.82]], look: [[-0.5, 1.74, -3], [-0.52, 1.78, -3]], fov: 50, ease: "none", blur: 0.35, focus: "hero", shake: 0.15,
     start: (h) => { set.studio?.setSaturation(1); set.studio?.dim(1); set.studio?.setGlow(1.1); set.studio?.key([0.3, 2, -4.6], 2, 0xffe2b8); h.npc(3)?.play("idle"); h.mood("happy"); h.gaze([0, 1.8, GLASS]); if (set.fur) { set.fur.look = v3([0.3, 1.8, GLASS]); set.fur.smile = 1; set.fur.brow = 1; set.fur.flat = true; set.fur.reach = v3([YOU[0] - 0.36, 1.68, YOU[2] + 0.02]); } },
-    play: (u, dt, h) => { const f = set.fur; set.studio?.flakes("paint", [YOU[0], 2.4, YOU[2] + 0.6], 1.4 + u * 3); if (f) { f.reachK = ease(u, 0.2, 0.48); if (u > 0.42) f.look = v3([YOU[0], 1.6, YOU[2]]); } if (once(u, dt, 4.4, 0.47)) h.sfx("thunk", 0.35); if (u > 0.56) h.gaze([BESIDE[0], 2.15, BESIDE[2] - 0.3]); if (u > 0.62) h.mood("proud"); },
+    play: (u, dt, h) => { const f = set.fur; set.studio?.flakes("paint", [YOU[0], 2.4, YOU[2] + 0.6], 1.4 + u * 3); if (f) { f.reachK = ease(u, 0.2, 0.48); if (u > 0.42) f.look = v3([YOU[0], 1.6, YOU[2]]); } if (once(u, dt, 4.4, 0.47)) h.sfx("cloth", 2); if (u > 0.56) h.gaze([BESIDE[0], 2.15, BESIDE[2] - 0.3]); if (u > 0.62) h.mood("proud"); },
   },
   { // the village, as it should be
     dur: 3.8, cam: [[-0.15, 1.42, -0.9], [-0.05, 1.7, 1.5]], look: [[-0.25, 1.75, GLASS], [-0.15, 1.72, GLASS]], fov: 44, ease: "both",
     start: (h) => { set.studio?.flakes("paint", [0, 0, 0], -1); h.gaze([0.4, 1.8, GLASS]); if (set.fur) set.fur.look = v3([0.6, 1.6, GLASS]); }, play: (u) => { if (set.fur) set.fur.reachK = 1 - ease(u, 0.7, 1) * 0.4; },
   },
 ], {
-  ambience: AMB_LAUNCH,
+  ambience: AMB_LAUNCH, score: [[8.8, "warm", 0, 2], [13.6, "full"]],
   finish: (h) => {
     const s = set.studio, f = set.fur; both(h); s?.setSaturation(1); s?.dim(1); s?.setGlow(1); s?.key(null); s?.ripple(0, 0, 0, 0); s?.flakes("paint", [0, 0, 0], -1); for (let k = 0; k < 3; k++) s?.shape(k, null);
     if (set.yeti) set.yeti.root.rotation.y = -0.9; h.npc(3)?.play("idle"); if (f) { f.smile = 0.8; f.brow = 0.6; } h.at(YOU[0], YOU[2], 1.2); h.mood("happy"); h.gaze(null);
