@@ -54,7 +54,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] start, chapter select, loading, pause, settings, end card, memories archive: one look, from the owner's three pictures (looked at in 1920x1080, 1366x768, 1280x720, 820x1180, 768x1024, 390x844 and 844x390)
 - [x] a cutscene can be skipped once it was watched to its end and its chapter is finished; before that Esc and the pause button pause it (played on desktop and phone)
 - [x] no square flash when a button is tapped
-- [ ] the moment card, the quiz and Chapter 8's big map still have the older finish
+- [x] the moment card (the world stays behind it), the visa interview and Chapter 8's big map (roofs, the lake, a repaired legend) in the same finish
 
 ## 4. Chapter by chapter
 

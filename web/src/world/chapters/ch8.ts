@@ -424,7 +424,8 @@ export const chapter8: ChapterScene = {
     extent: WORLD, view: 60, // the whole world, a 120 m window round you
     roads: [...ROADS.flatMap((R) => [{ x0: R - RH, z0: -EDGE, x1: R + RH, z1: EDGE, w: 0 }, { x0: -EDGE, z0: R - RH, x1: EDGE, z1: R + RH, w: 0 }]),
       ...LINES.map((l) => (l.axis === "x" ? { x0: l.from - RH, z0: l.at - RH, x1: l.to + RH, z1: l.at + RH, w: 0 } : { x0: l.at - RH, z0: l.from - RH, x1: l.at + RH, z1: l.to + RH, w: 0 }))],
-    blocks: [{ ...block(1, 1), color: "#4f6b34" }, { ...block(1, 0), color: "#7a3a2c" }, { ...PARK_PLOT, color: "#4f6b34" }, { x0: LAKE.x - LAKE.rx, x1: LAKE.x + LAKE.rx, z0: LAKE.z - LAKE.rz, z1: LAKE.z + LAKE.rz, color: "#3f6f8a" }],
+    blocks: [{ ...block(1, 1), color: "#4f6b34" }, { ...block(1, 0), color: "#7a3a2c" }, { ...PARK_PLOT, color: "#4f6b34" }], water: LAKE,
+    buildings: COLLIDERS.filter((b) => b.max.y > 3.4 && b.max.x - b.min.x > 4 && b.max.z - b.min.z > 4).map((b) => [b.min.x, b.min.z, b.max.x, b.max.z]),
     landmarks: [
       { x: 0, z: -46, label: "WUST" }, { x: TENT.x, z: TENT.z - 6, label: "Career fair" }, { x: LAKE.x, z: LAKE.z, label: "Lake" },
       { x: -84, z: -42, label: "Police" }, { x: -84, z: 0, label: "Gas" }, { x: 82, z: -82, label: "Homes" }, { x: -34, z: 40, label: "Library" }, { x: TAXI_STAND[0], z: TAXI_STAND[1], label: "Taxi stand" },
