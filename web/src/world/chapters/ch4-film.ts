@@ -68,6 +68,7 @@ const LAST = FRAME_X[6], STOP: V3 = [LAST + 1.35, Y, 3.62]; // where he stops: t
 /** Frames lit while he walks: each as he comes level with it. */
 export const litAt = (x: number) => Math.min(6, FRAME_X.filter((f) => x <= f + 0.25).length);
 let lit = 0;
+const evening = (h: Hero) => h.light("dusk", { hemi: 0.95, exp: 1.05 }); // the wall's last light: stays on after it, watched or skipped
 const light = (h: Hero, n: number) => { if (n > lit) { h.sfx("click", 1.4); h.sfx("thunk", 0.45); } lit = n; cast.room?.setPosters(n); };
 
 /** The poster wall: seven empty frames; he walks it with the team behind him and it fills; one is left; and then they clap. */
@@ -107,12 +108,12 @@ export const WALL = film([
   {
     dur: 6.4, cam: (u) => wallShot(u).cam, look: (u) => wallShot(u).look, fov: WIDE, ease: "none", fade: [0, 1.2],
     start: (h) => {
-      h.light("dusk", { hemi: 0.95, exp: 1.05 }); light(h, 7); h.sfx("swell", 0.6); cast.room?.lamp([0, 2.6, 3.9], 7);
+      evening(h); light(h, 7); h.sfx("swell", 0.6); cast.room?.lamp([0, 2.6, 3.9], 7);
       h.at(0, 3.35, Math.PI); h.mood("proud"); h.gaze([0.6, 1.9, WALL_Z]); [[-0.95, 3.3], [-1.8, 3.1], [0.9, 3.25], [1.75, 3.35], [2.6, 3.05]].forEach(([x, z], i) => put(i, x, z, Math.PI + (i % 2 ? 0.1 : -0.12))); watch([0, 1.9, WALL_Z]);
     },
     play: (u, _dt, h) => { if (u > 0.4) { cast.team[0]?.gaze?.(h.head()); cast.team[2]?.gaze?.(h.head()); } if (u > 0.55) h.gaze([-1.4, 1.6, 3.6]); },
   },
 ], {
   ambience: AMB_DUSK, score: [[4.2, "low", 0, 2], [18.6, "full"]], lines: [{ at: 16.6, for: 9, who: "You", text: "Leading isn't knowing everything. It's helping everyone get unstuck." }],
-  finish: (h) => { lit = 7; cast.room?.setPosters(7); cast.room?.lamp(null); cast.team.forEach((c) => { if (c) c.root.visible = false; }); watch(null); desks(h, true); h.at(0, 3.35, Math.PI); },
+  finish: (h) => { evening(h); lit = 7; cast.room?.setPosters(7); cast.room?.lamp(null); cast.team.forEach((c) => { if (c) c.root.visible = false; }); watch(null); desks(h, true); h.at(0, 3.35, Math.PI); },
 });

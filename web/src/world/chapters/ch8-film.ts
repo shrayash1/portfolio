@@ -153,5 +153,5 @@ export const EVENING = film([
     { at: 11.4, for: 4.4, who: "You", text: "From a school gate in Kathmandu to a lake in Maryland." },
     { at: 16.8, for: 3.8, who: "You", text: "One of them is going to answer." },
   ],
-  finish: (h) => { set.mirror?.on(false); h.gaze(null); h.mood("calm"); h.at(J.x, J.z0 + 2.2, 0); },
+  finish: (h) => { set.mirror?.on(false); dusk(h, EVENING_P); h.gaze(null); h.mood("calm"); h.at(J.x, J.z0 + 2.2, 0); },
 });

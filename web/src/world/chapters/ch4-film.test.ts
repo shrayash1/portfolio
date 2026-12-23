@@ -35,7 +35,7 @@ describe("Chapter 4's scenes", () => {
     expect(WALL.lines![0].text).toBe("Leading isn't knowing everything. It's helping everyone get unstuck.");
   });
   it("a skip from the first frame still fills the wall and puts everyone back", () => {
-    const { h, room, desks, team } = stage(); WALL.shots![0].start!(h); WALL.finish!(h);
+    const { h, room, desks, team } = stage(), light = vi.fn(); Object.assign(h, { light }); WALL.shots![0].start!(h); WALL.finish!(h); expect(light.mock.calls.at(-1)?.[0]).toBe("dusk");
     expect(room.setPosters).toHaveBeenLastCalledWith(7); expect(desks.every((d) => d.root.visible) && team.every((c) => !c.root.visible)).toBe(true); expect(Math.abs(h.pos.x) < 6 && h.pos.z < chapter4.bounds.maxZ).toBe(true);
   });
   it("each frame lights as he comes level with it", () => { expect(litAt(6)).toBe(0); FRAME_X.slice(0, 6).forEach((x, k) => expect(litAt(x)).toBe(k + 1)); expect(POSTERS).toHaveLength(7); });

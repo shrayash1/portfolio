@@ -31,7 +31,8 @@ describe("Chapter 8's scenes", () => {
   });
   it("the evening: out to the end of the jetty, each shot a little later, the lake a mirror only while it plays", () => {
     const { h, mirror } = stage(); run(EVENING, h, clear, () => { if (h.pos.z < JETTY.z1) expect(h.pos.y).toBe(JETTY.y); });
-    const p = h.log.lights; expect(p).toHaveLength(5); expect([...p].sort((a, b) => a - b)).toEqual(p); expect(p.at(-1)).toBeCloseTo(EVENING_P); expect(dayAt(p[0]).lamps).toBeLessThan(0.8);
+    const p = h.log.lights; expect(p).toHaveLength(6); // (the last one again as it ends, for a skip)
+    expect([...p].sort((a, b) => a - b)).toEqual(p); expect(p.at(-1)).toBeCloseTo(EVENING_P); expect(dayAt(p[0]).lamps).toBeLessThan(0.8);
     expect(mirror.on.mock.calls).toEqual([[true], [false]]); expect(Math.abs(h.pos.x - JETTY.x)).toBeLessThan(JETTY.hw); expect(EVENING.lines!.every((l) => l.who === "You")).toBe(true);
   });
   it("the jetty holds you: you can walk out over the lake on it, its edges stop you, and the water still keeps you out elsewhere", () => {

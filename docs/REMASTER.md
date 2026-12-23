@@ -41,7 +41,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Depth of field in cutscenes and conversations (not on Lite); black bars removed
 - [x] His face (all three avatars): blinks, eye movement, eight moods, a mouth that follows the text
 - [~] Directed conversations: pair, over the shoulder, close, chosen by who is speaking (seen in chapter 1; to check in each chapter)
-- [ ] Actors: him on screen in every cutscene, able to walk, stop, look and turn on cue
+- [x] Actors: him on screen in every cutscene (measured in all of them), able to walk, stop, look and turn on cue
 - [x] A scene's last frame no longer shows the packed-up set or lifts the fade early (all chapters)
 - [x] Relaxed, open hands for everyone (all chapters)
 - [x] Breathing and small weight shifts for everyone who stands still
@@ -118,9 +118,9 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] leftovers: police light bar height · solid price-board post · switched-off arcade cabinets have a colour · Lite counts by day and night (≤107 draws, under 600k triangles) · frame timing at two spots and through sunset (median 17.6 ms, worst 28 ms, no hitch)
 
 ## 5. Also still open
-- [ ] Menu, chapter select and loading screens with his pictures
+- [x] Menu, chapter select and loading screens with his pictures
 - [x] Phewa lake reflection (chapter 2): the lake is a real mirror now (`engine/mirror.ts`, shared with chapter 8), Machhapuchhre has its split top, and the forests in Pokhara, at the falls and round Batasia are the kit's own trees, photographed once and put up as cards (`forest()` in `engine/nature.ts`)
 - [x] Maryland's hills are an autumn forest now (the same tree cards), and the classroom's sunbeams no longer burn out on phones
 - [x] Simba Falls: the cliff had been built inside out and never showed; now rock, planted ledges and trees on the rim
-- [ ] Final pass on all five screen sizes: 1920×1080, 1366×768, tablet, phone upright, phone sideways
-- [ ] Save, skip, pause and replay tested through every new cutscene
+- [x] Final pass on all five screen sizes (1920×1080, 1366×768, tablet, phone upright, phone sideways): play in every chapter, nothing overlaps or leaves the screen; scenes and menus were looked at earlier
+- [x] Save, skip, pause and replay: every cutscene leaves the game the same watched or skipped (chapter 4's wall and chapter 8's evening now keep their light after a skip); in every chapter a new opening can't be skipped but pauses, is remembered once watched, and finishing the chapter is saved over a reload
