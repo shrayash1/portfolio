@@ -29,7 +29,9 @@ it("the studio builds into a few merged meshes (draw-call budget)", () => {
 });
 
 it("the office starts grey: one shared saturation uniform on every material, which the launch turns up to full colour", () => {
-  const { meshes, s } = build();
+  const { scene, meshes, s } = build(), lamps: THREE.PointLight[] = [];
+  scene.traverse((o) => { if ((o as THREE.PointLight).isPointLight) lamps.push(o as THREE.PointLight); });
+  s.setSaturation(SAT0); const cold = lamps.map((l) => l.color.getHex());
   const patched = meshes.filter((m) => !(m.material as THREE.Material).userData.keepColour);
   expect(patched.length).toBeGreaterThan(5);
   const shaders = patched.map((m) => compile(m.material as THREE.Material));
@@ -38,6 +40,7 @@ it("the office starts grey: one shared saturation uniform on every material, whi
     expect(sh.uniforms.uSat.value).toBe(SAT0);
   }
   s.setSaturation(1);
+  expect(lamps.filter((l, i) => l.color.getHex() !== cold[i]).length).toBeGreaterThanOrEqual(2); // the room's own light changes too, not just the screen
   expect(shaders.every((sh) => sh.uniforms.uSat.value === 1)).toBe(true); // shared: one write recolours everything
   const keys = new Set(patched.map((m) => (m.material as THREE.Material).customProgramCacheKey()));
   expect([...keys].every((k) => k.startsWith("desat-"))).toBe(true);

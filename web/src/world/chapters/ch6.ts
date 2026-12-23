@@ -87,7 +87,7 @@ export const chapter6: ChapterScene = {
     const me = ++visit;
     met = false; found = new Set(); introStarted = false; launching = false; yeti = null; yetiWalking = false;
     studio = buildStudio(scene);
-    { const g = GAMES.find((g) => g.n === "KidSage")!; arcade(scene, ...CAB6, g.n, g.c, Y); } // your own game, on a cabinet: play it
+    { const g = GAMES.find((g) => g.n === "KidSage")!; const cab = new THREE.Group(); scene.add(cab); arcade(cab, ...CAB6, g.n, g.c, Y); studio.grey(cab); } // your own game, on a cabinet: play it
     studio.setSaturation(SAT0); // every visit starts grey
     await loadNpc(YETI.url, YETI.tint)
       .then((c) => {

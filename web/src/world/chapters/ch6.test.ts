@@ -5,7 +5,7 @@ import * as THREE from "three";
 const room = vi.hoisted(() => ({ sat: [] as number[], collected: [] as number[], glow: [] as number[] }));
 vi.mock("./ch6-scene", async (orig) => ({
   ...(await orig<typeof import("./ch6-scene")>()),
-  buildStudio: () => ({ update() {}, setSaturation: (s: number) => room.sat.push(s), collect: (k: number) => room.collected.push(k), setGlow: (g: number) => room.glow.push(g) }),
+  buildStudio: () => ({ update() {}, grey: () => {}, setSaturation: (s: number) => room.sat.push(s), collect: (k: number) => room.collected.push(k), setGlow: (g: number) => room.glow.push(g) }),
 }));
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
 

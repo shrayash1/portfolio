@@ -61,7 +61,7 @@ function screenArt(g: CanvasRenderingContext2D, img?: HTMLImageElement) { // Kid
   });
   if (img) { g.fillStyle = "#ffffff"; g.fillRect(90, 140, 760, 760); g.drawImage(img, 110, 160, 720, 720); }
   g.fillStyle = "#ffffff"; g.font = "900 120px 'Arial Black', Arial, sans-serif"; g.textAlign = "center"; g.lineWidth = 18; g.strokeStyle = "#2a3a8a";
-  g.strokeText("KidSage Colorbook", 1440, 150); g.fillText("KidSage Colorbook", 1440, 150);
+  g.strokeText("KidSage Colorbook", 1410, 150, 1130); g.fillText("KidSage Colorbook", 1410, 150, 1130);
 }
 function sign(g: CanvasRenderingContext2D) {
   g.fillStyle = "#101018"; g.fillRect(0, 0, 768, 192);
@@ -138,6 +138,11 @@ export function buildStudio(scene: THREE.Scene) {
   }
   // overhead: beams, a square duct, fluorescent tubes on wires (code-made: the kits have none)
   for (const x of [-3.5, 0, 3.5]) c("k-in", BOX, 0x76736d, x, OFFICE.h - 0.19, 0, 0, 0, 0, 0.36, 0.4, OFFICE.d);
+  // what the launch gives back: light strips under the beams, on the walls and round the screen, and rugs down the aisle (cold white and grey till then)
+  [[-3.5, 0xff7a2a], [0, 0xffc02a], [3.5, 0x8a4aff]].forEach(([x, col]) => c("k-glow", BOX, col, x, OFFICE.h - 0.4, 0, 0, 0, 0, 0.06, 0.02, OFFICE.d - 0.3));
+  c("k-glow", BOX, 0x1fd0c0, IX0 + 0.02, 2.75, 0, 0, 0, 0, 0.03, 0.05, OFFICE.d - 0.3); c("k-glow", BOX, 0xff4aa0, IX1 - 0.02, 3.1, 0, 0, 0, 0, 0.03, 0.05, OFFICE.d - 0.3);
+  for (const s of [-1, 1]) c("k-glow", BOX, s < 0 ? 0x1fd0c0 : 0xff4aa0, SCREEN.x + s * (SCREEN.w / 2 + 0.2), SCREEN.y, IZ0 + 0.02, 0, 0, 0, 0.04, SCREEN.h + 0.2, 0.03);
+  [0xc8502f, 0x238f84, 0xc99a2a, 0x6348c8].forEach((col, k) => c("k-floor", BOX, col, 0, 0.023 + k * 0.0005, 3.8 - k * 1.9, 0, 0, 0, 2.2, 0.002, 1.7));
   c("k-in-metal", BOX, 0x4d545b, 5.2, 3.62, 0, 0, 0, 0, 0.55, 0.32, OFFICE.d); for (let z = -5; z < 5.5; z += 1.6) c("k-in-metal", BOX, 0x3b4147, 5.2, 3.62, z, 0, 0, 0, 0.6, 0.37, 0.05);
   for (const x of [-4.5, 4.5]) for (const z of [-2.6, 0.3, 3.3]) {
     c("k-in-metal", BOX, 0x5c636b, x, 3.12, z, 0, 0, 0, 1.7, 0.05, 0.24);
@@ -189,8 +194,9 @@ export function buildStudio(scene: THREE.Scene) {
   c("k-in-metal", BOX, 0xb9bec6, -4.95, 1.75, IZ0 + 0.02, 0, 0, 0, 2.7, 1.3, 0.04); poster(studio, -4.95, 1.75, IZ0 + 0.045, 0, 2.6, 1.2, canvasTexture(1024, 432, kanban), 0, true);
   poster(studio, 4.7, 2.35, IZ0 + 0.03, 0, 2.4, 1.6, canvasTexture(768, 512, nightPosters), 0.12, true);
 
-  // two cold lamps under the tubes (every surface pays for each)
-  for (const x of [-4.2, 4.2]) { const l = new THREE.PointLight(0xdce9ff, 13, 14, 1.6); l.position.set(x, 2.9, 0.6); scene.add(l); }
+  // two cold lamps under the tubes (every surface pays for each); with the colours back, one warms and one turns violet
+  const COLD = new THREE.Color(0xdce9ff), WARM = [new THREE.Color(0xffa65c), new THREE.Color(0xb08aff)];
+  const lamps = [-4.2, 4.2].map((x) => { const l = new THREE.PointLight(COLD.getHex(), 13, 14, 1.6); l.position.set(x, 2.9, 0.6); scene.add(l); return l; });
 
   const merged = mergeBuckets(studio, { ...kitMats(), game: work.mat, pane: new THREE.MeshStandardMaterial({ color: 0x9fb8cc, transparent: true, opacity: 0.13, roughness: 0.05, metalness: 0.1, depthWrite: false }) });
   merged.game.castShadow = merged.pane.castShadow = false;
@@ -216,11 +222,13 @@ export function buildStudio(scene: THREE.Scene) {
       shapes.forEach((m, k) => {
         m.rotation.z = Math.sin(t * 1.3 + k) * 0.15; m.position.y = SHAPES[k].pos[1] + Math.sin(t * 2 + k * 2) * 0.02;
         const near = player ? 1 - THREE.MathUtils.smoothstep(Math.hypot(player.x - SHAPES[k].pos[0], player.z - SHAPES[k].pos[2]), 1.5, 4) : 0; // busier when you're close
-        tickMotes(sparks[k], t * (1 + near * 0.6) + k); sparks[k].scale.setScalar(0.8 + near * 0.25);
+        tickMotes(sparks[k], t + k); sparks[k].scale.setScalar(0.8 + near * 0.25);
       });
     },
     /** 0 = grey, 1 = full colour; one write recolours the whole studio. */
-    setSaturation(s: number) { uSat.value = s; },
+    setSaturation(s: number) { uSat.value = s; const k = (s - SAT0) / (1 - SAT0); lamps.forEach((l, i) => { l.color.lerpColors(COLD, WARM[i], k); l.intensity = 13 + 7 * k; }); },
+    /** Greys something added later along with the studio. */
+    grey(o: THREE.Object3D) { desaturate(o, uSat); },
     /** The screen's brightness (1 = normal); the yeti's arrival and the launch pulse it, and its glow blooms. */
     setGlow(g: number) { screenMat.emissiveIntensity = 0.85 * g; screenLight.intensity = 4 * g; },
     /** Shape k has been collected: it and its sparks go. */

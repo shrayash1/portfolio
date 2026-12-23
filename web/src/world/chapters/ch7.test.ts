@@ -13,7 +13,7 @@ vi.mock("./ch7-scene", async (orig) => ({
 }));
 vi.mock("./ch6-scene", async (orig) => ({
   ...(await orig<typeof import("./ch6-scene")>()),
-  buildStudio: (scene: THREE.Scene) => { scene.add(new THREE.Group(), new THREE.PointLight()); return { update() {}, setSaturation() {}, setGlow() {}, collect() {} }; },
+  buildStudio: (scene: THREE.Scene) => { scene.add(new THREE.Group(), new THREE.PointLight()); return { update() {}, grey() {}, setSaturation() {}, setGlow() {}, collect() {} }; },
   yetiCoat: () => null,
 }));
 vi.mock("./ch7-lounge", async (orig) => ({
