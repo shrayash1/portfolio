@@ -18,7 +18,7 @@ vi.mock("./ch6-scene", async (orig) => ({
 }));
 vi.mock("./ch7-lounge", async (orig) => ({
   ...(await orig<typeof import("./ch7-lounge")>()),
-  buildLounge: (scene: THREE.Scene) => { const group = new THREE.Group(), trolley = new THREE.Group(); group.add(trolley); scene.add(group); group.visible = false; return { group, colliders: [new THREE.Box3()], trolley }; },
+  buildLounge: (scene: THREE.Scene) => { const group = new THREE.Group(); scene.add(group); group.visible = false; return { group, colliders: [new THREE.Box3()], send() {}, step() {}, take: () => true }; },
 }));
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))), loadAvatarActor: vi.fn(() => Promise.reject(new Error("404"))) }));
 
@@ -51,6 +51,8 @@ const fakeApi = (pass = true) => {
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 /** Arrive (the spawn's auto spot), then take the "Skip the wait" prompt: your token is called. */
 const called = (api: ChapterApi, log?: string[]) => { chapter7.onInteract?.("t-spawn", api); chapter7.onInteract?.("skip-wait", api); if (log) log.length = 0; };
+/** Through the terminal: a ticket, the bag on the belt, the bag off it, the gate. */
+const through = async (api: ChapterApi) => { for (const id of ["check-in", "bag-drop", "bag-pick", "board"]) { chapter7.onInteract?.(id, api); await flush(); } };
 let scene: THREE.Scene;
 
 describe("chapter 7: Take-off", () => {
@@ -89,14 +91,18 @@ describe("chapter 7: Take-off", () => {
       "toast:", "thought:", // the hall's token pill and line cleared
       "moment:Departures", // the departure lounge: yours until you board
     ]);
-    expect(it_("board").radius).toBeGreaterThan(0); expect(chapter7.bounds.minZ).toBeGreaterThan(30); // in the lounge now
+    expect(it_("check-in").radius).toBeGreaterThan(0); expect(it_("board").radius).toBe(0); expect(chapter7.bounds.maxZ).toBeLessThan(-30); // in the terminal now
+    chapter7.onInteract?.("board", api); await flush(); // not without a ticket
+    expect(log).not.toContain(`sequence:${WHEELS_UP.title}`);
+    for (const id of ["check-in", "bag-drop", "bag-pick"]) { chapter7.onInteract?.(id, api); await flush(); }
+    expect(it_("board").radius).toBeGreaterThan(0); expect(chapter7.markerTarget?.("fly")).toEqual(it_("board").position);
     log.length = 0;
     chapter7.onInteract?.("board", api); await flush();
     expect(log).toEqual([...GOODBYES.slice(3).map((s) => `sequence:${s.title}`), "moment:Kathmandu → USA", "complete:fly"]);
     expect(it_("board").radius).toBe(0); expect(chapter7.bounds.maxZ).toBeLessThan(10); // back to the hall's bounds
   });
 
-  it("the departure lounge: duty free to browse (item after item), the window seat's view, the trolley race round the cones", async () => {
+  it("the departure lounge: duty free to browse (item after item), the window seat's view", async () => {
     const { api, log } = fakeApi(true);
     called(api, log);
     chapter7.onInteract?.("window", api); await flush();
@@ -106,9 +112,7 @@ describe("chapter 7: Take-off", () => {
     expect(chapter7.shot?.(new THREE.Vector3())).not.toBeNull();
     chapter7.onInteract?.("window-seat", api);
     expect(chapter7.shot?.(new THREE.Vector3())).toBeNull();
-    chapter7.onInteract?.("trolley", api);
-    expect(it_("trolley").label).toBe("Let go of the trolley");
-    chapter7.onInteract?.("board", api); await flush(); // boarding lets go of it
+    await through(api);
     expect(log).toContain("complete:fly");
   });
 
@@ -138,23 +142,23 @@ describe("chapter 7: Take-off", () => {
     });
     called(api);
     chapter7.onInteract?.("window", api); await flush();
-    chapter7.onInteract?.("board", api); await flush(); // from the departure lounge
+    await through(api);
     expect(seen.every((x) => /:[1-3]$/.test(x))).toBe(true); // one set at a time (the studio: its group, its cast, its light)
     expect(shown()).toBe(hiddenBefore); // all hidden again after the trip
-    expect(api.setTime.mock.calls.map((c) => (c as unknown[])[0])).toEqual(["morning", "golden", "golden", "dusk", "golden"]); // golden hour (again after the lounge), night over the ocean, dawn
+    expect(api.setTime.mock.calls.map((c) => (c as unknown[])[0])).toEqual(["morning", "golden", "golden", "golden", "dusk", "golden"]); // golden hour (the terminal, and again after it), night over the ocean, dawn
     expect(api.restoreTime).toHaveBeenCalledTimes(2); // in the lounge, and after the flight
     expect(sets.plane.filter((p) => p !== null).length).toBeGreaterThan(0);
   });
 
-  it("a skipped run of goodbyes (only last frames) still lands on the card, and lights nothing", async () => {
+  it("a skipped run of goodbyes (only last frames) still lands on the card, and lights only the terminal", async () => {
     const { api, log } = fakeApi(true);
     api.sequence.mockImplementation(async (s: unknown) => { (s as typeof DM_GOODBYE).onFrame?.(1); });
     called(api);
     chapter7.onInteract?.("window", api); await flush();
-    chapter7.onInteract?.("board", api); await flush();
+    await through(api);
     expect(log.slice(-2)).toEqual(["moment:Kathmandu → USA", "complete:fly"]);
-    expect(api.setTime).not.toHaveBeenCalled();
-    expect(api.restoreTime).not.toHaveBeenCalled();
+    expect(api.setTime).toHaveBeenCalledTimes(1); // the terminal's evening
+    expect(api.restoreTime).toHaveBeenCalledTimes(1);
   });
 
   it("the take-off: the plane accelerates down the runway, lifts off, and climbs", async () => {

@@ -9,6 +9,7 @@ import { buildVillage, villageNow, PAINTS } from "../engine/kit-village";
 import { HOUSE_DIMS, type HouseModel } from "./ch8-kits";
 import { prop, house, propsNow, kenneyCar } from "../engine/kit-props";
 import { kanchH } from "./ch2-trip";
+import { polished } from "../engine/surface";
 import { airside, parkFleet, STAND } from "./ch7-airfield";
 
 // Ch.7 "Take-off": the consular section's waiting hall (playable), and three off-map goodbye sets, each shown only during
@@ -45,19 +46,45 @@ export const HALL_FURNITURE = [
   B(IX0 + 0.4, 0, 2.3, EX - 2.2, 1.0, 4.3), // the chairs
   B(EX + 2, 0, -1.25, EX + 7.4, 1.0, -1.05), B(EX + 2, 0, 0.45, EX + 7.4, 1.0, 0.65), // the belts
   B(IX1 - 0.75, 0, IZ1 - 0.75, IX1, 1.2, IZ1), B(IX0, 0, IZ1 - 0.75, IX0 + 0.75, 1.2, IZ1), // plants by the door
+  B(IX1 - 0.7, 0, COUNTER_Z, IX1, 1.2, COUNTER_Z + 0.9), B(IX0, 0, COUNTER_Z, IX0 + 0.7, 1.2, COUNTER_Z + 0.9), B(IX0 + 0.25, 0, -1.75, IX0 + 1.15, 1.6, -0.95), // plants at the counter's ends, the leaflet stand
 ];
 
 function sign(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) { return canvasTexture(w, h, (g) => draw(g, w, h)); }
 const centred = (g: CanvasRenderingContext2D, t: string, x: number, y: number, maxW: number, size: number, weight = "700") => { fitFont(g, t, maxW, size, weight); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y); };
 
-/** The consular section's waiting hall: a generic government interior (no seals, no logos). Returns the "now serving"
+const NAVY = "#14327a";
+/** Honed stone tiles, 4 x 4 of them (60 cm each): a soft cloudy grey-brown, each a shade of its own, thin joints. */
+function stoneTiles(g: CanvasRenderingContext2D) {
+  let n = 11; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 146 + r() * 12; g.fillStyle = `rgb(${v + 8}, ${v}, ${v - 9})`; g.fillRect(i * 256, j * 256, 256, 256); }
+  for (let k = 0; k < 420; k++) { const x = r() * 1024, y = r() * 1024, s = 20 + r() * 90, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, r() > 0.5 ? "rgba(205, 193, 176, .09)" : "rgba(96, 86, 75, .06)"); q.addColorStop(1, "rgba(0, 0, 0, 0)"); g.fillStyle = q; g.fillRect(x - s, y - s, s * 2, s * 2); }
+  g.fillStyle = "#7a7064"; for (let k = 0; k < 4; k++) { g.fillRect(k * 256, 0, 3, 1024); g.fillRect(0, k * 256, 1024, 3); }
+}
+/** The student visa guide's cover: a statue with a torch against a morning sky, drawn here. */
+function visaGuide(g: CanvasRenderingContext2D) {
+  const sky = g.createLinearGradient(0, 150, 0, 594); sky.addColorStop(0, "#3f86c9"); sky.addColorStop(1, "#cfe5f2"); g.fillStyle = sky; g.fillRect(0, 0, 512, 594);
+  g.fillStyle = NAVY; g.fillRect(0, 0, 512, 150); g.fillStyle = "#fff"; centred(g, "F-1 Visa", 256, 50, 440, 58); centred(g, "Guide", 256, 110, 440, 54);
+  const path = (col: string, ...p: number[]) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < p.length; i += 2) if (i) g.lineTo(p[i], p[i + 1]); else g.moveTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
+  path("#5f9c88", 200, 594, 214, 400, 236, 340, 292, 340, 316, 400, 334, 594); path("#4d8674", 250, 594, 262, 360, 292, 340, 316, 400, 334, 594); // the robe
+  path("#5f9c88", 236, 352, 176, 232, 196, 224, 262, 340); path("#4d8674", 170, 236, 178, 206, 200, 206, 204, 230); path("#f6b93b", 178, 206, 172, 184, 188, 162, 204, 184, 200, 206); // the raised arm and the torch
+  path("#4d8674", 300, 372, 352, 392, 340, 470, 296, 450); g.fillStyle = "#6fae99"; g.beginPath(); g.ellipse(266, 306, 24, 30, 0, 0, Math.PI * 2); g.fill(); // the tablet, the head
+  for (let k = -3; k <= 3; k++) { const a = k * 0.36; path("#5f9c88", 266 + Math.sin(a - 0.1) * 24, 290 - Math.cos(a - 0.1) * 12, 266 + Math.sin(a) * 58, 292 - Math.cos(a) * 50, 266 + Math.sin(a + 0.1) * 24, 290 - Math.cos(a + 0.1) * 12); } // the crown
+}
+
+/** The consular section's waiting hall, after the owner's picture: a blue sign, the flag and the embassy's name in plain letters (never its seal). Returns the "now serving"
  *  display's setter. */
 export function buildHall(scene: THREE.Scene) {
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
-  room(HALL, { wall: 0xe8e2d6, floor: 0xb9b3a8 });
-  for (const z of [-2, 2.5]) { windowLight(IX0, 1.7, z, Math.PI / 2, 2.2, 1.4); windowLight(IX1, 1.7, z, -Math.PI / 2, 2.2, 1.4); }
+  room(HALL, { wall: 0xeadfcb, floor: 0xb9b3a8, panels: false });
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { c("k-in-metal", BOX, 0xcfccc4, EX - 6 + i * 3, HALL.h - 0.012, -1.9 + j * 2.7, 0, 0, 0, 1.0, 0.02, 0.7); c("k-glow", BOX, 0xfff0d6, EX - 6 + i * 3, HALL.h - 0.03, -1.9 + j * 2.7, 0, 0, 0, 0.9, 0.02, 0.6); } // square ceiling lights
+  windowLight(IX0, 1.7, 2.5, Math.PI / 2, 2.2, 1.4); windowLight(IX1, 1.7, 2.5, -Math.PI / 2, 2.2, 1.4);
+  const tiles = typeof document === "undefined" ? null : canvasTexture(1024, 1024, stoneTiles); if (tiles) { tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping; tiles.repeat.set(HALL.w / 2.4, HALL.d / 2.4); tiles.anisotropy = 8; }
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALL.w, HALL.d).rotateX(-Math.PI / 2), polished(tiles, 0xffffff, { panels: { at: [EX - 6, -1.9], step: [3, 2.7], n: [5, 3], half: [0.45, 0.3], y: HALL.h - 0.03 }, glass: { z: COUNTER_Z, x0: IX0, x1: IX1, h: HALL.h, pitch: 3.6, rails: [1.08, 2.62], tones: { low: [0.1, 0.05, 0.025], mid: [0.95, 0.88, 0.76], top: [0.6, 0.55, 0.47], split: 1.08 } } }));
+  floor.position.set(EX, Y + 0.001, HALL.z); floor.receiveShadow = true; scene.add(floor);
   // the counter: wood below, a stone top, clear glass up to the soffit (a faint tint, see "pane"), the officers' side behind
-  c("k-in", rbox(HALL.w, 1.05, 0.6, 0.02), 0x6b4a2e, EX, 0.525, COUNTER_Z - 0.3);
+  c("k-in", rbox(HALL.w, 1.05, 0.6, 0.02), 0x5a3520, EX, 0.525, COUNTER_Z - 0.3);
+  for (const y of [0.4, 0.74]) c("k-in", BOX, 0x1e120b, EX, y, COUNTER_Z + 0.001, 0, 0, 0, HALL.w, 0.012, 0.006); for (let x = IX0 + 1.8; x < IX1; x += 1.8) c("k-in", BOX, 0x1e120b, x, 0.56, COUNTER_Z + 0.001, 0, 0, 0, 0.012, 0.98, 0.006); // its panel joints
+  c("k-in-metal", BOX, 0x2a2420, EX, 0.05, COUNTER_Z + 0.004, 0, 0, 0, HALL.w, 0.1, 0.012); // the kick plate
   c("k-in", rbox(HALL.w, 0.05, 0.75, 0.01), 0xd9d4ca, EX, 1.075, COUNTER_Z - 0.3);
   c("pane", BOX, 0xdfeef4, EX, 1.9, COUNTER_Z - 0.32, 0, 0, 0, HALL.w, 1.6, 0.02);
   c("k-in", BOX, 0xd8d2c6, EX, 3.2, COUNTER_Z - 0.3, 0, 0, 0, HALL.w, 1.2, 0.3); // the soffit over the glass
@@ -75,38 +102,52 @@ export function buildHall(scene: THREE.Scene) {
   for (const [x, z] of SEATS) chair(x, z); // two rows facing the windows
   for (const [x, z] of [SEATS[1], SEATS[8], SEATS[11]]) c("k-in", BOX, 0xf6f3ea, x + 0.05, 0.52, z, 0.3, 0, 0, 0.21, 0.01, 0.3); // forms left on empty chairs
   for (const z of [-1.15, 0.55]) for (let x = EX + 2.1; x <= EX + 7.35; x += 1.75) { // the queue lane: posts and belts
-    c("k-in-metal", CYL(0.03, 0.95), 0xb9bec4, x, 0.475, z); c("k-in-metal", CYL(0.16, 0.03, 16), 0xb9bec4, x, 0.015, z);
+    c("k-in-metal", CYL(0.035, 0.95, 14), 0xb9bec4, x, 0.475, z); c("k-in-metal", CYL(0.18, 0.05, 20), 0xb9bec4, x, 0.045, z); c("k-in-metal", CYL(0.045, 0.1, 14), 0x2a2d33, x, 0.93, z);
   }
-  for (const z of [-1.15, 0.55]) c("k-in", BOX, 0x8c2f2a, EX + 4.72, 0.9, z, 0, 0, 0, 5.25, 0.05, 0.01);
-  plant(IX1 - 0.4, IZ1 - 0.4, 1.3); plant(IX0 + 0.4, IZ1 - 0.4, 1.3);
-  const hallLight = [-4, 4].map((dx) => { const l = new THREE.PointLight(0xfff1dc, 7, 12, 1.6); l.position.set(EX + dx, HALL.h - 0.5, 0.5); return l; });
+  for (const z of [-1.15, 0.55]) c("k-in", BOX, 0xa81e22, EX + 4.72, 0.92, z, 0, 0, 0, 5.25, 0.07, 0.01);
+  c("k-in", BOX, 0xa81e22, EX + 7.35, 0.92, -0.3, 0, 0, 0, 0.01, 0.07, 1.7); // the lane's end
+  for (const [x, z, s] of [[IX1 - 0.4, IZ1 - 0.4, 1.4], [IX0 + 0.4, IZ1 - 0.4, 1.4], [IX1 - 0.45, COUNTER_Z + 0.5, 1.9], [IX0 + 0.45, COUNTER_Z + 0.5, 1.9], [EX - 3.6, IZ0 + 0.7, 1.7], [EX + 3.6, IZ0 + 0.7, 1.7]]) plant(x, z, s, 0, 0xe6e2da); // two of them behind the glass
+  poster(scene, EX, 1.9, IZ0 + 0.03, 0, HALL.w, 2.2, sign(1024, 140, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, "#fbf3e2"); q.addColorStop(1, "#d9cfbd"); g.fillStyle = q; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(120, 110, 96, .35)"; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 3, h); g.fillRect(0, 92, w, 3); }), 0.55, true); // frosted partitions behind the officers, lit from the back office
+  const hallLight = [-4, 4].map((dx) => { const l = new THREE.PointLight(0xffe0b8, 11, 13, 1.6); l.position.set(EX + dx, HALL.h - 0.5, 0.5); return l; });
   scene.add(...hallLight);
   // signs: the section (plain text), each window's number, the big "now serving" display, a notice
-  const section = sign(1024, 128, (g, w, h) => { g.fillStyle = "#1d2a3a"; g.fillRect(0, 0, w, h); g.fillStyle = "#f2efe6"; centred(g, "Consular Section", w / 2, h / 2, w - 60, 64, "600"); });
-  poster(scene, EX - 4, 3.35, COUNTER_Z + 0.02, 0, 3.2, 0.4, section, 0.1, true);
+  const section = sign(1024, 128, (g, w, h) => { g.fillStyle = NAVY; g.fillRect(0, 0, w, h); g.fillStyle = "#f7f4ea"; centred(g, "Consular Section", w / 2, h / 2 + 4, w - 120, 92, "700"); });
+  c("k-in-metal", BOX, 0xb08a45, EX - 4, 3.36, COUNTER_Z - 0.14, 0, 0, 0, 4.72, 0.68, 0.06); poster(scene, EX - 4, 3.36, COUNTER_Z - 0.1, 0, 4.64, 0.6, section, 0.3, true);
   WINDOWS.forEach((x, k) => {
-    const n = sign(128, 64, (g, w, h) => { g.fillStyle = "#1d2a3a"; g.fillRect(0, 0, w, h); g.fillStyle = "#f2efe6"; centred(g, String(k + 1), w / 2, h / 2, w - 10, 44, "700"); });
-    poster(scene, x, 2.8, COUNTER_Z + 0.02, 0, 0.36, 0.18, n, 0.2, true);
+    const n = sign(128, 64, (g, w, h) => { g.fillStyle = NAVY; g.fillRect(0, 0, w, h); g.fillStyle = "#f2efe6"; centred(g, String(k + 1), w / 2, h / 2, w - 10, 44, "700"); });
+    poster(scene, x, 2.8, COUNTER_Z + 0.02, 0, 0.46, 0.24, n, 0.35, true);
   });
   let serving = "", servingWin = "";
   const board = sign(512, 192, (g) => drawServing(g, "", ""));
   function drawServing(g: CanvasRenderingContext2D, token: string, win: string) {
     g.fillStyle = "#0a0f14"; g.fillRect(0, 0, 512, 192);
     g.fillStyle = "#8a96a6"; centred(g, "NOW SERVING", 256, 34, 460, 28, "600");
-    g.fillStyle = "#ff6a3a"; centred(g, token ? `Token ${token}` : "—", 256, 98, 460, 64, "800");
-    if (win) { g.fillStyle = "#ffd07a"; centred(g, `Window ${win}`, 256, 160, 460, 34, "700"); }
+    g.fillStyle = "#ffb21e"; centred(g, token ? `Token ${token}` : "—", 256, 98, 460, 64, "800");
+    if (win) { g.fillStyle = "#f4f2ec"; centred(g, `Window ${win}`, 256, 160, 460, 34, "700"); }
   }
   poster(scene, ...BOARD, 0, 1.6, 0.6, board, 1, true);
-  const notice = sign(256, 360, (g, w, h) => {
-    g.fillStyle = "#f6f3ea"; g.fillRect(0, 0, w, h); g.fillStyle = "#1d2a3a"; g.fillRect(0, 0, w, 56);
-    g.fillStyle = "#fff"; centred(g, "PLEASE NOTE", w / 2, 30, w - 20, 28);
-    g.fillStyle = "#222"; ["Have your passport", "and documents ready.", "", "Wait until your", "number is called.", "", "Phones on silent."].forEach((t, i) => centred(g, t, w / 2, 96 + i * 34, w - 30, 22, "500"));
+  const wall = sign(768, 1200, (g, w, h) => { // on the wall by window 4: the flag, the embassy's name in plain letters, the notice board
+    g.fillStyle = "#e6dac4"; g.fillRect(0, 0, w, h); const fx = 204, fy = 34, fw = 360, fh = 234;
+    for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? "#f6f3ee" : "#b22234"; g.fillRect(fx, fy + (i * fh) / 13, fw, fh / 13 + 0.6); }
+    g.fillStyle = "#2f2f6b"; g.fillRect(fx, fy, fw * 0.4, (fh * 7) / 13); g.fillStyle = "#fff";
+    for (let r = 0; r < 9; r++) for (let k = 0; k < (r % 2 ? 5 : 6); k++) { g.beginPath(); g.arc(fx + 12 + (k + (r % 2) / 2) * 24.4, fy + 10 + r * 13.4, 3.4, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = NAVY; centred(g, "U.S. Embassy", w / 2, 336, w - 80, 88, "700"); centred(g, "Kathmandu", w / 2, 430, w - 80, 80, "700");
+    g.fillRect(84, 520, w - 168, 640); g.textAlign = "left"; g.fillStyle = "#fff"; fitFont(g, "Please Note:", 500, 60, "700"); g.fillText("Please Note:", 128, 594); g.fillRect(128, 644, w - 256, 3);
+    ["Have your passport", "Bring your documents", "Wait for your number", "Phones on silent"].forEach((t, i) => { const y = 722 + i * 104; g.fillStyle = "#fff"; fitFont(g, t, 430, 44, "500"); g.fillText(t, 194, y); g.fillStyle = "#7ddc6a"; g.font = "700 48px Arial, sans-serif"; g.fillText("✓", 130, y); });
   });
-  poster(scene, IX1 - 0.015, 1.7, -1.6, -Math.PI / 2, 0.9, 1.26, notice, 0, true);
+  poster(scene, IX1 - 0.012, 2.1, -1.6, -Math.PI / 2, 1.8, 2.81, wall, 0.08, true);
+  { // the leaflet stand: a leaning rack with a guide's poster and two shelves of leaflets
+    const x = IX0 + 0.7, z = -1.35, ry = 0.75, at = (dx: number, dz: number) => [x + dx * Math.cos(ry) + dz * Math.sin(ry), z - dx * Math.sin(ry) + dz * Math.cos(ry)];
+    const p = (col: number, dx: number, y: number, dz: number, rx: number, sx: number, sy: number, sz: number) => { const [px, pz] = at(dx, dz); c("k-in", BOX, col, px, y, pz, ry, rx, 0, sx, sy, sz); };
+    p(0x33373d, 0, 0.8, 0, -0.14, 0.72, 1.6, 0.05); p(0x33373d, 0, 0.03, 0.1, 0, 0.74, 0.06, 0.5); p(0x2a2d33, 0, 0.52, 0.12, 0, 0.7, 0.03, 0.14); p(0x2a2d33, 0, 0.2, 0.16, 0, 0.7, 0.03, 0.14);
+    [[-0.17, 0x2f6fb5], [0.17, 0xd8d2c4]].forEach(([dx, col], k) => { p(col, dx, 0.38, 0.14, -0.14, 0.26, 0.34, 0.03); p(k ? 0x7a2a2e : 0x24406b, dx, 0.69, 0.1, -0.14, 0.26, 0.3, 0.03); });
+    const [px, pz] = at(0, -0.018), guide = poster(scene, px, 1.2, pz, ry, 0.62, 0.72, sign(512, 594, visaGuide), 0.15, true); guide.rotation.order = "YXZ"; guide.rotation.x = -0.14;
+  }
   // the glass: clear, a faint cool tint and a soft reflection, not a mirror; it doesn't hide the officers
   const pane = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.14, roughness: 0.05, metalness: 0, envMapIntensity: 0.6, depthWrite: false });
   mergeBuckets(scene, { ...kitMats(), pane });
   return {
+    lights: hallLight,
     /** The "now serving" display: a token, and the window it goes to. */
     setServing(token: string | number, win: string | number = "") {
       const t = String(token), w = String(win);
@@ -230,7 +271,7 @@ export function buildSets(scene: THREE.Scene) {
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   };
   const groups = Object.fromEntries(["home", "tia", "sky", "ocean", "usa"].map((k) => { const g = new THREE.Group(); g.name = `set-${k}`; g.visible = false; scene.add(g); return [k, g]; })) as Record<"home" | "tia" | "sky" | "ocean" | "usa", THREE.Group>;
-  const merge = (g: THREE.Group) => { const m = mergeBuckets(g, mats); if (m.sky) { m.sky.castShadow = m.sky.receiveShadow = false; m.sky.renderOrder = 1; m.sky.frustumCulled = false; } };
+  const merge = (g: THREE.Group) => { const m = mergeBuckets(g, mats); if (g.name === "set-tia") m.far.name = "hills"; if (m.sky) { m.sky.castShadow = m.sky.receiveShadow = false; m.sky.renderOrder = 1; m.sky.frustumCulled = false; } };
   const FLAG = [0x2f6fb5, 0xf4efe6, 0xc8342a, 0x2f8a4a, 0xf2c230];
   const flags = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, n: number, size: number) => {
     const ry = -Math.atan2(bz - az, bx - ax);

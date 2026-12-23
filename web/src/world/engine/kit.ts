@@ -190,10 +190,19 @@ export function chair(x: number, z: number, ry = 0) {
 let pots: Plant[] | null = null;
 export function kitPotsOn() { pots = []; }
 export function kitPotsTake(): Plant[] { const p = pots ?? []; pots = null; return p; }
-export function plant(x: number, z: number, s = 1, y = 0) { // y: on a shelf or a sill
-  put("k-in", tint(new THREE.CylinderGeometry(0.18 * s, 0.14 * s, 0.36 * s, 12), 0x9a4e34), x, y + 0.18 * s, z);
+/** One long arching leaf, folded along its rib, 1 m from stem to tip, seen from both sides. */
+let LEAF: THREE.BufferGeometry | null = null;
+const leaf = () => {
+  if (LEAF) return LEAF;
+  const rows = [[0, 0.015], [0.3, 0.1], [0.62, 0.115], [0.86, 0.06], [1, 0.004]].map(([t, w]) => [[-w, t - 0.32 * t * t + w * 0.3, 0.55 * t * t], [0, t - 0.32 * t * t, 0.55 * t * t], [w, t - 0.32 * t * t + w * 0.3, 0.55 * t * t]]), p: number[] = [];
+  for (let i = 0; i < 4; i++) for (const k of [0, 1]) for (const f of [[rows[i][k], rows[i][k + 1], rows[i + 1][k + 1]], [rows[i][k], rows[i + 1][k + 1], rows[i + 1][k]]]) p.push(...f.flat(), ...[...f].reverse().flat());
+  LEAF = new THREE.BufferGeometry(); LEAF.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); LEAF.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2)); LEAF.computeVertexNormals(); return LEAF;
+};
+export function plant(x: number, z: number, s = 1, y = 0, pot = 0x9a4e34) { // y: on a shelf or a sill
+  put("k-in", tint(new THREE.CylinderGeometry(0.18 * s, 0.14 * s, 0.36 * s, 16), pot), x, y + 0.18 * s, z);
   if (pots) { pots.push({ kind: "bush", x, y: y + 0.3 * s, z, s: 0.24 * s, ry: x * 3 + z }); return; }
-  for (let k = 0; k < 4; k++) put("k-in", tint(new THREE.IcosahedronGeometry(0.2 * s, 1), [0x3f6b34, 0x4d7d3b, 0x5b8a40][k % 3]), x + Math.sin(k * 2.4) * 0.1 * s, y + (0.5 + k * 0.1) * s, z + Math.cos(k * 2.4) * 0.1 * s);
+  put("k-in", tint(new THREE.CylinderGeometry(0.155 * s, 0.155 * s, 0.01, 12), 0x3a2a1e), x, y + 0.345 * s, z); // the soil
+  for (let k = 0; k < 24; k++) { const u = k / 23, l = (0.62 - 0.16 * u) * s, a = k * 2.4 + x; put("k-in", tint(leaf(), [0x2c5a2a, 0x3b6e33, 0x4f8240, 0x33632f][k % 4]), x + Math.sin(a) * 0.03 * s, y + (0.36 + 0.34 * u) * s, z + Math.cos(a) * 0.03 * s, a, 0.95 - 0.8 * u, 0, l, l, l); } // leaves in a spiral up the stem, the low ones spread wide
 }
 
 /** A window's inside: (x, y, z) is the centre of the wall's inner face and ry the way it faces into the room (+z when

@@ -54,7 +54,7 @@ export function airside(c: C, A: { x: number; z: number }, curb: { x: number; z:
   for (const k of [0, 1, 2]) c("vc", BOX, 0xf2f2f0, curb.x + 3.2 + k * 0.55, 6.4, tz - 0.3, 0, 0, 0.7, 0.14, 0.7, 0.05);
   // --- the jet bridge: a rotunda on the terminal, a telescoping tunnel to the aircraft's door, a cab, a column on wheels (code-made: no kit piece)
   const bx = ax + STAND.doorDx, door = az + STAND.dz - 2.6, run = door - face, mid = face + run / 2; // (the tunnel runs from the terminal's wall to the door)
-  c("vc", CYL(2.3, 3.4, 16), 0xc9ccd0, bx, 3.2, face + 1.6); // the rotunda
+  c("vc", CYL(2.3, 3.4, 16), 0xc9ccd0, bx, 3.2, face + 1.6); c("vc", CYL(0.5, 1.6, 12), 0x80858a, bx, 0.8, face + 1.6); // the rotunda on its column
   c("vc", BOX, 0xe2e4e6, bx, 3.2, mid, 0, 0, 0, 2.5, 2.6, run - 3); // the tunnel
   c("k-glass", BOX, 0x2a3b4c, bx, 3.5, mid, 0, 0, 0, 2.56, 0.7, run - 4); // its window strip (a band through both walls)
   c("vc", BOX, 0xe8c020, bx, 1.8, mid, 0, 0, 0, 2.6, 0.12, run - 3); // a hazard stripe along its foot

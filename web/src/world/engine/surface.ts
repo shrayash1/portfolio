@@ -240,3 +240,26 @@ export function snowRange(peaks: [number, number, number, number][], half = 1000
   g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, envMapIntensity: 0.6 })); m.name = "snow-range"; return m;
 }
+
+/** A polished indoor floor that really mirrors what lights the room, for a few shader lines (no second render): the ceiling's light panels (a grid of n
+ *  from `at`, `step` apart, half-size `half`, at height y) and, if there is one, a wall of glass to the north (its z, x range, height, mullion pitch and
+ *  rails) with the evening behind it. People don't show in it. */
+export type Shine = { panels: { at: [number, number]; step: [number, number]; n: [number, number]; half: [number, number]; y: number }; glass?: { z: number; x0: number; x1: number; h: number; pitch: number; rails: [number, number]; tones?: { low: number[]; mid: number[]; top: number[]; split: number } } }; // tones: what stands in and behind it, below and above `split` (default: the evening)
+export function polished(map: THREE.Texture | null, color: number, { panels: p, glass: w }: Shine) {
+  const g = w?.tones ?? { low: [0.3, 0.24, 0.19], mid: [1.7, 1.12, 0.62], top: [1.25, 1.02, 0.8], split: 1.9 }, v3 = (v: number[]) => `vec3(${v.map((x) => x.toFixed(3)).join(", ")})`;
+  const f = (v: number) => v.toFixed(3), v2 = (v: readonly [number, number]) => `vec2(${f(v[0])}, ${f(v[1])})`;
+  const code = `{ vec3 r = reflect(normalize(vShine - cameraPosition), vec3(0., 1., 0.)); float fres = .05 + .95 * pow(1. - clamp(r.y, 0., 1.), 5.), t = (${f(p.y)} - vShine.y) / max(r.y, .04), b = .05 + .045 * t; vec3 lit = vec3(0.);
+    vec2 q = vShine.xz + r.xz * t, k = clamp(floor((q - ${v2(p.at)}) / ${v2(p.step)} + .5), vec2(0.), ${v2(p.n)} - 1.), d = abs(q - ${v2(p.at)} - k * ${v2(p.step)}) - ${v2(p.half)};
+    lit += vec3(1., .93, .8) * 3.2 * smoothstep(b, -b, d.x) * smoothstep(b, -b, d.y);
+    ${w ? `if (r.z < -.01) { float s = (${f(w.z)} - vShine.z) / r.z, e = .03 + .02 * s; vec3 at = vShine + r * s; float bar = abs(fract((at.x - ${f(w.x0)}) / ${f(w.pitch)} + .5) - .5) * ${f(w.pitch)};
+      float open = smoothstep(.04, .06 + e, bar) * smoothstep(.04, .06 + e, abs(at.y - ${f(w.rails[0])})) * smoothstep(.04, .06 + e, abs(at.y - ${f(w.rails[1])})) * smoothstep(${f(w.x0)}, ${f(w.x0)} + e, at.x) * smoothstep(${f(w.x1)}, ${f(w.x1)} - e, at.x) * smoothstep(.1, .2 + e, at.y) * smoothstep(${f(w.h)}, ${f(w.h)} - e, at.y);
+      lit += open * mix(${v3(g.low)}, mix(${v3(g.mid)}, ${v3(g.top)}, smoothstep(${f(g.split)}, ${f(w.h)}, at.y)), smoothstep(${f(g.split - 0.05)} - e, ${f(g.split + 0.05)} + e, at.y)); }` : ""}
+    totalEmissiveRadiance += lit * fres; }`;
+  const m = new THREE.MeshStandardMaterial({ map, color, roughness: 0.55, envMapIntensity: 0.25 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vShine;\nvoid main() {").replace("#include <project_vertex>", "#include <project_vertex>\n  vShine = (modelMatrix * vec4(transformed, 1.)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", "varying vec3 vShine;\nvoid main() {").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n  ${code}`);
+  };
+  m.customProgramCacheKey = () => code;
+  return m;
+}
