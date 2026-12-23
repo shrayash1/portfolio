@@ -18,8 +18,8 @@ export const PROJECTS: Project[] = [
     role: "Creator: story, direction and development, built with AI coding tools",
     did: ["Wrote the story from my own life and chose its eight chapters.", "Directed the look, the places and the characters, and supplied the photos and videos inside it.", "Developed it in TypeScript with AI coding tools, testing and correcting it round after round."],
     tech: ["TypeScript", "React", "three.js", "WebGL", "Vite", "Vitest"], links: [["Play it", "world.html"]],
-    img: "img/work-journey-street.webp", alt: "The Journey: a schoolboy walks down a Kathmandu street under prayer flags, past a street dog",
-    shots: [["img/work-journey-title.webp", "The title card of chapter one, School Days"], ["img/work-journey-trail.webp", "Chapter five: the trail towards Api Base Camp"], ["img/work-journey-class.webp", "Chapter eight: a Software Design and Management class"]],
+    img: "img/work-game-street.webp", alt: "The Journey: a schoolboy walks down a Kathmandu street under prayer flags, past a street dog",
+    shots: [["img/work-game-title.webp", "The title card of chapter one, School Days"], ["img/work-game-trail.webp", "Chapter five: the trail towards Api Base Camp"], ["img/work-game-class.webp", "Chapter eight: a Software Design and Management class"]],
     study: {
       problem: "A résumé lists places and dates. It can't show what any of it felt like, or prove that I can build a world. I wanted visitors to walk through the story instead of reading it.",
       goals: ["Run in a normal browser, on a laptop or a phone.", "Make Nepal look like Nepal.", "Let the story finish even if a player skips every side activity.", "Use only original or properly licensed models."],

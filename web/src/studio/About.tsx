@@ -10,7 +10,7 @@ const STOPS: Stop[] = [
   { name: "Learning", when: "College years", h: "I learn by making.", p: "In 2019 I took part in the project competition at the NCIT Expo on Technology. Today I work with Unity, Unreal, C#, C++, Python, Java and JavaScript. Away from the screen, I ride out to places like this.",
     img: ["about-falls"], alt: "Shrayash with arms spread beside a tall waterfall", cap: "Simba Falls", focus: "45% 60%" },
   { name: "Projects", when: "First releases", h: "Then people could play it.", p: "Super World Saga was my first published game: a platform runner with a jetpack and 24 levels. I still experiment. The Journey turns my own story into a 3D world that runs in the browser.",
-    img: ["about-journey"], alt: "A Kathmandu street hung with prayer flags in The Journey, Shrayash's 3D browser game", cap: "The Journey, in the browser" },
+    img: ["about-game"], alt: "A Kathmandu street hung with prayer flags in The Journey, Shrayash's 3D browser game", cap: "The Journey, in the browser" },
   { name: "Profession", when: "2022–2024", h: "Building became leading.", p: "Three studios in Kathmandu: Neo Digital, Danson Solutions and DarkMatter Production. I went from developer to team lead, trained interns, and led KidSage Colorbook to the App Store and Google Play.",
     img: ["kidsage", "kidsage-colorbook"], alt: "Cover art of KidSage and KidSage Colorbook", cap: "KidSage and KidSage Colorbook" },
   { name: "Ahead", when: "Next", h: "The part I'm still climbing.", p: "A move to Maryland and a Master's in Software Design and Management added the other half of the question: not only how to build something, but why it should exist. I'm open to game development and software engineering roles where both matter.",
