@@ -280,6 +280,7 @@ html.still { .toast { animation: none; } }
 /* the chapter's name over its opening shot */
 .hud.cinema .card.chapname { display: flex; position: fixed; left: max(6vw, 24px); bottom: max(23vh, 150px); gap: 8px; padding: 0; opacity: 0; animation: chapter-title 4.6s .9s both; }
 .card.chapname b { font-size: clamp(44px, 8.4vw, 116px); border-top: 0; padding-top: 0; } .card.chapname .label { font-size: clamp(13px, 1.3vw, 18px); } .card.chapname .dv { font-size: clamp(15px, 1.7vw, 22px); }
+@media (max-height: 500px) { .hud.cinema .card.chapname { bottom: 104px; gap: 4px; } .card.chapname b { font-size: 40px; } } /* a phone on its side: small, low and left, off his face */
 @keyframes chapter-title { 0% { opacity: 0; transform: translateY(10px); } 22%, 74% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
 .cinema .bar.bottom { bottom: 0; background: linear-gradient(transparent, rgba(12, 9, 14, .5)); } /* only enough shade to read the words */
 .rec { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(12vh + 14px); display: flex; align-items: center; gap: 8px; font: 600 22px/1 var(--display); letter-spacing: .08em; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }

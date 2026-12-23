@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { qualityNow } from "../engine/renderer";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { canvasTexture } from "../engine/kit";
-import { canopy, heightfield, wave } from "../engine/nature";
+import { forest as woods, heightfield, wave } from "../engine/nature";
 import { natureNow, placeNature, type Plant } from "../engine/kit-nature";
 import { falling, ripples, wild } from "../engine/surface";
 
@@ -29,7 +29,8 @@ export function fallsHeight(x: number, z: number): number {
     const drop = ss(d, 4.6, 105) * (54 + 10 * w), t = (drop + 3 * w2) / STEP, f = t - Math.floor(t), field = ss(d, 6, 12) * (1 - ss(d, 84, 112));
     h = -mix(drop, (Math.floor(t) + ss(f, 0.72, 1)) * STEP - 3 * w2 * 0.4, field * 0.95) + ss(d, 120, 290) * (120 * (0.45 + 0.8 * w)) - ss(d, 3.6, 5) * 0.25;
   }
-  const bowl = (ss(pool, 9.4, 17) * 5 + ss(pool, 12, 46) * (24 + 14 * w)) * ss(d, 3.6, 13), near = 1 - ss(z, -84, -46);
+  const side = Math.abs(Math.atan2(x - PX, PZ - z)), behind = mix(ss(pool, 17, 30), 1, ss(side, 1.6, 1.95)); // under the cliff the land keeps low: the two meet once, behind its edge
+  const bowl = (ss(pool, 9.4, 17) * 5 + ss(pool, 12, 46) * (24 + 14 * w)) * behind * ss(d, 3.6, 13), near = 1 - ss(z, -84, -46);
   h = mix(h, bowl, near);
   return mix(h, Math.max(h, (LIP + 1.5) * (0.92 + 0.16 * w)), ss(-z, 101, 108)) - 0.06; // the plateau the water comes from
 }
@@ -44,7 +45,7 @@ const landColour = (y: number, steep: number, x: number, z: number) => {
 /** The cliff behind the pool: how far from the pool's centre at an angle (0 = straight behind) and a height. Ledges, cracks, a slot for the water. */
 const cliffR = (a: number, y: number) => {
   const ledge = ss(y, 7.6, 8.6) * 1.5 + ss(y, 16.5, 17.3) * 1.3, slot = Math.exp(-((a / 0.2) ** 2)) * (0.9 + ss(y, 20, LIP) * 1.4);
-  return 11.4 + y * 0.07 + ledge * (0.6 + 0.8 * wave(a * 40, 3, 2)) + slot + 1.7 * (wave(a * 46, y * 1.6, 7) - 0.5) + 0.8 * Math.sin(a * 31 + y * 0.5) * Math.sin(y * 0.9 + a * 12) + 0.35 * Math.sin(a * 83 + y * 2.3);
+  return 11.4 + y * 0.07 + ledge * (0.6 + 0.8 * wave(a * 40, 3, 2)) + slot + 1.7 * (wave(a * 46, y * 1.6, 7) - 0.5) + 2.2 * (wave(a * 120, y * 1.8, 3) - 0.5) + 0.9 * (wave(a * 260, y * 9, 6) - 0.5); // buttresses, cracks, broken faces: noise, never a sine (it read as corrugated iron)
 };
 const cliffAt = (a: number, y: number, out = 0): [number, number, number] => { const r = cliffR(a, y) + out; return [PX + Math.sin(a) * r, y, PZ - Math.cos(a) * r]; };
 
@@ -62,7 +63,7 @@ export function buildFalls() {
   // ---------- land ----------
   put("land@sf", heightfield(450, -40, 460, 420, 150, 140, fallsHeight, landColour), 0, 0, 0);
   const top = (a: number) => LIP + 1 + 5 * (wave(a * 30, 9, 3) - 0.4) - ss(Math.abs(a), 1.15, 1.95) * 17;
-  const cliff = grid(130, 44, (u, v) => { const a = (u - 0.5) * 4, lift = Math.abs(a) < 0.16 ? 0 : 1, H = mix(LIP, top(a), lift); return v < 0.86 ? cliffAt(a, (v / 0.86) * H) : cliffAt(a, H, ((v - 0.86) / 0.14) ** 1.4 * 15); });
+  const cliff = grid(200, 56, (u, v) => { const a = (0.5 - u) * 4, lift = Math.abs(a) < 0.16 ? 0 : 1, H = mix(LIP, top(a), lift); return v < 0.86 ? cliffAt(a, (v / 0.86) * H) : cliffAt(a, H, ((v - 0.86) / 0.14) ** 1.4 * 15); });
   put("cliff@sf", tint(cliff, 0x4a6630), 0, 0, 0);
   const ribbon = (half: number, y: number) => grid(1, 200, (u, v) => { const p = ROAD.getPointAt(v), t = ROAD.getTangentAt(v), s = (u - 0.5) * 2 * (half + 0.35 * Math.sin(v * 61 + u * 5) + 0.2 * Math.sin(v * 173)); return [p.x + t.z * s, y, p.z - t.x * s]; });
   put("dirt@sf", tint(ribbon(3.7, 0.02), 0x8a7354), 0, 0, 0); put("tar@sf", tint(ribbon(2.35, 0.05), 0x57534d), 0, 0, 0);
@@ -100,12 +101,13 @@ export function buildFalls() {
   const forest = (n: number, x0: number, x1: number, z0: number, z1: number, r0: number, r1: number) => { const end = spots.length + n; for (let k = 0; spots.length < end && k < n * 5; k++) { // the forest: the hillside, the bowl round the falls, the far side of the valley in patches
     const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0), s = offRoad(x, z), d = Math.abs(s), pool = Math.hypot(x - PX, z - PZ);
     if (s < 0 ? d < 13 : s < 116 && z > -50 || d < 15) continue; if (pool < 21 || s > 116 && wave(x * 1.7, z * 1.7, 8) < 0.3) continue;
-    const y = fallsHeight(x, z); if (z < -96 && z > -108 && pool < 34) continue; spots.push([x, y - 0.5, z, r0 + rnd() * (r1 - r0)]);
+    const y = fallsHeight(x, z); const r = r0 + rnd() * (r1 - r0); if ((z < -96 && z > -108 && pool < 34) || (pool < 31 && Math.abs(Math.atan2(x - PX, PZ - z)) < 1.75)) continue; spots.push([x, y - 0.5, z, r]);
   } };
   forest(1200, PX - 60, PX + 80, -44, -122, 1.7, 3.6); forest(620, 340, 398, -50, 150, 2, 3.8); forest(800, 500, 680, -200, 160, 4, 8); forest(160, 250, 345, -200, 160, 4, 7);
   for (let k = 0; k < 60; k++) { const a = (rnd() - 0.5) * 3.9; if (Math.abs(a) < 0.28) continue; const [x, y, z] = cliffAt(a, top(a), 1 + rnd() * 8); spots.push([x, y - 0.7, z, 1.3 + rnd() * 1.7]); } // hanging over the rim
+  for (let k = 0; k < 44; k++) { const a = -1.72 + k * 0.08 + 0.03 * Math.sin(k * 5); if (Math.abs(a) < 0.26) continue; const [x, y, z] = cliffAt(a, top(a), 0.7 + ((k * 7) % 5) * 0.55); spots.push([x, y - 0.3, z, 1.5 + ((k * 11) % 7) * 0.2]); } // the row you see from the pool
   for (let k = 0; k < 46; k++) { const a = (rnd() - 0.5) * 3.7; if (Math.abs(a) < 0.3) continue; const y = k % 2 ? 8.7 : 17.4, [x, , z] = cliffAt(a, y, -0.2); if (y < top(a) - 2) spots.push([x, y - 0.35, z, 0.45 + rnd() * 0.6]); } // and in the ledges
-  canopy(root, spots, [0x3f6a2c, 0x4d7a31, 0x5f8a38, 0x36602b, 0x74953f]);
+  woods(root, spots, [0x3f6a2c, 0x4d7a31, 0x5f8a38, 0x36602b, 0x74953f], 8);
 
   const flat = (rough: number) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough });
   const merged = mergeBuckets(root, { land: wild(7), cliff: wild(6.5, [PX, PZ - 10, 9]), dirt: wild(5), tar: flat(0.92), vc: flat(0.85), pond });

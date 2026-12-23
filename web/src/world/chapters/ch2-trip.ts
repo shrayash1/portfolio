@@ -3,7 +3,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { lampPost, lampHead, benchProp } from "../engine/kit-props";
 import { canvasTexture, fitFont } from "../engine/kit";
-import { canopy, heightfield, wave } from "../engine/nature";
+import { forest, heightfield, wave } from "../engine/nature";
+import { qualityNow } from "../engine/renderer";
 import { hillsNow, placeNature, type Plant } from "../engine/kit-nature";
 import { detailed, frozen, wild } from "../engine/surface";
 import type { Character } from "../engine/characters";
@@ -245,7 +246,7 @@ export function buildTrip() {
       g.fillStyle = ["#c8342a", "#f4efe6", "#1f6f8c", "#e0a22e"][n]; g.fillRect(X + 200, 150, 46, 60); g.fillStyle = "rgba(255,255,255,.75)"; for (let k = 0; k < 4; k++) g.fillRect(X + 207, 162 + k * 11, 32 - k * 4, 4);
     } });
     roots.gangtok.add(new THREE.Mesh(mergeGeometries(frontQuads)!, new THREE.MeshBasicMaterial({ map: inside, color: new THREE.Color(0.92, 0.86, 0.8), toneMapped: false })));
-    canopy(roots.gangtok, shrubs, [0x3d6e2e, 0x4a7a34, 0x2f5a2a], 14);
+    forest(roots.gangtok, shrubs, [0x3d6e2e, 0x4a7a34, 0x2f5a2a]);
     const pg = new THREE.BufferGeometry(), lp: number[] = [];
     for (let i = 0; i < 700; i++) { const x = GG.x + (rnd() - 0.5) * 800, z = GG.z + 130 + rnd() * 300; lp.push(x, hillH(x, z) + 1, z); }
     pg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
@@ -301,13 +302,13 @@ export function buildTrip() {
   merge("batasia");
   { // forest on every slope the tea and the town leave free
     const spots: [number, number, number, number][] = [];
-    canopy(roots.batasia, tea, [0x3f7a2c, 0x4a8832, 0x376e28], 5).castShadow = false;
-    for (let i = 0; i < 9000 && spots.length < 2100; i++) {
+    forest(roots.batasia, tea, [0x3f7a2c, 0x4a8832, 0x376e28]);
+    for (let i = 0; i < 40000 && spots.length < (qualityNow === "lite" ? 4200 : 9000); i++) {
       const a = rnd() * Math.PI * 2, r = i % 3 ? 64 + rnd() * 270 : 300 + rnd() * 330, x = LC.x + Math.cos(a) * r, z = LC.z + Math.sin(a) * r, off = Math.abs(Math.atan2(Math.sin(a - A_TOWN), Math.cos(a - A_TOWN)));
       if ((off < 0.75 && r < 245) || wave(x * 1.4, z * 1.4, 4) < 0.3) continue;
-      spots.push([x, batasiaH(x, z) - 1, z, 2.6 + rnd() * 3 + r * 0.006]);
+      spots.push([x, batasiaH(x, z) - 1, z, 2.4 + rnd() * 2.2 + r * 0.008]);
     }
-    canopy(roots.batasia, spots, [0x2f5a2c, 0x3c6a2f, 0x4d7a36, 0x2a5230]);
+    forest(roots.batasia, spots, [0x2f5a2c, 0x3c6a2f, 0x4d7a36, 0x2a5230], 55); // Darjeeling's ridges: mostly conifers
   }
   // the toy train (no kit has one): a small saddle-tank engine in deep blue with red buffers, and wooden coaches, blue below and cream above
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, col: number, r = 0.03) => tint(rbox(w, h, d, r).translate(x, y, z), col), tube = (r: number, l: number, x: number, y: number, z: number, col: number, r2 = r) => tint(new THREE.CylinderGeometry(r2, r, l, 22).rotateZ(Math.PI / 2).translate(x, y, z), col), up = (r: number, h: number, x: number, y: number, z: number, col: number, r2 = r) => tint(new THREE.CylinderGeometry(r2, r, h, 18).translate(x, y, z), col);

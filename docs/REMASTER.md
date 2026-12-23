@@ -71,7 +71,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - Now: four camera glides past an empty road and views; he is hidden in all of them.
 - New: the screen's light on his face as the square jumps → the ride from beside the bike, wind and handheld → graduation as a slow walk into the group photo → the trip as four short memories, each with him in it.
 - [x] opening · [x] lab · [x] ride · [x] Pokhara · [x] four trip stops · [x] tested (played through in the browser from the opening to the end card, with the mini game's win stood in for; photos; tests; phone quality 24–70 draw calls and at most 568k triangles in its scenes)
-- [~] sound pass · [ ] checks on tablet and landscape phone
+- [~] sound pass · [x] checks on tablet and landscape phone
 
 ### 3 · First studio (Neo Digital)
 - Story: his first shipped work goes up on a billboard.
@@ -119,6 +119,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 
 ## 5. Also still open
 - [ ] Menu, chapter select and loading screens with his pictures
-- [ ] Phewa lake reflection (chapter 2)
+- [x] Phewa lake reflection (chapter 2): the lake is a real mirror now (`engine/mirror.ts`, shared with chapter 8), Machhapuchhre has its split top, and the forests in Pokhara, at the falls and round Batasia are the kit's own trees, photographed once and put up as cards (`forest()` in `engine/nature.ts`)
+- [x] Simba Falls: the cliff had been built inside out and never showed; now rock, planted ledges and trees on the rim
 - [ ] Final pass on all five screen sizes: 1920×1080, 1366×768, tablet, phone upright, phone sideways
 - [ ] Save, skip, pause and replay tested through every new cutscene

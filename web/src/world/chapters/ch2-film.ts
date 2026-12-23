@@ -44,7 +44,7 @@ export const RIDE = film([
   },
   { dur: 3, cam: () => by(3.2, 0.85, 1.9), look: () => by(-0.6, 1.05, 0.8), fov: 42, ease: "none", shake: 0.35, start: () => { cast.friends[0]?.c.gaze?.(null); cast.friends[0]?.c.pose?.({}); pack(0.6, 3.4, -4); }, play: (_u, dt) => pack(at + go(dt), 3.4, -4) },
   {
-    dur: 5.6, cam: [[F + 0.9, 1.15, W + 26.4], [F + 0.6, 1.5, W + 25]], look: [[F, 1.5, W + 18], [F, 12.5, W + 1], [F, 13.5, W]], fov: [38, 46],
+    dur: 5.6, cam: [[F + 0.9, 1.15, W + 26.4], [F + 0.6, 1.5, W + 25]], look: [[F, 1.5, W + 18], [F, 9.5, W + 1], [F, 10.6, W]], fov: [38, 56],
     start: (h) => { arrive(); h.at(F + 0.1, W + 21.8, 0, 0.05); h.mood("awe"); h.gaze([F, 24, W]); }, play: (_u, dt, h) => void h.walk(F + 0.05, W + 18.6, 0.95, dt),
   },
   {

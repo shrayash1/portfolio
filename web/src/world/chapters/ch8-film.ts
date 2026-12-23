@@ -1,7 +1,6 @@
 import * as THREE from "three";
-import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { film } from "../engine/sequence";
-import { ripples } from "../engine/surface";
+import type { lakeMirror } from "../engine/mirror";
 import { driverDoor } from "../engine/fleet";
 import { forward, type CarState } from "../engine/car";
 import type { Character } from "../engine/characters";
@@ -29,26 +28,6 @@ export function leafFall(n = 70) {
   let t = 0;
   return { mesh: m, at(x: number, z: number) { m.position.set(x, 0, z); m.visible = true; }, off() { m.visible = false; },
     step(dt: number) { t += dt; for (let i = 0; i < n; i++) { const a = i * 2.4, r = 1.2 + ((i * 37) % 60) / 9, k = (t * (0.11 + (i % 5) * 0.014) + (i * 0.618) % 1) % 1; o.position.set(Math.cos(a) * r + Math.sin(t * 1.3 + i) * 0.35, 6.2 * (1 - k) + 0.18, Math.sin(a) * r + Math.cos(t * 1.1 + i * 2) * 0.3); o.rotation.set(t * 1.7 + i, t * 1.2 + i * 2, i); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.instanceMatrix.needsUpdate = true; } };
-}
-
-/** The lake as a mirror, for the evening scene only (a second look at the town every frame: too dear for play, and not made on Lite). */
-export function lakeMirror() {
-  const n = ripples(), m = new Reflector(new THREE.CircleGeometry(1, 48), { textureWidth: 1024, textureHeight: 576, multisample: 0, clipBias: 0.003, shader: {
-    name: "lake", uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, nMap: { value: null }, t: { value: 0 } },
-    vertexShader: "uniform mat4 textureMatrix; varying vec4 vUv4; varying vec3 vAt;\nvoid main() { vUv4 = textureMatrix * vec4(position, 1.); vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `uniform sampler2D tDiffuse, nMap; uniform float t; varying vec4 vUv4; varying vec3 vAt;
-void main() {
-  vec2 n = (texture2D(nMap, vAt.xz * vec2(.09, .21) + vec2(t * .012, t * .02)).xy + texture2D(nMap, vAt.zx * vec2(.27, .13) - t * .017).xy) - 1.;
-  vec3 e = cameraPosition - vAt; float d = length(e), f = pow(1. - max(e.y / d, 0.), 4.);
-  vec4 p = vUv4; p.xy += n * vec2(.022, .085) * p.w * min(1., 9. / d + .3); // long wavering reflections, as on slow water
-  vec3 up = texture2DProj(tDiffuse, p).rgb; p.y += p.w * .012 * n.x; up = mix(up, texture2DProj(tDiffuse, p).rgb, .5);
-  gl_FragColor = vec4(mix(vec3(.006, .016, .022), up, .3 + .66 * f), 1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}` } });
-  m.rotation.x = -Math.PI / 2; m.scale.set(LAKE.rx, LAKE.rz, 1); m.position.set(LAKE.x, SLAB + 0.045, LAKE.z); m.visible = false;
-  const u = (m.material as THREE.ShaderMaterial).uniforms; u.nMap.value = n;
-  return { mesh: m, on(v: boolean) { m.visible = v; }, step(dt: number) { u.t.value += dt; } };
 }
 
 // ---------- the opening ----------
