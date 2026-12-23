@@ -40,7 +40,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Shot lists: cuts, lenses, easing, focus, handheld; wider framing on portrait phones; old scenes keep working
 - [x] Depth of field in cutscenes and conversations (not on Lite); black bars removed
 - [x] His face (all three avatars): blinks, eye movement, eight moods, a mouth that follows the text
-- [~] Directed conversations: pair, over the shoulder, close, chosen by who is speaking (seen in chapter 1; to check in each chapter)
+- [x] Directed conversations: pair, over the shoulder, close, chosen by who is speaking (looked at in chapters 1 to 5; 6 and 7 have their own scenes)
 - [x] Actors: him on screen in every cutscene (measured in all of them), able to walk, stop, look and turn on cue
 - [x] A scene's last frame no longer shows the packed-up set or lifts the fade early (all chapters)
 - [x] Relaxed, open hands for everyone (all chapters)

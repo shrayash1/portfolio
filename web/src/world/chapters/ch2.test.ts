@@ -70,7 +70,7 @@ describe("chapter 2", () => {
       { who: "You", text: "It works. It actually works!" },
     ]);
     expect(it_("classmate").completes).toBe("classmate");
-    expect(it_("classmate").dialogue).toEqual([
+    expect(it_("classmate").dialogue).toMatchObject([
       { who: "Classmate", text: "Did you sleep at all? Your eyes are the same colour as the error messages." },
       { who: "You", text: "Sleep is a feature for version two." },
     ]);

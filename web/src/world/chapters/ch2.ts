@@ -203,7 +203,7 @@ export const chapter2: ChapterScene = {
     {
       id: "classmate", label: "Say hi to your classmate", position: [DESK_X[1], Y, ROW_B - 1.1], radius: 1.6, completes: "classmate",
       dialogue: [
-        { who: "Classmate", text: "Did you sleep at all? Your eyes are the same colour as the error messages." },
+        { who: "Classmate", text: "Did you sleep at all? Your eyes are the same colour as the error messages.", shot: { cam: [DESK_X[1] - 1.75, Y + 1.62, ROW_B - 2.0], look: [DESK_X[1] + 0.25, Y + 1.22, ROW_B + 0.1], fov: 40, blur: 0.4 } } /* past her monitor */,
         { who: "You", text: "Sleep is a feature for version two." },
       ],
     },
