@@ -8,13 +8,14 @@ import type { Vehicle } from "../engine/fleet";
 import { localThumb, VLOGS } from "../story/vlogs";
 import { newProp, DEBRIS_CAP, type Prop, type PropKind, type Bit } from "../engine/props";
 import type { CarState } from "../engine/car";
+import { LAMPS_ON, NIGHT } from "./ch8-autos";
 import { splitWheels, CHARRED, KENNEY_CARS, Q_CARS, type CarModel } from "./ch8-cars";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits } from "./ch8-kits";
 import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY as townY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
 import { awningRun, joiner, shopfront, upper } from "./ch8-fronts";
 import { cabinetShape, farTrunk, propShapes, youngTrunk } from "./ch8-props";
-import { WUST_DOOR, COLUMNS, CAMPUS_COLLIDERS, CAMPUS_TREES, CAMPUS_BENCHES, HEDGES, buildCampus, campusMats, campusY, fallenLeaves } from "./ch8-campus";
+import { WUST_DOOR, COLUMNS, CAMPUS_LAMPS, CAMPUS_COLLIDERS, CAMPUS_TREES, CAMPUS_BENCHES, HEDGES, buildCampus, campusMats, campusY, fallenLeaves } from "./ch8-campus";
 export { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, TENT, POLICE_DOOR, WUST_DOOR, COLUMNS };
 /** The ground's height (the town's, and the campus porch's). */
 export const groundY = (x: number, z: number) => Math.max(townY(x, z), Math.abs(x) < 14 && z < -30 && z > -54 ? campusY(x, z) : 0);
@@ -492,6 +493,18 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const blobTex = canvasTexture(64, 128, (g) => { g.scale(1, 2); const r = g.createRadialGradient(32, 32, 4, 32, 32, 31); r.addColorStop(0, "rgba(0,0,0,0.55)"); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
   const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.3, 4.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, toneMapped: false }), CAR_CAP + 1);
   blobs.count = 0; blobs.frustumCulled = false; blobs.renderOrder = 1; town.add(blobs);
+  // light on the ground at night, as real light falls (it multiplies what it falls on): a warm pool under each street lamp,
+  // and each driven car's headlamps ahead of it with the red of its tail lamps behind; none by day
+  const glow = (tex: THREE.Texture, geo: THREE.BufferGeometry, n: number, c: THREE.Color) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: c, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor }), n); m.frustumCulled = false; m.renderOrder = 2; m.visible = false; m.userData.full = c.clone(); town.add(m); return m; };
+  const poolTex = canvasTexture(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [t, a] of [[0, 1], [0.18, 0.8], [0.4, 0.36], [0.68, 0.09], [1, 0]]) r.addColorStop(t, `rgba(255,255,255,${a})`); g.fillStyle = "#000"; g.fillRect(0, 0, 128, 128); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+  const beamTex = canvasTexture(128, 256, (g) => { // up the picture is ahead of the car
+    g.fillStyle = "#000"; g.fillRect(0, 0, 128, 256); g.globalCompositeOperation = "lighter";
+    for (const x of [52, 76]) { g.save(); g.translate(x, 176); g.scale(1, 3.1); const r = g.createRadialGradient(0, -14, 1, 0, -22, 38); r.addColorStop(0, "rgba(255,240,214,0.85)"); r.addColorStop(0.45, "rgba(255,232,196,0.3)"); r.addColorStop(1, "rgba(255,225,180,0)"); g.fillStyle = r; g.fillRect(-64, -57, 128, 57); g.restore(); }
+    const r = g.createRadialGradient(64, 236, 1, 64, 236, 20); r.addColorStop(0, "rgba(255,30,16,0.6)"); r.addColorStop(1, "rgba(255,30,16,0)"); g.fillStyle = r; g.fillRect(40, 216, 48, 40);
+  });
+  const LAMPS8 = PROPS.filter((p) => p.kind === "lamp"), pools = glow(poolTex, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), LAMPS8.length + CAMPUS_LAMPS.length, new THREE.Color(1, 0.7, 0.4).multiplyScalar(26));
+  const beams = glow(beamTex, new THREE.PlaneGeometry(7, 18).rotateX(-Math.PI / 2).translate(0, 0, -4.6), CAR_CAP + 1, new THREE.Color(1, 1, 1).multiplyScalar(36)); beams.count = 0;
+  CAMPUS_LAMPS.forEach(([x, z], i) => pools.setMatrixAt(LAMPS8.length + i, new THREE.Matrix4().makeScale(9, 1, 9).setPosition(x, SLAB + 0.05, z)));
   // the car you drive, apart: the body on its springs, four wheels that steer and spin (split off the model's geometry)
   const pcar = new THREE.Group(), pbody = new THREE.Group(), pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 });
   pcar.add(pbody); pcar.visible = false; town.add(pcar);
@@ -533,6 +546,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     qy.setFromAxisAngle(up, pr.ry);
     if (pr.down) { ax.set(pr.fz, 0, -pr.fx).normalize(); qf.setFromAxisAngle(ax, pr.fall * Math.PI * 0.47); q.copy(qf).multiply(qy); } else q.copy(qy);
     m4.compose(v.set(pr.x, y, pr.z), q, pr.down && pr.kind === "hydrant" ? zero : one); // a burst hydrant is gone (its spray stays)
+    if (pr.kind === "lamp") { const r = pr.down ? 0 : 13; pools.setMatrixAt(LAMPS8.indexOf(pr), new THREE.Matrix4().makeScale(r, 1, r).setPosition(pr.x - Math.sin(pr.ry) * 0.95, y + 0.05, pr.z - Math.cos(pr.ry) * 0.95)); pools.instanceMatrix.needsUpdate = true; } // knocked over: its light is out
     for (const k of pr.kind === "lamp" ? ["lamp", "lampHead"] : pr.kind === "sign" ? ["sign", "signFace"] : pr.kind === "sapling" && propMeshes.saplingLeaves ? ["sapling", "saplingLeaves"] : [pr.kind]) { const m = propMeshes[k]; m.setMatrixAt(i, m4); m.instanceMatrix.needsUpdate = true; }
   };
   for (const pr of PROPS) drawProp(pr);
@@ -610,11 +624,13 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
         col.setHex(veh.police ? 0xffffff : veh.paint); if (models[mi]?.textured && !models[mi]?.paintable) col.setHex(0xffffff);
         col.lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
         if (veh.charred !== undefined) col.setHex(CHARRED); // a burnt-out shell: the paint shader blackens the whole car for it
+        else if (models[mi]?.lamps && (veh.ai || veh.driven)) col.addScalar(LAMPS_ON);
         m.setColorAt(i, col);
       }
       let nb = 0;
       for (const veh of list) { if (nb >= CAR_CAP) break; const b = veh.body; blobs.setMatrixAt(nb++, m4.compose(v.set(b.x, groundY(b.x, b.z) + 0.02, b.z), q.setFromAxisAngle(up, b.yaw), one)); }
       blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
+      if (NIGHT.value > 0) { let k = 0; for (const veh of list) if ((veh.ai || veh.driven) && veh.charred === undefined && k < CAR_CAP) { const b = veh.body; beams.setMatrixAt(k++, m4.compose(v.set(b.x, groundY(b.x, b.z) + 0.045, b.z), q.setFromAxisAngle(up, b.yaw), one)); } beams.count = k; beams.instanceMatrix.needsUpdate = true; }
       carMeshes.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); // an empty mesh is no draw call
     },
     /** The car you drive (null: none): where it is, its body pitched, rolled and bounced, its wheels steered and spun. */
@@ -623,7 +639,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       const mi = veh.police ? 3 : Math.min(carMeshes.length - 1, veh.model ?? 0), key = models[mi] ?? carMeshes[mi].geometry;
       if (key !== pkey) { pkey = key; buildPlayer(mi); }
       playerId = veh.id; pcar.visible = true;
-      col.setHex(veh.police || (ptextured && !models[mi]?.paintable) ? 0xffffff : veh.paint).lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6);
+      col.setHex(veh.police || (ptextured && !models[mi]?.paintable) ? 0xffffff : veh.paint).lerp(DENT, Math.min(1, veh.damage ?? 0) * 0.6); if (models[mi]?.lamps) col.addScalar(LAMPS_ON);
       pbodyInst?.setColorAt(0, col); if (pbodyInst?.instanceColor) pbodyInst.instanceColor.needsUpdate = true;
       const b = veh.body; pcar.position.set(b.x, groundY(b.x, b.z) * 0.6 + (s.lift ?? 0), b.z); pcar.rotation.set(-(s.tilt ?? 0), b.yaw, 0, "YXZ"); // lift/tilt: off a ramp the whole car flies, wheels too
       pbody.position.y = s.heave; pbody.rotation.set(-s.pitch, 0, -s.roll); // nose down under braking, leaning out of a turn
@@ -709,6 +725,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true; bulbs.instanceMatrix.needsUpdate = true;
     },
     setLamps(level: number) {
+      NIGHT.value = level; for (const m of [pools, beams]) { m.visible = level > 0.02; (m.material as THREE.MeshBasicMaterial).color.copy(m.userData.full as THREE.Color).multiplyScalar(level); }
       (mats.win as THREE.MeshStandardMaterial).emissiveIntensity = level * 0.7;
       if (mats["dt-glass"]) (mats["dt-glass"] as THREE.MeshStandardMaterial).emissiveIntensity = level * 0.3; // the brick buildings' windows
       (mats.lamp as THREE.MeshStandardMaterial).emissiveIntensity = 0.4 + level * 2.6; (mats.sash as THREE.MeshStandardMaterial).emissiveIntensity = level * 2.4;

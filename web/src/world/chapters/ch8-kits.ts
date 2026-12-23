@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { roomsBehind } from "../engine/surface";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
@@ -71,7 +72,7 @@ export function downtownMats(): Record<(typeof DOWNTOWN_SETS)[number], THREE.Mat
     brick: new THREE.MeshStandardMaterial({ map: tex("brick"), normalMap: nmap, vertexColors: true, roughness: 0.85 }),
     trim: new THREE.MeshStandardMaterial({ map: tex("trim"), vertexColors: true, roughness: 0.75 }),
     metal: new THREE.MeshStandardMaterial({ map: tex("metal"), vertexColors: true, roughness: 0.6, metalness: 0.2 }),
-    glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.6, emissive: 0xffc27a, emissiveIntensity: 0 }),
+    glass: roomsBehind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.6, emissive: 0xffd2a0, emissiveIntensity: 0 })),
   };
 }
 

@@ -65,9 +65,12 @@ export function campusMats(): Record<string, THREE.Material> {
     leaf.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor.a *= texture2D(map, vMapUv).a;"); }; // the picture's outline, our colours
     leaf.customProgramCacheKey = () => "fallenLeaf";
   }
+  const day = joinery(false), lit = joinery(true); for (const t of [day, lit]) if (t) t.wrapS = THREE.RepeatWrapping;
+  const sash = new THREE.MeshStandardMaterial({ map: day, emissiveMap: lit, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.42, envMapIntensity: 0.7 });
+  sash.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_MAP\n  if (vMapUv.x > 1.5) totalEmissiveRadiance *= .04;\n#endif"); }; // (joiner's `off`: a dark window)
+  sash.customProgramCacheKey = () => "sash";
   return {
-    leaf,
-    sash: new THREE.MeshStandardMaterial({ map: joinery(false), emissiveMap: joinery(true), emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.42, envMapIntensity: 0.7 }),
+    leaf, sash,
   };
 }
 

@@ -147,8 +147,15 @@ export class Game {
   /** The player's pick (the pause menu, or the chapter's own time): what api.restoreTime goes back to. */
   setTime(name: TimeName): void { this.baseTime = name; this.applyTime(name); }
   private baseTime: TimeName | null = null;
+  autoTime = true; // the pause menu's Auto: a chapter with a moving day lets it run
+  clock = 0; private held = false; private lamps = -1; // where in its day; a story scene holds its own light; the lamps' last level
+  private runDay(dt: number): void {
+    const d = this.chapter.day; if (!d || !this.autoTime || this.held) return;
+    this.clock = (this.clock + dt / (d.minutes * 60)) % 1;
+    const l = this.sky.day(d.at(this.clock)); if (Math.abs(l - this.lamps) > 0.004) { this.lamps = l; this.chapter.setLamps?.(l); }
+  }
   private applyTime(name: TimeName, over = this.chapter.sky?.[name]): void {
-    const lamps = this.sky.setTime(name, over); this.chapter.setLamps?.(lamps);
+    const lamps = this.sky.setTime(name, over); this.lamps = lamps; this.chapter.setLamps?.(lamps);
     if (this.pc) this.chapter.update?.(this.t, 0, this.player.position); // let the chapter adjust the new sky first (e.g. altitude-scaled fog): no full-density frame
     this.render();
   }
@@ -241,8 +248,8 @@ export class Game {
     sequence: (s) => this.playSequence(s),
     thought: (text) => { if (this.disposed) return; this.thoughtT = 4.5; store.set({ thought: text }); },
     dialogue: (lines) => (this.disposed ? Promise.resolve() : this.open(lines)),
-    setTime: (name, over) => { if (!this.disposed) this.applyTime(name, over); }, // a story change of light; the player's pick is kept
-    restoreTime: () => { if (!this.disposed) this.applyTime(this.baseTime ?? this.chapter.time); },
+    setTime: (name, over) => { if (!this.disposed) { this.held = true; this.applyTime(name, over); } }, // a story change of light; the player's pick is kept
+    restoreTime: () => { if (!this.disposed) this.held = false, this.applyTime(this.baseTime ?? this.chapter.time); },
     placePlayer: (x, z, yaw) => {
       if (this.disposed) return;
       const p = this.player.position;
@@ -541,6 +548,7 @@ export class Game {
     if (this.tk.tilt > 0) { this.pc.root.rotation.order = "YXZ"; this.pc.root.rotation.x = this.tk.tilt; } // tackled: on your back, then up
     const sq = this.seq;
     this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride && !ride.sit && !ride.scooter ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
+    if (!sq && !this.dialogue) this.runDay(dt); // (a cutscene or a talk keeps its light)
     this.chapter.update?.(this.t, dt, p); wearBag(this.pc.root, this.bag === "auto" ? !!this.chapter.bag?.(p.x, p.z) : this.bag === "on");
     // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless
     // a cutscene (its own clip), a card or a mini game has the screen

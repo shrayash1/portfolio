@@ -72,7 +72,7 @@ export function WorldApp() {
     void gate.then(() => { if (!alive) return; setFilm(null); return g.start(SCENES[chapterId]); }).then(() => {
       if (game.current !== g) return; // left or switched chapter while loading
       if (!el.querySelector("canvas")) setFailed(true); // no WebGL: the note says why
-      else { g.setQuality(live.current.quality); g.setLook(live.current.look); g.bag = live.current.bag ?? "auto"; if (live.current.time !== "auto") g.setTime(live.current.time); } // Auto: the chapter's own time, already lit
+      else { g.setQuality(live.current.quality); g.setLook(live.current.look); g.bag = live.current.bag ?? "auto"; if (live.current.time !== "auto") { g.autoTime = false; g.setTime(live.current.time); } } // Auto: the chapter's own time, already lit
     }).catch((e) => {
       console.error(e);
       if (game.current === g) { store.set({ loading: false }); setFailed(true); } // a load error must not leave the loading screen up forever
@@ -102,6 +102,7 @@ export function WorldApp() {
     if (s.quality !== settings.quality) { game.current?.setQuality(s.quality); saveQuality(s.quality); }
     if (s.look !== settings.look) game.current?.setLook(s.look);
     if (game.current) game.current.bag = s.bag ?? "auto";
+    if (game.current) game.current.autoTime = s.time === "auto";
     if (s.time !== settings.time) game.current?.setTime(timeFor(s.time, SCENES[chapterId].time));
     if (s.sound !== settings.sound) audio.setEnabled(s.sound);
     if (s.volume !== settings.volume) audio.setVolume(s.volume);

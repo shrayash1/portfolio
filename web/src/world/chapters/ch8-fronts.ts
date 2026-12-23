@@ -52,15 +52,15 @@ export function drawFronts(g: CanvasRenderingContext2D, lit: boolean) {
 /** Builders that share a put(): a box between two corners, a picture on a wall, a sash window with its sill and lintel. */
 export function joiner(put: Put) {
   const box = (key: string, col: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => put(key, tint(BOX, col), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, 0, 0, Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0));
-  const pic = (k: Pic, x: number, y: number, z: number, ry: number, w: number, h: number, flip = false) => {
+  const pic = (k: Pic, x: number, y: number, z: number, ry: number, w: number, h: number, flip = false, off = false) => { // off: nobody home (two pictures along: campusMats leaves those dark at night)
     const g = new THREE.PlaneGeometry(w, h), uv = g.getAttribute("uv"), [u, v, pw, ph] = PIC[k];
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (u + 0.5 + (flip ? 1 - uv.getX(i) : uv.getX(i)) * (pw - 1)) / 1024, 1 - (v + 0.5 + (1 - uv.getY(i)) * (ph - 1)) / 1024);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (u + 0.5 + (flip ? 1 - uv.getX(i) : uv.getX(i)) * (pw - 1)) / 1024 + (off ? 2 : 0), 1 - (v + 0.5 + (1 - uv.getY(i)) * (ph - 1)) / 1024);
     return put("sash", g, x, y, z, ry);
   };
   /** A lamp's milk glass, w × h × d: it glows with the lanterns. */
   const glow = (x: number, y: number, z: number, ry: number, w: number, h: number, d: number) => { const g = new THREE.BoxGeometry(w, h, d), uv = g.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setXY(i, 32 / 1024, 1 - 432 / 1024); return put("sash", g, x, y, z, ry); };
   const sash = (x: number, y: number, z: number, ry: number, w = 1.05, h = 2.0) => {
-    const nx = Math.sin(ry), nz = Math.cos(ry); pic("sash", x + nx * 0.05, y, z + nz * 0.05, ry, w, h);
+    const nx = Math.sin(ry), nz = Math.cos(ry), h1 = Math.sin(x * 12.99 + y * 78.23 + z * 37.7) * 43758.5; pic("sash", x + nx * 0.05, y, z + nz * 0.05, ry, w, h, false, h1 - Math.floor(h1) < 0.45); // some of them dark at night
     for (const [dy, t, over] of [[-h / 2 - 0.07, 0.14, 0.26], [h / 2 + 0.11, 0.22, 0.34]]) put("vc", tint(BOX, STONE), x + nx * 0.06, y + dy, z + nz * 0.06, ry, 0, 0, w + over, t, 0.2);
   };
   /** The same three on a building's own axes: u along its front, v out from the middle, turned by ry about (cx, cz). */

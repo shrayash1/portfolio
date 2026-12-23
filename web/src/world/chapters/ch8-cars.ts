@@ -16,7 +16,7 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 /** A loaded car: one geometry for the instanced traffic (body and wheels together), the body and wheels apart (the car you
  *  drive: its wheels steer and spin), its material, and whether paint tints it (the atlas cars: yes, lightly). */
-export type CarModel = { instanced: THREE.BufferGeometry; body: THREE.BufferGeometry; wheels: { geo: THREE.BufferGeometry; hub: THREE.Vector3; front: boolean }[]; material: THREE.Material; textured: boolean; paintable?: boolean };
+export type CarModel = { instanced: THREE.BufferGeometry; body: THREE.BufferGeometry; wheels: { geo: THREE.BufferGeometry; hub: THREE.Vector3; front: boolean }[]; material: THREE.Material; textured: boolean; paintable?: boolean; lamps?: boolean }; // lamps: its material lights up at night (ch8-autos LAMPS_ON)
 
 /** The model's parts from a converted GLB scene. Pure (given the scene). */
 export function partsOf(root: THREE.Object3D, keep: string[]): Omit<CarModel, "material" | "textured"> | null {

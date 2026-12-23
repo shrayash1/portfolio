@@ -1,3 +1,4 @@
+import { AFTERNOON, dayAt } from "./ch8-day";
 import * as THREE from "three";
 import { memories } from "../story/memories";
 import type { ChapterApi, ChapterScene, DriveView, Moment, SequenceSpec } from "./types";
@@ -5,7 +6,7 @@ import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec, Here } from "../engine/ambience";
 import {
   buildTown, groundY, SIGNALS, type Town, BOUNDS, CAR_BOUNDS, COLLIDERS, LIT, LOOPS, AI_START, PARKED, PLAYER_CAR, SPAWN, SLAB, ROADS, RH, EDGE,
-  SUN8, APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
+  APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
 } from "./ch8-scene";
 import { HOUSES, houseFront } from "./ch8-districts";
 import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
@@ -262,7 +263,8 @@ export const chapter8: ChapterScene = {
   ao: false, // a big sunlit town: no AO pass (it would draw every mesh twice)
   ambience: AMB8,
   // a warm, clear autumn light over a small downtown (the town is small: less haze than the shared presets)
-  sky: { golden: { ...SUN8, sun: 0xffc790, si: 4.3, fog: 0xe2ccb2, dens: 0.0016, exp: 0.6, hemi: 0.75, clouds: 0.7 }, morning: { dens: 0.0012, clouds: 0.6 }, dusk: { dens: 0.0018, exp: 1.15 } },
+  day: { minutes: 16, at: dayAt }, // afternoon, sunset, a lit night, morning (chapters/ch8-day.ts)
+  sky: { golden: AFTERNOON, morning: { dens: 0.0012, clouds: 0.6 }, dusk: { dens: 0.0018, exp: 1.15 } },
   colliders: COLS,
   async build(scene) {
     MEM.build(scene);

@@ -69,6 +69,7 @@ export interface ChapterScene {
   fighters?(): Fighter[]; // opt in to fighting back (Ch.8 only): the people the punch can reach and who answer it
   onFightHit?(kind: "punch" | "shove" | "tackle", f: Fighter): void; // it landed on the player (a tackle: the chapter raises the wanted level)
   colliders?: THREE.Box3[]; // static wall boxes the camera must not pass through
+  day?: { minutes: number; at(p: number): Preset }; // a moving day: how long it takes, its light at p (0..1); it runs while you play and the pause menu's time of day is Auto
   setLamps?(level: number): void; // 0 = lamps off (day), 1 = fully lit (dusk)
   update?(t: number, dt: number, player?: THREE.Vector3): void; // per-frame scenery, e.g. fluttering flags; player: where the player stands
   showWorld?(visible: boolean): void;

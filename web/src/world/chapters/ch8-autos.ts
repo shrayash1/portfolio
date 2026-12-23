@@ -251,6 +251,10 @@ function drawCar(c: Spec, px: number): [HTMLCanvasElement, HTMLCanvasElement] {
   return [cv, mk];
 }
 
+/** How dark it is (0 day, 1 night): the lamps of the cars out on the road burn brighter, the parked ones' go out. */
+export const NIGHT = { value: 0 };
+/** Added to an instance's colour: its lamps are on (someone is driving it). */
+export const LAMPS_ON = 2;
 /** The cars' material: the drawn picture, with the car's own colour where the mask says paint; gloss, metal and light from the mask. */
 function carMaterial(c: Spec): THREE.Material {
   const hi = isHigh(qualityNow), base = { roughness: 0.4, metalness: 0.2 }, mat = hi ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 1, clearcoatRoughness: 0.1 }) : new THREE.MeshStandardMaterial(base);
@@ -258,16 +262,17 @@ function carMaterial(c: Spec): THREE.Material {
   const [a, b] = drawCar(c, qualityNow === "lite" ? 512 : 1024).map((cv, i) => { const t = new THREE.CanvasTexture(cv); t.flipY = false; t.anisotropy = 4; if (!i) t.colorSpace = THREE.SRGBColorSpace; return t; });
   mat.map = a; mat.userData.mask = b;
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.carMask = { value: b };
-    sh.fragmentShader = "uniform sampler2D carMask;\n" + sh.fragmentShader
-      .replace("#include <color_fragment>", `vec3 mk = texture2D( carMask, vMapUv ).rgb;
+    sh.uniforms.carMask = { value: b }; sh.uniforms.night = NIGHT;
+    sh.fragmentShader = "uniform sampler2D carMask; uniform float night;\n" + sh.fragmentShader
+      .replace("#include <color_fragment>", `vec3 mk = texture2D( carMask, vMapUv ).rgb; float lampsOn = 0.0;
 #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
-  diffuseColor.rgb *= mix( vec3( 1.0 ), vColor * 0.92, mk.r );
-  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.12 + vColor, 1.0 - step( 0.005, max( vColor.r, max( vColor.g, vColor.b ) ) ) ); // CHARRED: scorched all over
+  lampsOn = step( 1.5, vColor.b ); vec3 own = vColor - 2.0 * lampsOn;
+  diffuseColor.rgb *= mix( vec3( 1.0 ), own * 0.92, mk.r );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.12 + own, 1.0 - step( 0.005, max( own.r, max( own.g, own.b ) ) ) ); // CHARRED: scorched all over
 #endif`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix( 0.95, 0.07, mk.g ) + mk.r * 0.07;")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = mix( smoothstep( 0.4, 0.95, mk.g ) * 0.65, 0.3, mk.r );")
-      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * mk.b * 1.5;")
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * mk.b * mix( 1.5, mix( 0.05, 7.0, lampsOn ), night );")
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n  material.clearcoat *= smoothstep( 0.55, 0.8, mk.g );\n#endif");
   };
   mat.customProgramCacheKey = () => `auto-${hi}`;
@@ -279,6 +284,6 @@ export function makeCar(name: string): CarModel {
   const { body, wheel, hubs } = carShape(name, qualityNow === "lite"), right = wheel.clone().rotateY(Math.PI);
   const wheels = hubs.map(({ hub, front }) => ({ geo: wheel, hub, front })); // (always a left wheel: who draws it turns the right pair round)
   const instanced = mergeGeometries([body, ...wheels.map((q) => (q.hub.x < 0 ? wheel : right).clone().translate(q.hub.x, q.hub.y, q.hub.z))])!; instanced.computeBoundingSphere();
-  return { instanced, body, wheels, material: carMaterial(SPECS[name]), textured: true, paintable: !SPECS[name].livery };
+  return { instanced, body, wheels, material: carMaterial(SPECS[name]), textured: true, paintable: !SPECS[name].livery, lamps: true };
 }
 export const AUTOS = Object.keys(SPECS);

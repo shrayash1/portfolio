@@ -85,6 +85,24 @@ const PAINT = `bool brick = ${isOne(BRICK)}, lap = ${isOne(SIDING)}, tile = ${is
     float v = vAt.y / .1, r = floor(v), u = (vFace.x > vFace.z ? vAt.z : vAt.x) / .3 + .5 * mod(r, 2.); diffuseColor.rgb *= mix(1., mix(.72, 1.28, h2(vec2(floor(u), r))) * mix(.6, 1., smoothstep(0., .25, fract(v))) * mix(.7, 1., smoothstep(0., .06, fract(u))), 1. - smoothstep(.03, .12, px));
   }`;
 
+/** A tall building's glass with rooms behind it (interior mapping: the ray into the glass meets a room's back wall, sides, floor
+ *  or ceiling, each room its own): by day faint in the reflections, at night about half of them lit. `emissiveIntensity` is the light. */
+export function roomsBehind(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = "varying vec3 vIn;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n{ vec4 w = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nw = instanceMatrix * w;\n#endif\nvIn = (modelMatrix * w).xyz; }");
+    sh.fragmentShader = "varying vec3 vIn;\nfloat rh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", `{
+  vec3 n = normalize(cross(dFdx(vIn), dFdy(vIn))), d = normalize(vIn - cameraPosition); if (dot(n, d) > 0.) n = -n; bool xf = abs(n.x) > abs(n.z);
+  vec2 g = vec2(xf ? vIn.z : vIn.x, vIn.y - .4) / vec2(3.4, 3.3), c = floor(g), f = fract(g); c += xf ? 31. : 0.;
+  vec3 r = vec3((xf ? d.z : d.x) / 3.4, d.y / 3.3, max(-dot(d, n), .02) / 4.2); r.xy += vec2(1e-4);
+  float tx = ((r.x > 0. ? 1. : 0.) - f.x) / r.x, ty = ((r.y > 0. ? 1. : 0.) - f.y) / r.y, tz = 1. / r.z, t = min(tx, min(ty, tz)); vec3 q = vec3(f, 0.) + r * t; float k = rh(c), k2 = rh(c + 5.3), on = step(.52, k);
+  vec3 wall = mix(vec3(.62, .5, .36), vec3(.5, .55, .56), step(.7, k2)), room = wall * .8;
+  if (t == tz) { vec2 b = abs(q.xy - vec2(.3 + .4 * k2, .56)); room = wall * (b.x < .15 && b.y < .11 ? .4 : 1.); if (q.y < .3 && abs(q.x - .5) < .36) room = vec3(.13, .1, .08); } // the back wall: a picture, a cupboard
+  else if (t == ty) room = r.y > 0. ? wall * 1.1 + (abs(q.x - .5) < .2 && abs(q.z - .4) < .12 ? 3. : 0.) : vec3(.2, .14, .09); // the ceiling and its lamp; the floor
+  room *= mix(1.15, .5, q.z) * mix(.6, 1.1, q.y); float blind = step(1. - .5 * rh(c + 2.7) * step(.55, k2), f.y); room = mix(room, wall * .75, blind);
+  totalEmissiveRadiance = room * (emissive * on * (.55 + .7 * k2) + .035); }`);
+  };
+  m.customProgramCacheKey = () => "rooms"; return m;
+}
 /** Wooded hills seen from afar: tree crowns five metres across, green, gold and rust, dark between them (a grey wall among them, a far city's, stays as it is). */
 const WOODS = `if (diffuseColor.g > diffuseColor.b * 1.35) { vec2 q = vFace.y > .6 ? vAt.xz : vFace.x > vFace.z ? vAt.zy : vAt.xy, g = q / 4.2 + (vec2(vn(q * .09), vn(q * .09 + 7.)) - .5) * 2.; vec2 c = floor(g), f = fract(g) - .5 - (vec2(h2(c), h2(c + 3.7)) - .5) * .5; float k = h2(c + 9.1), crown = 1. - smoothstep(.16, .6, length(f)), px = smoothstep(.25, .8, length(fwidth(g)));
   vec3 leaf = k < .58 ? vec3(.075, .09, .036) : k < .74 ? vec3(.2, .135, .045) : k < .88 ? vec3(.18, .075, .032) : vec3(.12, .1, .045); diffuseColor.rgb = mix(leaf * mix(.3, 1.15, crown), vec3(.115, .085, .03), px * .7) * (.75 + .5 * vn(q * .02)); }`;
