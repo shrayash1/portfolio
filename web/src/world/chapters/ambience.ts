@@ -141,6 +141,10 @@ export const AMB_SUNRISE: AmbienceSpec = {
   cues: [{ at: 0.02, sfx: "swell" }],
 };
 
+// ---------- Ch.7 ----------
+export const AMB_HUSH: AmbienceSpec = { beds: [{ noise: "brown", freq: 120, gain: 0.05 }] }; // the visa hall holds its breath
+export const AMB_FLIGHT: AmbienceSpec = { beds: [{ noise: "brown", freq: 170, gain: 0.2 }, { noise: "pink", freq: 900, gain: 0.018 }], music: { root: 174.61, mode: "durga", level: 0.9 } }; // the engines, all night
+
 // ---------- Ch.6 · DarkMatter, the grey studio ----------
 export const AMB6: AmbienceSpec = {
   beds: [{ noise: "brown", freq: 190, gain: 0.12 }], // a muffled, grey room

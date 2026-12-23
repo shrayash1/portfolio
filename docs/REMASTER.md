@@ -103,7 +103,9 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - Story: the visa interview, goodbyes, the airport, the flight, dawn in America.
 - Now: the interview has one over-the-shoulder camera; the flight is seven glides.
 - New: interview in three sizes that close in as the questions go on; the pause before "approved" is the scene → goodbyes seen from the taxi → his face in the plane window, city lights sliding across it → dawn on the same face.
-- [ ] interview · [ ] goodbyes · [ ] flight · [ ] touchdown · [ ] tested
+- [x] opening (the waiting row from behind the glass, the board, token 27) · [x] interview (each question a closer shot, a silence, the stamp) · [x] goodbyes (the studio waving, home and its gate, out of the back of the taxi, the doors at the airport) · [x] flight (the runway, prayer flags, the range with cloud in its valleys, a cabin with real passengers, the sea by moonlight, city lights over his face) · [x] touchdown (dawn on the same face) · [x] tested (played start to end in the browser, watched and skipped, and its opening from a fresh start; tests; phone quality at most 45 draw calls and 448k triangles)
+- Code-made because no kit has it: the plane's cabin, suitcases, trolleys, papers and stamp, the taxi's rear window, clouds, sea and mountains.
+- [ ] sound pass
 
 ### 8 · Now (Maryland)
 - Story: class, then a town to figure out: jobs, a car, a life.

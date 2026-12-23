@@ -3,31 +3,33 @@ import { memories } from "../story/memories";
 import { buildLounge, STEPS, PARTITION, LOUNGE, LOUNGE_BOUNDS, LOUNGE_SPAWN, SEAT_ROW, SEAT_AT, DUTY_FREE, DUTY_ITEMS, WINDOW_VIEW, LY } from "./ch7-lounge";
 import { natureNow } from "../engine/kit-nature";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
-import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
+import type { ChapterApi, ChapterScene, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import type { TimeName } from "../engine/sky";
 import type { AmbienceSpec } from "../engine/ambience";
-import { buildHall, buildSets, HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, SEATS, INTERVIEW, EX, Y, HOME, CURB, USA, along, takeoffAt, cruiseAt, oceanAt, landingAt, type PlaneAt } from "./ch7-scene";
+import { buildHall, buildSets, HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, SEATS, INTERVIEW, EX, Y, HOME, CURB } from "./ch7-scene";
+import { buildCabin, rearWindow, seatAt, type Cabin } from "./ch7-cabin";
+import { AIRPORT, APPROVAL, ARRIVAL, AWAY_WE_GO, CHAIR, DM_GOODBYE, HELLO, HOME_GOODBYE, NUMBER, set, sizeFor, SIZES, START, VERDICT, type SetKey } from "./ch7-film";
+export { AIRPORT, APPROVAL, ARRIVAL, AWAY_WE_GO, DM_GOODBYE, HELLO, HOME_GOODBYE, NUMBER, VERDICT };
 import { growYeti } from "./ch6-yeti";
 import { buildStudio, YETI_END, Y as SY } from "./ch6-scene";
 import { YETI } from "./ch6";
 import { roomBoxes } from "../engine/kit";
-import { loadNpc, loadAvatarActor, type Character } from "../engine/characters";
-import { VLOGS, CLIPS } from "../story/vlogs";
+import { loadNpc, loadAvatarActor, loadPlayer, type Character } from "../engine/characters";
+import { VLOGS } from "../story/vlogs";
 import { audio } from "../engine/audio";
 import { play } from "../engine/sfx";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
 const CLIP = (name: string) => `journey/clips/${name}.glb`;
 const IX0 = HALL.x - HALL.w / 2, IX1 = HALL.x + HALL.w / 2, IZ0 = HALL.z - HALL.d / 2, IZ1 = HALL.z + HALL.d / 2;
-const SPAWN = new THREE.Vector3(EX - 0.6, Y, 1.0); // in front of the chairs, token in hand, facing the windows: the follow camera (4.4 m behind) stays inside the hall
+const SPAWN = new THREE.Vector3(START.x, Y, START.z); // in front of the chairs, token in hand, facing the windows: the follow camera (4.4 m behind) stays inside the hall
 
 // ---- waiting for your turn: the display serves 24, 25, 26, then calls your token, 27, to window 2 ----
 export const TOKEN = 27, SERVING = [24, 25, 26], STEP = 4.5; // seconds a number stays up
 export const WAIT_THOUGHTS = ["Breathe. You know your answers.", "Funny how three minutes at a window can decide the next three years."];
 const WINDOW_LABEL = "Go to window 2 for your interview";
 let hall: ReturnType<typeof buildHall> | null = null, officer: Character | null = null;
-let wait = { api: null as ChapterApi | null, t: 0, shown: -1, called: false };
+let wait = { api: null as ChapterApi | null, t: 0, shown: -1, called: false, hold: false };
 const chime = () => { if (audio.ctx) play(audio, "chime", { dry: audio.bus.sfx, wet: audio.reverb }, { gain: 0.6 }); };
 const it_ = (id: string) => chapter7.interactables.find((i) => i.id === id)!;
 /** Your token is called: window 2 opens (its prompt, its marker), the skip goes. */
@@ -40,80 +42,28 @@ function call() {
   wait.api?.toast(`Token ${TOKEN} · Window 2`);
   wait.api?.complete("wait");
 }
-/** The quiz screen's phase: your officer talks while a question is up, and listens between. */
-export function quizPhase(asking: boolean) { officer?.play(asking ? "talk" : "idle"); }
+/** The quiz screen's phase: your officer talks while a question is up, and listens between; each question is a closer shot. */
+export function quizPhase(asking: boolean) { officer?.play(asking ? "talk" : "idle"); if (asking) asked++; }
 let unlisten = () => {};
-let interviewing = false; // the hello and the quiz: you stand square at window 2, the camera over your shoulder
-const OVER_SHOULDER = { pos: new THREE.Vector3(...INTERVIEW.cam), look: new THREE.Vector3(...INTERVIEW.look) };
+let interviewing = false, asked = 0; // the quiz: you stand square at window 2, the camera cuts with the questions
+const HELD = SIZES.map(({ pos, look }) => ({ pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look) }));
 
-const HELLO: DialogueLine[] = [
-  { who: "Officer", text: "Good morning. Passport and your admission papers, please." },
-  { who: "You", text: "Good morning. Here you are." },
-];
 const RETRY = "That didn't go well. Breathe. Back to window 2 when you're ready.";
-const APPROVAL: DialogueLine[] = [{ who: "Officer", text: "Your visa is approved. Good luck with your studies." }, { who: "You", text: "Thank you. Really, thank you." }];
 export const APPROVED: Moment = { title: "Visa approved 🎓", sub: "F-1 student visa · Washington University of Science and Technology, Maryland" };
 export const TAKEOFF_CARD: Moment = { title: "Kathmandu → USA", sub: "2024 · a new chapter, in Maryland", vlog: VLOGS.nepalToUsa };
 
-// ---- the goodbyes and the flight: one skippable group; each set is drawn only during its own shot ----
-type SetKey = "studio" | "home" | "tia" | "sky" | "ocean" | "usa" | "hall";
+// ---- the goodbyes and the flight (ch7-film): one skippable group; each set is drawn only during its own shot ----
 let studioObjs: THREE.Object3D[] = [], hallObjs: THREE.Object3D[] = [], hallWas: boolean[] = [];
-let sets: ReturnType<typeof buildSets> | null = null, sceneRef: THREE.Scene | null = null, flowApi: ChapterApi | null = null, lit: TimeName | null = null;
+let sets: ReturnType<typeof buildSets> | null = null, studio: ReturnType<typeof buildStudio> | null = null, cabin: Cabin | null = null;
 let cast: { c: Character; set: SetKey }[] = [];
 function show(key: SetKey | null) {
   for (const o of studioObjs) o.visible = key === "studio";
   if (sets) for (const k of ["home", "tia", "sky", "ocean", "usa"] as const) sets[k].visible = key === k;
+  if (cabin) cabin.group.visible = key === "cabin";
 }
-// each shot's light and air: the studio and home in the chapter's morning, golden hour from the airport to the
-// Himalayas, night over the ocean, dawn at landing
-const SHOT: Record<Exclude<SetKey, "hall">, { time: TimeName; fog?: [number, number] }> = {
-  studio: { time: "morning" }, home: { time: "morning" },
-  tia: { time: "golden", fog: [0xf0c8a8, 0.0007] }, sky: { time: "golden", fog: [0xd88a7a, 0.0002] },
-  ocean: { time: "dusk", fog: [0x0b1020, 0.0004] }, usa: { time: "golden", fog: [0xf2d2bc, 0.0005] },
-};
-const shot = (key: Exclude<SetKey, "hall">, spec: Omit<SequenceSpec, "onFrame" | "group" | "hideWorld">, plane?: (s: number) => PlaneAt, move?: (t01: number) => void): SequenceSpec => ({
-  ...spec, group: "goodbye", hideWorld: true,
-  onFrame(t01) {
-    if (t01 >= 1) return; // the last frame holds until the next shot replaces it
-    show(key);
-    const { time, fog } = SHOT[key];
-    if (flowApi && time !== lit) { lit = time; flowApi.setTime(time); }
-    const f = sceneRef?.fog;
-    if (fog && f instanceof THREE.FogExp2) { f.color.setHex(fog[0]); f.density = fog[1]; }
-    sets?.placePlane(plane ? plane(t01 * spec.duration) : null, t01 * spec.duration);
-    move?.(t01);
-  },
-});
-export const DM_GOODBYE = shot("studio", {
-  title: "DarkMatter · the last day", duration: 7,
-  points: [[0.2, 1.7, 3.2], [0.4, 1.66, 2.2], [0.5, 1.62, 1.4]], look: [[-0.6, 1.6, -3.2], [-0.9, 1.55, -3.4], [-1.1, 1.5, -3.5]],
-  lines: [{ at: 1.2, who: "You", text: "One launch, one yeti, a lot of chiya. I'll miss you all." }],
-});
-export const HOME_GOODBYE = shot("home", {
-  title: "Home", duration: 6,
-  points: [[HOME.x + 1.6, 1.6, HOME.z - 6.5], [HOME.x + 0.8, 1.62, HOME.z - 4.6]], look: [[HOME.x, 1.6, HOME.z + 3], [HOME.x - 0.2, 1.55, HOME.z + 2.6]],
-  lines: [{ at: 1.2, who: "You", text: "I'll call every Sunday. And yes, I packed the achar." }],
-});
-export const AIRPORT = shot("tia", {
-  title: "Tribhuvan International Airport", duration: 6, clip: CLIPS.usa,
-  points: [[CURB.x + 0.7, 1.68, CURB.z - 4.6], [CURB.x + 0.4, 1.64, CURB.z - 3.9]], look: [[CURB.x, 1.55, CURB.z - 0.6], [CURB.x - 0.1, 1.55, CURB.z - 0.6]],
-  lines: [{ at: 1.2, who: "You", text: "Don't cry. I'll be back, with stories." }],
-});
-export const WHEELS_UP = shot("tia", { title: "Wheels up", duration: 7, clip: CLIPS.usa, points: along(takeoffAt, 7, [-46, 16, -24]), look: along(takeoffAt, 7, [26, -10, 10]) }, takeoffAt);
-export const HIMALAYAS = shot("sky", {
-  title: "Over the Himalayas", duration: 10, clip: CLIPS.usa,
-  points: along(cruiseAt, 10, [-48, 12, -34]), look: along(cruiseAt, 10, typeof innerWidth === "number" && innerWidth < innerHeight ? [4, -8, 10] : [40, -50, 160]), // (a portrait phone looks at the jet itself: its narrow view would lose it; wide screens keep the range-filling framing)
-  lines: [{ at: 1.5, who: "You", text: "Everything I'd built so far started in that city. Now it was time to see how far it could go." }],
-}, cruiseAt);
-export const OCEAN_NIGHT = shot("ocean", { title: "Somewhere over the ocean", duration: 7, clip: CLIPS.usa, points: along(oceanAt, 7, [-32, 9, -28]), look: along(oceanAt, 7, [30, -12, 70]) }, oceanAt);
-export const LANDING = shot("usa", {
-  title: "Dawn · touchdown", duration: 8, clip: CLIPS.usa,
-  points: [[USA.x - 90, 3, USA.z - 72], [USA.x - 70, 3.4, USA.z - 74]], look: along(landingAt, 8, [0, 2, 0]),
-  lines: [{ at: 6.6, who: "You", text: "Hello, America." }],
-}, landingAt);
-export const GOODBYES = [DM_GOODBYE, HOME_GOODBYE, AIRPORT, WHEELS_UP, HIMALAYAS, OCEAN_NIGHT, LANDING];
+const TO_AIRPORT = [DM_GOODBYE, HOME_GOODBYE, AIRPORT], FLIGHT = [AWAY_WE_GO, ARRIVAL]; // between them: the terminal, yours to walk through
+export const GOODBYES = [...TO_AIRPORT, ...FLIGHT];
 const HALL_B = { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: COUNTER_Z, maxZ: IZ1 - 0.4 };
-const TO_AIRPORT = GOODBYES.slice(0, 3), FLIGHT = GOODBYES.slice(3); // between them: the terminal, yours to walk through
 export const DEPARTURES: Moment = { title: "Departures", sub: "Ticket, security, gate 3. Look around as long as you like: the plane waits for you.", tag: "Tribhuvan International" };
 
 const AMB7: AmbienceSpec = {
@@ -131,7 +81,7 @@ const CHECK_IN: DialogueLine[] = [
   { who: "Check-in", text: "Seat 27A, by the window. Security is just behind you, then gate 3. Safe journey." },
 ];
 let step = 0, talking = false, cleared = false, crew: Character[] = []; // which of STEPS is next; the people who work and wait here
-let sitter: Character | null = null, lounge: ReturnType<typeof buildLounge> | null = null, boarding: (() => void) | null = null, seated = false, browsed = 0;
+let sitter: Character | null = null, lounge: ReturnType<typeof buildLounge> | null = null, boarding: (() => void) | null = null, seated = false, browsed = 0, packed = false, onBelt = false; // packed: the hoodie and the backpack, from home on
 const lastP = new THREE.Vector3(), HALL_BOUNDS = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
 const EXTRAS: Record<string, [string, [number, number], number]> = { "duty-free": ["Browse the duty free", DUTY_FREE, 1.6], "window-seat": ["Sit by the window", [SEAT_AT[0], SEAT_ROW.z + 1.6], 1.4] };
 const LOUNGE_IDS = [...STEPS.map((s) => s.id), ...Object.keys(EXTRAS)];
@@ -146,8 +96,7 @@ function toStep(k: number, api: ChapterApi) { step = k; loungeOpen(true); api.se
  *  away, and the hall's two lamps come along. */
 const upstairs: { away: THREE.Object3D[]; lamps: THREE.Vector3[] } = { away: [], lamps: [] };
 function loungeSet(on: boolean) {
-  if (sets) { const a = sets.tia; a.visible = on; a.scale.z = on ? -1 : 1; if (on) a.position.set(LOUNGE.x - 2 - CURB.x, -3.6, LOUNGE.z - LOUNGE.d / 2 + CURB.z + 33.4); else a.position.set(0, 0, 0);
-    const hills = a.getObjectByName?.("hills"); if (hills) hills.scale.y = on ? 0.4 : 1; } // (from up here the valley's rim stays low on the horizon)
+  if (sets) { const a = sets.tia; a.visible = on; a.scale.z = on ? -1 : 1; if (on) a.position.set(LOUNGE.x - 2 - CURB.x, -3.6, LOUNGE.z - LOUNGE.d / 2 + CURB.z + 33.4); else a.position.set(0, 0, 0); }
   if (on) { upstairs.away = hallObjs.filter((o) => o.visible); upstairs.lamps = hall?.lights?.map((l) => l.position.clone()) ?? []; }
   for (const o of upstairs.away) o.visible = !on;
   hall?.lights?.forEach((l, i) => { if (on) l.position.set(LOUNGE.x + (i ? 5.5 : -5.5), LOUNGE.h - 1.2, LOUNGE.z + 1); else l.position.copy(upstairs.lamps[i]); l.intensity = on ? 16 : 11; l.distance = on ? 18 : 13; });
@@ -157,7 +106,7 @@ export async function enterLounge(api: ChapterApi) {
   Object.assign(HALL_BOUNDS, chapter7.bounds); Object.assign(chapter7.bounds, LOUNGE_BOUNDS);
   chapter7.colliders!.push(...lounge.colliders); lounge.group.visible = true; loungeSet(true);
   api.setTime("golden", { fog: 0xf0c8a8, dens: 0.0014, hemi: 0.85 });
-  api.placePlayer(LOUNGE_SPAWN[0], LOUNGE_SPAWN[1], 0);
+  api.placePlayer(LOUNGE_SPAWN[0], LOUNGE_SPAWN[1], 0); if (sitter) { lounge.group.add(sitter.root); sitter.root.position.set(SEAT_AT[0], LY, SEAT_AT[1] + 0.12); }
   api.toast(""); api.thought(""); talking = cleared = false; toStep(0, api); // the hall's token pill and lines don't follow you here
   await api.moment(DEPARTURES);
   await new Promise<void>((res) => { boarding = res; });
@@ -177,10 +126,11 @@ export const chapter7: ChapterScene = {
   colliders: [...roomBoxes(HALL), ...HALL_FURNITURE],
   async build(scene) {
     chapter7.colliders!.length = 0; chapter7.colliders!.push(...roomBoxes(HALL), ...HALL_FURNITURE); Object.assign(chapter7.bounds, HALL_B); // (as built: not the lounge's, if you left from there)
-    MEM.build(scene); lounge = null; sitter = null; boarding = null; seated = false; browsed = 0; step = 0; crew = [];
+    MEM.build(scene); lounge = null; sitter = null; boarding = null; seated = false; browsed = 0; step = 0; crew = []; packed = onBelt = false; asked = 0;
     const mine = ++visit;
-    busy = false; flowApi = null; lit = null; sceneRef = scene; cast = []; officer = null; interviewing = false;
-    wait = { api: null, t: 0, shown: -1, called: false };
+    busy = false; cast = []; officer = null; cabin = null; interviewing = false;
+    wait = { api: null, t: 0, shown: -1, called: false, hold: false };
+    Object.assign(set, { me: undefined, hood: undefined, seat: undefined, officer: null, yeti: null, cabin: undefined, desk: undefined, back: undefined, home: [], curb: [], crew: [], cars: [], night: false, hero: undefined }); set.wavers.clear();
     Object.assign(it_("window"), { label: "", radius: 0 }); // not until your token is called
     Object.assign(it_("skip-wait"), { label: "", radius: 0 });
     unlisten();
@@ -191,7 +141,7 @@ export const chapter7: ChapterScene = {
     const myCast = cast;
     // DarkMatter's studio (Ch.6's, at the origin), in full colour, its shapes long found: only for its goodbye shot
     const b0 = new Set(scene.children);
-    const studio = buildStudio(scene);
+    studio = buildStudio(scene);
     studio.setSaturation(1); studio.setGlow(1.2); for (const k of [0, 1, 2]) studio.collect(k);
     studioObjs = scene.children.filter((o) => !b0.has(o));
     const b1 = new Set(scene.children);
@@ -199,47 +149,65 @@ export const chapter7: ChapterScene = {
     hallObjs = scene.children.filter((o) => !b1.has(o) && !(o as THREE.Light).isLight);
     kitTreesOn(natureNow()); sets = buildSets(scene); kitTreesFlush(scene); // the CC0 nature kit's trees, if in
     lounge = buildLounge(scene); loungeOpen(false);
+    cabin = buildCabin(scene);
+    const lamps = (hall.lights ?? []).map((l) => ({ l, at: l.position.clone(), color: l.color.clone(), power: l.intensity, reach: l.distance })); // the hall's two lamps light every indoor scene (a new light would rebuild every material)
+    Object.assign(set, {
+      show, studio, cabin, desk: hall.desk, back: rearWindow(sets.home), cars: sets.home.children.filter((o) => o.name === "taxi" || o.name === "case"),
+      plane: (at, s) => sets?.placePlane(at, s), serving: (n, w) => hall?.setServing(n, w),
+      lamp: (i, at, color = 0xffffff, power = 1) => { const k = lamps[i]; if (!k) return; if (at) { k.l.position.set(...at); k.l.color.set(color); k.l.intensity = power; k.l.distance = 6; } else { k.l.position.copy(k.at); k.l.color.copy(k.color); k.l.intensity = k.power; k.l.distance = k.reach; } },
+      board: () => { if (sitter && cabin) { cabin.group.add(sitter.root); sitter.root.position.set(0, 0, 0); sitter.root.visible = true; } },
+    } satisfies Partial<typeof set>);
     const studioCast = new THREE.Group(); scene.add(studioCast); studioObjs.push(studioCast);
     show(null);
-    const place = (set: SetKey, parent: THREE.Object3D, url: string, pos: [number, number, number], ry: number, clip?: string, motion: "idle" | "talk" = "idle") =>
+    const place = (key: SetKey, parent: THREE.Object3D, url: string, pos: [number, number, number], ry: number, clip?: string, motion: "idle" | "talk" = "idle", list?: Character[]) =>
       loadNpc(url, undefined, clip && CLIP(clip))
-        .then((c) => { if (mine !== visit) return; c.root.position.set(...pos); c.root.rotation.y = ry; if (!clip) c.play(motion); parent.add(c.root); myCast.push({ c, set }); })
+        .then((c) => { if (mine !== visit) return; c.root.position.set(...pos); c.root.rotation.y = ry; if (!clip) c.play(motion); parent.add(c.root); myCast.push({ c, set: key }); list?.push(c); })
         .catch((e) => console.warn("a goodbye guest failed to load", e));
     await Promise.all([
-      loadAvatarActor("college", CLIP("sitting-idle")).then((c) => { if (mine !== visit || !lounge) return; c.root.visible = false; c.root.position.set(SEAT_AT[0], LY, SEAT_AT[1] + 0.12); lounge.group.add(c.root); sitter = c; }).catch((e) => console.warn("the lounge seat actor failed to load", e)),
+      loadAvatarActor("me", CLIP("sitting-idle")).then((c) => { if (mine !== visit) return; c.root.position.set(...CHAIR); c.root.visible = false; scene.add(c.root); set.me = c; }).catch((e) => console.warn("you in the waiting row failed to load", e)),
+      loadPlayer("college", (t) => console.warn(t)).then((c) => { if (mine === visit) set.hood = c; }), // the hoodie you travel in
+      ...([["female-08", -2, 1], ["male-10", 1, 0], ["female-31", 1, 2], ["male-06", 0, 3], ["male-32", 1, 4]] as [string, number, number][]).map(([who, row, k]) => { const [x, y, z] = seatAt(row, k), g = cabin!.group.position; return place("cabin", cabin!.group, NPC(who), [x - g.x, y, z - g.z], 0, "sitting-idle"); }), // the other passengers
+      loadAvatarActor("college", CLIP("sitting-idle")).then((c) => { if (mine !== visit || !lounge) return; c.root.visible = false; c.root.position.set(SEAT_AT[0], LY, SEAT_AT[1] + 0.12); lounge.group.add(c.root); sitter = c; set.seat = c; }).catch((e) => console.warn("the lounge seat actor failed to load", e)),
       ...([["female-31", [-66.9, PARTITION + 1.9], Math.PI], ["male-32", [-62.2, PARTITION + 0.9], Math.PI], ["female-08", [-66.5, SEAT_ROW.z + 4.92], 0, "sitting-idle"], ["male-10", [-57.15, SEAT_ROW.z + 4.92], 0, "sitting-idle"]] as [string, [number, number], number, string?][]) // the check-in agent, the officer at the arch, two passengers
         .map(([who, [x, z], ry, clip]) => loadNpc(NPC(who), undefined, clip && CLIP(clip)).then((c) => { if (mine !== visit || !lounge) return; c.root.position.set(x, LY, z); c.root.rotation.y = ry; if (!clip) c.play("idle"); lounge.group.add(c.root); crew.push(c); }).catch((e) => console.warn("someone at the airport failed to load", e))), // you, seated at the window
       // your officer at window 2, behind the glass, facing you (the chapter drives his talk / idle during the quiz)
       loadNpc(NPC("male-32")).then((c) => {
         if (mine !== visit) return;
         c.root.position.set(...AT_WINDOW(1).officer); c.root.rotation.y = Math.PI; c.play("idle");
-        scene.add(c.root); hallObjs.push(c.root); officer = c; myCast.push({ c, set: "hall" });
+        scene.add(c.root); hallObjs.push(c.root); officer = set.officer = c; myCast.push({ c, set: "hall" });
       }).catch((e) => console.warn("the officer failed to load", e)),
       // the studio: colleagues waving by the screen (rotationY π faces the room), the yeti among them
-      ...([["male-06", -0.6, "cheer-two-arms"], ["female-08", 0.4, "clapping"], ["male-10", 1.5, "cheer-two-arms"], ["female-31", 2.6, "clapping"]] as const)
-        .map(([n, x, clip], k) => place("studio", studioCast, NPC(n), [x, SY, -2.7 - (k % 2) * 0.4], Math.PI, clip)),
-      loadNpc(YETI.url, YETI.tint, CLIP("cheer-two-arms")).then((c) => {
+      ...([["male-06", -0.6], ["female-08", 0.4], ["male-10", 1.5], ["female-31", 2.6]] as const)
+        .map(([n, x], k) => place("studio", studioCast, NPC(n), [x, SY, -2.7 - (k % 2) * 0.4], Math.PI + (x - 0.4) * 0.12, undefined, "idle", set.crew)),
+      loadNpc(YETI.url, YETI.tint).then((c) => {
         if (mine !== visit) return;
-        c.root.scale.setScalar(YETI.scale); c.root.position.set(-2.2, SY, YETI_END[2] + 0.2); c.root.rotation.y = Math.PI; { const y = growYeti(c); if (y) y.smile = 0.8; }
-        studioCast.add(c.root); myCast.push({ c, set: "studio" });
+        c.root.scale.setScalar(YETI.scale); c.root.position.set(-2.2, SY, YETI_END[2] + 0.2); c.root.rotation.y = Math.PI; { const y = growYeti(c); if (y) y.smile = 0.8; set.yeti = y; }
+        c.play("idle"); studioCast.add(c.root); set.crew.push(c); myCast.push({ c, set: "studio" });
       }).catch((e) => console.warn("the yeti failed to load", e)),
       // home: the family at the gate (generic adults); the airport: the family again, and you in your hoodie
-      place("home", sets.home, NPC("male-32"), [HOME.x - 0.7, Y, HOME.z + 2.4], 0, undefined, "idle"),
-      place("home", sets.home, NPC("female-31"), [HOME.x + 0.7, Y, HOME.z + 2.6], -0.15, undefined, "talk"),
-      place("tia", sets.tia, NPC("male-32"), [CURB.x - 0.7, 0.12, CURB.z - 0.6], 0.1, undefined, "idle"),
-      place("tia", sets.tia, NPC("female-31"), [CURB.x + 0.6, 0.12, CURB.z - 0.5], -0.2, undefined, "talk"),
-      place("tia", sets.tia, "journey/college.glb", [CURB.x + 0.2, 0.12, CURB.z - 2.6], Math.PI), // you, in the hoodie, your back to the camera
+      place("home", sets.home, NPC("male-32"), [HOME.x - 0.7, Y, HOME.z + 2.4], 0, undefined, "idle", set.home),
+      place("home", sets.home, NPC("female-31"), [HOME.x + 0.7, Y, HOME.z + 2.6], -0.15, undefined, "idle", set.home),
+      place("tia", sets.tia, NPC("male-32"), [CURB.x - 0.7, 0.12, CURB.z - 0.6], 0.1, undefined, "idle", set.curb),
+      place("tia", sets.tia, NPC("female-31"), [CURB.x + 0.6, 0.12, CURB.z - 0.5], -0.2, undefined, "idle", set.curb),
+      // (other people's goodbyes, further along the kerb)
+      place("tia", sets.tia, NPC("female-09"), [CURB.x + 5.4, 0.12, CURB.z - 0.6], 0.9, undefined, "talk"),
+      place("tia", sets.tia, NPC("male-15"), [CURB.x + 4.3, 0.12, CURB.z + 0.1], -2.3, undefined, "idle"),
+      place("tia", sets.tia, NPC("male-05"), [CURB.x - 6.6, 0.12, CURB.z + 1.6], 2.6, undefined, "idle"),
     ]);
   },
   showWorld(visible) { // the hall goes for the off-map shots, and comes back as it was
     if (!visible) { hallWas = hallObjs.map((o) => o.visible); for (const o of hallObjs) o.visible = false; }
     else hallObjs.forEach((o, i) => { o.visible = hallWas[i] ?? true; });
   },
-  update(_t, dt, player) { MEM.update(_t);
+  update(_t, dt, player) { MEM.update(_t); sets?.drift?.(_t); cabin?.tick(_t);
+    if (set.me?.root.visible) set.me.update(dt); if (cabin?.group.visible) sitter?.update(dt); if (studioObjs[0]?.visible) studio?.update(_t);
     if (player) lastP.copy(player);
     if (lounge?.group.visible) for (const c of crew) c.update(dt);
-    for (const { c, set } of cast) if (set === "hall" ? c.root.visible : set === "studio" ? studioObjs[0]?.visible : sets?.[set as "home"].visible) c.update(dt);
-    if (!wait.api || wait.called) return; // waiting for your turn: the display moves on every STEP seconds
+    for (const { c, set: k } of cast) if (k === "hall" ? c.root.visible : k === "studio" ? studioObjs[0]?.visible : k === "cabin" ? cabin?.group.visible : sets?.[k].visible) {
+      if (k !== "hall") c.pose?.({ wave: set.wavers.has(c) ? { blend: 1, t: _t + c.root.position.x } : undefined, chin: k === "cabin" && set.night ? -0.55 : 0 }); // (asleep: chins on their chests)
+      c.update(dt);
+    }
+    if (!wait.api || wait.called || wait.hold) return; // waiting for your turn: the display moves on every STEP seconds
     wait.t += dt;
     const k = Math.floor(wait.t / STEP);
     if (k === wait.shown) return;
@@ -248,7 +216,7 @@ export const chapter7: ChapterScene = {
     hall?.setServing(SERVING[k], [3, 1, 3][k]);
     if (k > 0) { chime(); wait.api.toast(`Now serving ${SERVING[k]}`); wait.api.thought(WAIT_THOUGHTS[k - 1]); Object.assign(it_("skip-wait"), { label: "Skip the wait", radius: 40 }); }
   },
-  shot: () => (interviewing ? OVER_SHOULDER : seated ? { pos: WINDOW_VIEW.pos.clone(), look: WINDOW_VIEW.look.clone() } : null), // (the window seat: the apron)
+  shot: () => (interviewing ? { ...HELD[sizeFor(asked)], cut: sizeFor(asked) } : seated ? { pos: WINDOW_VIEW.pos.clone(), look: WINDOW_VIEW.look.clone() } : null), // (the window seat: the apron)
   markerTarget: (id) => (id === "fly" && boarding ? [STEPS[step].at[0], LY, STEPS[step].at[1]] : undefined), // the sparks lead through the terminal
   drive(dt, _ctl, api) { // (not a vehicle: the frame hook with the api) your bag on the belt, you through the arch
     if (!lounge || !boarding) return null;
@@ -257,6 +225,7 @@ export const chapter7: ChapterScene = {
     if (seated) { sitter?.update(dt); return { seat: new THREE.Vector3(SEAT_AT[0], LY, SEAT_AT[1]), yaw: 0, cam: WINDOW_VIEW.pos.clone(), look: WINDOW_VIEW.look.clone(), speed: 0, sit: true }; } // held on the chair (no vehicle HUD)
     return null;
   },
+  bag: () => packed && !onBelt, // travelling: from your gate to the plane, except while it is in the scanner
   spawn: SPAWN,
   bounds: { ...HALL_B }, // (the lounge swaps in its own while you are there)
   objectives: [
@@ -277,8 +246,8 @@ export const chapter7: ChapterScene = {
     if (at >= 0) { // the way to the plane, step by step
       if (at !== step || !boarding || !lounge || talking) return true;
       if (id === "check-in") { talking = true; const mine = visit; void api.dialogue(CHECK_IN).then(() => { talking = false; if (mine !== visit || !boarding) return; api.toast("Boarding pass · Washington · Gate 3 · Seat 27A"); toStep(1, api); }); }
-      if (id === "bag-drop") { lounge.send(); api.thought("Laptop, camera, achar. Please don't open the achar."); toStep(2, api); }
-      if (id === "bag-pick") { if (!lounge.take()) { api.toast("Your bag is still in the scanner"); return true; } api.thought("Through. Nothing left now but a window and a gate."); toStep(3, api); }
+      if (id === "bag-drop") { lounge.send(); onBelt = true; api.thought("Laptop, camera, achar. Please don't open the achar."); toStep(2, api); }
+      if (id === "bag-pick") { if (!lounge.take()) { api.toast("Your bag is still in the scanner"); return true; } onBelt = false; api.thought("Through. Nothing left now but a window and a gate."); toStep(3, api); }
       if (id === "board") boarding();
       return true;
     }
@@ -289,8 +258,8 @@ export const chapter7: ChapterScene = {
       else { api.placePlayer(SEAT_AT[0], SEAT_AT[1] + 1.6, 0); Object.assign(it_("window-seat"), { label: "Sit by the window" }); }
       return true;
     }
-    if (id === "t-spawn") { // you're in: token 27, the display at 24
-      if (!wait.api) { wait.api = api; api.toast(`Your token: ${TOKEN}`); api.thought(`Token ${TOKEN}. Now serving ${SERVING[0]}. Three to go.`); }
+    if (id === "t-spawn") { // you're in: the opening, then token 27, the display at 24
+      if (!wait.api) { wait.api = api; wait.hold = true; const mine = visit; void api.sequence(NUMBER).then(() => { if (mine !== visit) return; wait.hold = false; if (!wait.called) api.toast(`Your token: ${TOKEN}`); }); }
       return true;
     }
     if (id === "skip-wait") { if (wait.api && !wait.called) call(); return true; }
@@ -301,32 +270,29 @@ export const chapter7: ChapterScene = {
     const mine = visit;
     void (async () => {
       api.placePlayer(...INTERVIEW.stand, 0); // the centre of window 2, square to the counter, facing the officer
-      interviewing = true;
-      officer?.play("talk");
+      if (hall?.desk) hall.desk.papers.visible = hall.desk.mark.visible = false;
       await api.dialogue(HELLO);
       if (mine !== visit) return;
+      interviewing = true; asked = 0;
       const passed = await api.miniGame("quiz");
-      officer?.play("idle");
-      if (!passed) { busy = false; interviewing = false; api.thought(RETRY); return; } // left, or not yet: try again at the window
-      officer?.play("talk");
+      officer?.play("idle"); interviewing = false;
+      if (!passed) { busy = false; api.thought(RETRY); return; } // left, or not yet: try again at the window
+      if (mine !== visit) return;
+      await api.sequence(VERDICT);
       if (mine !== visit) return;
       await api.dialogue(APPROVAL);
-      officer?.play("idle"); interviewing = false;
+      officer?.play("idle");
       await api.moment(APPROVED);
       if (mine !== visit) return;
       api.complete("interview");
-      flowApi = api; lit = null;
-      for (const s of TO_AIRPORT) await api.sequence(s);
+      for (const s of TO_AIRPORT) { packed = s !== DM_GOODBYE; await api.sequence(s); }
       if (mine !== visit) return;
-      show(null); sets?.placePlane(null); flowApi = null;
-      if (lit) { lit = null; api.restoreTime(); }
+      show(null);
       await enterLounge(api); // explore until you board
       if (mine !== visit) return;
-      flowApi = api; lit = null;
       for (const s of FLIGHT) await api.sequence(s);
       if (mine !== visit) return;
-      show(null); sets?.placePlane(null); flowApi = null;
-      lit = null; api.restoreTime(); // the player's own time of day (and its fog) again (the terminal's evening too, if the flight was skipped)
+      show(null); packed = false; api.placePlayer(SPAWN.x, SPAWN.z, 0); api.restoreTime(); // the player's own time of day (and its fog) again
       await api.moment(TAKEOFF_CARD);
       api.complete("fly");
     })();

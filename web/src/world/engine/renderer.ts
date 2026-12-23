@@ -134,13 +134,13 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
       // GTAO hides Points and Lines from its normal/depth pass but not Sprites, so a translucent sprite (steam) would shade a solid rectangle: hide them too
       ao.overrideVisibility = function () {
         const cache = (this as unknown as { _visibilityCache: Map<THREE.Object3D, boolean> })._visibilityCache;
-        scene.traverse((o) => { cache.set(o, o.visible); if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) o.visible = false; });
+        scene.traverse((o) => { cache.set(o, o.visible); const m = (o as THREE.Mesh).material as THREE.Material | undefined; if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite || (m?.transparent && !m.depthWrite)) o.visible = false; }); // (glass and clouds too: they would hide the depth of what is behind them)
       };
       composer.addPass(ao); aoPass = ao; applyAO();
     } catch {
       /* AO unsupported: skip it */
     }
-    lens = new ShaderPass(LENS); lens.enabled = false; const blur = lens.render.bind(lens); lens.render = (r2, w2, read, ...more) => { lens!.uniforms.tDepth.value = drawn?.depthTexture ?? null; blur(r2, w2, read, ...more); }; composer.addPass(lens);
+    lens = new ShaderPass(LENS); lens.enabled = false; const blur = lens.render.bind(lens); lens.render = (r2, w2, read, ...more) => { lens!.uniforms.tDepth.value = (w2 === drawn ? (aoPass as unknown as GTAOPass | null)?.depthTexture : drawn?.depthTexture) ?? null; /* (after the shadows pass the world's own depth belongs to the buffer being drawn into, which browsers refuse: black. Its copy then) */ blur(r2, w2, read, ...more); }; composer.addPass(lens);
     bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.6, 0.86); composer.addPass(bloom);
     composer.addPass(new OutputPass());
     fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa);

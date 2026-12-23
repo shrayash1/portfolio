@@ -299,7 +299,7 @@ export function polished(map: THREE.Texture | null, color: number, { panels: p, 
 
 /** Wild land from photographs (ambientCG, CC0): the vertex colour is the grass; steep faces turn to rock, worn patches to forest floor, near-white stays
  *  snow where it can lie. `size`: how many metres one rock picture covers (6 for a bank beside you, 60 for a mountain). `wet`: [x, z, radius] of spray. */
-export function wild(size = 6, wet?: [number, number, number]) {
+export function wild(size = 6, wet?: [number, number, number], o: { cold?: boolean; mown?: boolean } = {}) { // cold: blue-grey high rock; mown: short even grass, no humps in a low sun
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, envMapIntensity: 0.7 }); if (typeof document === "undefined") return m;
   const rock = real("rock"), floor = real("forest"), bump = qualityNow !== "lite", f = (v: number) => v.toFixed(3);
   m.onBeforeCompile = (sh) => {
@@ -316,13 +316,13 @@ export function wild(size = 6, wet?: [number, number, number]) {
     float k = smoothstep(mix(.38, ${size > 20 ? ".5" : ".3"}, snow), mix(.54, ${size > 20 ? ".7" : ".44"}, snow), 1. - w.y + (rh - .55) * .16 + (n - .5) * .2);
     vec3 grass = diffuseColor.rgb * mix(.66, 1.22, vn(g * 5.3) * .5 + vn(g * 19.) * .5 * (1. - smoothstep(20., 60., d)) + .25 * smoothstep(20., 60., d));
     vec3 soft = mix(mix(grass, fl, smoothstep(.5, .72, n) * .75), diffuseColor.rgb * mix(.93, 1.04, n), snow);
-    rk = mix(rk, rk * diffuseColor.rgb * 5., .35 * (1. - snow)); ${wet ? `wildWet = (1. - smoothstep(.45, 1., length(g - vec2(${f(wet[0])}, ${f(wet[1])})) / ${f(wet[2])} + (vn(vAt.xy * .9) - .5) * .3)); rk *= mix(1., .42, wildWet); soft *= mix(1., .7, wildWet);` : ""}
-    diffuseColor.rgb = mix(soft, rk, k); wildH = mix(fh * .05 * (1. - snow), rh * ${f(Math.min(0.5, size * 0.035))}, k) * (1. - smoothstep(${f(size * 5)}, ${f(size * 14)}, d)); }`)
+    rk = mix(rk, rk * diffuseColor.rgb * 5., .35 * (1. - snow));${o.cold ? " rk = mix(vec3(dot(rk, vec3(.33))), rk, .25) * vec3(.6, .66, .84);" : ""} ${wet ? `wildWet = (1. - smoothstep(.45, 1., length(g - vec2(${f(wet[0])}, ${f(wet[1])})) / ${f(wet[2])} + (vn(vAt.xy * .9) - .5) * .3)); rk *= mix(1., .42, wildWet); soft *= mix(1., .7, wildWet);` : ""}
+    diffuseColor.rgb = mix(soft, rk, k); wildH = mix(fh * ${o.mown ? ".006" : ".05"} * (1. - snow), rh * ${f(Math.min(0.5, size * 0.035))}, k) * (1. - smoothstep(${f(size * 5)}, ${f(size * 14)}, d)); }`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, .28, wildWet);");
     if (bump) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
   { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dFdx(wildH) * r1 + dFdy(wildH) * r2)); }`);
   };
-  m.customProgramCacheKey = () => `wild${size}${wet ?? ""}${bump}`; return m;
+  m.customProgramCacheKey = () => `wild${size}${wet ?? ""}${bump}${!!o.cold}${!!o.mown}`; return m;
 }
 
 /** Falling water on a sheet (uv: x across, y down from the lip): ragged white strands with gaps, faster toward the foot. Set `.u.t.value` each frame. */

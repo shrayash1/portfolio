@@ -74,7 +74,7 @@ export class Game {
   private dlgDone: (() => void) | null = null;
   private seq: { spec: SequenceSpec; t: number; done: () => void; shot?: number } | null = null;
   // the player as an actor in a film made of shots, and the camera of a conversation
-  private heroY: number | null = null; private heroV = 0; private heroTalk = false; private veil: HTMLElement | null = null; private cutNext = false; private packed = false; // packed: a scene ended in this frame
+  private heroY: number | null = null; private heroV = 0; private heroTalk = false; private heroWave = 0; private veil: HTMLElement | null = null; private cutNext = false; private packed = false; // packed: a scene ended in this frame
   private talk: { who: Character | null; at: THREE.Vector3; side: 1 | -1; n: number; total: number; set: Setup | null; t: number; eyes?: THREE.Vector3 | null } | null = null;
   private readonly hero: Hero = {
     pos: new THREE.Vector3(),
@@ -88,7 +88,8 @@ export class Game {
     },
     face: (yaw, dt) => { this.yaw = this.player.rotation.y += angleDiff(yaw, this.player.rotation.y) * (1 - Math.exp(-dt * 6)); },
     gaze: (g) => this.pc.gaze?.(g ? (Array.isArray(g) ? new THREE.Vector3(...g) : g) : null),
-    mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), talk: (on) => { this.heroTalk = on; },
+    mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), talk: (on) => { this.heroTalk = on; }, wave: (k) => { this.heroWave = k; },
+    wear: (c) => { const o = this.pc; if (o === c) return; c.root.position.copy(o.root.position); c.root.rotation.copy(o.root.rotation); c.root.visible = o.root.visible; this.scene.add(c.root); o.root.removeFromParent(); this.pc = c; },
     light: (name, over) => this.api.setTime(name, over),
     follow: () => { const f = followCamera(this.player.position, this.yaw, this.pitch, this.dist); return { pos: f.pos.toArray(), look: f.look.toArray() }; },
   };
@@ -101,7 +102,7 @@ export class Game {
   private vel = new THREE.Vector3();
   // fighting back (Ch.8): per fighter its state, where it started (it walks home after) and whether the toast was shown; the push on you, your tackle, your flinch
   private brawl = new Map<string, { b: Brawler; home: [number, number]; ret: boolean; told: boolean }>(); private shove = new THREE.Vector3(); private tackle = new Reaction(); private tk: ReactionPose = { dx: 0, dz: 0, tilt: 0 }; private hurtT = 0;
-  private camLook = new THREE.Vector3();
+  private camLook = new THREE.Vector3(); private heldCut = -1;
   private yaw = 0; private pitch = 0.16; private dist = 4.4;
   private fired = new Set<string>(); private thoughtT = 0; private toastT = 0; private completed = false;
   private ambClip: Clip | null = null; // the chapter's ambient clip now in the store (a screen nearby)
@@ -431,7 +432,7 @@ export class Game {
     if (!q) return;
     this.seqEndT = this.t; this.packed = true;
     if (q.spec.shots) { // the lens, the focus and the actor go back to how play has them
-      q.spec.finish?.(this.hero); this.heroV = 0; this.heroTalk = false; this.pc?.gaze?.(null); this.pc?.face?.mood("calm"); this.pc?.face?.say(null);
+      q.spec.finish?.(this.hero); this.heroV = 0; this.heroTalk = false; this.heroWave = 0; this.pc?.gaze?.(null); this.pc?.face?.mood("calm"); this.pc?.face?.say(null);
       this.r?.setLens?.(3, 0); this.camera.fov = 58; this.camera.updateProjectionMatrix(); this.cutNext = true; // straight to the walking camera (a film that ends on it: no cut to see)
     }
     q.done();
@@ -613,7 +614,7 @@ export class Game {
     if (this.puncher.step(dt)) this.punch(p);
     this.fightStep(dt, p, talking || !!ride);
     this.hurtT -= dt;
-    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jumpK, hurt: this.hurtT > 0 || fell ? 1 : 0, crouch: this.landing.step(dt) * 7, look: this.glance(talking || !!ride) });
+    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jumpK, hurt: this.hurtT > 0 || fell ? 1 : 0, crouch: this.landing.step(dt) * 7, look: this.glance(talking || !!ride), wave: this.heroWave > 0 ? { blend: this.heroWave, t: this.t } : undefined });
     this.jumpK += (Math.min(1, this.jump.y / 0.5) - this.jumpK) * (1 - Math.exp(-dt * 30)); // tucked at the top, feet down in time to land
     const speed = this.vel.length();
     let yawRate = 0;
@@ -718,7 +719,7 @@ export class Game {
       this.r.setLens?.(s.pos.distanceTo(s.look), s.blur); this.sky.followShadow(p); this.wp?.hide(); this.map?.hide();
       return;
     }
-    const shot = ride ? null : this.chapter.shot?.(p) ?? null; // a chapter's held camera (Ch.7's over-the-shoulder interview): eased in and out
+    const shot = ride ? null : this.chapter.shot?.(p) ?? null, cut = shot?.cut ?? -1; if (cut !== this.heldCut) { this.heldCut = cut; this.cutNext = true; } // a chapter's held camera (Ch.7's over-the-shoulder interview): eased in and out
     let { pos, look } = ride ? { pos: ride.cam.clone(), look: ride.look.clone() } : shot ? { pos: shot.pos.clone(), look: shot.look.clone() } : followCamera(p, this.yaw, this.pitch, this.dist + 0.7 * this.camK);
     if (!ride && !shot && !calm) { const s = 0.03 * this.camK; pos.y += Math.sin(this.t * 13) * s - this.landing.y * 0.8; pos.x += Math.cos(this.yaw) * Math.sin(this.t * 6.5) * s; pos.z -= Math.sin(this.yaw) * Math.sin(this.t * 6.5) * s; } // the run and the landing, felt in the camera
     if (ride) this.yaw = ride.yaw; // getting out: the follow camera starts behind the car's heading
@@ -726,7 +727,7 @@ export class Game {
     // one ray from the head toward the wanted camera spot: if a wall box is in the way, sit just in front of it
     let rate = 8;
     const cols = this.chapter.colliders;
-    if (cols?.length) {
+    if (cols?.length && cut < 0) {
       const head = this.head.set(p.x, p.y + 1.6, p.z), dir = this.camDir.subVectors(pos, head), len = dir.length();
       if (len > 0.01) {
         this.ray.set(head, dir.divideScalar(len));

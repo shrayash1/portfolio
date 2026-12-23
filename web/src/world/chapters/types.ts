@@ -47,6 +47,8 @@ export interface Hero {
   gaze(p: V3 | THREE.Vector3 | null): void; // look at it: the eyes first, then the head
   mood(m: import("../engine/face").Mood): void;
   nod(): void;
+  wave?(k: number): void; // an arm up, waving, 0..1
+  wear?(c: Character): void; // the same person in other clothes (loaded beforehand), from here on
   talk(on: boolean): void; // the talking gestures
   npc(i: number): Character | undefined; // one of the chapter's people, by its place in `npcs`, to join the scene
   sfx(name: SfxName, gain?: number): void;
@@ -117,6 +119,6 @@ export interface ChapterScene {
   staminaDrain?: number; // how fast a sprint tires you (1: sea level; more at altitude)
   siren?(): number;
   ao?: boolean; // ambient occlusion (default on); off for a big open world (it doubles the draw calls) // police near (0..1): the siren's level
-  shot?(player: THREE.Vector3): { pos: THREE.Vector3; look: THREE.Vector3 } | null; // a held camera (e.g. an over-the-shoulder interview): while it returns one, the camera eases there instead of following
+  shot?(player: THREE.Vector3): { pos: THREE.Vector3; look: THREE.Vector3; cut?: number } | null; // a held camera (e.g. an over-the-shoulder interview): while it returns one, the camera eases there instead of following (cut: a shot's number; a new number cuts to it, and walls don't push it)
   constrain?(p: THREE.Vector3): void; // keeps the body on the chapter's walkable area (e.g. a trail); runs after the walls, before groundY
 }

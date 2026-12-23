@@ -97,7 +97,7 @@ ${NIGHT_SKY}void main() {`).replace("gl_FragColor = vec4( retColor, 1.0 );", `ve
     right.set(0, 1, 0).cross(sunDir).normalize(); up.crossVectors(sunDir, right); // moved in whole shadow pixels, so the edges stay still while you walk
     at.copy(target).addScaledVector(right, Math.round(target.dot(right) / TEXEL) * TEXEL - target.dot(right)).addScaledVector(up, Math.round(target.dot(up) / TEXEL) * TEXEL - target.dot(up));
     sun.position.copy(at).addScaledVector(sunDir, 120);
-    sun.target.position.copy(at);
+    sun.target.position.copy(at); sky.position.copy(target); // (the dome goes along: a set far from the origin is still under it)
   }
 
   return { setTime, day, followShadow, sunDir };

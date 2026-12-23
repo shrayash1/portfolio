@@ -4,7 +4,7 @@
 import { describe, expect, it, vi, beforeAll } from "vitest";
 import * as THREE from "three";
 
-vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))), loadCreature: vi.fn(() => Promise.reject(new Error("404"))), loadAvatarActor: vi.fn(() => Promise.reject(new Error("404"))) }));
+vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))), loadCreature: vi.fn(() => Promise.reject(new Error("404"))), loadAvatarActor: vi.fn(() => Promise.reject(new Error("404"))), loadPlayer: vi.fn(async () => ({})) }));
 vi.mock("./ch8-cars", async (orig) => ({ ...(await orig<typeof import("./ch8-cars")>()), loadCarModels: async () => [null, null, null, null] }));
 const noop: unknown = new Proxy(() => noop, { get: (_t, k) => (k === "canvas" ? document.createElement("canvas") : noop), apply: () => noop });
 vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => noop as CanvasRenderingContext2D);
