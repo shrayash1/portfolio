@@ -134,7 +134,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
       // GTAO hides Points and Lines from its normal/depth pass but not Sprites, so a translucent sprite (steam) would shade a solid rectangle: hide them too
       ao.overrideVisibility = function () {
         const cache = (this as unknown as { _visibilityCache: Map<THREE.Object3D, boolean> })._visibilityCache;
-        scene.traverse((o) => { cache.set(o, o.visible); const m = (o as THREE.Mesh).material as THREE.Material | undefined; if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite || (m?.transparent && !m.depthWrite)) o.visible = false; }); // (glass and clouds too: they would hide the depth of what is behind them)
+        scene.traverse((o) => { cache.set(o, o.visible); const m = (o as THREE.Mesh).material as THREE.Material | undefined; if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite || (m?.transparent && !m.depthWrite) || (m?.alphaTest && !(o as THREE.SkinnedMesh).isSkinnedMesh)) o.visible = false; }); // (leaf cards: this pass draws them as solid squares, which left a jagged dark edge round every near tree; people keep theirs) (glass and clouds too: they would hide the depth of what is behind them)
       };
       composer.addPass(ao); aoPass = ao; applyAO();
     } catch {

@@ -56,13 +56,14 @@ const A_TOWN = A_CAM + 2.2; // Darjeeling town steps down this flank
 // ---------- Tiger Hill and Kanchenjunga ----------
 export const KX = TH.x, KZ = TH.z + 820;
 export function kanchH(x: number, z: number) {
-  const pk = (px: number, pz: number, h: number, sx: number, sz: number) => h * Math.max(0, 1 - Math.abs(x - px) / sx - Math.abs(z - pz) / sz) ** 1.5;
+  const pk = (px: number, pz: number, h: number, sx: number, sz: number) => h * Math.max(0, 1 - Math.abs(x - px) / sx - Math.abs(z - pz) / sz) ** 1.12;
   const summits = Math.max(
-    pk(KX, KZ, 300, 260, 200), pk(KX + 70, KZ - 20, 285, 230, 190), pk(KX - 150, KZ + 10, 275, 240, 190), // the massif: main, south, west
-    pk(KX - 420, KZ - 40, 215, 220, 170), pk(KX + 300, KZ - 60, 200, 200, 160), pk(KX - 650, KZ + 60, 225, 180, 150), // Kabru, Pandim, Jannu
+    pk(KX, KZ, 262, 430, 300), pk(KX + 96, KZ - 20, 246, 400, 290), pk(KX - 170, KZ + 10, 240, 420, 290), // the massif: main, south, west
+    pk(KX - 430, KZ - 40, 196, 330, 240), pk(KX + 330, KZ - 60, 186, 320, 230), pk(KX - 660, KZ + 60, 205, 300, 220), // Kabru, Pandim, Jannu
   );
   const wall = 190 * Math.exp(-(((z - KZ) / 120) ** 2)) * THREE.MathUtils.smoothstep(x - KX, -800, -500) * (1 - THREE.MathUtils.smoothstep(x - KX, 450, 700)); // the long ridge between
-  return Math.max(summits, wall) * (0.9 + 0.2 * wave(x * 2, z * 2, 7)) * (1 - 0.1 * Math.abs(Math.sin(x * 0.05 + z * 0.021))) - 40;
+  const rib = (k: number, s: number) => 1 - Math.abs(2 * wave(x * k + 9 * wave(z * 0.7, x * 0.7, s + 4), z * k, s) - 1), ribs = 0.8 * rib(0.8, 11) + 0.2 * rib(2, 5); // sharp ribs running down off the crest, gullies between
+  return Math.max(summits, wall) * (0.84 + 0.2 * ribs) - 40;
 }
 
 /** Each shot's own air (fog colour, density): crisp at altitude and at dawn, a light distant mist over Darjeeling;

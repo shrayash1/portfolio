@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { moonTexture } from "./moon";
 import { Sky } from "three/examples/jsm/objects/Sky.js";
 
 export type TimeName = "morning" | "golden" | "dusk";
@@ -22,10 +23,10 @@ const SKY_PARAMS = { turbidity: 7, rayleigh: 2.2, mieCoefficient: 0.006, mieDire
 export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const sky = new Sky();
   sky.scale.setScalar(4500);
-  const look = { dome: { value: 1 }, clouds: { value: 0 }, blue: { value: 0 }, night: { value: 0 }, moon: { value: MOON } };
+  const look = { dome: { value: 1 }, clouds: { value: 0 }, blue: { value: 0 }, night: { value: 0 }, moon: { value: MOON }, moonMap: { value: null as THREE.Texture | null } };
   sky.material.onBeforeCompile = (sh) => { // soft high clouds, lit gold toward the sun
     Object.assign(sh.uniforms, look);
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", `uniform float dome, clouds, blue, night; uniform vec3 moon;
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", `uniform float dome, clouds, blue, night; uniform vec3 moon; uniform sampler2D moonMap;
 float ch(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float cn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ch(i), ch(i + vec2(1, 0)), f.x), mix(ch(i + vec2(0, 1)), ch(i + 1.), f.x), f.y); }
 ${NIGHT_SKY}void main() {`).replace("gl_FragColor = vec4( retColor, 1.0 );", `vec3 cd = normalize(vWorldPosition - cameraPosition); vec3 skyC = retColor * dome; float up = max(cd.y, 0.);
@@ -33,8 +34,9 @@ ${NIGHT_SKY}void main() {`).replace("gl_FragColor = vec4( retColor, 1.0 );", `ve
   if (night > 0.) {
     vec3 q = cd * 170., c = floor(q), f = fract(q) - .5; float h = fract(sin(dot(c, vec3(127.1, 311.7, 74.7))) * 43758.5453), k = dot(cd, moon);
     vec3 n = nightSky(cd) + vec3(.8, .88, 1.) * step(.9955, h) * smoothstep(.42, .08, length(f)) * (.25 + fract(h * 9137.)) * smoothstep(.02, .3, up);
-    vec3 mx = normalize(cross(vec3(0., 1., 0.), moon)); vec2 mp = vec2(dot(cd, mx), dot(cd, cross(moon, mx))) / .021; float disc = smoothstep(1., .93, length(mp)) * step(0., k);
-    n = mix(n, vec3(1.05, 1.08, 1.12) * (.72 + .28 * smoothstep(.35, .62, cn(mp * 1.7 + 4.))) * 1.5, disc); // the moon, its seas a little darker
+    vec3 mx = normalize(cross(vec3(0., 1., 0.), moon)); vec2 mp = vec2(dot(cd, mx), dot(cd, cross(moon, mx))) / .026; float mr = length(mp), disc = smoothstep(1., 1. - max(1.5 * fwidth(mr), .01), mr) * step(0., k);
+    vec3 face = texture2D(moonMap, vec2(-mp.x, mp.y) * .5 + .5).rgb; n += vec3(.09, .105, .14) * exp(-max(mr - .9, 0.) * 1.3) * step(0., k); // (its light in the air round it)
+    n = mix(n, nightSky(cd) + face * face * 1.7, disc); // the moon itself (engine/moon.ts); its dark side is the sky's own colour, without stars
     skyC = mix(skyC, n, night);
   }
   if (clouds > 0. && cd.y > .01) {
@@ -73,7 +75,7 @@ ${NIGHT_SKY}void main() {`).replace("gl_FragColor = vec4( retColor, 1.0 );", `ve
     const night = t.night ?? 0, moonlit = t.night !== undefined && t.elev < -3, rad = THREE.MathUtils.degToRad;
     skySun.setFromSphericalCoords(1, rad(90 - Math.max(t.elev, -1.9)), rad(t.az)); // (the afterglow stays on the horizon until the night covers it)
     if (moonlit) sunDir.copy(MOON); else sunDir.setFromSphericalCoords(1, rad(90 - (t.night === undefined ? t.elev : Math.max(t.elev, 4))), rad(t.az));
-    look.dome.value = t.dome ?? 1; look.clouds.value = t.clouds ?? 0; look.blue.value = t.blue ?? 0; look.night.value = night;
+    look.dome.value = t.dome ?? 1; look.clouds.value = t.clouds ?? 0; look.blue.value = t.blue ?? 0; look.night.value = night; if (night > 0) look.moonMap.value ??= moonTexture();
     scene.userData.sun = t.elev > 0 ? skySun : null; // (for the lens pass's light shafts)
     for (const m of [sky.material, s2.material]) { m.uniforms.sunPosition.value.copy(skySun); Object.entries(SKY_PARAMS).forEach(([k, v]) => (m.uniforms[k].value = v)); }
     sun.color.set(t.sun);

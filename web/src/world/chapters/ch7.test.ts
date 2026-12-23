@@ -126,7 +126,7 @@ describe("chapter 7: Take-off", () => {
     expect(GOODBYES).toEqual([DM_GOODBYE, HOME_GOODBYE, AIRPORT, AWAY_WE_GO, ARRIVAL]);
     for (const s of GOODBYES) { expect(s).toMatchObject({ group: "goodbye", hideWorld: true }); expect((s.lines ?? []).every((l) => l.who === "You" && l.at + (l.for ?? 0) <= s.duration)).toBe(true); }
     const total = GOODBYES.reduce((a, s) => a + s.duration, 0); expect(total).toBeGreaterThanOrEqual(80); expect(total).toBeLessThanOrEqual(110);
-    for (const s of [AIRPORT, AWAY_WE_GO]) expect(s.clip?.id).toBe(VLOGS.nepalToUsa.id);
+    for (const s of [AIRPORT, AWAY_WE_GO]) expect(s.clip).toMatchObject({ id: VLOGS.nepalToUsa.id });
     expect(GOODBYES.flatMap((s) => s.lines!.map((l) => l.text))).toEqual(["One launch, one yeti, a lot of chiya. I'll miss you all.", "I'll call every Sunday. And yes, I packed the achar.", "Don't cry. I'll be back, with stories.", "Everything I'd built so far started in that city. Now it was time to see how far it could go.", "Hello, America."]);
     expect(APPROVED.title).toBe("Visa approved 🎓");
     expect(([] as { id: string }[]).concat(TAKEOFF_CARD.vlog ?? []).map((v) => v.id)).toEqual([VLOGS.nepalToUsa.id]);

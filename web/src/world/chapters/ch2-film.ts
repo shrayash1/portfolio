@@ -13,7 +13,7 @@ const home = (h: Hero) => h.at(10.2, GATE_Z, Math.PI / 2); // from far away, bac
 
 // Chapter 2's scenes. The ride to Simba Falls: the three bikes come round the bend, he films himself, the friends wave back, and then
 // they stand under the water. `cast` is filled by build(); anyone who failed to load is simply not there.
-export type Rider = { g: THREE.Group; bike: THREE.Object3D; c: Character };
+export type Rider = { g: THREE.Group; bike: THREE.Object3D; c: Character; free?: number }; // free: his right hand is off the bar (0..1)
 export const SEAT = 0.4; // lifts a "driving" rider (pelvis 0.54 m up in the clip) onto the bike seat (0.87 m)
 export const cast: { friends: (Rider | undefined)[]; me?: Rider; time: number } = { friends: [], time: 0 };
 const LEN = ROAD.getLength(), SPEED = 9.5; // m/s
@@ -40,19 +40,19 @@ export const RIDE = film([
   },
   {
     dur: 3.4, cam: () => by(0, 1.62, 0.5), look: () => by(-0.4, 1.35, 7), fov: 44, ease: "none", shake: 0.8,
-    start: () => { cast.me?.c.face?.say(null); cast.me?.c.gaze?.(null); cast.friends[0]?.c.face?.mood("happy"); cast.friends[0]?.c.face?.say("Wave for the camera!"); pack(0.42, 6.5, 10); }, play: (u, dt) => { pack(at + go(dt), 6.5, 10); const f = cast.friends[0]?.c, w = THREE.MathUtils.smoothstep(u, 0.12, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.82, 1)); f?.gaze?.(w > 0.3 ? new THREE.Vector3(...by(0, 1.6, 0.4)) : null); f?.pose?.({ wave: { blend: w, t: cast.time, kind: "raise" } }); },
+    start: () => { cast.me?.c.face?.say(null); cast.me?.c.gaze?.(null); cast.friends[0]?.c.face?.mood("happy"); cast.friends[0]?.c.face?.say("Wave for the camera!"); pack(0.42, 6.5, 10); }, play: (u, dt) => { pack(at + go(dt), 6.5, 10); const f = cast.friends[0]?.c, w = THREE.MathUtils.smoothstep(u, 0.12, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.82, 1)); f?.gaze?.(w > 0.3 ? new THREE.Vector3(...by(0, 1.6, 0.4)) : null); if (cast.friends[0]) cast.friends[0].free = w; f?.pose?.({ wave: { blend: w, t: cast.time, kind: "raise" } }); },
   },
   { dur: 3, cam: () => by(3.2, 0.85, 1.9), look: () => by(-0.6, 1.05, 0.8), fov: 42, ease: "none", shake: 0.35, start: () => { cast.friends[0]?.c.gaze?.(null); cast.friends[0]?.c.pose?.({}); pack(0.6, 3.4, -4); }, play: (_u, dt) => pack(at + go(dt), 3.4, -4) },
   {
     dur: 5.6, cam: [[F + 0.9, 1.15, W + 26.4], [F + 0.6, 1.5, W + 25]], look: [[F, 1.5, W + 18], [F, 9.5, W + 1], [F, 10.6, W]], fov: [38, 56],
-    start: (h) => { arrive(); h.at(F + 0.1, W + 21.8, 0, 0.05); h.mood("awe"); h.gaze([F, 24, W]); }, play: (_u, dt, h) => void h.walk(F + 0.05, W + 18.6, 0.95, dt),
+    start: (h) => { arrive(); h.clip?.(CLIPS.falls); h.at(F + 0.1, W + 21.8, 0, 0.05); h.mood("awe"); h.gaze([F, 24, W]); }, play: (_u, dt, h) => void h.walk(F + 0.05, W + 18.6, 0.95, dt),
   },
   {
     dur: 4.4, cam: (_u, h) => [h.pos.x - 0.62, 1.52, h.pos.z - 1.42], look: (_u, h) => [h.pos.x, 1.56, h.pos.z], fov: 25, blur: 0.75, shake: 0.2, fade: [0, 0.9],
     start: (h) => { h.at(F + 0.05, W + 18.6, 0, 0.05); h.gaze([F, 17, W]); }, play: (u, _dt, h) => { if (u > 0.5) { h.gaze([F - 1.6, 1.55, W + 10]); h.mood("happy"); } },
   },
 ], {
-  finish: home, clip: CLIPS.ride, hideWorld: true, rec: true, ambience: AMB_RIDE, score: [[3.2, "full"]], title: "Shrayash's Vlogs · Way to Simba Falls", // the real ride plays, muted, in a corner
+  finish: home, clip: CLIPS.ride, hideWorld: true, rec: true, ambience: AMB_RIDE, score: [[3.2, "full"]], title: "Shrayash's Vlogs · Way to Simba Falls", // the real ride plays, muted, in a corner, then the real falls
   lines: [
     { at: 4.2, for: 3.4, who: "You", text: "Hey everyone, welcome back to the channel!" },
     { at: 8.5, for: 2.6, who: "Friend", text: "Wave for the camera!" },
@@ -84,7 +84,7 @@ export const POKHARA = film([
     play: (u, _dt, h) => { if (u > 0.94 && !snapped) { snapped = true; h.sfx("click"); } },
   },
 ], {
-  clip: CLIPS.pokhara, hideWorld: true, title: "Graduation day · Pokhara", ambience: AMB_POKHARA, score: [[4.6, "warm", 0, 6]],
+  clip: CLIPS.graduation, hideWorld: true, title: "Graduation day · Pokhara", ambience: AMB_POKHARA, score: [[4.6, "warm", 0, 6]],
   lines: [{ at: 0.9, for: 3.6, who: "You", text: "Pokhara. The whole class, one last time." }, { at: 12.5, for: 3.6, who: "You", text: "Even Machhapuchhre showed up for the photo." }],
   finish: (h) => { home(h); snapped = false; hall.me?.gaze?.(null); for (const c of hall.class.values()) c.gaze?.(null); },
 });

@@ -11,7 +11,7 @@ const IX1 = OFFICE.x + OFFICE.w / 2, GAP = DOOR_Z + 0.45; // the open leaf of th
 export const START = { x: -2.2, z: 2.8 }; // where play starts: by the windows, the desks ahead on the left
 type Studio = Pick<ReturnType<typeof buildStudio>, "door" | "sign" | "key">;
 export type Passer = { c: Character; x: number; z: number; dir: 1 | -1 };
-export const street: { studio?: Studio; people: (Passer | undefined)[]; rider?: { g: THREE.Group } } = { people: [] };
+export const street: { studio?: Studio; people: (Passer | undefined)[]; rider?: { g: THREE.Group; c: Character } } = { people: [] };
 export const PACE = 1.15; // the passers-by (m/s)
 export const PEOPLE = [ // on the pavements: the far one under the sign, the near one past the studio's door
   { name: "male-15", x: KERB_E + 1, z: -13, dir: 1 }, { name: "female-31", x: FRONT_E - 1, z: 5, dir: -1 },

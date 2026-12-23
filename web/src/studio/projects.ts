@@ -1,6 +1,6 @@
 // Every fact here comes from the résumé, the previous portfolio, the stores or this repository. TODO holds what only
 // Shrayash can fill in: it shows while developing, and the build leaves it out.
-export type Kind = "Learning games" | "Action and board games" | "Worlds and prototypes";
+export type Kind = "Learning games" | "Action and board games" | "Apps" | "Worlds and prototypes";
 export type Case = {
   problem?: string; goals?: string[]; flow: { title: string; note?: string; steps: [string, string][]; parts?: [string, string[]] };
   approach?: string[]; hard?: [challenge: string, solution: string][]; results: string[];
@@ -62,6 +62,26 @@ export const PROJECTS: Project[] = [
     },
   },
   {
+    id: "cut-log", name: "Cut Log", kind: "Apps", type: "Fitness app", when: "Independent, 2026",
+    line: "A food and weight log for getting fit. Take a photo of your plate and AI names each item and estimates its calories and protein.",
+    role: "Creator: idea and direction, built with AI coding tools",
+    did: ["Turned a photo of a plate into a list of foods whose calories, protein, carbs, fat and fiber you can edit before saving.", "Added weight, waist, steps and gym days, with a progress chart and a 14-day history.", "Added a coach chat that reads the log and the targets but can't change them.", "Packaged it as an Android app that builds itself on GitHub."],
+    tech: ["JavaScript", "HTML and CSS", "Claude, Gemini and OpenAI APIs", "Capacitor", "GitHub Actions"],
+    links: [["Get it for Android", "https://github.com/shrayash1/Cut_Log/releases/tag/apk-latest"], ["See the code", "https://github.com/shrayash1/Cut_Log"]],
+    img: "img/work-cutlog.webp", alt: "Three Cut Log screens with sample numbers: today's food, weight progress and steps",
+    study: {
+      problem: "Typing in every item of a home-cooked plate is slow, and a log only helps if you keep it.",
+      goals: ["Log a whole meal from one photo.", "Let the person correct any number.", "Keep the log on the phone."],
+      flow: { title: "From plate to log", steps: [["Photo", "The plate, with a note if needed"], ["AI", "Names each item, estimates the numbers"], ["Check", "Fix a number, or say what is wrong"], ["Log", "Daily meters, chart and history"]] },
+      approach: ["One page in one narrow column, made for a phone.", "The AI sits behind one small layer, so Claude, ChatGPT, Gemini or another compatible service can be used.", "The person's own AI key stays on the phone and goes only to the service they pick."],
+      hard: [
+        ["A new AI answer could undo a number you had corrected.", "Numbers fixed by hand are kept, unless your next message changes them."],
+        ["An update had to install over the old app without losing the log.", "Every build is signed with the same saved key and gets a higher version number."],
+      ],
+      results: ["Android build ready to download, made automatically from the source.", "An iPhone version in SwiftUI is written and still to be tested."],
+    },
+  },
+  {
     id: "super-world-saga", name: "Super World Saga", kind: "Action and board games", type: "Platform runner", when: "Neo Digital, 2022–23",
     line: "A platform runner with a jetpack twist, across 24 levels. My first published game.",
     role: "Game Developer", did: ["Gameplay programming.", "Game design and level design.", "Testing and release."],
@@ -106,11 +126,12 @@ export const PROJECTS: Project[] = [
   { id: "rally-racer", name: "Rally Racer", kind: "Worlds and prototypes", type: "Racing prototype", when: "Independent, 2021", line: "A racing game prototype.", role: "Developer", did: ["Built the prototype in Unity and C#."], tech: ["Unity", "C#"], links: [] /* the repository holds no game code yet */ },
   { id: "bot-runner", name: "Bot Runner", kind: "Worlds and prototypes", type: "Endless runner", when: "Independent", line: "An endless runner for desktop.", role: "Developer", did: ["Built the game in Unity and C#."], tech: ["Unity", "C#", "Desktop"], links: [] },
 ];
-export const KINDS: Kind[] = ["Learning games", "Action and board games", "Worlds and prototypes"];
+export const KINDS: Kind[] = ["Learning games", "Action and board games", "Apps", "Worlds and prototypes"];
 export const ALSO = "Also shipped at Danson Solutions: Arithmetica, Wack-a-Rat, Rhythm Game and Multi-Brawl.";
 
 export const TODO: Record<string, string[]> = import.meta.env.DEV ? {
   "the-journey": ["What you learned from making it, in your own words.", "Check the role line: it says AI coding tools were used."],
+  "cut-log": ["Check the role line: it says AI coding tools were used.", "The problem and what you learned, in your own words."],
   "kidsage": ["The hardest problem you hit, and how you solved it.", "How the quest, inventory and shop systems connect in the code.", "Team size, and what you learned.", "Two or three large screenshots (the cover is only 400 pixels wide)."],
   "kidsage-colorbook": ["The problem it set out to solve.", "How the coloring works in the code (fill, brush, saving).", "Challenges, solutions, and what you learned.", "Your dates on it: the store says June 2026, your résumé ends at DarkMatter in December 2024.", "Large screenshots."],
   "super-world-saga": ["The problem or idea behind the jetpack.", "Challenges, solutions, and what you learned.", "A store link, if it is still published.", "Large screenshots."],

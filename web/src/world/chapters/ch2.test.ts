@@ -306,10 +306,10 @@ describe("off-map shots (draw calls)", () => {
 });
 
 describe("the real vlogs", () => {
-  it("the ride and Pokhara play muted clips of the owner's vlogs; the graduation card offers the full videos", async () => {
+  it("the ride plays muted clips of the owner's vlog, the graduation his own photo; the graduation card offers the full videos", async () => {
     const { CLIPS, VLOGS } = await import("../story/vlogs");
     expect(RIDE.clip).toEqual(CLIPS.ride);
-    expect(POKHARA.clip).toEqual(CLIPS.pokhara);
+    expect(POKHARA.clip).toEqual(CLIPS.graduation); // (no video of that day: his own photo)
     const { GRADUATION } = await import("./ch2");
     const ids = ([] as { id: string }[]).concat(GRADUATION.vlog ?? []).map((v) => v.id);
     expect(ids).toEqual([VLOGS.simbaFalls.id, VLOGS.pokharaCycling.id, VLOGS.ncitWelcome.id]);
@@ -517,8 +517,9 @@ describe("the Sikkim and Darjeeling trip (the end of Ch.2)", () => {
 
   it("each vignette plays its own real vlog, muted, in the corner", async () => {
     const { VLOGS } = await import("../story/vlogs");
-    expect(TRIP.map((v) => v.clip?.id)).toEqual([VLOGS.tsomgoLake.id, VLOGS.gangtokNight.id, VLOGS.darjeelingViews.id, VLOGS.darjeelingViews.id]);
-    for (const v of TRIP) expect(v.clip!.end - v.clip!.start).toBeGreaterThan(5);
+    const { CLIPS } = await import("../story/vlogs");
+    expect(TRIP.map((v) => v.clip)).toEqual([CLIPS.tsomgo, CLIPS.gangtok, CLIPS.batasia, CLIPS.tigerHill]);
+    expect([CLIPS.tsomgo.id, CLIPS.gangtok.id, CLIPS.batasia.id, CLIPS.tigerHill.id]).toEqual([VLOGS.tsomgoLake.id, VLOGS.gangtokNight.id, VLOGS.darjeelingViews.id, VLOGS.darjeelingViews.id]);
   });
 
   it("the card: Sikkim & Darjeeling, 4 real vlogs, two polaroids (Tsomgo and Tiger Hill)", async () => {

@@ -94,7 +94,10 @@ export function buildPokhara() {
     c("vc@pkr", BOX, 0xeeeae2, cx, 0.45, cz, 0, 0, 0, 0.46, 0.05, 0.46);
     c("vc@pkr", BOX, 0xeeeae2, cx, 0.72, cz - 0.21, 0, 0, 0, 0.46, 0.5, 0.04);
     c("vc@pkr", BOX, 0x8a2430, cx, 0.86, cz - 0.23, 0, 0, 0, 0.46, 0.12, 0.05);
+    for (const [lx, lz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) c("vc@pkr", BOX, 0x8d9096, cx + lx, 0.215, cz + lz, 0, 0, 0, 0.028, 0.43, 0.028); // four steel legs, a rail each side
+    for (const lx of [-0.2, 0.2]) c("vc@pkr", BOX, 0x8d9096, cx + lx, 0.16, cz, 0, 0, 0, 0.018, 0.018, 0.4);
     if (rnd() < 0.3) continue;
+    c("vc@pkr", BOX, 0x1b1d2a, cx, 0.3, cz + 0.29, 0.1, 0, 0, 0.42, 0.5, 0.14); // the gown over the knees
     const s = 0.94 + rnd() * 0.1;
     c("vc@pkr", new THREE.CylinderGeometry(0.16, 0.22, 0.62, 10), 0x1b1d2a, cx, 0.78 * s + 0.05, cz, 0, 0, 0, 1, s, 0.85);
     c("vc@pkr", new THREE.SphereGeometry(0.17, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0x1b1d2a, cx, 1.1 * s, cz, 0, 0, 0, 1, 0.5, 0.85);
@@ -167,12 +170,36 @@ export function buildPokhara() {
     for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
   })();
-  const capGeo = mergeGeometries([ // origin: the crown of the head
-    tint(new THREE.BoxGeometry(0.27, 0.014, 0.27).rotateY(Math.PI / 4).translate(0, 0.045, 0), 0x15161c),
-    tint(new THREE.CylinderGeometry(0.088, 0.104, 0.085, 18).translate(0, 0, 0), 0x15161c),
-    tint(new THREE.BoxGeometry(0.008, 0.11, 0.008).translate(0.15, -0.01, -0.03), 0xc9a24a), tint(new THREE.BoxGeometry(0.15, 0.004, 0.008).translate(0.075, 0.054, -0.015), 0xc9a24a),
-  ])!;
-  type Robe = { c: Character; gown: THREE.Mesh; cap: THREE.Mesh; pelvis: THREE.Object3D; neck: THREE.Object3D; head: THREE.Object3D; rest: THREE.Quaternion; arms: THREE.Object3D[][]; own: boolean };
+  /** A mortarboard on this head: a band fitted round the skull just over the brow, the board flat on it, a corner forward, the tassel over
+   *  the left edge. Hair that would stick out is tucked under it (on this copy only). It hangs on the head's own bone, so it follows every nod. */
+  const wearCap = (c: Character, head: THREE.Object3D) => {
+    const skins: { m: THREE.SkinnedMesh; h: number }[] = [], p = new THREE.Vector3(); c.root.traverse((o) => { const m = o as THREE.SkinnedMesh, h = m.isSkinnedMesh ? m.skeleton.bones.findIndex((b) => /^head(_\d+)?$/i.test(b.name)) : -1; if (h >= 0) skins.push({ m, h }); }); // (his avatar has a head bone per part: Head, Head_1…, one inside the other)
+    const each = (hair: boolean, f: (p: THREE.Vector3, set: (q: THREE.Vector3) => void) => void) => { for (const s of skins) {
+      if (!hair && /hair/i.test(s.m.name)) continue; const g = s.m.geometry.attributes, inHead = new THREE.Matrix4().multiplyMatrices(s.m.skeleton.boneInverses[s.h], s.m.bindMatrix), back = inHead.clone().invert(); let own = s.m.geometry;
+      for (let i = 0; i < g.position.count; i++) {
+        if ((g.skinIndex.getX(i) === s.h ? g.skinWeight.getX(i) : 0) + (g.skinIndex.getY(i) === s.h ? g.skinWeight.getY(i) : 0) + (g.skinIndex.getZ(i) === s.h ? g.skinWeight.getZ(i) : 0) + (g.skinIndex.getW(i) === s.h ? g.skinWeight.getW(i) : 0) < 0.5) continue;
+        p.fromBufferAttribute(g.position, i).applyMatrix4(inHead);
+        f(p, (q) => { if (own === s.m.geometry) { own = s.m.geometry.clone(); const at = new THREE.Float32BufferAttribute(g.position.count * 3, 3); for (let k = 0; k < at.count; k++) at.setXYZ(k, g.position.getX(k), g.position.getY(k), g.position.getZ(k)); own.setAttribute("position", at); } q.applyMatrix4(back); own.attributes.position.setXYZ(i, q.x, q.y, q.z); });
+      }
+      s.m.geometry = own;
+    } };
+    let top = -1; each(false, (q) => { top = Math.max(top, q.y); }); if (top < 0) return;
+    const brow = top - 0.082; let rx = 0.07, z0 = -0.07, z1 = 0.07; each(false, (q) => { if (Math.abs(q.y - brow) < 0.014) { rx = Math.max(rx, Math.abs(q.x)); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); } });
+    rx += 0.009; const rz = (z1 - z0) / 2 + 0.009, cz = (z0 + z1) / 2, lid = top + 0.014, low = (z: number) => brow + 0.012 * THREE.MathUtils.clamp((z - cz) / rz, -1, 1); // (a little lower at the back)
+    each(true, (q, set) => { const over = q.y - low(q.z); if (over < 0) return; const r = Math.hypot(q.x / rx, (q.z - cz) / rz), k = Math.min(1, 0.93 / Math.max(r, 1e-6)), y = Math.min(q.y, lid - 0.012); if (k < 1 || y < q.y) set(q.set(q.x * k, y, cz + (q.z - cz) * k)); });
+    const N = 28, ring = [[0, 1], [0.35, 1.012], [0.8, 0.985], [1, 0.95]], at: number[] = [], idx: number[] = [];
+    ring.forEach(([u, k]) => { for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2, z = cz + Math.cos(a) * rz * k; at.push(Math.sin(a) * rx * k, THREE.MathUtils.lerp(low(z), lid, u), z); } });
+    for (let j = 0; j < ring.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    const band = new THREE.BufferGeometry(); band.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); band.setIndex(idx); band.computeVertexNormals(); band.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+    const bar = (a: [number, number, number], b: [number, number, number], r0: number, r1: number) => { const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A); return new THREE.CylinderGeometry(r1, r0, D.length(), 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.clone().normalize())).translate(A.x + D.x / 2, A.y + D.y / 2, A.z + D.z / 2); };
+    const deck = lid + 0.006, ex = 0.148, ez = cz + 0.028, cloth = 0x17181f, gold = 0xc9a24a;
+    const cap = new THREE.Mesh(mergeGeometries([
+      tint(band, cloth), tint(new THREE.BoxGeometry(0.248, 0.009, 0.248).rotateY(Math.PI / 4).translate(0, lid + 0.002, cz), cloth), tint(new THREE.CylinderGeometry(0.009, 0.011, 0.006, 12).translate(0, deck + 0.003, cz), cloth),
+      tint(bar([0, deck + 0.003, cz], [ex, deck + 0.002, ez], 0.0022, 0.0022), gold), tint(bar([ex, deck + 0.002, ez], [ex + 0.003, deck - 0.05, ez], 0.0022, 0.0022), gold), tint(new THREE.SphereGeometry(0.0065, 8, 6).translate(ex + 0.003, deck - 0.05, ez), gold), tint(bar([ex + 0.003, deck - 0.052, ez], [ex + 0.004, deck - 0.125, ez], 0.0055, 0.0095), gold),
+    ].map((g) => (g.index ? g.toNonIndexed() : g)))!, robeMat);
+    cap.castShadow = true; head.add(cap);
+  };
+  type Robe = { c: Character; gown: THREE.Mesh; pelvis: THREE.Object3D; neck: THREE.Object3D; arms: THREE.Object3D[][]; own: boolean };
   const robes: Robe[] = [], sleeves = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 0.62, 1, 12, 1, true).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0x1b1d2a, roughness: 0.82, side: THREE.DoubleSide }), 40); // from a joint (y 0) to the next (y 1), wider there
   sleeves.count = 0; sleeves.frustumCulled = false; sleeves.castShadow = true; root.add(sleeves);
   const v = new THREE.Vector3(), w = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), size = new THREE.Vector3();
@@ -183,13 +210,12 @@ export function buildPokhara() {
     add(c: Character, spec: { x: number; z: number; ry: number }, onStage = false, gown = false) {
       c.root.position.set(PKX + spec.x, onStage ? 1.22 : 0, PKZ + spec.z); c.root.rotation.y = spec.ry;
       root.add(c.root); if (!gown) return;
-      const own = !!c.root.getObjectByName("outfit_top"), find = (re: RegExp) => { let b: THREE.Object3D | undefined; c.root.traverse((o) => { if (!b && re.test(o.name)) b = o; }); return b as THREE.Object3D | undefined; };
+      const own = !!c.root.getObjectByName("outfit_top"), find = (re: RegExp) => { let b: THREE.Object3D | undefined; c.root.traverse((o) => { if (!b && (o as THREE.Bone).isBone && re.test(o.name)) b = o; }); return b as THREE.Object3D | undefined; };
       const pelvis = find(/^pelvis$|Hips$/), head = find(/^head$|Head$/), neck = find(/^neck(_01)?$|Neck$/) ?? head; if (!pelvis || !head || !neck) return;
       if (own) c.root.traverse((o) => { const m = o as THREE.Mesh; if (m.name === "outfit_top") { const dark = (m.material as THREE.MeshStandardMaterial).clone(); dark.map = null; dark.color.setHex(0x1b1d2a); m.material = dark; } }); // his own sleeves and hood, gown-black
-      const rest = new THREE.Quaternion(); c.root.traverse((o) => { const m = o as THREE.SkinnedMesh, i = m.isSkinnedMesh ? m.skeleton.bones.indexOf(head as THREE.Bone) : -1; if (i >= 0) m.skeleton.boneInverses[i].decompose(v, rest, w); }); rest.multiply(q.setFromAxisAngle(UP, -Math.PI)); // a level head, from the pose the body was bound in (which faces the other way)
       const arms = own ? [] : [["upperarm_l", "lowerarm_l", "hand_l"], ["upperarm_r", "lowerarm_r", "hand_r"]].map((n) => n.map((x) => c.root.getObjectByName(x)!)).filter((a) => a.every(Boolean));
-      const robe: Robe = { c, gown: new THREE.Mesh(gownGeo, robeMat), cap: new THREE.Mesh(capGeo, robeMat), pelvis, neck, head, rest, arms, own }; robe.gown.castShadow = true;
-      root.add(robe.gown, robe.cap); robes.push(robe);
+      wearCap(c, head); const robe: Robe = { c, gown: new THREE.Mesh(gownGeo, robeMat), pelvis, neck, arms, own }; robe.gown.castShadow = true;
+      root.add(robe.gown); robes.push(robe);
     },
     update(t = 0) {
       lake.at(t);
@@ -197,7 +223,6 @@ export function buildPokhara() {
       for (const r of robes) {
         const k = 1.14; r.neck.getWorldPosition(w); r.pelvis.getWorldPosition(v); const foot = r.c.root.position.y + 0.24, top = w.y + (r.own ? 0.015 : 0.03);
         r.gown.position.set((v.x + w.x) / 2, foot, (v.z + w.z) / 2); r.gown.scale.set(k, top - foot, 1.3); r.gown.rotation.y = r.c.root.rotation.y;
-        r.head.getWorldQuaternion(q).multiply(r.rest); r.cap.quaternion.copy(q); r.head.getWorldPosition(v); r.cap.position.copy(v).add(w.set(0, r.own ? 0.185 : 0.2, r.own ? 0.015 : 0).applyQuaternion(q)); r.cap.scale.setScalar(k);
         for (const a of r.arms) for (let i = 0; i < 2 && n < 40; i++) { a[i].getWorldPosition(v); a[i + 1].getWorldPosition(w); d.subVectors(w, v); const L = d.length(); sleeves.setMatrixAt(n++, m4.compose(v, q.setFromUnitVectors(UP, d.normalize()), size.set(i ? 0.125 : 0.09, L * (i ? 0.92 : 1.06), i ? 0.125 : 0.09))); }
       }
       sleeves.count = n; sleeves.instanceMatrix.needsUpdate = true;

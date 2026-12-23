@@ -52,6 +52,7 @@ export interface Hero {
   wave?(k: number, kind?: "namaste"): void; // an arm up, waving, 0..1 (or palms together)
   wear?(c: Character): void; // the same person in other clothes (loaded beforehand), from here on
   talk(on: boolean): void; // the talking gestures
+  clip?(c: Clip): void; // from here on, this piece of the real video in the corner
   npc(i: number): Character | undefined; // one of the chapter's people, by its place in `npcs`, to join the scene
   sfx(name: SfxName, gain?: number): void;
   light(name: TimeName, over?: Parameters<ChapterApi["setTime"]>[1]): void; // the scene's own time of day (the chapter calls api.restoreTime() afterwards)

@@ -166,7 +166,7 @@ export const AIRPORT = film([
     start: (h) => { turnFolk(true); h.at(CX + 0.1, CZ + 1, Math.PI, 0.12); h.gaze(null); },
     play: (u, dt, h) => { if (u < 0.5) h.walk(CX + 0.1, CZ + 5.4, 1.7, dt); else { h.face(0, dt); h.gaze([CX, 1.6, CZ - 0.5]); h.wave?.(ease(u, 0.58, 0.68), "namaste"); } if (once(u, dt, 5.6, 0.7)) wave(set.curb, true); /* a namaste to his parents, and they wave him off */ },
   },
-], { ...GOODBYE, title: "Tribhuvan International Airport", score: [[3.8, "low", 4, 8]], clip: CLIPS.usa, lines: [{ at: 4.7, for: 3.6, who: "You", text: "Don't cry. I'll be back, with stories." }], finish: (h) => { if (set.hood) h.wear?.(set.hood); turnFolk(false); clear(h); } });
+], { ...GOODBYE, title: "Tribhuvan International Airport", score: [[3.8, "low", 4, 8]], clip: CLIPS.goodbye, lines: [{ at: 4.7, for: 3.6, who: "You", text: "Don't cry. I'll be back, with stories." }], finish: (h) => { if (set.hood) h.wear?.(set.hood); turnFolk(false); clear(h); } });
 
 // ---------- the flight ----------
 const flies = (at: (s: number) => PlaneAt, s: number, off: V3 = [0, 0, 0]): V3 => { const p = at(s); return [p.x + off[0], p.y + off[1], p.z + off[2]]; };
@@ -200,7 +200,7 @@ export const AWAY_WE_GO = film([
     dur: 5, cam: [[CABIN.x + 0.56, 1.36, CABIN.z + 0.2], [CABIN.x + 0.48, 1.34, CABIN.z + 0.16]], look: [[CABIN.x - 0.4, 1.19, CABIN.z - 0.16], [CABIN.x - 0.4, 1.19, CABIN.z - 0.2]], fov: 40, ease: "none", blur: 0.3, focus: [CABIN.x - 0.4, 1.2, CABIN.z - 0.3], fade: [0, 1], shake: 0.2,
     start: (h) => { inside(h, "gold"); set.cabin?.view("range", 0); set.cabin?.cove(0.5); set.seat?.face?.mood("proud"); set.seat?.gaze?.(v3([CABIN.x - 9, 1, CABIN.z - 4])); }, play: (u, dt, h) => { if (once(u, dt, 5, 0.3)) h.sfx("chime", 0.25); },
   },
-], { ...GOODBYE, ambience: AMB_FLIGHT, score: [[10, "full"]], title: "Wheels up", clip: CLIPS.usa, lines: [{ at: 15, for: 6.4, who: "You", text: "Everything I'd built so far started in that city. Now it was time to see how far it could go." }], finish: clear });
+], { ...GOODBYE, ambience: AMB_FLIGHT, score: [[10, "full"]], title: "Wheels up", clip: CLIPS.takeoff, lines: [{ at: 15, for: 6.4, who: "You", text: "Everything I'd built so far started in that city. Now it was time to see how far it could go." }], finish: clear });
 
 export const ARRIVAL = film([
   {

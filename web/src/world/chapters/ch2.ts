@@ -11,7 +11,7 @@ import { loadFinds, addFind } from "../story/finds";
 import { MEMORY_LISTS } from "../story/memories";
 import { takeSolids, pushOutPosts, solidPost, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
-import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
+import { motorbikeGeometry, bikeMaterial, holdOn } from "../engine/bikes";
 import { makeFutsal, SPOT as PEN_SPOT, GOAL_Z } from "./ch2-futsal";
 import { buildPokhara, GRADS, FACULTY } from "./ch2-pokhara";
 import { roomBoxes } from "../engine/kit";
@@ -149,7 +149,7 @@ export const chapter2: ChapterScene = {
     for (const k of TRIP_KEYS) scene.add(tp.roots[k]);
     // the ride's valley, with him and two friends on their bikes; a rider that fails to load is left out
     const valley = (falls = buildFalls()), mat = bikeMaterial(); scene.add(valley.root);
-    const mount = (c: Character, paint: number) => { const g = new THREE.Group(), bike = new THREE.Mesh(motorbikeGeometry(paint), mat); bike.castShadow = true; c.root.position.y = SEAT; g.add(bike, c.root); valley.root.add(g); return { g, bike, c }; };
+    const mount = (c: Character, paint: number) => { const g = new THREE.Group(), bike = new THREE.Mesh(motorbikeGeometry(paint, false), mat); bike.castShadow = true; c.root.position.y = SEAT; g.add(bike, c.root); valley.root.add(g); return { g, bike, c }; };
     const rides = ["male-10", "male-06"].map((name, k) => loadNpc(NPC(name), k ? outfit(1) : undefined, CLIP("driving")).then((c) => { if (me === visit) riders.friends[k] = mount(c, k ? 0x2f5f9a : 0xa83a2e); }) // (me !== visit: the player left, or came back, while this was loading)
       .catch((e) => console.warn("rider failed to load", e)));
     void loadAvatarActor("college", CLIP("driving")).then((c) => { if (me === visit) riders.me = mount(c, 0x23272d); }).catch((e) => console.warn("your own ride failed to load", e));
@@ -177,7 +177,7 @@ export const chapter2: ChapterScene = {
   update(t, dt, player) {
     if (player) { me2.copy(player); if (stage) lightRoom(stage, player.x, player.z); }
     campus?.update(t);
-    if (falls?.root.visible) { falls.update(t); riders.time = t; for (const r of [...riders.friends, riders.me]) r?.c.update(dt); } // only animate what is on screen
+    if (falls?.root.visible) { falls.update(t); riders.time = t; for (const r of [...riders.friends, riders.me]) if (r) { r.c.update(dt); if (r.bike.visible) holdOn(r.g, r.c.root, r.free); } } // only animate what is on screen
     if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(t); }
     if (trip?.roots.gangtok.visible || trip?.roots.tiger.visible) for (const c of hills.folk) c?.update(dt);
     if (coder.me?.root.visible) { coder.me.update(dt); if (Math.floor(t * 24) !== coder.frame) { coder.frame = Math.floor(t * 24); campus?.playScreen(t); } }

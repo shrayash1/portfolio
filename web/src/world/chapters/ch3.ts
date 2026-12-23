@@ -11,7 +11,7 @@ import { roomBoxes, kitPotsOn, kitPotsTake } from "../engine/kit";
 import { AMB3 } from "./ambience";
 import { loadNpc, type Character } from "../engine/characters";
 import { outfit } from "../engine/person";
-import { bikeMaterial, motorbikeGeometry } from "../engine/bikes";
+import { bikeMaterial, holdOn, motorbikeGeometry } from "../engine/bikes";
 import { FIRST_DESK, PACE, PEOPLE, SIGN_ON, START, street } from "./ch3-film";
 
 const SEAT = 0.4; // lifts a "driving" rider onto the bike's seat (as in Chapter 2)
@@ -67,13 +67,13 @@ export const chapter3: ChapterScene = {
       }).catch((e) => console.warn("passer-by failed to load", e))),
       loadNpc(NPC("male-05"), undefined, CLIP("driving")).then((c) => { // and one motorbike, its lamp on
         if (me !== visit) return;
-        const g = new THREE.Group(), bike = new THREE.Mesh(motorbikeGeometry(0x8a2a26), bikeMaterial()), lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glare(), color: 0xffe9c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-        lamp.position.set(0, 0.98, -0.85); lamp.scale.setScalar(1.5); c.root.position.y = SEAT; g.add(bike, c.root, lamp); g.rotation.y = Math.PI; g.visible = false; scene.add(g); myChars.push(c); street.rider = { g };
+        const g = new THREE.Group(), bike = new THREE.Mesh(motorbikeGeometry(0x8a2a26, false), bikeMaterial()), lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glare(), color: 0xffe9c4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        lamp.position.set(0, 0.98, -0.85); lamp.scale.setScalar(1.5); c.root.position.y = SEAT; g.add(bike, c.root, lamp); g.rotation.y = Math.PI; g.visible = false; scene.add(g); myChars.push(c); street.rider = { g, c };
       }).catch((e) => console.warn("the rider failed to load", e)),
     ]);
   },
   setLamps(level) { studio?.setLamps(level); },
-  update(t, dt) { MEM.update(t); studio?.update(t); for (const c of chars) if (c.root.visible && c.root.parent?.visible !== false) c.update(dt); },
+  update(t, dt) { MEM.update(t); studio?.update(t); for (const c of chars) if (c.root.visible && c.root.parent?.visible !== false) c.update(dt); const r = street.rider; if (r?.g.visible) holdOn(r.g, r.c.root); },
   spawn: SPAWN,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.4, maxZ: OFFICE.z + OFFICE.d / 2 - 0.4 },
   objectives: [

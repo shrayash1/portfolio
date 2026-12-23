@@ -44,7 +44,7 @@ export function VlogPlayer({ vlog, hooks, onClose }: { vlog: Vlog; hooks: VlogHo
         </div>
         <div className="vlog-screen">
           {!loaded && <img src={localThumb(vlog.id)} alt="" onError={(e) => { const i = e.currentTarget, yt = thumbUrl(vlog.id); if (i.src !== yt) i.src = yt; }} />}
-          <iframe src={embedUrl(vlog.id)} title={vlog.title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
+          <iframe src={embedUrl(vlog)} title={vlog.title} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
             onLoad={() => { setLoaded(true); setFailed(false); }} onError={() => setFailed(true)} />
         </div>
         {failed && <a className="link" href={watchUrl(vlog.id)} target="_blank" rel="noopener noreferrer">Open on YouTube</a>}

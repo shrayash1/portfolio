@@ -32,7 +32,7 @@ function loft(rings: [number, number, number, number][], p = 2.6, n = 18): THREE
 }
 
 /** A 150 cc commuter motorcycle, the kind parked outside every Nepali campus; the seat is 0.88 m up at z 0.25. */
-export function motorbikeGeometry(paint: number): THREE.BufferGeometry {
+export function motorbikeGeometry(paint: number, parked = true): THREE.BufferGeometry {
   const { parts, add, bar, pipe } = shop(), R = 0.32, FZ = -0.68, RZ = 0.66, black = 0x141517, plastic = 0x222428, alloy = 0x6a6e74, steel = 0x9a9fa6;
   const arc = (r: number, t: number, z: number, hex: number, from: number, len: number, wide: number) => add(new THREE.TorusGeometry(r, t, 5, 18, len).scale(1, 1, wide).rotateZ(from).rotateY(Math.PI / 2).translate(0, R, z), hex);
   const disc = (r: number, w: number, x: number, y: number, z: number, hex: number, n = 18) => add(new THREE.CylinderGeometry(r, r, w, n).rotateZ(Math.PI / 2).translate(x, y, z), hex);
@@ -74,7 +74,7 @@ export function motorbikeGeometry(paint: number): THREE.BufferGeometry {
   bar([0, 0.6, -0.08], [0, 0.63, 0.06], 0.026, plastic, 10); add(rbox(0.11, 0.13, 0.12, 0.03).translate(0, 0.66, 0.12), plastic); add(rbox(0.1, 0.12, 0.13, 0.02).translate(0, 0.7, 0.26), plastic); // carburettor, airbox, battery box
   pipe([[0.03, 0.6, -0.22], [0.05, 0.56, -0.32], [0.08, 0.38, -0.32], [0.115, 0.27, -0.16], [0.14, 0.27, 0.08], [0.155, 0.31, 0.27]], 0.0185, steel, 26, 9); // exhaust
   bar([0.155, 0.305, 0.25], [0.163, 0.335, 0.36], 0.021, steel, 14, 0.044); bar([0.163, 0.335, 0.36], [0.178, 0.425, 0.78], 0.044, 0x2b2d30, 16, 0.047); bar([0.178, 0.425, 0.78], [0.18, 0.435, 0.82], 0.047, steel, 16, 0.03); bar([0.18, 0.435, 0.815], [0.18, 0.438, 0.826], 0.02, black, 12); bar([0.2, 0.365, 0.42], [0.216, 0.42, 0.68], 0.018, steel, 8); // silencer and heat shield
-  add(rbox(0.018, 0.06, 0.52, 0.008).rotateX(0.05).translate(-0.118, 0.4, 0.4), plastic); bar([-0.1, 0.33, 0.12], [-0.2, 0.02, 0.2], 0.01, plastic, 6); // chain case and side stand
+  add(rbox(0.018, 0.06, 0.52, 0.008).rotateX(0.05).translate(-0.118, 0.4, 0.4), plastic); bar([-0.1, 0.33, 0.12], parked ? [-0.2, 0.02, 0.2] : [-0.13, 0.3, 0.4], 0.01, plastic, 6); // chain case and side stand (folded back on the road)
   return mergeGeometries(parts)!;
 }
 
@@ -137,4 +137,23 @@ export function reach(top: THREE.Object3D, mid: THREE.Object3D, end: THREE.Objec
   const along = (a * a - b * b + d * d) / (2 * d), off = Math.sqrt(Math.max(0, a * a - along * along)), side = bend.clone().addScaledVector(dir, -bend.dot(dir)).normalize();
   K.copy(A).addScaledVector(dir, along).addScaledVector(side, off); const knee = K.clone(), foot = A.clone().addScaledVector(dir, d);
   aim(top, B, knee); aim(mid, end.getWorldPosition(v()), foot);
+}
+
+type Limb = [THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D | undefined];
+const held = new WeakMap<THREE.Object3D, { arms: Limb[]; legs: Limb[] }>(), GRIP = v(), BEND = v(), TIP = v();
+/** After the clip has moved a rider on motorbikeGeometry: both hands closed on the grips, both feet on the pegs. The rider sits in the
+ *  bike's own group `g`. `free` (0..1) lets the right hand go, for a wave. */
+export function holdOn(g: THREE.Object3D, rider: THREE.Object3D, free = 0) {
+  g.updateMatrixWorld(true); let h = held.get(rider);
+  if (!h) { // (Mixamo or Mesh2Motion names; the figure's left is −x here: it faces −z)
+    const find = (l: string, m: string) => rider.getObjectByName(m) ?? rider.getObjectByName(l), limb = (m: string[], u: string[]) => m.map((n, i) => find(u[i], n)) as unknown as Limb;
+    h = { arms: [["Left", "l"], ["Right", "r"]].map(([M, u]) => limb([M + "Arm", M + "ForeArm", M + "Hand", M + "HandMiddle1"], ["upperarm_" + u, "lowerarm_" + u, "hand_" + u, "middle_01_" + u])), legs: [["Left", "l"], ["Right", "r"]].map(([M, u]) => limb([M + "UpLeg", M + "Leg", M + "Foot", M + "ToeBase"], ["thigh_" + u, "calf_" + u, "foot_" + u, "ball_" + u])) };
+    held.set(rider, h);
+  }
+  const put = (b: Limb, to: [number, number, number], bend: [number, number, number], tip: [number, number, number], k = 1) => {
+    if (!b[0] || !b[1] || !b[2] || k <= 0) return; GRIP.set(...to).applyMatrix4(g.matrixWorld); BEND.set(...bend).transformDirection(g.matrixWorld);
+    if (k < 1) GRIP.lerp(b[2].getWorldPosition(TIP), 1 - k); reach(b[0], b[1], b[2], GRIP, BEND); if (b[3] && k === 1) aim(b[2], b[3].getWorldPosition(v()), TIP.set(...tip).applyMatrix4(g.matrixWorld));
+  };
+  h.arms.forEach((b, i) => { const s = i ? 1 : -1; put(b, [s * 0.335, 1.092, -0.285], [s * 0.8, -0.55, 0.3], [s * 0.325, 1.088, -0.39], i ? 1 - free : 1); });
+  h.legs.forEach((b, i) => { const s = i ? 1 : -1; put(b, [s * 0.165, 0.455, 0.185], [s * 0.35, 0.35, -1], [s * 0.17, 0.4, 0.06]); });
 }

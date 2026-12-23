@@ -30,11 +30,11 @@ describe("the registry (story/vlogs.ts)", () => {
     expect([VLOGS.next1, VLOGS.next2, VLOGS.next3, VLOGS.next4].map((v) => v.title)).toEqual([1, 2, 3, 4].map((n) => `What's NEXT for NCIT?? Part ${n}`));
     expect(localThumb("bNaUX5a9Pbc")).toBe("img/journey/vlogs/bNaUX5a9Pbc.jpg");
     expect(CLIPS.next.id).toBe("bNaUX5a9Pbc");
-    expect(embedUrl("LQ-QJ7D0bXA")).toBe("https://www.youtube-nocookie.com/embed/LQ-QJ7D0bXA?autoplay=1&rel=0&modestbranding=1&playsinline=1");
+    expect(embedUrl(VLOGS.simbaFalls)).toBe("https://www.youtube-nocookie.com/embed/LQ-QJ7D0bXA?autoplay=1&start=337&rel=0&modestbranding=1&playsinline=1");
     expect(thumbUrl("LQ-QJ7D0bXA")).toBe("https://i.ytimg.com/vi/LQ-QJ7D0bXA/hqdefault.jpg");
-    expect(CLIPS.ride).toEqual({ id: "LQ-QJ7D0bXA", start: 30, end: 45 });
-    expect(CLIPS.pokhara).toEqual({ id: "Gup68VCRwNI", start: 30, end: 45 });
-    expect(clipUrl(CLIPS.ride)).toBe("https://www.youtube-nocookie.com/embed/LQ-QJ7D0bXA?autoplay=1&mute=1&controls=0&start=30&end=45&playsinline=1&loop=1&playlist=LQ-QJ7D0bXA&rel=0");
+    expect(CLIPS.ride).toEqual({ id: "LQ-QJ7D0bXA", start: 256 });
+    expect(CLIPS.falls).toEqual({ id: "LQ-QJ7D0bXA", start: 740 });
+    expect(clipUrl(CLIPS.ride)).toBe("https://www.youtube-nocookie.com/embed/LQ-QJ7D0bXA?autoplay=1&mute=1&controls=0&start=256&playsinline=1&rel=0&enablejsapi=1");
   });
 });
 
@@ -54,7 +54,7 @@ describe("the moment card's vlog buttons", () => {
     expect(document.querySelector("iframe")).toBeNull(); // privacy: nothing from YouTube yet
     await act(async () => { buttons[1].click(); });
     const f = document.querySelector("iframe")!;
-    expect(f.src).toBe(embedUrl(VLOGS.pokharaCycling.id));
+    expect(f.src).toBe(embedUrl(VLOGS.pokharaCycling));
     expect(f.getAttribute("allow")).toBe("autoplay; encrypted-media; picture-in-picture");
     expect(f.hasAttribute("allowfullscreen")).toBe(true);
     expect(f.title).toContain("Cycling in Pokhara");
@@ -106,8 +106,12 @@ describe("the in-sequence clip (picture-in-picture)", () => {
     await mount(<ClipPip clip={CLIPS.ride} />);
     const f = document.querySelector("iframe")!;
     expect(f.src).toBe(clipUrl(CLIPS.ride));
-    expect(f.src).toContain("mute=1"); expect(f.src).toContain("start=30"); expect(f.src).toContain("end=45");
+    expect(f.src).toContain("mute=1"); expect(f.src).toContain("start=256"); expect(f.src).not.toContain("loop"); // (a loop goes back to 0:00)
     expect(f.closest(".clippip")!.getAttribute("aria-hidden")).toBe("true");
+    act(() => root?.unmount());
+    await mount(<ClipPip clip={CLIPS.graduation} />); // no video of that day: the photo
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(document.querySelector(".clippip img")!.getAttribute("src")).toBe("img/journey/graduation.jpg");
   });
 });
 
@@ -148,9 +152,9 @@ describe("fix round", () => {
   });
 
   it("ids are URL-encoded", () => {
-    expect(embedUrl("a b/c")).toContain("/embed/a%20b%2Fc?");
+    expect(embedUrl({ id: "a b/c", from: 1 })).toContain("/embed/a%20b%2Fc?");
     expect(thumbUrl("a/b")).toBe("https://i.ytimg.com/vi/a%2Fb/hqdefault.jpg");
-    expect(clipUrl({ id: "a&b", start: 1, end: 2 })).toContain("playlist=a%26b");
+    expect(clipUrl({ id: "a&b", start: 1 })).toContain("/embed/a%26b?");
   });
 
 });

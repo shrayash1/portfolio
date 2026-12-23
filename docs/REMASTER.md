@@ -134,5 +134,9 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] If frames stay slow, standard quality softens the picture a step at a time (to 70 %), and takes a step back if it did not help (`engine/pace.ts`; tried in the browser with pixels slow, and with something else slow)
 - [x] Phone quality in the lake scenes, the mirror's second look at the world counted: at most 106 draw calls and 563k triangles. Counted, not timed on a real phone
 - [x] Chapter 8: each application has its own shot, turned to the street with the shop behind him (it showed his back); speed signs no longer glow at night; hedges and the green trees calmer; the houses' model is no longer loaded there for nothing
-- [ ] Small things left in chapter 8: the moon is a drawn disc; cars reflect a fixed sky, not the street; some kit lorries are over the phone triangle aim (the chapter as a whole is under its limit)
+- [x] Chapter 8's moon has a real face: seas, craters, rays and a shaded edge (`engine/moon.ts`)
+- [x] The real vlog in the corner shows the same moment as the scene (start times picked by eye in `story/vlogs.ts`); graduation day has no video, so his own photo is there; no captions, no black box while it loads
+- [x] Riders hold the grips and stand on the pegs, the stand is folded away; Pokhara's chairs have legs; graduation caps are fitted to each head, his included; Kanchenjunga is a broad range, not two needles
+- [x] Near trees no longer have a jagged dark edge on high quality (the shadow pass drew leaf cards as solid squares)
+- [ ] Small things left in chapter 8: cars reflect a fixed sky, not the street; some kit lorries are over the phone triangle aim (the chapter as a whole is under its limit)
 - [~] There are eight people for the whole game, so faces come back in other chapters, in other clothes where they are someone else

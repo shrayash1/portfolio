@@ -90,7 +90,7 @@ export class Game {
     },
     face: (yaw, dt) => { this.yaw = this.player.rotation.y += angleDiff(yaw, this.player.rotation.y) * (1 - Math.exp(-dt * 6)); },
     gaze: (g) => this.pc.gaze?.(g ? (Array.isArray(g) ? new THREE.Vector3(...g) : g) : null),
-    mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), talk: (on) => { this.heroTalk = on; }, wave: (k, kind) => { this.heroWave = k; this.heroHello = kind; },
+    mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), clip: (c) => store.set({ clip: (this.seqClip = c) }), talk: (on) => { this.heroTalk = on; }, wave: (k, kind) => { this.heroWave = k; this.heroHello = kind; },
     wear: (c) => { const o = this.pc; if (o === c) return; c.root.position.copy(o.root.position); c.root.rotation.copy(o.root.rotation); c.root.visible = o.root.visible; this.scene.add(c.root); o.root.removeFromParent(); this.pc = c; },
     light: (name, over) => this.api.setTime(name, over),
     follow: () => { const f = followCamera(this.player.position, this.yaw, this.pitch, this.dist); return { pos: f.pos.toArray(), look: f.look.toArray() }; },
@@ -107,6 +107,7 @@ export class Game {
   private camLook = new THREE.Vector3(); private heldCut = -1;
   private yaw = 0; private pitch = 0.16; private dist = 4.4;
   private fired = new Set<string>(); private thoughtT = 0; private toastT = 0; private completed = false;
+  private seqClip: Clip | null = null; // the running cutscene's clip now in the store
   private ambClip: Clip | null = null; // the chapter's ambient clip now in the store (a screen nearby)
   private ray = new THREE.Ray(); private head = new THREE.Vector3(); private camDir = new THREE.Vector3(); private hitP = new THREE.Vector3();
   private sound: Soundscape | null = null; private seqEndT = -1; // seqEndT: when the last sequence ended (a chained one starts at the same t: no second whoosh)
@@ -196,7 +197,7 @@ export class Game {
 
   dispose() {
     this.disposed = true;
-    const clip = this.seq?.spec.clip;
+    const clip = this.seq && this.seqClip;
     this.endSeq(); this.endMoment(); this.endMiniGame(false); // resolve anything a chapter is awaiting; all skip the store once disposed
     if (clip && store.get().clip === clip) store.set({ clip: null }); // our clip: it must not outlive the chapter
     if (this.ambClip && store.get().clip === this.ambClip) store.set({ clip: null });
@@ -413,7 +414,7 @@ export class Game {
       this.seq = { spec, t: 0, done: res };
       if (this.pc) { if (unseen(spec)) this.pc.root.visible = false; else if (spec.shots) this.pc.root.visible = true; }
       if (spec.hideWorld) this.showWorld(false);
-      store.set({ clip: spec.clip ?? null, cinema: true, opening: !!spec.opening, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, seqSkip: spec.group ? spec.groupLabel ?? "Skip" : null, seqLocked: !this.may(spec), subtitle: null, prompt: null });
+      store.set({ clip: (this.seqClip = spec.clip ?? null), cinema: true, opening: !!spec.opening, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, seqSkip: spec.group ? spec.groupLabel ?? "Skip" : null, seqLocked: !this.may(spec), subtitle: null, prompt: null });
     });
   }
 
