@@ -284,3 +284,10 @@ describe("Ch.8 · Now · Maryland", () => {
     expect(ch8State().fleet.cars).not.toContain(me); // gone once out of sight
   });
 });
+
+it("sending an application: he turns to the street, and the camera looks back at him and the shop", async () => {
+  const { applyShot, JOBS: ALL } = await import("./ch8"), { APPLY: AT } = await import("./ch8-scene");
+  expect(applyShot("fair")).toBeNull();
+  for (const job of ALL.filter((j) => j !== "fair")) { const s = applyShot(job)!, dx = s.shot.cam[0] - AT[job][0], dz = s.shot.cam[2] - AT[job][1], d = Math.hypot(dx, dz);
+    expect([s.x, s.z]).toEqual(AT[job]); expect((-Math.sin(s.yaw) * dx - Math.cos(s.yaw) * dz) / d).toBeGreaterThan(0.85); } // he faces the camera, a little aside
+});

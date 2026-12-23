@@ -56,6 +56,8 @@ const out = (s: Shop, d = 1.5): [number, number] => { const cx = (s.x0 + s.x1) /
 /** The job hunt: where you apply (on the sidewalk at each door). */
 export const APPLY = { tech: out(PLACES.tech), cafe: out(PLACES.cafe), fair: [TENT.x, TENT.z + TENT.d / 2 + 0.9] as [number, number], studio: out(PLACES.studio), library: out(PLACES.library) };
 
+const CAFE_TABLE = [APPLY.cafe[0], APPLY.cafe[1] - 1.3] as const; // beside the door, so his own shot there is clear
+
 const SHOP_NAMES: [string, string, string, number][] = [ // sign, background, letters, awning
   ["Chesapeake Bakery", "#6b3b1f", "#ffe7c2", 0x9b4a2a], ["Old Line Books", "#22313f", "#f5e6c8", 0x2e4a5e], ["Corner Pharmacy", "#f2f2f2", "#c0262d", 0x2b7a4b],
   ["Tony's Pizza", "#1f5a2c", "#fff4d6", 0xb3261e], ["Harbor Hardware", "#c9541c", "#fff7e8", 0x6a2c12], ["Crab Shack Deli", "#b83a26", "#fff3e0", 0xd9a441],
@@ -158,7 +160,7 @@ export const PROPS: Prop[] = (() => {
   for (const s of SIGNALS) add("signal", s.x, s.z, s.ry); // (PROPS order: the signals' props are found by position, below)
   for (const s of [-1, 1]) for (const a of [-80, -40, 0, 40, 80]) { add("sign", a + 10, s * (ART - 8.6), s > 0 ? Math.PI : 0); add("lamp", a - 10, s * (ART - 7.6), Math.atan2(0, -s)); add("lamp", s * (ART - 7.6), a - 10, Math.atan2(-s, 0)); }
   for (const [jx, jz] of LIT) { const x = jx + 8.2 * (jx >= 0 ? -1 : 1), z = jz + 8.2 * (jz >= 0 ? -1 : 1); if (clearOf(x, z, 2)) add("hydrant", x, z); }
-  const [cfx, cfz] = APPLY.cafe; for (const [dx, dz] of [[1.2, 0.6], [1.2, -0.6], [0.0, 0.5]]) add("chair", cfx + dx, cfz + dz, Math.PI / 2);
+  const [cfx, cfz] = CAFE_TABLE; for (const [dx, dz] of [[1.2, 0.6], [1.2, -0.6], [0.0, 0.5]]) add("chair", cfx + dx, cfz + dz, Math.PI / 2);
   for (const [x, z] of [[-9, 8], [9, -8], [-8.5, -9], [8.5, 9]]) add("bench", x, z, Math.atan2(x, z));
   for (const h of HOUSES) {
     const f = houseFront(h); add("mailbox", f.x - Math.cos(f.ry) * 3.2, f.z + Math.sin(f.ry) * 3.2, f.ry);
@@ -258,7 +260,7 @@ function autumnTree(x: number, z: number, s: number, rnd: () => number) {
   for (let k = 0; k < 5; k++) { // (the same draws from rnd either way: the rest of the town comes out the same)
     const a = (k / 5) * Math.PI * 2 + rnd(), o = k ? (0.6 + rnd() * 0.5) * s : 0, r = (k ? 0.9 + rnd() * 0.5 : 1.3) * s, c = AUTUMN[Math.floor(rnd() * AUTUMN.length)], yy = y + h + (k ? 0.2 + rnd() * 0.7 : 0.7) * s, ry = rnd() * 6;
     if (!natureOn) put("vc", tint(new THREE.IcosahedronGeometry(1, 1), c), x + Math.sin(a) * o, yy, z + Math.cos(a) * o, ry, 0, 0, r, r * 0.8, r);
-    else if (!k) plant("tree", x, z, 0.58 * s * (h / s / 3.3), ry, (plants.tree?.length ?? 0) % 5 === 2 ? 0x8a9a3c : c); // the kit's tree (9.4 m) to the old one's height; autumn, one in five still green
+    else if (!k) plant("tree", x, z, 0.58 * s * (h / s / 3.3), ry, (plants.tree?.length ?? 0) % 5 === 2 ? 0x6b7836 : c); // the kit's tree (9.4 m) to the old one's height; autumn, one in five still green
   }
 }
 
@@ -359,7 +361,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   buildCampus(put); // WUST: the hall and its clock tower, the wings, the path
   signAt.push({ k: signs.length, x: 0, y: 6.45, z: -40.78, ry: 0, w: 9.3, h: 0.58 }); signs.push({ text: "WUST · Washington University of Science and Technology", bg: "#bdb7a9", fg: "#4a140c", aspect: 16 });
   // the café's outdoor table with an open laptop
-  const [cfx, cfz] = APPLY.cafe;
+  const [cfx, cfz] = CAFE_TABLE;
   put("vc-metal", tint(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), 0x2b2f35), cfx + 0.6, SLAB + 0.37, cfz); put("vc", tint(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 16), 0x2b2f35), cfx + 0.6, SLAB + 0.76, cfz);
   put("vc", tint(BOX, 0xc0c4c8), cfx + 0.6, SLAB + 0.79, cfz, 0, 0, 0, 0.34, 0.02, 0.24); put("k-glow", tint(BOX, 0x9fc4ff), cfx + 0.6, SLAB + 0.9, cfz - 0.11, 0, -0.25, 0, 0.34, 0.22, 0.01);
   if (kp?.["parasol-a"]) put("vc", kp["parasol-a"], cfx + 0.6, SLAB, cfz, 0, 0, 0, 5, 7.2, 5); // a parasol over it, its hem above his head
@@ -526,7 +528,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   for (const k of Object.keys(PG)) {
     const base = k === "lampHead" ? "lamp" : k === "signFace" ? "sign" : k === "saplingLeaves" ? "sapling" : k, n = byKind[base]?.length ?? 0;
     if (!n) continue;
-    const m = new THREE.InstancedMesh(PG[k], k === "lampHead" ? mats.lamp : k === "signFace" ? mats.signs : nmat && k === "saplingLeaves" ? crowns(2.4) : propMat, n);
+    const m = new THREE.InstancedMesh(PG[k], k === "lampHead" ? mats.lamp : k === "signFace" ? mats.signs.clone() /* its own: a road sign has no lamp in it at night */ : nmat && k === "saplingLeaves" ? crowns(2.4) : propMat, n);
     if (nmat && k === "saplingLeaves") for (let i = 0; i < n; i++) m.setColorAt(i, col.setHex(AUTUMN[(i * 5) % 6]));
     m.castShadow = false; m.receiveShadow = true; propMeshes[k] = m; town.add(m); // small things: no shadow pass
   }

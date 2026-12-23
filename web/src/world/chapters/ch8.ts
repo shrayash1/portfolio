@@ -6,7 +6,7 @@ import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec, Here } from "../engine/ambience";
 import {
   buildTown, groundY, SIGNALS, type Town, BOUNDS, CAR_BOUNDS, COLLIDERS, LIT, LOOPS, AI_START, PARKED, PLAYER_CAR, SPAWN, SLAB, ROADS, RH, EDGE,
-  APPLY, CABINETS, BUS_STOP, CLASS, DESK_X, DESK_Z, MY_SEAT, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
+  APPLY, PLACES, CABINETS, BUS_STOP, CLASS, DESK_X, DESK_Z, MY_SEAT, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
 } from "./ch8-scene";
 import { HOUSES, houseFront } from "./ch8-districts";
 import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
@@ -46,6 +46,13 @@ export const N_AI = AI_START.length + 1; // the traffic is kept at this many car
 export const JOBS = ["tech", "cafe", "fair", "studio", "library"] as const;
 export type Job = (typeof JOBS)[number];
 const JOB_LABEL: Record<Job, string> = { tech: "Apply: Game Developer at Brightloop Tech", cafe: "Open the laptop and apply", fair: "Talk to the recruiters", studio: "Apply at Little Lantern Games", library: "Use a library computer to apply" };
+/** Sending an application: he turns round to the street, the shop and its sign behind him (the fair is open ground: the usual shot works). */
+const OUT = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] } as const, SIDE: Partial<Record<Job, number>> = {};
+export function applyShot(job: Job) {
+  if (job === "fair") return null;
+  const [x, z] = APPLY[job], [nx, nz] = OUT[PLACES[job].front as keyof typeof OUT], k = SIDE[job] ?? 1, at = (n: number, l: number, y: number): [number, number, number] => [x + nx * n - nz * l * k, SLAB + y, z + nz * n + nx * l * k];
+  return { x, z, yaw: Math.atan2(-nx, -nz), shot: { cam: at(2.0, 0.85, 1.5), look: at(0, -0.22, 1.36), fov: 38, blur: 0.35 } };
+}
 export const APPLY_LINES: Record<Job, string> = {
   tech: "\"Now hiring: Game Developer.\" That's me, literally. Résumé, cover letter, one tiny prayer. Sent.",
   cafe: "Laptop open, latte cooling, portfolio link pasted. Application sent. Okay, one more sip.",
@@ -501,7 +508,8 @@ export const chapter8: ChapterScene = {
       if (applied.has(job)) { void api.dialogue(ALREADY); return true; }
       applied.add(job);
       void (async () => {
-        await api.dialogue([{ who: "You", text: APPLY_LINES[job] }]);
+        const s = applyShot(job); if (s) api.placePlayer(s.x, s.z, s.yaw);
+        await api.dialogue([{ who: "You", text: APPLY_LINES[job], ...(s && { shot: s.shot }) }]);
         if (mine !== visit) return;
         api.complete(`app-${job}`);
         if (applied.size !== JOBS.length) return;

@@ -80,7 +80,7 @@ export type RendererResult =
       setQuality(q: Quality): void;
       setLook(v: number): void;
       render(scene: THREE.Scene, camera: THREE.Camera): void;
-      resize(): void;
+      resize(): void; ease(step: 1 | -1): boolean;
       setAO(on: boolean): void;
     setLens(focus: number, amount: number): void;
     }
@@ -155,16 +155,17 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     composer.setSize(innerWidth, innerHeight);
   }
 
+  let eased = 1; // Standard only: a slow computer gets a slightly softer picture (engine/pace.ts)
   function resize() {
     const dpr = devicePixelRatio || 1;
-    r.setPixelRatio(quality === "lite" ? 1 : quality === "standard" ? Math.min(dpr, 1.5) : quality === "high" ? Math.min(dpr, 2) : Math.min(Math.max(dpr, 1.5), 2)); // Ultra supersamples a 1x screen
+    r.setPixelRatio(quality === "lite" ? 1 : quality === "standard" ? Math.min(dpr, 1.5) * eased : quality === "high" ? Math.min(dpr, 2) : Math.min(Math.max(dpr, 1.5), 2)); // Ultra supersamples a 1x screen
     r.setSize(innerWidth, innerHeight);
     syncComposer();
   }
 
   function setQuality(q: Quality) {
     if (isHigh(q) !== isHigh(quality) || (q === "lite") !== (quality === "lite")) materialsDirty = true;
-    quality = q; qualityNow = q;
+    quality = q; qualityNow = q; eased = 1;
     r.shadowMap.enabled = q !== "lite";
     // ponytail: Ultra = higher pixel ratio only; denser per-light shadow maps are scene-owned, add if wanted
     for (const t of [composer.renderTarget1, composer.renderTarget2]) { const n = q === "ultra" ? 4 : 0; if (t.samples !== n) { t.samples = n; t.dispose(); } } // smooth edges on Ultra; Standard and High get the cheap FXAA pass (the canvas's own antialiasing never reaches a post-processed picture)
@@ -182,6 +183,8 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     /** Filmic look strength 0..1 (applies live; ignored on Lite). */
     setLook(v: number) { look = Math.max(0, Math.min(1, v)); },
     resize,
+    /** One step (10 %) softer or sharper; false when there is none left. */
+    ease(step: 1 | -1) { const to = Math.round((eased + step * 0.1) * 10) / 10; if (quality !== "standard" || to < 0.7 || to > 1) return false; eased = to; resize(); return true; },
     /** Ambient occlusion on or off (it draws the scene again: a big world can do without it). */
     setAO(on: boolean) { aoOn = on; applyAO(); },
     /** The lens: what distance is sharp (m) and how soft the rest is (0 = everything sharp, and the pass is off). Not on Lite. */

@@ -6,6 +6,7 @@ import { BODY_R, angleDiff, clampDt, followCamera, pullInDistance, pushOut } fro
 import { loadPlayer, loadNpc, type Character } from "./characters";
 import { wearBag, type BagPick } from "./bag";
 import { contactDiscs } from "./contact";
+import { pacer } from "./pace";
 import { Dialogue } from "../story/dialogue";
 import { Objectives } from "../story/objectives";
 import { CHAPTERS } from "../story/chapters";
@@ -183,7 +184,8 @@ export class Game {
     if (this.pc) this.chapter.update?.(this.t, 0, this.player.position); // let the chapter adjust the new sky first (e.g. altitude-scaled fog): no full-density frame
     this.render();
   }
-  setQuality(q: Quality): void { this.r.setQuality(q); this.render(); }
+  setQuality(q: Quality): void { this.r.setQuality(q); this.pace = pacer((s) => this.r.ease?.(s) ?? false); this.render(); }
+  private pace = pacer((s) => this.r.ease?.(s) ?? false);
   bag: BagPick = "auto"; // the pause menu's Backpack
   setLook(v: number): void { this.r.setLook?.(v); this.render(); }
 
@@ -223,6 +225,7 @@ export class Game {
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);
     if (document.hidden || this.paused) { this.last = now; return; }
+    this.pace(now - this.last);
     const dt = clampDt((now - this.last) / 1000);
     this.last = now;
     this.step(dt); this.render();
