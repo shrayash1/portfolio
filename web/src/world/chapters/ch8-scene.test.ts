@@ -2,7 +2,7 @@
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { buildTown, COLLIDERS, APPLY, CABINETS, SPAWN, BOUNDS, LIT, JUNCTIONS, groundY, SLAB, PARKED, PLAYER_CAR, LOOPS, carBox, RH } from "./ch8-scene";
-import { startFleet } from "./ch8";
+import { startFleet, chapter8 } from "./ch8";
 import { light } from "../engine/traffic";
 import { districtsInView, isRoad, ART } from "./ch8-districts";
 import { PROPS } from "./ch8-scene";
@@ -144,4 +144,9 @@ it("the campus path is clear from the street up to the porch, which stands a ste
     expect([...CAMPUS_TREES, ...CAMPUS_BENCHES].some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 1.2), `tree or bench at ${x},${z}`).toBe(false);
   }
   expect(groundY(0, -43)).toBeCloseTo(0.45); expect(groundY(0, -40.5)).toBeCloseTo(0.3); expect(groundY(0, -35)).toBe(SLAB);
+});
+
+it("nobody and nothing to pick up or use stands inside a wall", () => {
+  const spots = [...chapter8.npcs.map((n, k) => ({ id: `npc-${k}`, position: n.position })), ...chapter8.interactables].filter((s) => s.id !== "car"); // (the car is its own collider)
+  expect(spots.filter((s) => inside(s.position[0], s.position[2], 0.2)).map((s) => s.id)).toEqual([]);
 });

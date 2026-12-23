@@ -26,7 +26,8 @@ export const CAMPUS_COLLIDERS = [B(WUST, WUST.h + 3), ...COLUMNS.map((c) => post
 /** The ground's height on campus: the hall's porch and its step, else the sidewalk's. */
 export const campusY = (x: number, z: number) => (Math.abs(x) < PORCH.x && z > WUST.z1 && z < PORCH.z1 + 0.7 ? (z < PORCH.z1 ? PORCH.y : 0.3) : SLAB);
 
-const WHITE = 0xd6d0c2, STONE = 0xb3ab9c, SLATE = 0x575e69, COPPER = 0x4c7a68, IRON = 0x1b1e22;
+export const WHITE = 0xbdb7a9;
+const STONE = 0xa39b8c, SLATE = 0x575e69, COPPER = 0x4c7a68, IRON = 0x1b1e22;
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const PIC = { sash: [0, 192, 384], door: [192, 256, 384], clock: [448, 256, 256], round: [704, 256, 256] } as const; // x, width, height in the 1024 × 512 picture
 /** The campus's joinery in one picture: a sash window, the panelled doors, the clock's face, a round window. */
@@ -34,7 +35,7 @@ function joinery(lit: boolean) {
   return canvasTexture(1024, 512, (g) => {
     if (lit) { g.fillStyle = "#000"; g.fillRect(0, 0, 1024, 512); }
     const pane = (x: number, y: number, w: number, h: number, k: number) => { // old glass: the sky above, trees below, each pane tilted its own way
-      if (lit) { g.fillStyle = k % 5 === 3 ? "#5a3c1a" : "#ffc27a"; g.fillRect(x, y, w, h); return; }
+      if (lit) { g.fillStyle = k % 5 === 3 ? "#34200b" : "#9c7648"; g.fillRect(x, y, w, h); return; }
       const s = g.createLinearGradient(x, y, x + w * 0.3, y + h), v = ((k * 37) % 17) - 8; s.addColorStop(0, `rgb(${120 + v}, ${142 + v}, ${160 + v})`); s.addColorStop(1, `rgb(${62 + v}, ${68 + v}, ${72 + v})`); g.fillStyle = s; g.fillRect(x, y, w, h);
     };
     const white = (x: number, y: number, w: number, h: number, c = "#ddd7c9") => { if (lit) return; g.fillStyle = c; g.fillRect(x, y, w, h); };
@@ -44,14 +45,15 @@ function joinery(lit: boolean) {
     white(192, 0, 256, 384); white(204, 12, 232, 372, "#d9d3c4");
     for (let c = 0; c < 4; c++) pane(214 + c * 55, 20, 48, 56, c); // the light over the doors
     for (const x of [212, 324]) { white(x, 88, 108, 296, "#4a2416"); pane(x + 16, 104, 76, 104, x); for (const y of [224, 304]) { white(x + 16, y, 76, 64, "#371a0f"); white(x + 21, y + 5, 66, 54, "#552b1b"); } white(x === 212 ? x + 96 : x + 4, 216, 7, 40, "#d2ad5c"); }
+    g.fillStyle = lit ? "#ffe2b0" : "#ddd7c9"; g.fillRect(0, 400, 64, 64); // the lanterns' milk glass (the windows burn a third as bright)
     for (const [cx, face] of [[576, true], [832, false]] as const) { // the clock, the round window
       white(cx - 128, 0, 256, 256);
       const ring = (r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.arc(cx, 128, r, 0, Math.PI * 2); g.fill(); };
       if (face) {
-        ring(116, lit ? "#8a6a3a" : "#c9a75a"); ring(106, lit ? "#ffe2b0" : "#ece7d9"); g.fillStyle = "#1d2024"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 30px Georgia, 'Times New Roman', serif";
+        ring(116, lit ? "#52401f" : "#c9a75a"); ring(106, lit ? "#aa9674" : "#ece7d9"); g.fillStyle = "#1d2024"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 30px Georgia, 'Times New Roman', serif";
         ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"].forEach((n, k) => { const a = (k / 12) * Math.PI * 2; g.fillText(n, cx + Math.sin(a) * 82, 128 - Math.cos(a) * 82); });
         g.strokeStyle = "#1d2024"; g.lineCap = "round"; for (const [a, l, w] of [[2.36, 46, 10], [1.6, 72, 6]]) { g.lineWidth = w; g.beginPath(); g.moveTo(cx, 128); g.lineTo(cx + Math.sin(a) * l, 128 - Math.cos(a) * l); g.stroke(); } // a quarter past four
-      } else { ring(118, lit ? "#000" : "#d9d3c4"); ring(104, lit ? "#ffc27a" : "#70828f"); if (!lit) { g.fillStyle = "#ddd7c9"; g.fillRect(cx - 104, 123, 208, 10); g.fillRect(cx - 5, 24, 10, 208); } }
+      } else { ring(118, lit ? "#000" : "#d9d3c4"); ring(104, lit ? "#9c7648" : "#70828f"); if (!lit) { g.fillStyle = "#ddd7c9"; g.fillRect(cx - 104, 123, 208, 10); g.fillRect(cx - 5, 24, 10, 208); } }
     }
   });
 }
@@ -145,7 +147,7 @@ export function buildCampus(put: Put) {
   }
   for (const [x, z] of CAMPUS_LAMPS) { // iron lanterns
     put("vc-metal", tint(new THREE.CylinderGeometry(0.045, 0.065, 2.9, 10), IRON), x, SLAB + 1.45, z); put("vc-metal", tint(new THREE.CylinderGeometry(0.12, 0.17, 0.5, 12), IRON), x, SLAB + 0.25, z); put("vc-metal", tint(new THREE.CylinderGeometry(0.17, 0.09, 0.08, 6), IRON), x, SLAB + 2.94, z);
-    const glass = new THREE.CylinderGeometry(0.17, 0.12, 0.42, 6), uv = glass.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setXY(i, 526 / 1024, 0.75); put("sash", glass, x, SLAB + 3.19, z); // (milk glass: a blank spot of the clock's face, lit after dark like it)
+    const glass = new THREE.CylinderGeometry(0.17, 0.12, 0.42, 6), uv = glass.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setXY(i, 32 / 1024, 1 - 432 / 512); put("sash", glass, x, SLAB + 3.19, z); // (in the joinery's picture, so it's one mesh)
     put("vc-metal", tint(new THREE.ConeGeometry(0.25, 0.24, 6), IRON), x, SLAB + 3.52, z); put("vc-metal", tint(new THREE.SphereGeometry(0.04, 6, 5), IRON), x, SLAB + 3.67, z);
   }
   let n = 5; const r = () => (n = (n * 16807) % 2147483647) / 2147483647; // (a count of its own: the town's layout stays as it is)

@@ -71,7 +71,7 @@ const LAND = (step: number) => `vec3 c0 = diffuseColor.rgb; vec2 q = vAt.xz; flo
 
 export const BRICK = [0x9a4632, 0x9a3b2b, 0x74352a]; // painted in exactly these, a "paint" wall is laid in bricks
 const glsl = (hex: number) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`; };
-const PAINT = `bool brick = ${BRICK.map((h) => `distance(diffuseColor.rgb, ${glsl(h)}) < .002`).join(" || ")};
+const PAINT = `bool brick = ${BRICK.map((h) => `distance(diffuseColor.rgb, ${glsl(h)}) < .001`).join(" || ")};
   vec2 q = vFace.x > max(vFace.y, vFace.z) ? vAt.zy : vFace.y > vFace.z ? vAt.xz : vAt.xy; float px = length(fwidth(q)), up = step(max(vFace.x, vFace.z), vFace.y);
   diffuseColor.rgb *= (.88 + .17 * vn(q * .7) + .07 * mix(.5, vn(q * 19.), 1. - smoothstep(.25, .7, px * 19.))) * (1. - .13 * (1. - up) * smoothstep(.55, .9, vn(vec2(q.x * 2.4, q.y * .2))));
   if (brick) { // (laid flat too: a path's edging)

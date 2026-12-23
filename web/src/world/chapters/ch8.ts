@@ -92,7 +92,7 @@ const WALK_FROM: [number, number] = [WUST_DOOR[0], WUST_DOOR[1] + 5.4], WALK_TO:
 export const WALK_OUT: SequenceSpec = {
   duration: 8.5, hidePlayer: true, group: "intro", groupLabel: "Skip intro",
   points: [[1.1, 1.5, -24.4], [0.8, 1.6, -24.8], [1.6, 1.75, -24.6]],
-  look: [[-0.2, 7.4, -46], [-0.1, 6, -44], [WALK_TO[0], 1.7, WALK_TO[1] - 3]],
+  look: [[-0.2, 9.6, -46], [-0.1, 6, -44], [WALK_TO[0], 1.7, WALK_TO[1] - 3]],
   lines: [{ at: 0.45, who: "You", text: "Class done. Now: a job, a car, and this whole town to figure out." }],
   onFrame(t01) { walkActor(t01); },
 };

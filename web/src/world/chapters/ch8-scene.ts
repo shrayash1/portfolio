@@ -272,7 +272,7 @@ function crownOf(kit: THREE.BufferGeometry) {
   kit.computeBoundingBox(); const c = kit.boundingBox!.getCenter(new THREE.Vector3()), h = kit.boundingBox!.getSize(new THREE.Vector3()).multiplyScalar(0.5), w = (h.x + h.z) / 2;
   return mergeGeometries(Array.from({ length: 5 }, (_, k) => { const a = k * 1.57 + 0.4, o = k ? 0.52 * w : 0, r = w * (k ? 0.56 + 0.06 * Math.sin(k * 2.3) : 0.66); return fineLeaves(leafCrown(24)).rotateY(a * 2).scale(r, r * 0.84, r).translate(c.x + Math.cos(a) * o, c.y + h.y * (k ? -0.2 + 0.16 * Math.sin(k * 2.6) : 0.42), c.z + Math.sin(a) * o); }))!;
 }
-const barkMat = () => { const m = (natureMats().bark as THREE.MeshStandardMaterial).clone(); m.color.setRGB(0.5, 0.52, 0.5); return m; }; // greyer than the kit's
+const barkMat = () => { const m = (natureMats().bark as THREE.MeshStandardMaterial).clone(); m.color.setRGB(0.36, 0.48, 0.56); return m; }; // greyer than the kit's
 const crowns = () => { const m = leafMat(); if (m.map) m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; return m; };
 function autumnTree(x: number, z: number, s: number, rnd: () => number) {
   const h = (2.8 + rnd()) * s, y = SLAB;
@@ -404,7 +404,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     part.drop = tilt(f, [sx, SLAB + 3.3, sz], -1.35, new THREE.Vector3(Math.sin(f.ry) * 0.5, -(3.3 - 0.05), Math.cos(f.ry) * 0.5)); // dropped: face up on the sidewalk
   }
   buildCampus(put); // WUST: the hall and its clock tower, the wings, the path
-  signAt.push({ k: signs.length, x: 0, y: 6.45, z: -40.78, ry: 0, w: 9.3, h: 0.58 }); signs.push({ text: "WUST · Washington University of Science and Technology", bg: "#f2efe6", fg: "#6e2418", aspect: 16 });
+  signAt.push({ k: signs.length, x: 0, y: 6.45, z: -40.78, ry: 0, w: 9.3, h: 0.58 }); signs.push({ text: "WUST · Washington University of Science and Technology", bg: "#bdb7a9", fg: "#4a140c", aspect: 16 });
   // the café's outdoor table with an open laptop
   const [cfx, cfz] = APPLY.cafe;
   put("vc-metal", tint(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), 0x2b2f35), cfx + 0.6, SLAB + 0.37, cfz); put("vc", tint(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 16), 0x2b2f35), cfx + 0.6, SLAB + 0.76, cfz);
@@ -735,7 +735,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     setLamps(level: number) {
       (mats.win as THREE.MeshStandardMaterial).emissiveIntensity = level * 0.7;
       if (mats["dt-glass"]) (mats["dt-glass"] as THREE.MeshStandardMaterial).emissiveIntensity = level * 0.3; // the brick buildings' windows
-      (mats.lamp as THREE.MeshStandardMaterial).emissiveIntensity = 0.4 + level * 2.6; (mats.sash as THREE.MeshStandardMaterial).emissiveIntensity = level * 0.8;
+      (mats.lamp as THREE.MeshStandardMaterial).emissiveIntensity = 0.4 + level * 2.6; (mats.sash as THREE.MeshStandardMaterial).emissiveIntensity = level * 2.4;
       (mats.signs as THREE.MeshStandardMaterial).emissiveIntensity = 0.12 + level * 0.6;
     },
   };
