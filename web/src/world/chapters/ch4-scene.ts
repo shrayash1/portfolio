@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
-import { room, desk, monitor, heroScreen, TWIN, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
-import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
+import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
+import { counterRun, furnish } from "../engine/kit-interior";
 import { brickFronts } from "../engine/surface";
-import { unityScreen } from "./ch3-scene";
+import { workplaces } from "./ch3-scene";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { buildVillage, villageNow, PAINTS, type House, type VillageSet } from "../engine/kit-village";
 import { farCity } from "./ch1-street";
@@ -147,7 +147,7 @@ const DRAW: Record<string, (g: CanvasRenderingContext2D, x: number, y: number, i
     titleBlock(g, x, y, "Multi-Brawl", "#ffffff", "#1a1a1a", 54, 0.12);
   },
 };
-function kanban(g: CanvasRenderingContext2D) { // the team's board: four columns of sticky notes
+export function kanban(g: CanvasRenderingContext2D) { // the team's board: four columns of sticky notes
   g.fillStyle = "#f4f5f3"; g.fillRect(0, 0, 1024, 432); g.textAlign = "left"; g.textBaseline = "middle";
   ["TO DO", "BUILDING", "TESTING", "DONE"].forEach((t, k) => {
     g.fillStyle = "#2b3440"; g.font = "700 26px Arial, sans-serif"; g.fillText(t, 30 + k * 252, 32); g.fillStyle = "#8b96a3"; g.fillRect(28 + k * 252, 52, 214, 3); if (k) g.fillRect(8 + k * 252, 16, 2, 400);
@@ -213,12 +213,7 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   c("k-in", BOX, 0x4a4f57, IX1 - 0.6, 0.024, DOOR_Z, 0, 0, 0, 1.0, 0.006, 1.4);
 
   // the interns' desks under the windows; a frog figurine, flash cards, a phone on a stand
-  const art = canvasTexture(512, 296, unityScreen), tw = interiorNow() ? TWIN : 0, SCREEN = new THREE.MeshBasicMaterial({ map: art, color: new THREE.Color(1.1, 1.1, 1.1), toneMapped: false });
-  if (typeof Image !== "undefined") { const img = new Image(); img.onload = () => { (art.image as HTMLCanvasElement).getContext("2d")!.drawImage(img, 0, img.height * 0.2, img.width, img.width * 0.59, 104, 26, 302, 178); art.needsUpdate = true; }; img.src = "img/frog-jump.jpg"; } // the team's own game, open in the editor
-  const station = (x: number, z: number, ry: number, game: boolean) => { // two screens: the engine and code, or code on both
-    monitor(x, z, ry, !game, true); if (!game) return;
-    const s = ry ? -1 : 1, h = heroScreen(SCREEN, x - tw * s, z, ry); put("game", h.geometry, h.position.x, h.position.y, h.position.z, ry, h.rotation.x * s);
-  };
+  const work = workplaces("img/frog-jump.jpg"), station = work.at; // the team's own game, open in the editor
   INTERN_X.forEach((x, k) => { desk(x, DESK_Z); station(x, DESK_Z, 0, k !== 1); chair(x, INTERN_Z); });
   c("k-in", new THREE.IcosahedronGeometry(0.06, 1), 0x4cbf3a, INTERN_X[0] - 0.5, 0.8, DESK_Z + 0.05, 0, 0, 0, 1.2, 0.8, 1);
   for (const s of [-1, 1]) c("k-in", new THREE.SphereGeometry(0.018, 8, 6), 0xffffff, INTERN_X[0] - 0.5 + s * 0.03, 0.84, DESK_Z + 0.08);
@@ -411,7 +406,7 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
     put("far", mountainRange(0, -640, 2400, 260, 380, 4), 0, 0, 0);
   }
 
-  const merged = mergeBuckets(scene, { ...kitMats(), game: SCREEN, brick: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.35 }), ...mats });
+  const merged = mergeBuckets(scene, { ...kitMats(), game: work.mat, brick: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.35 }), ...mats });
   brickFronts(merged.brick, false, [0.98, 0.76, 0.68], 1.6); merged.brick.castShadow = merged.game.castShadow = false;
   for (const [k, order] of [["vc", 2], ["vc-metal", 2], ["bike", 2], ["flat", 3], ["far", 4]] as const) if (merged[k]) merged[k].renderOrder = order; // the room first, then the lane behind its walls, the land last
 

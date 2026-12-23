@@ -4,14 +4,17 @@ import { kitPotsOn, kitPotsTake } from "../engine/kit";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { furnish } from "../engine/kit-interior";
-import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
+import { workplaces } from "./ch3-scene";
+import { kanban } from "./ch4-scene";
+import { motes, tickMotes } from "../engine/markers";
+import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 
 // DarkMatter Production, Baneshwor: a modern studio around a floor-to-ceiling LED wall (north). Desks in two blocks
 // either side of a central aisle that runs from the door (south) to the wall. The whole room starts drained of
 // colour: every material shares one saturation uniform (patched in at the end of its shader), which the launch
 // turns back up to 1. The three shapes, and the people, keep their colours.
 export const Y = 0.025;
-export const OFFICE: RoomSpec = { x: 0, z: 0, w: 14, d: 11, h: 3.4, t: 0.3, door: { side: "s", width: 1.6, height: 2.3 } }; // inner x -7..7, z -5.5..5.5
+export const OFFICE: RoomSpec = { x: 0, z: 0, w: 14, d: 11, h: 4.2, t: 0.3, door: { side: "s", width: 1.6, height: 2.3 } }; // inner x -7..7, z -5.5..5.5
 const IX0 = OFFICE.x - OFFICE.w / 2, IX1 = OFFICE.x + OFFICE.w / 2, IZ0 = OFFICE.z - OFFICE.d / 2, IZ1 = OFFICE.z + OFFICE.d / 2;
 export const SCREEN = { x: 0, z: IZ0 + 0.07, w: 5.6, h: 2.9, y: 1.5 }; // the LED wall's face, floor to near the ceiling
 export const DESK_X = [-5.4, -3.6, 3.6, 5.4];
@@ -74,6 +77,18 @@ function colorbookPages(g: CanvasRenderingContext2D) { // three framed colouring
   page(512, () => { g.fillStyle = "#ff7aa8"; g.fillRect(512 + 60, 110, 136, 100); g.strokeRect(512 + 60, 110, 136, 100); g.beginPath(); g.moveTo(512 + 50, 112); g.lineTo(512 + 128, 50); g.lineTo(512 + 206, 112); g.stroke(); g.strokeRect(512 + 110, 150, 36, 60); });
 }
 
+function nightPosters(g: CanvasRenderingContext2D) { // two concept paintings: a lone figure under the moon, a village in the snow
+  for (const [k, sky] of [["#0b1330", "#24427a", "#7fb2d8"], ["#1a0f33", "#5a2f78", "#e08a8a"]].entries()) {
+    const x0 = k * 384; g.save(); g.beginPath(); g.rect(x0, 0, 372, 512); g.clip();
+    const gr = g.createLinearGradient(0, 0, 0, 512); sky.forEach((s, i) => gr.addColorStop(i / 2, s)); g.fillStyle = gr; g.fillRect(x0, 0, 372, 512);
+    g.fillStyle = "rgba(255,246,220,.95)"; g.beginPath(); g.arc(x0 + (k ? 100 : 250), 130, k ? 34 : 62, 0, Math.PI * 2); g.fill();
+    for (let r = 0; r < 4; r++) { g.fillStyle = ["#4a6f9c", "#2f4d78", "#1b2f52", "#0b1426"][r]; g.beginPath(); g.moveTo(x0, 512); for (let i = 0; i <= 24; i++) g.lineTo(x0 + i * 16, 250 + r * 58 - Math.abs(Math.sin(i * (0.42 + r * 0.13) + k * 2 + r)) * (86 - r * 17)); g.lineTo(x0 + 384, 512); g.fill(); }
+    if (k) { for (let h = 0; h < 5; h++) { const hx = x0 + 60 + h * 56, hy = 418 + (h % 2) * 14; g.fillStyle = "#0a0f1c"; g.fillRect(hx, hy, 34, 26); g.beginPath(); g.moveTo(hx - 6, hy); g.lineTo(hx + 17, hy - 20); g.lineTo(hx + 40, hy); g.fill(); g.fillStyle = "#ffcf7a"; g.fillRect(hx + 12, hy + 8, 9, 9); } }
+    else { g.fillStyle = "#05080f"; g.beginPath(); g.arc(x0 + 176, 372, 9, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(x0 + 158, 436); g.lineTo(x0 + 176, 376); g.lineTo(x0 + 196, 436); g.fill(); g.fillRect(x0 + 198, 352, 3, 86); } // a walker with a staff
+    g.restore();
+  }
+}
+
 /** Points every Standard/Basic material in `root` (not marked userData.keepColour) at one saturation uniform. */
 function desaturate(root: THREE.Object3D, uSat: { value: number }) {
   const patch = (m: THREE.Material) => {
@@ -83,7 +98,7 @@ function desaturate(root: THREE.Object3D, uSat: { value: number }) {
       prev(sh, r);
       sh.uniforms.uSat = uSat;
       sh.fragmentShader = "uniform float uSat;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
-        "#include <opaque_fragment>\n  gl_FragColor.rgb = mix(vec3(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722))), gl_FragColor.rgb, uSat);");
+        "#include <opaque_fragment>\n  gl_FragColor.rgb = mix(vec3(.84, 1., 1.2) * dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)), gl_FragColor.rgb, uSat); // (drained to a cold night grey)");
     };
     const prevKey = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => "desat-" + prevKey();
     m.needsUpdate = true;
@@ -97,7 +112,37 @@ export function buildStudio(scene: THREE.Scene) {
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const studio = new THREE.Group(); scene.add(studio); // everything that greys out lives here
 
-  room(OFFICE, { wall: 0xe4e0e8, floor: 0x6e7076 });
+  // a night studio in raw concrete; the east wall opens through a grid of glass onto the server and meeting room
+  const T = OFFICE.t!, G0 = 0.9, G1 = 5.1, GH = 2.95, hole = [new THREE.Box3(V(IX1 - 0.05, 0.02, G0), V(IX1 + T + 0.1, GH, G1))];
+  room(OFFICE, { wall: 0x868686, floor: 0x6b6b6b, holes: hole, panels: false });
+  room({ x: IX1 + T + 1.81, z: 2.95, w: 3.6, d: 4.9, h: 3.4, t: T, door: { side: "e", width: 1, height: 2.2 } }, { wall: 0x868686, floor: 0x6b6b6b, holes: hole, panels: false });
+  {
+    const rx = IX1 + T, gx = IX1 + T / 2, STEEL = 0x1b1e23;
+    c("k-in", BOX, 0x23272d, rx + 3.75, 1.1, 2.95, 0, 0, 0, 0.1, 2.2, 1.04); // its far door, shut
+    put("pane", BOX, gx, GH / 2, (G0 + G1) / 2, 0, 0, 0, 0.02, GH, G1 - G0);
+    for (let k = 0; k <= 5; k++) c("k-in-metal", BOX, STEEL, gx, GH / 2, G0 + ((G1 - G0) * k) / 5, 0, 0, 0, 0.09, GH, 0.06);
+    for (const y of [0.05, 1.05, 2.3, GH - 0.03]) c("k-in-metal", BOX, STEEL, gx, y, (G0 + G1) / 2, 0, 0, 0, 0.09, 0.06, G1 - G0);
+    for (let k = 0; k < 3; k++) { // three server racks along its north wall
+      const x = rx + 0.75 + k * 0.72, z = 0.98; c("k-in", rbox(0.66, 2.1, 0.8, 0.01), 0x14161a, x, 1.07, z);
+      for (let u = 0; u < 13; u++) { const y = 0.24 + u * 0.145; c("k-in-metal", BOX, u % 4 === 2 ? 0x2c3138 : 0x1d2126, x, y, z + 0.405, 0, 0, 0, 0.58, 0.12, 0.02); if (u % 4 !== 2) for (let l = 0; l < 3; l++) c("k-glow", BOX, [0x3ae0a0, 0x4ab8ff, 0xffb040][(u * 5 + l * 3 + k) % 3], x + 0.12 + l * 0.05, y, z + 0.418, 0, 0, 0, 0.018, 0.012, 0.004); }
+    }
+    c("k-in", rbox(1.1, 0.05, 2.2, 0.02), 0x5a4030, rx + 2.0, 0.74, 3.6); for (const z of [2.8, 4.4]) c("k-in-metal", BOX, STEEL, rx + 2.0, 0.36, z, 0, 0, 0, 0.7, 0.72, 0.06); // the meeting table
+    for (const z of [3.1, 4.1]) { chair(rx + 2.85, z, Math.PI / 2); chair(rx + 1.15, z, -Math.PI / 2); }
+    c("k-in", rbox(0.04, 0.95, 1.6, 0.01), 0x0c0d10, rx + 3.55, 1.65, 4.3); // its wall screen, off
+  }
+  // high windows with the last blue of the dusk behind them (painted light: nothing to see out there but sky)
+  for (const z of [-3.4, 0, 3.4]) {
+    c("k-glow", BOX, 0x4e6c92, IX0 + 0.012, 3.55, z, 0, 0, 0, 0.02, 0.8, 2.6);
+    for (let k = 0; k <= 4; k++) c("k-in-metal", BOX, 0x1b1e23, IX0 + 0.03, 3.55, z - 1.3 + k * 0.65, 0, 0, 0, 0.05, 0.86, 0.045);
+    for (const y of [3.13, 3.55, 3.97]) c("k-in-metal", BOX, 0x1b1e23, IX0 + 0.03, y, z, 0, 0, 0, 0.05, 0.045, 2.66);
+  }
+  // overhead: beams, a square duct, fluorescent tubes on wires (code-made: the kits have none)
+  for (const x of [-3.5, 0, 3.5]) c("k-in", BOX, 0x76736d, x, OFFICE.h - 0.19, 0, 0, 0, 0, 0.36, 0.4, OFFICE.d);
+  c("k-in-metal", BOX, 0x4d545b, 5.2, 3.62, 0, 0, 0, 0, 0.55, 0.32, OFFICE.d); for (let z = -5; z < 5.5; z += 1.6) c("k-in-metal", BOX, 0x3b4147, 5.2, 3.62, z, 0, 0, 0, 0.6, 0.37, 0.05);
+  for (const x of [-4.5, 4.5]) for (const z of [-2.6, 0.3, 3.3]) {
+    c("k-in-metal", BOX, 0x5c636b, x, 3.12, z, 0, 0, 0, 1.7, 0.05, 0.24);
+    for (const s of [-1, 1]) { c("k-glow", new THREE.CylinderGeometry(0.018, 0.018, 1.6, 8), 0xf2f8ff, x, 3.075, z + s * 0.06, 0, 0, Math.PI / 2); c("k-in-metal", BOX, 0x1b1e23, x + s * 0.7, 3.62, z, 0, 0, 0, 0.012, 1.0, 0.012); }
+  }
   // the LED wall: a dark bezel and the screen itself (its own mesh: it glows, and pulses at the yeti and the launch)
   c("k-in-metal", BOX, 0x15161a, SCREEN.x, SCREEN.y, IZ0 + 0.02, 0, 0, 0, SCREEN.w + 0.3, SCREEN.h + 0.2, 0.04);
   const art = canvasTexture(2048, 1024, (g) => screenArt(g));
@@ -110,14 +155,16 @@ export function buildStudio(scene: THREE.Scene) {
   const screenLight = new THREE.PointLight(0xcfe4ff, 4, 9, 1.6); screenLight.position.set(0, 1.6, IZ0 + 1.2); scene.add(screenLight);
   c("k-in", rbox(3.0, 0.4, 0.5, 0.04), 0x2a2a30, 0, 0.2, IZ0 + 0.6); // the low media bench under it (the yeti steps out beside it)
 
-  // the desks: two blocks either side of the aisle, monitors, chairs in colour; a rug down the aisle
-  for (const x of DESK_X) for (const row of [ROW_A, ROW_B]) { desk(x, row); monitor(x, row); chair(x, row + 0.75); }
-  [0xe8603a, 0x2ab0a0, 0xf2c230, 0x7a5cff].forEach((col, k) => c("k-floor", BOX, col, 0, 0.023 + k * 0.0005, 3.8 - k * 1.9, 0, 0, 0, 2.2, 0.002, 1.7));
-  for (const x of DESK_X) for (const row of [ROW_A, ROW_B]) { // a pendant lamp over each desk
-    c("k-in-metal", BOX, 0x2b2f35, x, OFFICE.h - 0.15, row - 0.1, 0, 0, 0, 0.012, 0.3, 0.012);
-    c("k-in", new THREE.CylinderGeometry(0.16, 0.24, 0.22, 20, 1, true), [0xe8603a, 0x2ab0a0, 0xf2c230, 0x7a5cff][DESK_X.indexOf(x)], x, OFFICE.h - 0.4, row - 0.1);
-    c("k-glow", new THREE.SphereGeometry(0.07, 10, 6), 0xfff1d6, x, OFFICE.h - 0.45, row - 0.1);
-  }
+  // the desks: two blocks either side of the aisle, two screens each, drawers, a tower with lit fans, lamps, headphones, papers
+  const work = workplaces("img/kidsage-colorbook.jpg");
+  DESK_X.forEach((x, i) => [ROW_A, ROW_B].forEach((row, r) => {
+    const n = i * 2 + r, top = 0.762; desk(x, row); work.at(x, row, 0, (i + r) % 2 === 0); chair(x, row + 0.75);
+    c("k-in", rbox(0.22, 0.48, 0.48, 0.012), 0x131519, x + 0.56, 0.27, row + 0.02);
+    for (let f = 0; f < 3; f++) c("k-glow", new THREE.TorusGeometry(0.052, 0.008, 6, 20), 0x3fb4ff, x + 0.56, 0.13 + f * 0.14, row + 0.266);
+    if (n % 3) { c("k-in", BOX, 0xe9e6dc, x - 0.5, top + 0.004, row + 0.22, 0.2 - n * 0.07, 0, 0, 0.2, 0.008, 0.28); c("k-in", new THREE.CylinderGeometry(0.038, 0.034, 0.09, 14), [0xe8e4da, 0x7a5cff, 0xe8603a, 0x2f5f7a][n % 4], x + 0.62, top + 0.045, row + 0.2); }
+    if (n % 2) furnish("desklamp", x - 0.64, row - 0.2, 0.5, 0.76, 1.35);
+    else { c("k-in", new THREE.TorusGeometry(0.085, 0.011, 8, 18, Math.PI), 0x17181b, x - 0.62, top + 0.02, row, 0.4, -Math.PI / 2); for (const e of [-1, 1]) c("k-in", new THREE.CylinderGeometry(0.042, 0.042, 0.036, 14), 0x202227, x - 0.62 + e * 0.078, top + 0.02, row - e * 0.033); }
+  }));
   c("k-in", rbox(0.2, 0.28, 0.2, 0.03), 0xf2c230, DESK_X[1] + 0.5, 0.9, ROW_A + 0.05); // desk toys: a yellow cube, a mug
   c("k-in", new THREE.CylinderGeometry(0.04, 0.035, 0.09, 10), 0xe8603a, DESK_X[2] - 0.45, 0.8, ROW_A + 0.1);
 
@@ -125,9 +172,10 @@ export function buildStudio(scene: THREE.Scene) {
   // the shelf on the west wall (books, a figure, the triangle), the plant corner (the square)
   {
     const sx = IX0 + 0.22;
-    c("k-in", rbox(0.42, 1.9, 2.0, 0.02), 0x8a6a4a, sx, 0.95, -3.4);
-    for (const y of [0.45, 0.85, 1.25, 1.65]) c("k-in", BOX, 0xa47e56, sx + 0.02, y - 0.03, -3.4, 0, 0, 0, 0.4, 0.04, 1.92);
-    const books = [0xe84a3c, 0x3c7be8, 0xf2c230, 0x3cbf6a, 0x7a5cff, 0xe86ab0];
+    c("k-in", BOX, 0x3d281a, IX0 + 0.025, 0.95, -3.4, 0, 0, 0, 0.03, 1.9, 2.0); c("k-in", BOX, 0x5e3b25, sx, 1.89, -3.4, 0, 0, 0, 0.42, 0.04, 2.0); c("k-in", BOX, 0x5e3b25, sx, 0.1, -3.4, 0, 0, 0, 0.42, 0.2, 2.0);
+    for (const z of [-4.38, -2.42]) c("k-in", BOX, 0x5e3b25, sx, 0.95, z, 0, 0, 0, 0.42, 1.9, 0.04);
+    for (const y of [0.45, 0.85, 1.25, 1.65]) c("k-in", BOX, 0x5e3b25, sx + 0.02, y - 0.03, -3.4, 0, 0, 0, 0.4, 0.04, 1.92);
+    const books = [0xb0443a, 0x35639a, 0xc99f3c, 0x3f8a5a, 0x6a55b8, 0xb85a88];
     let b = 0;
     for (const y of [0.45, 0.85, 1.65]) for (let z = -4.3; z < -2.6; z += 0.09) if ((b++ * 7) % 11 < 8) c("k-in", BOX, books[b % books.length], sx + 0.02, y + 0.13, z, 0, 0, 0, 0.26, 0.26 + (b % 3) * 0.03, 0.07);
   }
@@ -137,10 +185,15 @@ export function buildStudio(scene: THREE.Scene) {
   poster(studio, IX1 - 0.02, 2.3, -1.2, -Math.PI / 2, 3.0, 0.75, canvasTexture(768, 192, sign), 0.4, true);
   poster(studio, IX0 + 0.02, 1.7, -1.2, Math.PI / 2, 2.4, 0.8, canvasTexture(768, 256, colorbookPages), 0.05, true);
 
-  // room light
-  for (const x of [-4.5, 4.5]) for (const z of [-2.5, 2.5]) { const l = new THREE.PointLight(0xffe2c4, 5.5, 10, 1.6); l.position.set(x, OFFICE.h - 0.4, z); scene.add(l); }
+  // the north wall: the plan on a whiteboard, two concept paintings
+  c("k-in-metal", BOX, 0xb9bec6, -4.95, 1.75, IZ0 + 0.02, 0, 0, 0, 2.7, 1.3, 0.04); poster(studio, -4.95, 1.75, IZ0 + 0.045, 0, 2.6, 1.2, canvasTexture(1024, 432, kanban), 0, true);
+  poster(studio, 4.7, 2.35, IZ0 + 0.03, 0, 2.4, 1.6, canvasTexture(768, 512, nightPosters), 0.12, true);
 
-  mergeBuckets(studio, kitMats());
+  // two cold lamps under the tubes (every surface pays for each)
+  for (const x of [-4.2, 4.2]) { const l = new THREE.PointLight(0xdce9ff, 13, 14, 1.6); l.position.set(x, 2.9, 0.6); scene.add(l); }
+
+  const merged = mergeBuckets(studio, { ...kitMats(), game: work.mat, pane: new THREE.MeshStandardMaterial({ color: 0x9fb8cc, transparent: true, opacity: 0.13, roughness: 0.05, metalness: 0.1, depthWrite: false }) });
+  merged.game.castShadow = merged.pane.castShadow = false;
 
   // the three shapes: their own colours (never greyed), glowing
   const shapeGeo = { circle: new THREE.CylinderGeometry(0.14, 0.14, 0.1, 32).rotateX(Math.PI / 2), triangle: new THREE.CylinderGeometry(0.18, 0.18, 0.1, 3).rotateX(-Math.PI / 2), square: new THREE.BoxGeometry(0.24, 0.24, 0.1) };
@@ -151,17 +204,8 @@ export function buildStudio(scene: THREE.Scene) {
     const m = new THREE.Mesh(shapeGeo[s.kind], mat); m.name = `shape-${s.kind}`; m.position.set(...s.pos); m.rotation.y = faces[s.kind]; m.castShadow = true;
     scene.add(m); return m; // the glow is emissive + bloom (no light each: fewer lights)
   });
-  // so they can be found: a soft column of light rising from each shape, and a few sparkles drifting up it
-  const fade = canvasTexture(8, 128, (g) => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "rgba(255,255,255,0)"); gr.addColorStop(0.7, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,.9)"); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); });
-  const beams = SHAPES.map((s) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 3.0, 16, 1, true).translate(0, 1.5, 0), new THREE.MeshBasicMaterial({ color: s.color, map: fade, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-    m.name = `beam-${s.kind}`; m.position.set(s.pos[0], s.pos[1] - 0.12, s.pos[2]); m.material.userData.keepColour = true; scene.add(m); return m;
-  });
-  const sparks = SHAPES.map((s, k) => {
-    const n = 7, pos = new Float32Array(n * 3);
-    const p = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: s.color, size: 0.07, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    p.name = `sparks-${s.kind}`; p.position.set(...s.pos); p.userData.k = k; p.frustumCulled = false; scene.add(p); return p;
-  });
+  // so they can be found: sparks in the shape's own colour circling it and rising above the desks
+  const sparks = SHAPES.map((s) => { const p = motes(s.color); p.name = `sparks-${s.kind}`; p.visible = true; p.position.set(s.pos[0], s.pos[1] - 0.12, s.pos[2]); p.scale.setScalar(0.8); scene.add(p); return p; });
 
   const ns = natureNow(); if (ns) placeNature(studio, ns, kitPotsTake(), false, true); // the potted bushes (own copies: greyed with the rest)
   const uSat = { value: SAT0 };
@@ -171,20 +215,16 @@ export function buildStudio(scene: THREE.Scene) {
     update(t: number, player?: THREE.Vector3) {
       shapes.forEach((m, k) => {
         m.rotation.z = Math.sin(t * 1.3 + k) * 0.15; m.position.y = SHAPES[k].pos[1] + Math.sin(t * 2 + k * 2) * 0.02;
-        const near = player ? 1 - THREE.MathUtils.smoothstep(Math.hypot(player.x - SHAPES[k].pos[0], player.z - SHAPES[k].pos[2]), 1.5, 4) : 0; // a pulse when you're close
-        (beams[k].material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.08 * Math.sin(t * 2.5 + k) + near * (0.35 + 0.15 * Math.sin(t * 7));
-        const a = sparks[k].geometry.getAttribute("position") as THREE.BufferAttribute;
-        for (let i = 0; i < a.count; i++) { const ph = (t * 0.35 + i / a.count + k * 0.13) % 1, an = i * 2.4 + t * 0.8; a.setXYZ(i, Math.cos(an) * 0.22, ph * 2.6, Math.sin(an) * 0.22); }
-        a.needsUpdate = true;
-        (sparks[k].material as THREE.PointsMaterial).size = 0.07 + near * 0.05;
+        const near = player ? 1 - THREE.MathUtils.smoothstep(Math.hypot(player.x - SHAPES[k].pos[0], player.z - SHAPES[k].pos[2]), 1.5, 4) : 0; // busier when you're close
+        tickMotes(sparks[k], t * (1 + near * 0.6) + k); sparks[k].scale.setScalar(0.8 + near * 0.25);
       });
     },
     /** 0 = grey, 1 = full colour; one write recolours the whole studio. */
     setSaturation(s: number) { uSat.value = s; },
     /** The screen's brightness (1 = normal); the yeti's arrival and the launch pulse it, and its glow blooms. */
     setGlow(g: number) { screenMat.emissiveIntensity = 0.85 * g; screenLight.intensity = 4 * g; },
-    /** Shape k has been collected: it and its light go. */
-    collect(k: number) { for (const o of [shapes[k], beams[k], sparks[k]]) if (o) o.visible = false; },
+    /** Shape k has been collected: it and its sparks go. */
+    collect(k: number) { for (const o of [shapes[k], sparks[k]]) if (o) o.visible = false; },
   };
 }
 

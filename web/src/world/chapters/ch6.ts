@@ -80,7 +80,7 @@ export const chapter6: ChapterScene = {
   id: 6,
   time: "golden",
   ambience: AMB6,
-  sky: { golden: { hemi: 0.45, dens: 0.0016, exp: 0.62 } },
+  sky: { golden: { hemi: 0.4, dens: 0.0016, exp: 0.62 } },
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, BENCH_BOX, arcadeBox(...CAB6)], // and the media bench under the screen
   async build(scene) {
     MEM.build(scene);

@@ -45,11 +45,11 @@ export function edgePoint(nx: number, ny: number, behind: boolean, w: number, h:
 
 /** The spot to go to: golden motes circling on the ground and rising from it (one draw call, moved in the shader). */
 const MOTES = 80;
-function motes() {
+export function motes(color?: number) { // color: another colour than the goal's gold
   const g = new THREE.BufferGeometry(), seed = new Float32Array(MOTES).map((_, i) => (i + 0.5) / MOTES);
   g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(MOTES * 3), 3)); g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
   const m = new THREE.Points(g, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uH: { value: 720 } },
+    transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uH: { value: 720 }, uC: { value: color === undefined ? new THREE.Color(1.3, 0.56, 0.1) : new THREE.Color(color).multiplyScalar(1.3) } },
     vertexShader: `attribute float seed; uniform float uT, uH; varying float vA;
 void main() {
   float r1 = fract(seed * 17.31), r2 = fract(seed * 41.77), ring = step(seed, .4), k = fract(r1 + uT * (.1 + .1 * r2)), a = seed * 6.2832 * (ring > .5 ? 2.5 : 9.) + uT * (ring > .5 ? .5 : .9);
@@ -58,13 +58,15 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
   gl_PointSize = clamp((.13 + .15 * r2) * uH * projectionMatrix[1][1] * .5 / -mv.z, 4., 46.);
 }`,
-    fragmentShader: `varying float vA;
-void main() { float d = length(gl_PointCoord - .5) * 2., core = smoothstep(.42, .12, d), a = (pow(max(1. - d, 0.), 2.) * .5 + core) * vA; gl_FragColor = vec4(mix(vec3(1.3, .56, .1), vec3(2.2, 1.45, .6), core), min(a, 1.)); // a bright core in an amber glow, solid enough to show on a white wall
+    fragmentShader: `uniform vec3 uC; varying float vA;
+void main() { float d = length(gl_PointCoord - .5) * 2., core = smoothstep(.42, .12, d), a = (pow(max(1. - d, 0.), 2.) * .5 + core) * vA; gl_FragColor = vec4(mix(uC, uC + .7, core), min(a, 1.)); // a bright core in an amber glow, solid enough to show on a white wall
 #include <colorspace_fragment>
 }`,
   }));
   m.name = "spot-motes"; m.frustumCulled = false; m.visible = false; return m; // (its points only have their place in the shader)
 }
+
+export function tickMotes(m: THREE.Points, t: number) { const u = (m.material as THREE.ShaderMaterial).uniforms; u.uT.value = t; u.uH.value = innerHeight * Math.min(devicePixelRatio || 1, 1.5); }
 
 /** The marker: a glowing chevron sprite in the world (always on top), a distance label and an edge arrow in the DOM. */
 export class Waypoint {
@@ -93,7 +95,7 @@ export class Waypoint {
     const dist = target ? Math.hypot(target.x - player.x, target.z - player.z) : 0;
     if (!target || !markerShown({ dist, busy, enabled })) { this.hide(); return; }
     this.motes.visible = true; this.motes.position.set(target.x, Math.max(0, target.y), target.z); this.motes.scale.setScalar(THREE.MathUtils.clamp(dist / 9, 1, 3));
-    const u = (this.motes.material as THREE.ShaderMaterial).uniforms; u.uT.value = t; u.uH.value = innerHeight * Math.min(devicePixelRatio || 1, 1.5);
+    tickMotes(this.motes, t);
     const y = target.y + 2.1 + Math.sin(t * 2.4) * 0.12;
     this.sprite.position.set(target.x, y, target.z);
     this.sprite.scale.setScalar(THREE.MathUtils.clamp(this.c.copy(camera.position).distanceTo(this.sprite.position) * 0.045, 0.35, 3)); // about the same size on screen

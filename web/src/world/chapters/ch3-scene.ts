@@ -70,6 +70,15 @@ function whiteboard(g: CanvasRenderingContext2D) {
   });
 }
 
+/** A two-screen workplace for desks at (x, z), ry 0 or π: the engine with one of the owner's own games open beside code, or code on both. Merge its bucket "game" with `mat`. */
+export function workplaces(picture: string) {
+  const art = canvasTexture(512, 296, unityScreen), tw = interiorNow() ? TWIN : 0, mat = new THREE.MeshBasicMaterial({ map: art, color: new THREE.Color(1.1, 1.1, 1.1), toneMapped: false });
+  if (typeof Image !== "undefined") { const img = new Image(); img.onload = () => { (art.image as HTMLCanvasElement).getContext("2d")!.drawImage(img, 0, img.height * 0.2, img.width, img.width * 0.59, 104, 26, 302, 178); art.needsUpdate = true; }; img.src = picture; }
+  return { mat, at(x: number, z: number, ry: number, game: boolean) {
+    monitor(x, z, ry, !game, true); if (!game) return;
+    const s = ry ? -1 : 1, h = heroScreen(mat, x - tw * s, z, ry); put("game", h.geometry, h.position.x, h.position.y, h.position.z, ry, h.rotation.x * s);
+  } };
+}
 export function unityScreen(g: CanvasRenderingContext2D) { // an engine editor: toolbar, hierarchy, the scene view (the cave level), inspector, project
   g.fillStyle = "#1e1e1e"; g.fillRect(0, 0, 512, 296);
   g.fillStyle = "#3c3c3c"; g.fillRect(0, 0, 512, 22);
