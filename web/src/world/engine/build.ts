@@ -36,7 +36,8 @@ export function mergeBuckets(scene: THREE.Object3D, mats: Record<string, THREE.M
   const out: Record<string, THREE.Mesh> = {};
   for (const key of Object.keys(buckets)) {
     const base = key.split("@")[0];
-    const mesh = new THREE.Mesh(mergeGeometries(buckets[key])!, mats[key] ?? mats[base]);
+    const mat = mats[key] ?? mats[base]; if (!mat) console.warn(`no material for "${key}": it will be white`);
+    const mesh = new THREE.Mesh(mergeGeometries(buckets[key])!, mat);
     mesh.castShadow = !NO_CAST.includes(base);
     mesh.receiveShadow = !NO_RECEIVE.includes(base);
     if (UNDER.includes(base)) mesh.renderOrder = 1; // drawn after what stands on it, so hidden ground is never shaded

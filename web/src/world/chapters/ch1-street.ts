@@ -74,7 +74,8 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   let live = true; // the houses past the end of the street still draw their rnd() numbers (so nearer ones stay as approved) but are not built
   let cafeAt: { cz: number; wk: number; nm: number; floors: number } | null = null; // the café house, once it is a kit house with a glass front
   let skip = false; // a kit house: its walls, windows and door come from the village kit, so the code-made ones are skipped (their random draws still run)
-  const put: typeof rawPut = (...a) => { if (live && !skip) rawPut(...a); };
+  const PLAIN: Record<string, [string, number]> = { trim: ["vc", 0x6e3a26], wood: ["vc", 0x4a2a18], tank: ["vc", 0x1d1f24], concrete: ["vc", 0x9a948a], wire: ["vc", 0x1b1416], far1: ["far", 0x8a5a48], far2: ["far", 0x9a7a72], far3: ["far", 0xa896a4] }; // plain colours share a mesh, coloured by vertex: one draw call for all of them
+  const put: typeof rawPut = (key, geo, ...a) => { if (live && !skip) { const c = PLAIN[key]; if (c) rawPut(c[0], tint(geo, c[1]), ...a); else rawPut(key, geo, ...a); } };
   const colliders: THREE.Box3[] = []; // cheap wall boxes for the camera
   const rnd = seeded(7);
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
@@ -89,11 +90,11 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   const M = (color: number, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...o });
   const mats = {
     brickA: M(0x9a4632), brickB: M(0xb0583a), brickC: M(0x8a3e2e), plaster: M(0xd9c4a3), plaster2: M(0x8d9296, { map: slats(), roughness: 0.55, metalness: 0.25 }),
-    trim: M(0x6e3a26), wood: M(0x4a2a18, { roughness: 0.7 }), glass: M(0x1c1612, { roughness: 0.35, emissive: 0xffa04a, emissiveIntensity: 0 }),
-    roof: tiles(), tank: M(0x1d1f24, { roughness: 0.5 }), concrete: M(0x9a948a),
+    glass: M(0x1c1612, { roughness: 0.35, emissive: 0xffa04a, emissiveIntensity: 0 }),
+    roof: tiles(),
     road: flagstones(0.74, 0.42), lane: flagstones(0.74, 0.42), sidewalk: flagstones(0.62, 0.55, 0xf2ecea), cream: plaster(0xd3c6a4), blueBand: plaster(0x2c5a92), steel: M(0xb9bcc2, { roughness: 0.35, metalness: 0.8 }),
-    far1: M(0x8a5a48), far2: M(0x9a7a72), far3: M(0xa896a4), hill: terrain(0x7d8a5c, 0x3f5638, 26), hill2: terrain(0x8f95a6, 0x6f7f88, 60), ground: terrain(0xa88f6c, 0x7c7a4c, 9), white: plaster(0xdcd6ca), gold: M(0xd9a937, { roughness: 0.35, metalness: 0.75 }),
-    wire: M(0x1b1416, { roughness: 0.6 }), shutterB: M(0x3a6a9a, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterG: M(0x3f7a52, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterR: M(0xa83a2e, { map: slats(), roughness: 0.55, metalness: 0.25 }), awning: M(0xffffff, { map: stripes(), side: THREE.DoubleSide }), sign: M(0xffffff, { map: shopSigns(), roughness: 0.6 }),
+    far: M(0xffffff, { vertexColors: true }), hill: terrain(0x7d8a5c, 0x3f5638, 26), hill2: terrain(0x8f95a6, 0x6f7f88, 60), ground: terrain(0xa88f6c, 0x7c7a4c, 9), white: plaster(0xdcd6ca), gold: M(0xd9a937, { roughness: 0.35, metalness: 0.75 }),
+    shutterB: M(0x3a6a9a, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterG: M(0x3f7a52, { map: slats(), roughness: 0.55, metalness: 0.25 }), shutterR: M(0xa83a2e, { map: slats(), roughness: 0.55, metalness: 0.25 }), awning: M(0xffffff, { map: stripes(), side: THREE.DoubleSide }), sign: M(0xffffff, { map: shopSigns(), roughness: 0.6 }),
     leaf: M(0x4f7d45), bark: M(0x5a3a22),
     tube: M(0xfff4de, { emissive: 0xffe2b0, emissiveIntensity: 1.6 }),
     bulb: M(0xfff1c8, { emissive: 0xffd28a, emissiveIntensity: 0 }),
@@ -368,7 +369,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   const poles: THREE.Vector3[] = [];
   for (let z = 2; z > -62; z -= 22) for (const s of [-1, 1]) {
     const x = s * (ROAD + 0.6), zz = z + (s > 0 ? -11 : 0);
-    if (!(live && furnishPlain("wood", "epole", x, zz))) { // Kenney's electricity pole in the concrete material (crossarm at 8.4 m), or the old pole
+    if (!(live && furnishPlain(0x4a2a18, "epole", x, zz))) { // Kenney's electricity pole in the shops' dark wood (crossarm at 8.4 m), or the old pole
       put("concrete", new THREE.CylinderGeometry(0.11, 0.16, 9, 8), x, 4.5, zz);
       put("concrete", BOX, x, 8.4, zz, 0, 0, 0, 1.6, 0.12, 0.12);
     }
@@ -462,7 +463,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   });
   const teaBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.64), new THREE.MeshStandardMaterial({ map: teaTex, roughness: 0.8 }));
   teaBoard.rotation.y = Math.PI / 2; teaBoard.position.set(-WALK + 0.26, 3.1, TEA_Z + 0.85); scene.add(teaBoard);
-  const teaBack = new THREE.Mesh(BOX, mats.wood); teaBack.scale.set(1.78, 0.72, 0.05); teaBack.position.z = -0.03; teaBoard.add(teaBack); // a solid board from behind
+  const teaBack = new THREE.Mesh(BOX, M(0x4a2a18)); teaBack.scale.set(1.78, 0.72, 0.05); teaBack.position.z = -0.03; teaBoard.add(teaBack); // a solid board from behind
   const blob = blobTexture();
   const steam = [-0.55, 0.55].flatMap((dz) => [0, 0.5].map((off) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: blob, transparent: true, depthWrite: false, opacity: 0 }));
@@ -502,16 +503,15 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     }
   }
 
-  mergeBuckets(scene, { ...kitMats(), ...mats });
-
   // prayer flags across the street (instanced, they flutter)
   const FLAG_COLORS = [0x1e5bb8, 0xf5f1e6, 0xd8262e, 0x2f9e44, 0xf4c20d].map((c) => new THREE.Color(c));
   const flagSpots: { p: THREE.Vector3; dir: THREE.Vector3; c: THREE.Color; ph: number; big?: boolean }[] = [];
+  const line = (g: THREE.BufferGeometry) => rawPut("vc@lines", tint(g, 0x1b1416), 0, 0, 0);
   for (let z = 0; z > -60; z -= 13) {
     const a = new THREE.Vector3(-WALK + 0.2, 8.6 + rnd() * 1.5, z), b = new THREE.Vector3(WALK - 0.2, 8.2 + rnd() * 1.5, z - 4 - rnd() * 4);
     const mid = a.clone().lerp(b, 0.5); mid.y -= 1.4;
     const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-    scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.012, 4, false), mats.wire));
+    line(new THREE.TubeGeometry(curve, 20, 0.012, 4, false));
     const n = 18;
     for (let i = 1; i < n; i++) flagSpots.push({ p: curve.getPoint(i / n), dir: curve.getTangent(i / n), c: FLAG_COLORS[i % 5], ph: rnd() * 6 });
   }
@@ -520,9 +520,10 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     const ang = (k / 8) * Math.PI * 2;
     const a = new THREE.Vector3(STX, 21, SZ), b = new THREE.Vector3(STX + Math.sin(ang) * 15, 3.4, SZ + Math.cos(ang) * 15);
     const curve = new THREE.QuadraticBezierCurve3(a, a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, -2, 0)), b);
-    scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.02, 4, false), mats.wire));
+    line(new THREE.TubeGeometry(curve, 16, 0.02, 4, false));
     for (let i = 1; i < 22; i++) flagSpots.push({ p: curve.getPoint(i / 22), dir: curve.getTangent(i / 22), c: FLAG_COLORS[i % 5], ph: rnd() * 6, big: true });
   }
+  mergeBuckets(scene, { ...kitMats(), ...mats })["vc@lines"].castShadow = false; // (thinner than a shadow can show)
   const flagGeo = new THREE.PlaneGeometry(0.34, 0.42); flagGeo.translate(0, -0.21, 0);
   const flags = new THREE.InstancedMesh(flagGeo, new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), flagSpots.length);
   flags.castShadow = true;

@@ -140,5 +140,6 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Chapter 1: the street dog sits, watches you and wags (`engine/dog.ts`; its pack has no sitting clip, so the pose is code-made); go near and you can kneel and pet it. No trees in the street any more, by the owner's wish; the potted plants stay
 - [x] The website's five pictures of the game are from the current game
 - [x] Near trees no longer have a jagged dark edge on high quality (the shadow pass drew leaf cards as solid squares)
+- [x] Fewer draw calls at the start of play, before → after. Chapter 1: phone 108 → 83, standard 182 → 140, high 340 → 215 (a frame on high 27.6 → 25.3 ms on the owner's PC). Other chapters: standard 5 to 7 fewer, high 24 to 50 fewer (chapter 8: 7), phone the same. How: shadows drawn once a frame, not twice; the four bicycles instanced; plain colours and flag lines in one mesh; nothing inside a head casts a shadow; an officer's cap is one piece
 - [ ] Small things left in chapter 8: cars reflect a fixed sky, not the street; some kit lorries are over the phone triangle aim (the chapter as a whole is under its limit)
 - [~] There are eight people for the whole game, so faces come back in other chapters, in other clothes where they are someone else

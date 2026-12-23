@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { parseGlb, floatGeo, type Read } from "../chapters/ch8-kits";
-import { put } from "./build";
+import { put, tint } from "./build";
 
 // Quaternius's house interior (CC0, public/journey/interior/interior.glb): beds, couches, the kitchen, shelves, plants,
 // lamps, rugs. A piece goes into kit.ts's vertex-coloured buckets ("k-in", a lamp's shade "k-glow"), so a furnished room
@@ -52,12 +52,12 @@ export function furnish(name: Piece, x: number, z: number, ry = 0, y = 0, s = 1)
   return true;
 }
 
-/** A piece into one of the chapter's own buckets (key), without its colours: that bucket's material colours it (Ch.1's concrete). */
+/** A piece in one plain colour, into the chapter's vertex-coloured bucket ("vc"). */
 const plain = new Map<string, THREE.BufferGeometry>();
-export function furnishPlain(key: string, name: Piece, x: number, z: number, ry = 0, y = 0): boolean {
+export function furnishPlain(color: number, name: Piece, x: number, z: number, ry = 0, y = 0): boolean {
   const p = ready?.[name]; if (!p) return false;
-  let g = plain.get(name); if (!g) { g = p.body.clone(); g.deleteAttribute("color"); plain.set(name, g); }
-  put(key, g, x, y, z, ry);
+  const g = plain.get(name + color) ?? tint(p.body, color); plain.set(name + color, g);
+  put("vc", g, x, y, z, ry);
   return true;
 }
 

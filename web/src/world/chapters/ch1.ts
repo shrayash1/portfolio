@@ -8,7 +8,7 @@ import { MORNING, petting, atTheGate } from "./ch1-film";
 import { buildStreet, ROAD, WALK, CAFE_Z, TEA_Z, GATE_Z } from "./ch1-street";
 import type { Dog } from "../engine/dog";
 import { loadCreature, loadAvatarActor, type Character } from "../engine/characters";
-import { makeBicycle } from "./ch1-bicycle";
+import { makeBicycles } from "./ch1-bicycle";
 import { takeSolids, pushOutPosts, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
 
@@ -18,7 +18,7 @@ let street: ReturnType<typeof buildStreet> | null = null;
 let dog: Dog | null = null;
 let visit = 0; // which build() is current
 let posts: Post[] = []; // the street's poles, lamps, trees, stools and the dog: solid for the body only
-type Bicycle = ReturnType<typeof makeBicycle>;
+type Bicycle = ReturnType<typeof makeBicycles>[number];
 let bicycles: Bicycle[] = [], bicycle: Bicycle | null = null, rider: Character | null = null; // every parked bicycle can be ridden; `bicycle` is the one you're on, or the nearest
 const BICYCLES: [number, number, number, number][] = [[-1.8, 3.5, 0, 0x1f5f58], [2.7, -8, 0.75, 0x9a2f26], [2.75, -10, 0.75, 0x23262b], [-2.7, -33, -0.75, 0x2f5f9a]]; // x, z, yaw, paint: the first by where you start, pointing at the school; the others nosed out into the road, free to ride off
 const BICYCLE_AT = BICYCLES[0], you = { x: 0.8, z: 8 };
@@ -56,7 +56,7 @@ export const chapter1: ChapterScene = {
     const solids = takeSolids();
     chapter1.colliders!.length = 0;
     chapter1.colliders!.push(...street.colliders, ...solids.boxes); // the houses and the school; the parked bikes, the tea counter
-    bicycles = BICYCLES.map((b) => makeBicycle(scene, ...b)); bicycle = bicycles[0];
+    bicycles = makeBicycles(scene, BICYCLES); bicycle = bicycles[0];
     posts = [...solids.posts, { x: DOG[0], z: DOG[2], r: 0.4 }, ...bicycles.map((b) => b.post)];
     void loadAvatarActor("school", "journey/clips/driving.glb") // you on the bicycle (the walking body hides while you ride); without it the bicycle rides itself
       .then((c) => { if (me !== visit || !bicycle) return; rider = c; bicycle.setRider(c.root); })

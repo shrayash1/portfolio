@@ -136,6 +136,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
         const cache = (this as unknown as { _visibilityCache: Map<THREE.Object3D, boolean> })._visibilityCache;
         scene.traverse((o) => { cache.set(o, o.visible); const m = (o as THREE.Mesh).material as THREE.Material | undefined; if ((o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite || (m?.transparent && !m.depthWrite) || (m?.alphaTest && !(o as THREE.SkinnedMesh).isSkinnedMesh)) o.visible = false; }); // (leaf cards: this pass draws them as solid squares, which left a jagged dark edge round every near tree; people keep theirs) (glass and clouds too: they would hide the depth of what is behind them)
       };
+      const shade = ao.render.bind(ao); ao.render = (r2, ...more) => { r2.shadowMap.autoUpdate = false; shade(r2, ...more); r2.shadowMap.autoUpdate = true; }; // (it draws the world again: the shadows of this frame are already there)
       composer.addPass(ao); aoPass = ao; applyAO();
     } catch {
       /* AO unsupported: skip it */

@@ -8,7 +8,8 @@ type P = [number, number, number];
 /** Rubber and seats matt, bare metal metallic, paint glossy: told apart by the vertex colour. */
 export function bikeMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0 });
-  m.onBeforeCompile = (sh) => {
+  m.onBeforeCompile = (sh) => { // (instances: each has its own paint, on the parts left pure white)
+    sh.vertexShader = sh.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n  if (min(color.r, min(color.g, color.b)) < .99) vColor = color;\n#endif");
     sh.fragmentShader = sh.fragmentShader.replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
   float hi = max(vColor.r, max(vColor.g, vColor.b)), grey = 1. - smoothstep(.05, .3, (hi - min(vColor.r, min(vColor.g, vColor.b))) / max(hi, .001));
   roughnessFactor = mix(.85, roughnessFactor, smoothstep(.0098, .014, hi)); metalnessFactor = grey * smoothstep(.04, .12, hi) * (1. - smoothstep(.45, .6, hi)) * .75;`);

@@ -71,7 +71,7 @@ function prepare(url: string): Promise<Prepared> {
     p = (async () => {
       const [{ scene, clips }, gltf] = await Promise.all([loadClips(), loader.loadAsync(url)]);
       const model = gltf.scene;
-      model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+      model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = !/Eyeball|Cornea|Teeth|Eyelashes/.test(o.name); o.receiveShadow = true; o.frustumCulled = false; } }); // (what lies inside the head's own shadow casts none)
       // Mesh2Motion models share the clips' rig, so they play them as they are
       const shared = !!model.getObjectByName("pelvis"), person = await dress(model, url);
       if (shared && !person) model.traverse((o) => { // their clothes are painted in pure white, brighter than any cloth: in sunlight a shirt burned out. The brightest come down a quarter, dark ones and skin hardly change

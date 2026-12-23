@@ -22,10 +22,25 @@ export function rideStep(c: CarState, ctl: DriveInput, dt: number, walls: THREE.
   return hit;
 }
 
-export function makeBicycle(scene: THREE.Scene, x: number, z: number, yaw: number, paint = 0x1f5f58) {
+/** The bicycles' looks, however many there are, in two draw calls: the frames, each in its paint, and the cranks. Returns what puts bicycle i in its place. */
+function rack(scene: THREE.Scene, paints: number[]) {
+  const mat = bikeMaterial(), frames = new THREE.InstancedMesh(bicycleGeometry(0xffffff, false), mat, paints.length), turning = new THREE.InstancedMesh(cranks().translate(0, -CRANK.y, -CRANK.z), mat, paints.length);
+  paints.forEach((p, i) => frames.setColorAt(i, new THREE.Color(p)));
+  for (const m of [frames, turning]) { m.castShadow = true; m.frustumCulled = false; scene.add(m); } // (one may be ridden anywhere)
+  frames.name = "bicycles"; turning.name = "bicycle-cranks";
+  return (i: number, lean: THREE.Object3D, crank: THREE.Object3D) => {
+    lean.updateWorldMatrix(true, false); crank.updateWorldMatrix(false, false);
+    frames.setMatrixAt(i, lean.matrixWorld); turning.setMatrixAt(i, crank.matrixWorld); frames.instanceMatrix.needsUpdate = turning.instanceMatrix.needsUpdate = true;
+  };
+}
+
+/** The street's bicycles: [x, z, yaw, paint] each. */
+export function makeBicycles(scene: THREE.Scene, list: [number, number, number, number][]) { const put = rack(scene, list.map((b) => b[3])); return list.map(([x, z, yaw], i) => makeBicycle(scene, x, z, yaw, (lean, crank) => put(i, lean, crank))); }
+
+function makeBicycle(scene: THREE.Scene, x: number, z: number, yaw: number, show: (lean: THREE.Object3D, crank: THREE.Object3D) => void) {
   const c = newCar(x, z, yaw), root = new THREE.Group(), lean = new THREE.Group();
-  const mat = bikeMaterial(), bike = new THREE.Mesh(bicycleGeometry(paint, false), mat), crank = new THREE.Mesh(cranks().translate(0, -CRANK.y, -CRANK.z), mat); bike.castShadow = crank.castShadow = true; crank.position.set(0, CRANK.y, CRANK.z);
-  lean.add(bike, crank); root.add(lean); scene.add(root);
+  const crank = new THREE.Object3D(); crank.position.set(0, CRANK.y, CRANK.z);
+  lean.add(crank); root.add(lean); scene.add(root);
   const post: Post = { x, z, r: 0.6 }; // parked, you walk round it
   let riding = false, rider: THREE.Object3D | null = null, camYaw = yaw, hornCd = 0;
   let turn = 0; const legs: THREE.Object3D[][] = [], arms: THREE.Object3D[][] = [], at = new THREE.Vector3(), bend = new THREE.Vector3();
@@ -35,7 +50,8 @@ export function makeBicycle(scene: THREE.Scene, x: number, z: number, yaw: numbe
     legs.forEach((b, i) => { const s = i ? 1 : -1, a = -turn + (s > 0 ? 0 : Math.PI); at.set(s * CRANK.x, CRANK.y + Math.cos(a) * CRANK.r + 0.11, CRANK.z + Math.sin(a) * CRANK.r + 0.05).applyMatrix4(lean.matrixWorld); bend.set(s * 0.12, 0.35, -1).transformDirection(lean.matrixWorld); reach(b[0], b[1], b[2], at, bend); });
     arms.forEach((b, i) => { const s = i ? 1 : -1; at.set(s * 0.27, 1.075, -0.02).applyMatrix4(lean.matrixWorld); bend.set(s * 0.7, -0.6, 0.4).transformDirection(lean.matrixWorld); reach(b[0], b[1], b[2], at, bend); });
   };
-  const place = (y: number) => { root.position.set(c.x, y, c.z); root.rotation.y = c.yaw; post.x = c.x; post.z = c.z; };
+  const place = (y: number) => { root.position.set(c.x, y, c.z); root.rotation.y = c.yaw; post.x = c.x; post.z = c.z; show(lean, crank); };
+  place(0);
   return {
     c, post, get riding() { return riding; },
     /** The one rider, moved to whichever bicycle you take. */
@@ -57,7 +73,7 @@ export function makeBicycle(scene: THREE.Scene, x: number, z: number, yaw: numbe
       if (ctl.horn && (hornCd -= dt) <= 0) { api.sfx("bell", 0.7); hornCd = 0.45; } else if (!ctl.horn) hornCd = 0;
       const k = Math.min(1, Math.abs(c.speed) / 6);
       lean.rotation.z += (-c.steer * k * 0.35 * Math.sign(c.speed || 1) - lean.rotation.z) * (1 - Math.exp(-dt * 8)); // leaning into the turn
-      place(groundY(c.x, c.z)); turn += (c.speed / 0.33 / 2.2) * dt * (ctl.throttle > 0.05 || Math.abs(c.speed) < 0.5 ? 1 : 0); crank.rotation.x = -turn; // (geared 2.2 to 1; coasting, the feet rest)
+      turn += (c.speed / 0.33 / 2.2) * dt * (ctl.throttle > 0.05 || Math.abs(c.speed) < 0.5 ? 1 : 0); crank.rotation.x = -turn; place(groundY(c.x, c.z)); // (geared 2.2 to 1; coasting, the feet rest)
       camYaw += angleDiff(c.yaw, camYaw) * (1 - Math.exp(-dt * 6));
       const [fx, fz] = forward(camYaw), back = 4.2 + k * 0.8, gy = root.position.y;
       return {
