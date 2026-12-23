@@ -74,12 +74,6 @@ const MEM = memories(5, (() => { // a step off the trail, on the ground there
   ];
 })()); // the hidden memories (story/memories)
 
-/** Above the snow line you see his breath while you play too, in front of him whichever way he last walked (a scene does its own). */
-let headed = 0; const lastAt = new THREE.Vector3(), mouth = new THREE.Vector3();
-const breath = (t: number, p: THREE.Vector3) => {
-  const dx = p.x - lastAt.x, dz = p.z - lastAt.z, d = Math.hypot(dx, dz); if (d > 0.004) { if (d < 2) headed = Math.atan2(-dx, -dz); lastAt.copy(p); }
-  if (t - set.coldAt > 0.2) world?.breathe?.(p.x > -300 && p.y > SNOW_START + 6 ? mouth.set(p.x, p.y + 1.6, p.z) : null, headed, t);
-};
 const setLabel = (id: string, label: string) => { const it = chapterBreak.interactables.find((i) => i.id === id); if (it) it.label = label; };
 
 export const chapterBreak: ChapterScene = {
@@ -106,7 +100,7 @@ export const chapterBreak: ChapterScene = {
   shot: () => (framing ? { pos: framing.pos.clone(), look: framing.look.clone() } : null), // a viewpoint framed: the camera holds its view
   update(t, dt, player) { MEM.update(t); set.time = t; if (set.me?.root.visible) set.me.update(dt);
     if (framing && player && Math.hypot(player.x - framing.at[0], player.z - framing.at[2]) > 2.2) { setLabel(`photo-${framing.id}`, "Viewpoint: frame a photo"); framing = null; } // walked away: cancelled
-    world?.update(t); if (player) { world?.cull?.(player.x, player.z); breath(t, player); }
+    world?.update(t); if (player) { world?.cull?.(player.x, player.z); if (t - set.coldAt > 0.2) world?.breathe?.(null); /* his breath is for the scenes: behind his back, on snow, nobody sees it */ }
     const fog = fogScene?.fog as THREE.FogExp2 | null | undefined;
     if (!fog || !("density" in fog) || !player) return;
     if (fog !== fogRef) { fogRef = fog; fogMax = fog.density; airBase.copy(fog.color); fogScene!.traverse((o) => { if ((o as THREE.HemisphereLight).isHemisphereLight) hemi = o as THREE.HemisphereLight; }); hemiBase = hemi?.intensity ?? 0; } // a new time of day: its density is the new maximum

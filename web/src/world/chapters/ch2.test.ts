@@ -162,8 +162,9 @@ describe("chapter 2", () => {
   });
 
   it("leaves the classmate to the default dialogue", () => {
-    const { api } = fakeApi();
-    expect(chapter2.onInteract?.("classmate", api)).toBeFalsy();
+    const { api } = fakeApi(), placePlayer = vi.fn();
+    expect(chapter2.onInteract?.("classmate", { ...api, placePlayer })).toBeFalsy();
+    expect(placePlayer).toHaveBeenCalledWith(DESK_X[1], ROW_B - 1.1, Math.PI); // in front of the desk, out of the shot
   });
 
   it("the ride is a ≥12 s vlog with the three lines, ending at Simba Falls", () => {

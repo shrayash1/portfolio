@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { motionOff } from "../../shared/still";
 
 export const PIC = (name: string) => `journey/menu/${name}.webp`;
+/** For a CSS variable: the full address, because a stylesheet reads a short one from its own folder (static/ in the built site). */
+export const PIC_URL = (name: string) => `url("${new URL(PIC(name), document.baseURI)}")`;
 /** The picture behind the menus (the owner's own art): his rooftop terrace, then him on it; opening the chapters moves in on the
  *  mountain and dissolves to the wide view, and Back returns the same way. */
 export function Backdrop({ at }: { at: "start" | "select" }) {

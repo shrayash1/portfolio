@@ -40,7 +40,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Shot lists: cuts, lenses, easing, focus, handheld; wider framing on portrait phones; old scenes keep working
 - [x] Depth of field in cutscenes and conversations (not on Lite); black bars removed
 - [x] His face (all three avatars): blinks, eye movement, eight moods, a mouth that follows the text
-- [x] Directed conversations: pair, over the shoulder, close, chosen by who is speaking (looked at in chapters 1 to 5; 6 and 7 have their own scenes)
+- [x] Directed conversations: pair, over the shoulder, close, chosen by who is speaking (looked at in chapters 1 to 6 and at chapter 8's five applications; 7 has its own scenes)
 - [x] Actors: him on screen in every cutscene (measured in all of them), able to walk, stop, look and turn on cue
 - [x] A scene's last frame no longer shows the packed-up set or lifts the fade early (all chapters)
 - [x] Relaxed, open hands for everyone (all chapters)
@@ -91,7 +91,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - Story: six months, one test, one big decision; the walk to base camp; sunrise.
 - New: hands and papers on the desk by window light → the door → at camp: black ridge, his breath, first light on his face before we see the mountain, then the mountain. Base camp keeps its fog.
 - [x] getting ready (the desk by lamplight, his face, the door, the valley) · [x] sunrise (night and stars, his breath, the light coming down Api, then reaching him) · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 53 draw calls and 477k triangles)
-- [x] breath in the cold while playing, above the snow line · [~] sound pass
+- [x] his breath in the cold is in the scenes only: in play it was behind his head and white on snow, so nobody could see it, and it is gone again · [~] sound pass
 
 ### 6 · The yeti (DarkMatter)
 - Story: a yeti steps out of the screen; he finds the shapes; the game launches and colour returns.
@@ -122,5 +122,9 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Phewa lake reflection (chapter 2): the lake is a real mirror now (`engine/mirror.ts`, shared with chapter 8), Machhapuchhre has its split top, and the forests in Pokhara, at the falls and round Batasia are the kit's own trees, photographed once and put up as cards (`forest()` in `engine/nature.ts`)
 - [x] Maryland's hills are an autumn forest now (the same tree cards), and the classroom's sunbeams no longer burn out on phones
 - [x] Simba Falls: the cliff had been built inside out and never showed; now rock, planted ledges and trees on the rim
-- [x] Final pass on all five screen sizes (1920×1080, 1366×768, tablet, phone upright, phone sideways): play in every chapter, nothing overlaps or leaves the screen; scenes and menus were looked at earlier
+- [x] Final pass on all five screen sizes (1920×1080, 1366×768, tablet, phone upright, phone sideways): the start of play in every chapter; on a phone held both ways also an open conversation (chapters 1 and 8), driving, the visa quiz and all seven arcade games (their Quit was off the screen sideways; fixed). Nothing overlaps or leaves the screen; scenes and menus were looked at earlier
 - [x] Save, skip, pause and replay: every cutscene leaves the game the same watched or skipped (chapter 4's wall and chapter 8's evening now keep their light after a skip); in every chapter a new opening can't be skipped but pauses, is remembered once watched, and finishing the chapter is saved over a reload
+- [x] The built site itself, not only the test server: all eight chapters start, every file loads (6 to 18 MB a chapter)
+- [x] What a frame costs on this computer, standard quality, everything drawn and waited for: play 18 to 22 ms; Pokhara and the evening lake about 27 ms, of which the mirror is 5 to 8 and the trees 1 to 2
+- [ ] Small things left in chapter 8: the moon is a drawn disc; cars reflect a fixed sky, not the street; bushes and speed signs are a little bright at night, and one bush in the evening scene is too lime; some kit lorries are over the phone triangle aim (the chapter as a whole is under its limit)
+- [ ] Some people share a model or clothes (the tea-shop owner and chapter 3's Lead; chapter 2's classmate and a chapter 4 intern): solved by the download above

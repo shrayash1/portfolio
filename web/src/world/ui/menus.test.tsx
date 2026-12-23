@@ -28,3 +28,7 @@ it("the same settings open over the start menu, without the way back to a game t
   expect(over).toContain("Done"); expect(over).not.toContain("Resume"); expect(over).not.toContain("Chapter select");
   expect(paused).toContain("Resume"); expect(paused).toContain("Sketch the levels"); expect(paused).toContain("First studio"); expect(paused).not.toContain(">Done<");
 });
+
+it("a picture handed to the stylesheet has its full address (the built site keeps its styles in another folder)", async () => {
+  const { PIC_URL } = await import("./Backdrop"); expect(PIC_URL("b1")).toMatch(/^url\("https?:\/\/.+\/journey\/menu\/b1\.webp"\)$/);
+});

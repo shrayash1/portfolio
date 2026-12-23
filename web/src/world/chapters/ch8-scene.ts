@@ -362,7 +362,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const [cfx, cfz] = APPLY.cafe;
   put("vc-metal", tint(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), 0x2b2f35), cfx + 0.6, SLAB + 0.37, cfz); put("vc", tint(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 16), 0x2b2f35), cfx + 0.6, SLAB + 0.76, cfz);
   put("vc", tint(BOX, 0xc0c4c8), cfx + 0.6, SLAB + 0.79, cfz, 0, 0, 0, 0.34, 0.02, 0.24); put("k-glow", tint(BOX, 0x9fc4ff), cfx + 0.6, SLAB + 0.9, cfz - 0.11, 0, -0.25, 0, 0.34, 0.22, 0.01);
-  if (kp?.["parasol-a"]) put("vc", kp["parasol-a"], cfx + 0.6, SLAB, cfz, 0, 0, 0, 5, 5, 5); // a parasol over it
+  if (kp?.["parasol-a"]) put("vc", kp["parasol-a"], cfx + 0.6, SLAB, cfz, 0, 0, 0, 5, 7.2, 5); // a parasol over it, its hem above his head
   // sidewalk trees (the lamps are breakable props, instanced below)
   for (let k = 0; k < 30; k++) { const x = -9.5 + rnd() * 19, z = -9.5 + rnd() * 19; if ((Math.abs(x) < 3 && Math.abs(z) < 3) || Math.abs(z + 7) < 2.4) continue; autumnTree(x, z, 1 + rnd() * 0.4, rnd); } // the little park downtown (the market row kept clear: a car can get in at it)
   for (const [x, z, s] of CAMPUS_TREES) autumnTree(x, z, s, rnd); // the quad's maples

@@ -20,7 +20,7 @@ import { store } from "./store";
 import { StartScreen } from "./ui/StartScreen";
 import { ChapterSelect } from "./ui/ChapterSelect";
 import { Memories } from "./ui/Memories";
-import { Backdrop, PIC } from "./ui/Backdrop";
+import { Backdrop, PIC, PIC_URL } from "./ui/Backdrop";
 import { Hud } from "./ui/Hud";
 import { Moment } from "./ui/Moment";
 import { vlogHooksFor } from "./ui/VlogPlayer";
@@ -126,7 +126,7 @@ export function WorldApp() {
       {screen === "start" && tuning && <PauseMenu settings={settings} onSettings={change} onResume={() => setTuning(false)} />}
       {screen === "select" && <ChapterSelect done={loadProgress().done} ready={Object.keys(SCENES).map(Number)} now={resumeAt} onPick={play} onBack={() => setScreen("start")} />}
       {screen === "play" && ui.loading && (
-        <div className="screen loading" role="status" style={{ "--b": `url(${PIC("b" + chapterId)})`, "--c": `url(${PIC("c" + chapterId)})` } as CSSProperties}>
+        <div className="screen loading" role="status" style={{ "--b": PIC_URL("b" + chapterId), "--c": PIC_URL("c" + chapterId) } as CSSProperties}>
           <p className="strip"><b>✦ Chapter {chapterId} · {CHAPTERS[chapterId - 1].en}</b><span><i>★</i> Memories {memoryCount(chapterId).found}/{memoryCount(chapterId).total}</span></p>
           <p className="place">{CHAPTERS[chapterId - 1].place}</p>
           <p className="big small">{CHAPTERS[chapterId - 1].en}</p>

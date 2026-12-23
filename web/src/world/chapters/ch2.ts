@@ -247,6 +247,7 @@ export const chapter2: ChapterScene = {
     }
     if (id === "expo-vlogs") { void api.moment(NEXT_EXPO); return true; }
     if (id === "hoops") { void api.miniGame("hoops"); return true; } // free throws, until you quit
+    if (id === "classmate") { api.placePlayer(DESK_X[1], ROW_B - 1.1, Math.PI); return; } // in front of her desk, so he never stands in her shot
     if (id === "penalty") { void api.miniGame("penalty"); return true; } // shoot-outs vs your classmates, until you quit
     if (id === "boat") { void (async () => { await api.dialogue(BOAT_LINES); await api.miniGame("boat"); })(); return true; } // rowing on Phewa, until you quit
     if (id === "notebook") { api.thought(NOTEBOOK); return true; }
