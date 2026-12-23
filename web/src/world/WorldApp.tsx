@@ -26,7 +26,7 @@ import { Cinema } from "./ui/Cinema";
 import { MiniGame } from "./ui/MiniGame";
 import { PauseMenu, timeFor, type Settings } from "./ui/PauseMenu";
 import { WorldMap } from "./ui/WorldMap";
-import { FILMS, loadFilmPref, saveFilmPref, wantsFilm } from "./ui/film/gate";
+import { FILMS, IN_WORLD, loadFilmPref, saveFilmPref, wantsFilm } from "./ui/film/gate";
 import type { FilmSpec } from "./ui/film/types";
 
 const FilmIntro = lazy(() => import("./ui/FilmIntro")); // only fetched when a film actually plays
@@ -80,12 +80,12 @@ export function WorldApp() {
     return () => {
       alive = false; filmGate.current = null; setFilm(null);
       g.dispose(); game.current = null; pauseRef.current = () => {}; el.replaceChildren();
-      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false, wanted: null, gauge: null, map: false, hasMap: false });
+      store.set({ objective: null, optional: null, prompt: null, dialogue: null, note: null, loading: false, thought: null, last: false, complete: false, moment: null, subtitle: null, rec: null, cinema: false, opening: false, seqTitle: null, seqGroup: null, miniGame: false, miniKind: "jumper", meter: null, clip: null, toast: null, driving: false, wanted: null, gauge: null, map: false, hasMap: false });
       setPaused(false);
     };
   }, [screen, chapterId]);
 
-  const wantsOutro = wantsFilm(chapterId, settings.film !== false);
+  const wantsOutro = !IN_WORLD.has(chapterId) && wantsFilm(chapterId, settings.film !== false);
   useEffect(() => {
     if (screen !== "play" || !ui.complete) { setClosing("off"); return; }
     if (!wantsOutro) return;
@@ -94,7 +94,7 @@ export function WorldApp() {
     return () => { alive = false; };
   }, [screen, ui.complete, chapterId]); // eslint-disable-line react-hooks/exhaustive-deps -- the setting is read once, when the chapter ends
 
-  const play = (id: number) => { filmWanted.current = wantsFilm(id, live.current.film !== false); setFull(true); setChapterId(id); setScreen("play"); }; // every way into a chapter is a click: full screen then
+  const play = (id: number) => { filmWanted.current = !IN_WORLD.has(id) && wantsFilm(id, live.current.film !== false); setFull(true); setChapterId(id); setScreen("play"); }; // every way into a chapter is a click: full screen then
   // the real vlog over a moment card: the game holds still and goes quiet (no pause menu), then carries on
   const vlogHooks = useMemo(() => vlogHooksFor(() => game.current, () => pausedRef.current, (on) => audio.duck(on)), []);
   const resume = () => { setPaused(false); game.current?.resume(); };

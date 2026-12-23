@@ -52,10 +52,10 @@ it("time of day: Auto keeps the chapter's own (Ch.2 morning); a picked time over
 });
 
 const until = async (f: () => boolean) => { for (let i = 0; i < 100 && !f(); i++) await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); }; // lazy chunks: poll, don't guess a delay
-const finishCh1 = async () => {
+const finishChapter = async () => {
   const el = document.createElement("div"); document.body.append(el); root = createRoot(el);
   await act(async () => { root!.render(<WorldApp />); });
-  await click("Chapter select"); await click("Chapter 1");
+  await click("Chapter select"); await click("Chapter 8"); // (still has its drawn films)
   if (cap.on) { await until(() => !!document.querySelector(".film")); await act(async () => { dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); }); } // skip the intro film first
   await act(async () => { await Promise.resolve(); });
   await act(async () => { store.set({ complete: true }); });
@@ -63,7 +63,7 @@ const finishCh1 = async () => {
 };
 
 it("chapter end on a lite/touch device: the end card shows at once, no closing film", async () => {
-  cap.on = false; await finishCh1();
+  cap.on = false; await finishChapter();
   expect(document.querySelector(".film")).toBeNull();
   expect(document.querySelector(".endcard")).not.toBeNull();
 });
@@ -72,7 +72,7 @@ it("chapter end on a capable device: the closing film plays first, skipping hand
   cap.on = true;
   const ctx = new Proxy({}, { get: (_, k: string) => (k === "createLinearGradient" || k === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
   HTMLCanvasElement.prototype.getContext = (() => ctx) as never;
-  await finishCh1();
+  await finishChapter();
   expect(document.querySelector(".film.outro")).not.toBeNull();
   expect(document.querySelector(".endcard")).toBeNull();
   await act(async () => { dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });

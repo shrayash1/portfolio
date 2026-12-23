@@ -37,13 +37,13 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 
 ## 3. Shared work (every chapter needs it)
 
-- [ ] Shot lists: cuts, lenses, easing, focus, handheld; wider framing on portrait phones; old scenes keep working
-- [ ] Depth of field in cutscenes (not on Lite)
-- [ ] His face: blinks, eye movement, smile, brows, a mouth that moves with the words
-- [ ] Directed conversations: over the shoulder, reverse and close shots, chosen by who is speaking
+- [x] Shot lists: cuts, lenses, easing, focus, handheld; wider framing on portrait phones; old scenes keep working
+- [x] Depth of field in cutscenes and conversations (not on Lite); black bars removed
+- [x] His face (all three avatars): blinks, eye movement, eight moods, a mouth that follows the text
+- [~] Directed conversations: pair, over the shoulder, close, chosen by who is speaking (seen in chapter 1; to check in each chapter)
 - [ ] Actors: him on screen in every cutscene, able to walk, stop, look and turn on cue
 - [ ] Breathing and small weight shifts for everyone who stands still
-- [ ] Listeners react: they look at the speaker, nod, look away
+- [~] Listeners look at the speaker and nod
 - [ ] Better people for the close shots (needs a download: waiting for the owner's yes)
 - [ ] More acting clips: greeting, nod, listening, turning, sitting down, namaste (needs a download: waiting for the owner's yes)
 - [ ] Sound for the cutscenes: cloth, breath, room tone, music that enters late
@@ -56,7 +56,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - New opening: prayer flags against the sun, crane down the street → a low shot along the bricks as his shoes step in → his face looking up the road → over his shoulder, and you are playing.
 - New ending: the bell; he stops at the gate and looks back at the street; a long silhouette walking in.
 - Light and sound: low gold sun, dust, temple bell, shutters, a kettle.
-- [ ] opening · [ ] tea-shop conversation · [ ] gate ending · [ ] tested
+- [x] opening · [x] tea-shop conversation · [x] gate ending · [x] tested (photos on a wide screen and an upright phone, tests); still to add: sound pass
 
 ### 2 · Engineer in training (NCIT)
 - Story: his first game in the lab, the ride to Simba Falls, graduation in Pokhara, the class trip.

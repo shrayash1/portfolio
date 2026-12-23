@@ -10,9 +10,10 @@ import { Dialogue } from "../story/dialogue";
 import { Objectives } from "../story/objectives";
 import { CHAPTERS } from "../story/chapters";
 import type { DialogueLine, Interactable } from "../story/types";
-import type { ChapterApi, ChapterScene, DriveInput, DriveView, Moment, SequenceSpec } from "../chapters/types";
+import type { ChapterApi, ChapterScene, DriveInput, DriveView, Hero, Moment, SequenceSpec } from "../chapters/types";
 import { Minimap } from "./minimap";
-import { sampleSequence } from "./sequence";
+import { fitFov, sampleSequence } from "./sequence";
+import { coverage, pick, type Setup } from "./coverage";
 import { Waypoint, pickTarget } from "./markers";
 import { store } from "../store";
 import { audio } from "./audio";
@@ -68,7 +69,25 @@ export class Game {
   private dialogue: Dialogue | null = null;
   private pending: Interactable | null = null;
   private dlgDone: (() => void) | null = null;
-  private seq: { spec: SequenceSpec; t: number; done: () => void } | null = null;
+  private seq: { spec: SequenceSpec; t: number; done: () => void; shot?: number } | null = null;
+  // the player as an actor in a film made of shots, and the camera of a conversation
+  private heroV = 0; private heroTalk = false; private veil: HTMLElement | null = null; private cutNext = false;
+  private talk: { who: Character | null; at: THREE.Vector3; side: 1 | -1; n: number; total: number; set: Setup | null; t: number } | null = null;
+  private readonly hero: Hero = {
+    pos: new THREE.Vector3(),
+    head: () => this.pc.headAt?.(new THREE.Vector3()) ?? this.player.position.clone().setY(this.player.position.y + 1.6),
+    yaw: () => this.player.rotation.y,
+    at: (x, z, yaw) => { const p = this.player.position; p.set(x, this.chapter.groundY?.(x, z) ?? this.chapter.spawn.y, z); this.groundY = p.y; this.stepUp = 0; if (yaw !== undefined) this.yaw = this.player.rotation.y = yaw; this.heroV = 0; this.hero.pos.copy(p); },
+    walk: (x, z, speed, dt) => {
+      const p = this.player.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 0.04) { this.heroV = 0; return true; }
+      const v = this.heroV = Math.min(speed, 0.5 + d * 2.2, this.heroV + dt * 3 + 0.3), s = Math.min(d, v * dt); p.x += (dx / d) * s; p.z += (dz / d) * s; // eases off at the end instead of stopping dead
+      this.hero.face(Math.atan2(-dx, -dz), dt); this.hero.pos.copy(p); return false;
+    },
+    face: (yaw, dt) => { this.yaw = this.player.rotation.y += angleDiff(yaw, this.player.rotation.y) * (1 - Math.exp(-dt * 6)); },
+    gaze: (g) => this.pc.gaze?.(g ? (Array.isArray(g) ? new THREE.Vector3(...g) : g) : null),
+    mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), talk: (on) => { this.heroTalk = on; },
+    follow: () => { const f = followCamera(this.player.position, this.yaw, this.pitch, this.dist); return { pos: f.pos.toArray(), look: f.look.toArray() }; },
+  };
   private momentDone: (() => void) | null = null;
   private miniDone: ((won: boolean) => void) | null = null;
   private miniWon = false; // the goal was reached at some point in the open mini game session
@@ -232,7 +251,7 @@ export class Game {
     if (this.dialogue) {
       const line = this.dialogue.next();
       store.set({ dialogue: line, last: this.dialogue.isLast() });
-      this.lineCue(line, false);
+      this.lineCue(line, false); this.direct(line);
       if (!line) this.finish();
     } else if (this.pending) {
       const it = this.pending;
@@ -370,8 +389,8 @@ export class Game {
   }
 
   private playSequence(spec: SequenceSpec): Promise<void> {
-    if (this.disposed || !spec.points.length || spec.duration <= 0) return Promise.resolve();
-    if (spec.group && spec.group === this.skippedGroup) { spec.onFrame?.(1); return Promise.resolve(); } // the rest of a skipped trip
+    if (this.disposed || (!spec.points.length && !spec.shots?.length) || spec.duration <= 0) return Promise.resolve();
+    if (spec.group && spec.group === this.skippedGroup) { spec.onFrame?.(1); spec.finish?.(this.hero); return Promise.resolve(); } // the rest of a skipped trip
     this.skippedGroup = null;
     this.endSeq();
     if (this.seqEndT !== this.t) this.cue("whoosh"); // not between chained shots
@@ -379,7 +398,7 @@ export class Game {
       this.seq = { spec, t: 0, done: res };
       if ((spec.hidePlayer || spec.hideWorld) && this.pc) this.pc.root.visible = false;
       if (spec.hideWorld) this.showWorld(false);
-      store.set({ clip: spec.clip ?? null, cinema: true, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, seqSkip: spec.group ? spec.groupLabel ?? "Skip" : null, subtitle: null, prompt: null });
+      store.set({ clip: spec.clip ?? null, cinema: true, opening: !!spec.opening, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, seqSkip: spec.group ? spec.groupLabel ?? "Skip" : null, subtitle: null, prompt: null });
     });
   }
 
@@ -401,16 +420,67 @@ export class Game {
     const q = this.seq; this.seq = null;
     if (!q) return;
     this.seqEndT = this.t;
+    if (q.spec.shots) { // the lens, the focus and the actor go back to how play has them
+      q.spec.finish?.(this.hero); this.heroV = 0; this.heroTalk = false; this.pc?.gaze?.(null); this.pc?.face?.mood("calm"); this.pc?.face?.say(null);
+      this.setVeil(0); this.r?.setLens?.(3, 0); this.camera.fov = 58; this.camera.updateProjectionMatrix(); this.cutNext = true; // straight to the walking camera (a film that ends on it: no cut to see)
+    }
     q.done();
     // drop the letterbox only if no cutscene follows straight on: the chapter's `await` resumes first (it was queued by done())
     queueMicrotask(() => {
-      if (!this.seq && !this.disposed) store.set({ cinema: false, rec: null, seqTitle: null, seqGroup: null, seqSkip: null, subtitle: null, clip: null });
+      if (!this.seq && !this.disposed) store.set({ cinema: false, opening: false, rec: null, seqTitle: null, seqGroup: null, seqSkip: null, subtitle: null, clip: null });
       if (this.pc && !this.seq?.spec.hidePlayer && !this.seq?.spec.hideWorld) this.pc.root.visible = true; // back in shot, unless a chained hidden shot follows
       if (q.spec.hideWorld && !this.seq?.spec.hideWorld) this.showWorld(true); // the campus comes back, unless another off-map shot follows
     });
   }
 
   /** The world around the player for an off-map shot: the NPCs and the chapter's statics (fewer draw calls while away). */
+  /** Fade to and from black: a plain layer over the picture (so it works on Lite too). */
+  private setVeil(k: number) {
+    if (!this.veil) { if (k <= 0 || typeof document === "undefined" || typeof this.opts.host.append !== "function") return; this.veil = document.createElement("div"); Object.assign(this.veil.style, { position: "absolute", inset: "0", background: "#000", pointerEvents: "none" }); this.opts.host.append(this.veil); }
+    this.veil.style.opacity = String(k); this.veil.style.display = k > 0 ? "" : "none";
+  }
+  private rays = new THREE.Raycaster();
+  /** Nothing solid stands between two points (walls first, then the scene itself; people don't count). Used only at a cut. */
+  private clear(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    const d = this.camDir.subVectors(b, a), len = d.length(); if (len < 0.05) return true; d.divideScalar(len); this.ray.set(a, d);
+    for (const box of this.chapter.colliders ?? []) { if (box.containsPoint(b)) return false; const h = this.ray.intersectBox(box, this.hitP); if (h && h.distanceTo(a) < len) return false; }
+    const solid: THREE.Object3D[] = [], skins = new Set<THREE.Object3D>([this.pc.root, ...this.npcs.map((n) => n.c.root)]);
+    const walk = (o: THREE.Object3D) => { if (!o.visible || skins.has(o)) return; const m = o as THREE.Mesh; if (m.isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && !(m.material as THREE.Material)?.transparent) solid.push(o); for (const c of o.children) walk(c); };
+    walk(this.scene); this.rays.set(a, d); this.rays.near = 0.25; this.rays.far = len; this.rays.camera = this.camera;
+    return this.rays.intersectObjects(solid, false).length === 0;
+  }
+  /** A conversation opens: who is it with? The nearest person, else (a chapter's own character) where the talk was started. */
+  private meet(lines: DialogueLine[]) {
+    const p = this.player.position, both = lines.some((l) => l.who !== "You"); let who: Character | null = null, best = 3.4;
+    if (both) for (const n of this.npcs) { const d = Math.hypot(n.c.root.position.x - p.x, n.c.root.position.z - p.z); if (n.c.root.visible && !n.spec.patrol && d < best) { best = d; who = n.c; } }
+    const it = this.pending, at = new THREE.Vector3(); if (it) at.set(it.position[0], p.y + 1.5, it.position[2]);
+    this.talk = both && !who && !it ? null : { who, at: both ? at : at.set(0, 0, 0), side: 1, n: -1, total: lines.length, set: null, t: 0 };
+    if (!both && this.talk) this.talk.who = null;
+  }
+  /** Each line has its own shot, cut on the change of speaker. A set-up something stands in front of is tried from the other side, then dropped. */
+  private direct(line: DialogueLine | null) {
+    const k = this.talk; if (!line) { this.endTalk(); return; }
+    this.pc.face?.say(line.who === "You" ? line.text : null); this.heroTalk = line.who === "You";
+    if (!k || this.ride || this.chapter.shot?.(this.player.position)) return;
+    k.n++; k.t = 0;
+    const me = this.hero.head(), mono = k.at.lengthSq() === 0 && !k.who, to = k.who?.headAt?.(new THREE.Vector3()) ?? k.at.clone();
+    if (mono) { const f = this.player.rotation.y; to.set(me.x - Math.sin(f) * 2, me.y, me.z - Math.cos(f) * 2); }
+    const mine = line.who === "You", want = mono ? "solo" : pick(k.n, k.total), kinds = [want, "over", "close"] as const;
+    if (k.who) k.who.play(mine ? "idle" : "talk"); if (mine) k.who?.nod?.(); else if (k.n > 0) this.pc.nod?.();
+    k.set = null;
+    for (const kind of kinds) for (const s of k.n === 0 ? [1, -1] as const : [k.side]) {
+      if (k.set) break;
+      const side = (mine ? s : -s) as 1 | -1, c = coverage(kind, mine ? me : to, mine ? to : me, side, mine), g = this.chapter.groundY?.(c.pos.x, c.pos.z);
+      if (g !== undefined && c.pos.y < g + 0.4) continue;
+      if (this.clear(c.look, c.pos) && (kind !== "two" || this.clear(me, c.pos))) { k.set = c; k.side = s; }
+    }
+  }
+  private endTalk() {
+    const k = this.talk; this.talk = null; this.heroTalk = false; if (this.disposed) return;
+    this.pc.face?.say(null); this.pc.gaze?.(null); this.r.setLens?.(3, 0);
+    if (k?.who) { k.who.gaze?.(null); const n = this.npcs.find((x) => x.c === k.who); if (n && !n.spec.clip) k.who.play(n.spec.motion); }
+    if (k?.set) { this.cutNext = true; this.camera.fov = 58; this.camera.updateProjectionMatrix(); }
+  }
   private worldHidden = false; private npcWas: boolean[] = [];
   private showWorld(visible: boolean) {
     if (this.worldHidden === !visible) return;
@@ -422,11 +492,11 @@ export class Game {
 
   private open(lines: DialogueLine[], completes?: string): Promise<void> {
     return new Promise((res) => {
-      this.dialogue = new Dialogue(lines);
+      this.dialogue = new Dialogue(lines); this.meet(lines);
       this.dlgDone = () => { if (completes) this.complete(completes); res(); };
       const line = this.dialogue.current();
       store.set({ dialogue: line, prompt: null, last: this.dialogue.isLast() });
-      this.lineCue(line, true);
+      this.lineCue(line, true); this.direct(line);
       if (!line) this.finish();
     });
   }
@@ -501,7 +571,8 @@ export class Game {
     const slid = () => { // stopped by a wall: the legs stop too, or slide along it
       const mx = (p.x - x0) / dt, mz = (p.z - z0) / dt; if (Math.hypot(mx, mz) < this.vel.length() - 0.05) this.vel.set(mx, 0, mz);
     };
-    if (!ride && dt > 0) {
+    const acting = !!this.seq?.spec.shots; // in a film the actor goes where the scene puts them
+    if (!ride && dt > 0 && !acting) {
       const k = { x: p.x, z: p.z }; if (this.chapter.colliders?.length) pushOut(p, this.chapter.colliders, BODY_R);
       p.x = THREE.MathUtils.clamp(p.x, b.minX, b.maxX); p.z = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
       if (p.x !== k.x || p.z !== k.z) slid();
@@ -509,10 +580,11 @@ export class Game {
     if (!ride) p.addScaledVector(this.shove, dt); // pushed back a step by a blow, fading
     this.shove.multiplyScalar(Math.exp(-dt * 8));
     { const tp = this.tackle.step(dt); p.x += tp.dx - this.tk.dx; p.z += tp.dz - this.tk.dz; this.tk = tp; }
-    p.x = THREE.MathUtils.clamp(p.x, b.minX, b.maxX);
-    p.z = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
-    if (this.chapter.colliders?.length) pushOut(p, this.chapter.colliders, BODY_R); // walls block the body too, not just the camera
-    this.chapter.constrain?.(p);
+    if (!acting) {
+      p.x = THREE.MathUtils.clamp(p.x, b.minX, b.maxX); p.z = THREE.MathUtils.clamp(p.z, b.minZ, b.maxZ);
+      if (this.chapter.colliders?.length) pushOut(p, this.chapter.colliders, BODY_R); // walls block the body too, not just the camera
+      this.chapter.constrain?.(p);
+    }
     // jump: Space / the touch button, on foot and free to move (never while driving, sitting, talking, in a cutscene or a mini game)
     if (talking || ride || fell) this.jump.cancel();
     else if (inp.jump && !this.jump.air && this.stamina.spend(JUMP_COST)) this.jump.start();
@@ -543,11 +615,16 @@ export class Game {
       r.rotation.order = "YXZ"; r.rotation.z = this.lean; if (this.pc.setTired) r.rotation.x = -this.pitchK;
       if (!ride && !talking) this.yaw += recentre(this.yaw, this.player.rotation.y, speed, this.lookIdle, dt);
     }
-    this.pc.setMotion(speed); this.pc.update(dt);
+    if (this.dialogue && this.talk) { // the two of them look at each other, and turn to each other
+      const k = this.talk, to = k.who?.headAt?.(this.head) ?? (k.at.lengthSq() ? this.head.copy(k.at) : null);
+      if (to) { this.hero.face(Math.atan2(p.x - to.x, p.z - to.z), dt); this.pc.gaze?.(to); k.who?.gaze?.(this.hero.head()); }
+    }
+    const v = acting ? this.heroV : speed; if (this.heroTalk && v < 0.25 && !this.stamina.tired) this.pc.play("talk"); else this.pc.setMotion(v);
+    this.pc.update(dt);
     this.tiredPose(dt, !!ride, speed);
     if (this.tk.tilt > 0) { this.pc.root.rotation.order = "YXZ"; this.pc.root.rotation.x = this.tk.tilt; } // tackled: on your back, then up
     const sq = this.seq;
-    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride && !ride.sit && !ride.scooter ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
+    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: acting ? this.heroV : busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride && !ride.sit && !ride.scooter ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     if (!sq && !this.dialogue) this.runDay(dt); // (a cutscene or a talk keeps its light)
     this.chapter.update?.(this.t, dt, p); wearBag(this.pc.root, this.bag === "auto" ? !!this.chapter.bag?.(p.x, p.z) : this.bag === "on");
     // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless
@@ -602,13 +679,31 @@ export class Game {
     }
 
     if (this.seq) { // rail camera; the follow camera later eases back from wherever this ends
-      const q = this.seq, f = sampleSequence(q.spec, (q.t += dt));
+      const q = this.seq;
+      if (q.spec.shots) { // who does what comes first, then the camera looks at it
+        const f0 = sampleSequence(q.spec, q.t += dt, calm, this.hero), s = q.spec.shots[f0.shot!]; this.hero.pos.copy(p);
+        for (let i = (q.shot ?? -1) + 1; i <= f0.shot!; i++) q.spec.shots[i].start?.(this.hero);
+        q.shot = f0.shot; s.play?.(f0.u!, dt, this.hero); q.t -= dt;
+      }
+      const f = sampleSequence(q.spec, (q.t += dt), calm, this.hero);
+      if (f.fov !== undefined) {
+        const v = fitFov(f.fov, this.camera.aspect); if (this.camera.fov !== v) { this.camera.fov = v; this.camera.updateProjectionMatrix(); }
+        this.r.setLens?.(f.focus!, f.blur!); this.setVeil(f.veil!); this.pc.face?.say(f.line?.who === "You" ? f.line.text : null);
+      }
       this.camera.position.copy(f.pos); this.camLook.copy(f.look); this.camera.lookAt(f.look);
       q.spec.onFrame?.(f.t01);
       if (f.line?.text !== store.get().subtitle?.text) store.set({ subtitle: f.line });
       if (f.t01 >= 1) this.endSeq();
       this.sky.followShadow(f.look); // shadows where the rail camera looks (a sequence may be far from the player)
       this.wp?.hide(); this.map?.hide();
+      return;
+    }
+    if (this.dialogue && this.talk?.set && !ride) { // a conversation has its own shots: a cut to each, then a slow push in
+      const k = this.talk, s = this.talk.set; k.t += dt;
+      const u = calm ? 0 : Math.min(1, k.t / 9), c = this.camera; c.position.copy(s.pos).lerp(s.look, 0.07 * u);
+      if (!calm) { c.position.x += Math.sin(this.t * 0.9) * 0.006; c.position.y += Math.sin(this.t * 1.3 + 1) * 0.005; }
+      this.camLook.copy(s.look); c.lookAt(s.look); const v = fitFov(s.fov, c.aspect); if (c.fov !== v) { c.fov = v; c.updateProjectionMatrix(); }
+      this.r.setLens?.(s.pos.distanceTo(s.look), s.blur); this.sky.followShadow(p); this.wp?.hide(); this.map?.hide();
       return;
     }
     const shot = ride ? null : this.chapter.shot?.(p) ?? null; // a chapter's held camera (Ch.7's over-the-shoulder interview): eased in and out
@@ -633,7 +728,7 @@ export class Game {
     if (gy !== undefined && pos.y < gy + 0.6) pos.y = gy + 0.6;
     // in a car the camera is bolted on: the chapter's chase cam already trails the heading; smoothing the position and the
     // look point again here let the car slide about the frame at speed (it read as floating, as if there were no weight)
-    if (ride && rate < 24) { this.camera.position.copy(pos); this.camLook.copy(look); }
+    if ((ride && rate < 24) || this.cutNext) { this.camera.position.copy(pos); this.camLook.copy(look); this.cutNext = false; }
     else { this.camera.position.lerp(pos, 1 - Math.exp(-dt * rate)); this.camLook.lerp(look, 1 - Math.exp(-dt * 10)); }
     this.camera.lookAt(this.camLook);
     this.sky.followShadow(p);

@@ -9,6 +9,7 @@ import { retarget } from "./retarget";
 import { backpack, wearBag } from "./bag";
 import type { PunchPose } from "./punch";
 import { cadence, runShare } from "./gait";
+import { makeFace, type Face } from "./face";
 
 export interface PoseWant { look?: { yaw: number; pitch: number }; crouch?: number; punch?: PunchPose; jump?: number; hurt?: number; chin?: number; wave?: { blend: number; t: number; kind?: "raise" | "cheer" } }
 export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk";
@@ -20,6 +21,10 @@ export interface Character {
   motion?(): Motion | "loop"; // the clip playing now ("loop": its own looping clip, e.g. sitting)
   setTired?(on: boolean): void; // out of breath: standing, the tired loop; walking, the slumped walk (the next setMotion picks them)
   pose?(k: PoseWant): void; // a code-made pose over the clip (no jump/punch clips in the pack), applied after the mixer: jump/hurt 0..1; punch = engine/punch.ts' sampled keyframe (upper body only)
+  face?: Face | null; // his own face (blinks, moods, talking); null on models without facial shapes
+  gaze?(p: THREE.Vector3 | null): void; // look at a point in the world: the eyes go first, the head follows
+  nod?(): void;
+  headAt?(out: THREE.Vector3): THREE.Vector3; // between the eyes, in the world
   feet?(): [number, number] | null; // the left/right foot bones' heights above the root, as the mixer last posed them (footsteps)
 }
 
@@ -52,6 +57,7 @@ function prepare(url: string): Promise<Prepared> {
       model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       // Mesh2Motion models share the clips' rig, so they play them as they are
       const shared = !!model.getObjectByName("pelvis");
+      { let h: THREE.Object3D | undefined; model.traverse((o) => { if (!h && /(^head|Head)$/.test(o.name)) h = o; }); if (h) { model.updateMatrixWorld(true); model.userData.headRest = model.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(h.getWorldQuaternion(new THREE.Quaternion())).invert().toArray(); } } // which way the face points on the head bone
       if (/(school|college|me)\.glb$/.test(url)) backpack(model);
       return { model, clips: shared ? clips : retarget(model, scene, clips), shared };
     })();
@@ -106,6 +112,31 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
     for (const [n, a] of every) { a.setEffectiveWeight(weight[n] / (sum || 1)); if (LOCO.has(n)) a.time = phase * a.getClip().duration; }
   };
   let lookYaw = 0, lookPitch = 0;
+  // looking at something: the eyes jump to it, the head comes after, the shoulders a little; on its own the eyes still wander
+  const face = makeFace(model), eyes: THREE.Object3D[] = []; for (const re of [/LeftEye$/, /RightEye$/]) { let e: THREE.Object3D | undefined; model.traverse((o) => { if (!e && re.test(o.name)) e = o; }); if (e) eyes.push(e); }
+  const rest = model.userData.headRest ? new THREE.Quaternion().fromArray(model.userData.headRest) : null, aimAt = new THREE.Vector3(), _f = new THREE.Vector3(), _h = new THREE.Vector3();
+  let gazing = false, gw = 0, aimY = 0, aimP = 0, nodT = 9, dart = 0, dy = 0, dp = 0;
+  const watch = (dt: number) => {
+    gw += ((gazing ? 1 : 0) - gw) * (1 - Math.exp(-dt * 5)); nodT += dt;
+    const nod = nodT < 0.7 ? Math.sin((nodT / 0.7) * Math.PI) ** 2 * 0.17 : 0; let ey = 0, ep = 0;
+    if (bones.head && rest && gw > 0.01) {
+      model.updateWorldMatrix(true, false); bones.head.updateWorldMatrix(true, false); model.getWorldQuaternion(_m);
+      bones.head.getWorldQuaternion(_q); _f.set(0, 0, 1).applyQuaternion(rest).applyQuaternion(_q).applyQuaternion(_m.clone().invert()); // where the clip has the face pointing, in the body's own frame
+      _h.setFromMatrixPosition(bones.head.matrixWorld); _h.y += 0.09; _h.subVectors(aimAt, _h).applyQuaternion(_m.clone().invert());
+      const wy = THREE.MathUtils.clamp(Math.atan2(_h.x, _h.z), -1.3, 1.3), wp = THREE.MathUtils.clamp(Math.atan2(_h.y, Math.hypot(_h.x, _h.z)), -0.7, 0.8), k = 1 - Math.exp(-dt * 4.5);
+      aimY += (wy - aimY) * k; aimP += (wp - aimP) * k;
+      const y0 = Math.atan2(_f.x, _f.z), p0 = Math.asin(THREE.MathUtils.clamp(_f.y, -1, 1)), yaw = (aimY * 0.88 - y0) * gw, pitch = (aimP * 0.85 - p0) * gw;
+      turnBone(model, bones.spine, [0, 1, 0], yaw * 0.22); turnBone(model, bones.head, [0, 1, 0], yaw * 0.78);
+      const a = y0 + yaw; turnBone(model, bones.head, [Math.cos(a), 0, -Math.sin(a)], -pitch);
+      ey = THREE.MathUtils.clamp(wy - aimY * 0.88, -0.45, 0.45) * gw; ep = THREE.MathUtils.clamp(wp - aimP * 0.85, -0.3, 0.3) * gw;
+    }
+    if (nod) turnBone(model, bones.head, [1, 0, 0], nod);
+    if (eyes.length) {
+      if ((dart -= dt) <= 0) { dart = 0.5 + Math.random() * 2.2; const r = gazing ? 0.035 : 0.13; dy = (Math.random() - 0.5) * 2 * r; dp = (Math.random() - 0.5) * r; if (!gazing && Math.random() < 0.3) face?.blink(); }
+      const y = ey + dy, p = ep + dp; for (const e of eyes) { turnBone(model, e, [0, 1, 0], y); turnBone(model, e, [1, 0, 0], -p); }
+      face?.lids(Math.max(0, -p) * 0.9); // the lids follow the eyes down
+    }
+  };
   const clipPose: [THREE.Object3D, THREE.Quaternion][] = []; model.traverse((o) => { if ((o as THREE.Bone).isBone) clipPose.push([o, o.quaternion.clone()]); });
   // the foot bones: foot_l/foot_r on the Mesh2Motion rig, LeftFoot/RightFoot (any prefix) on the avatars
   const bone = (m: (n: string) => boolean) => { let b: THREE.Object3D | null = null; model.traverse((o) => { if (!b && m(o.name)) b = o; }); return b as THREE.Object3D | null; };
@@ -122,6 +153,8 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       if (LOCO.has(current)) gaitV = speed; // (slowing to a stop, the last step keeps its size while it fades out)
     },
     pose(k) { want = k; },
+    face, nod() { nodT = 0; }, gaze(p) { if (p) { if (!gazing && gw < 0.02) { aimY = 0; aimP = 0; } aimAt.copy(p); } gazing = !!p; },
+    headAt(out) { if (!bones.head) return out.copy(root.position).setY(root.position.y + 1.6); bones.head.updateWorldMatrix(true, false); out.setFromMatrixPosition(bones.head.matrixWorld); out.y += 0.09; return out; },
     update: (dt) => {
       for (const [b, q] of clipPose) b.quaternion.copy(q); // undo last frame's code-made pose: the mixer rewrites a bone only when its clip moves it, so in a still clip a look would add up and spin
       blend(dt); mixer.update(dt);
@@ -129,6 +162,7 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       const k = 1 - Math.exp(-dt * 5); lookYaw += ((want.look?.yaw ?? 0) - lookYaw) * k; lookPitch += ((want.look?.pitch ?? 0) - lookPitch) * k;
       if (Math.abs(lookYaw) > 0.01) { turnBone(model, bones.spine, [0, 1, 0], lookYaw * 0.25); turnBone(model, bones.head, [0, 1, 0], lookYaw * 0.75); }
       if (Math.abs(lookPitch) > 0.01) turnBone(model, bones.head, [1, 0, 0], -lookPitch);
+      watch(dt); face?.update(dt);
       if (want.punch || want.jump || want.hurt || want.wave || want.chin) applyPose(model, bones, want);
       model.position.y = want.crouch ? -crouch(model, bones, want.crouch) : 0;
       if (want.wave) for (const f of fingersR) f.quaternion.slerp(_id, want.wave.blend); // an open hand: the fingers straight, not curled like the idle fist

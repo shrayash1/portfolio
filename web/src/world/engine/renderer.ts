@@ -49,6 +49,24 @@ void main(){
 }`,
 };
 
+/** Depth of field for close shots: what the lens is focused on stays sharp, the rest goes soft the further it is from it. A spiral of
+ *  taps whose size follows each point's own blur, so a sharp face keeps a clean edge (after D. Gustafsson's one-pass method). */
+const LENS = {
+  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, tDepth: { value: null as THREE.Texture | null }, res: { value: new THREE.Vector2(1, 1) }, near: { value: 0.1 }, far: { value: 1200 }, focus: { value: 3 }, amount: { value: 0 } },
+  vertexShader: "varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}",
+  fragmentShader: `precision highp float;varying vec2 vUv;uniform sampler2D tDiffuse,tDepth;uniform vec2 res;uniform float near,far,focus,amount;
+float Z(vec2 u){float d=texture2D(tDepth,u).x;return near*far/(far-d*(far-near));}
+float size(float z){return clamp(abs(1.-focus/z)*amount*res.y*.03,0.,res.y*.0135);}
+void main(){
+  float z=Z(vUv),s=size(z),R=res.y*.0135,n=fract(sin(dot(vUv*res,vec2(12.9898,78.233)))*43758.5453)*6.283;vec3 c=min(texture2D(tDiffuse,vUv).rgb,vec3(6.)),sum=c;float tot=1.;
+  for(int i=1;i<=36;i++){
+    float r=sqrt(float(i)/36.)*R,a=float(i)*2.39996+n*.12;vec2 p=vUv+vec2(cos(a),sin(a))*r/res;float zi=Z(p),si=size(zi);if(zi>z)si=min(si,s*2.);
+    sum+=mix(sum/tot,min(texture2D(tDiffuse,p).rgb,vec3(6.)),smoothstep(r-1.,r+1.,si));tot+=1.;
+  }
+  gl_FragColor=vec4(sum/tot,1.);
+}`,
+};
+
 const DIR = new THREE.Vector3(), P = new THREE.Vector3();
 
 const NO_WEBGL =
@@ -64,6 +82,7 @@ export type RendererResult =
       render(scene: THREE.Scene, camera: THREE.Camera): void;
       resize(): void;
       setAO(on: boolean): void;
+    setLens(focus: number, amount: number): void;
     }
   | { ok: false; message: string };
 
@@ -97,6 +116,8 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   let materialsDirty = false;
   let built: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
   let aoOn = true, aoPass: { enabled: boolean } | null = null;
+  let lens: ShaderPass | null = null, drawn: THREE.WebGLRenderTarget | null = null; const wantLens = { focus: 3, amount: 0 };
+  for (const t of [composer.renderTarget1, composer.renderTarget2]) t.depthTexture = new THREE.DepthTexture(1, 1); // the lens reads how far things are
   let filmic: ShaderPass | null = null, fxaa: ShaderPass | null = null, bloom: UnrealBloomPass | null = null;
   const applyAO = () => { if (aoPass) aoPass.enabled = aoOn && quality !== "standard"; }; // Standard skips AO (the heaviest extra)
 
@@ -104,7 +125,8 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   function buildPasses(scene: THREE.Scene, camera: THREE.Camera) {
     for (const p of composer.passes.splice(0)) p.dispose?.();
     const w = innerWidth, h = innerHeight;
-    composer.addPass(new RenderPass(scene, camera));
+    const world = new RenderPass(scene, camera), draw = world.render.bind(world); world.render = (r2, w2, read, ...more) => { drawn = read; draw(r2, w2, read, ...more); }; // (which of the two targets holds the depth)
+    composer.addPass(world);
     // soft contact shadows in corners and under objects (ambient occlusion) for depth
     try {
       const ao = new GTAOPass(scene, camera, w, h);
@@ -118,6 +140,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     } catch {
       /* AO unsupported: skip it */
     }
+    lens = new ShaderPass(LENS); lens.enabled = false; const blur = lens.render.bind(lens); lens.render = (r2, w2, read, ...more) => { lens!.uniforms.tDepth.value = drawn?.depthTexture ?? null; blur(r2, w2, read, ...more); }; composer.addPass(lens);
     bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.6, 0.86); composer.addPass(bloom);
     composer.addPass(new OutputPass());
     fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa);
@@ -161,6 +184,8 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     resize,
     /** Ambient occlusion on or off (it draws the scene again: a big world can do without it). */
     setAO(on: boolean) { aoOn = on; applyAO(); },
+    /** The lens: what distance is sharp (m) and how soft the rest is (0 = everything sharp, and the pass is off). Not on Lite. */
+    setLens(focus: number, amount: number) { wantLens.focus = focus; wantLens.amount = amount; },
     render(scene, camera) {
       if (materialsDirty) {
         materialsDirty = false;
@@ -173,6 +198,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
       if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera);
       if (bloom) bloom.threshold = 1 / r.toneMappingExposure; // (it works before the exposure) lamps, screens and the sun glow; a sunlit wall or a white shirt does not
       if (fxaa) { fxaa.enabled = quality !== "ultra"; const k = r.getPixelRatio(); fxaa.uniforms.resolution.value.set(1 / (innerWidth * k), 1 / (innerHeight * k)); }
+      if (lens) { const c = camera as THREE.PerspectiveCamera; lens.enabled = wantLens.amount > 0.01; lens.uniforms.focus.value = Math.max(0.3, wantLens.focus); lens.uniforms.amount.value = wantLens.amount; lens.uniforms.near.value = c.near; lens.uniforms.far.value = c.far; lens.uniforms.res.value.set(innerWidth, innerHeight); }
       if (filmic) {
         filmic.enabled = look > 0;
         filmic.uniforms.amt.value = look;

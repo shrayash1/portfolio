@@ -146,9 +146,9 @@ html.still { .toast { animation: none; } }
 
 /* a dialogue takes the middle: as wide as reads well, the Next button beside it on touch screens */
 .hud.busy .hud-bottom { grid-template-columns: minmax(0, 1fr) minmax(0, 720px) minmax(max-content, 1fr); }
-.hud.busy .help, .hud.busy .ring, .hud.busy .lookhint { display: none; } /* the joystick steps aside while someone talks or a card is up */
+.hud.busy .help, .hud.busy .ring, .hud.busy .lookhint, .hud.busy .objective, .hud.busy .hud-top > .card, .hud.busy .fullbtn { display: none; } /* the joystick steps aside while someone talks or a card is up */
 .hud.cinema .card, .hud.cinema .help, .hud.cinema .lookhint, .hud.cinema .touchbtns, .hud.cinema .ring, .hud.cinema .fullbtn { display: none; }
-.hud.cinema .hud-bottom { bottom: calc(12vh + 14px); } /* above the film's black bar */
+.hud.cinema .hud-bottom { bottom: max(5vh, 22px); } /* the whole screen is the picture: no black bars */
 @media (hover: hover) { .hud.cinema .pausebtn { display: none; } }
 
 @media (hover: none) {
@@ -195,9 +195,14 @@ html.still { .toast { animation: none; } }
 @keyframes fall { to { transform: translateY(110vh) rotate(300deg); } }
 @keyframes wash { to { filter: hue-rotate(25deg) brightness(1.15); } }
 .cinema { position: fixed; inset: 0; z-index: 1; /* under the HUD (z 2, click-through) so its pause button still works */ cursor: pointer; }
-.cinema .bar { position: absolute; left: 0; right: 0; height: 12vh; background: #000; }
-.cinema .bar.top { top: 0; }
-.cinema .bar.bottom { bottom: 0; }
+.cinema .bar { position: absolute; left: 0; right: 0; height: 30vh; pointer-events: none; }
+.cinema .bar.top { display: none; }
+.hud.cinema .hud-bottom { text-shadow: 0 1px 3px rgba(12, 9, 14, .95), 0 0 16px rgba(12, 9, 14, .75); }
+/* the chapter's name over its opening shot */
+.hud.cinema .card.chapname { display: flex; position: fixed; left: max(6vw, 24px); bottom: max(13vh, 84px); gap: 8px; padding: 0; opacity: 0; animation: chapter-title 4.6s .9s both; }
+.card.chapname b { font-size: clamp(44px, 8.4vw, 116px); border-top: 0; padding-top: 0; } .card.chapname .label { font-size: clamp(13px, 1.3vw, 18px); } .card.chapname .dv { font-size: clamp(15px, 1.7vw, 22px); }
+@keyframes chapter-title { 0% { opacity: 0; transform: translateY(10px); } 22%, 74% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+.cinema .bar.bottom { bottom: 0; background: linear-gradient(transparent, rgba(12, 9, 14, .5)); } /* only enough shade to read the words */
 .rec { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(12vh + 14px); display: flex; align-items: center; gap: 8px; font: 600 22px/1 var(--display); letter-spacing: .08em; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
 .rec i { width: 12px; height: 12px; border-radius: 50%; background: #ff3b3b; animation: blink 1s steps(2) infinite; }
 .rec b { font-weight: 500; opacity: .85; margin-left: 6px; }

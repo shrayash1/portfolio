@@ -4,6 +4,7 @@ import { loadNature } from "../engine/kit-nature";
 import { loadVillage } from "../engine/kit-village";
 import type { ChapterScene } from "./types";
 import { AMB1 } from "./ambience";
+import { MORNING, atTheGate } from "./ch1-film";
 import { buildStreet, ROAD, WALK, CAFE_Z, TEA_Z, GATE_Z } from "./ch1-street";
 import { loadCreature, loadAvatarActor, type Character } from "../engine/characters";
 import { makeBicycle } from "./ch1-bicycle";
@@ -29,6 +30,7 @@ const MEM = memories(1, [
   { id: "token", at: [3.6, 0.16, 6], name: "A cyber café token", thought: "Ten rupees of game time. A fortune, back then." },
 ]); // the hidden memories (story/memories)
 
+let entering = false; // the scene at the gate is running
 export const chapter1: ChapterScene = {
   id: 1,
   time: "golden",
@@ -38,7 +40,7 @@ export const chapter1: ChapterScene = {
   async build(scene) {
     MEM.build(scene);
     dog = null; bicycle = null; rider = null;
-    const me = ++visit;
+    const me = ++visit; entering = false;
     // the dog is scenery: if it fails to load, the street still plays (its load starts now, alongside the nature kit's)
     const dogLoad = loadCreature("journey/animals/dog.glb", "journey/animals/dog-sleep.glb", 0.55)
       .then((d) => { if (me !== visit) return; /* left and came back while it loaded */ d.root.position.set(...DOG); d.root.rotation.y = 2.2; scene.add(d.root); dog = d; })
@@ -72,6 +74,14 @@ export const chapter1: ChapterScene = {
   },
   onInteract(id, api) {
     if (MEM.handle(id, api)) return true;
+    if (id === "t-spawn") { void api.sequence(MORNING); return true; } // the chapter opens on its own film
+    if (id === "school-gate") { // the friend, the bell, and in they go
+      if (entering) return true;
+      entering = true; const me = visit;
+      const lines = chapter1.interactables.find((i) => i.id === "school-gate")!.dialogue!;
+      void (async () => { await api.dialogue(lines.slice(0, 3)); if (me !== visit) return; await api.sequence(atTheGate(lines[3].text)); if (me !== visit) return; entering = false; api.complete("walk-to-school"); })();
+      return true;
+    }
     if (id !== "scooter" || !bicycle) return;
     if (bicycle.toggle(api) && bicycle.riding) { api.complete("scooter"); api.toast("H bell · E hop off"); }
     return true;
@@ -79,7 +89,7 @@ export const chapter1: ChapterScene = {
   bag: () => true, // a school day
   spawn: new THREE.Vector3(0.8, 0.16, 8),
   bounds: { minX: -(WALK - 0.4), maxX: WALK - 0.4, minZ: GATE_Z + 1.5, maxZ: 14 },
-  groundY: (x) => (Math.abs(x) > ROAD ? 0.16 : 0.01),
+  groundY: (x, z) => (Math.abs(x) > ROAD || z < GATE_Z ? 0.16 : 0.01), // the sidewalks, and the school's courtyard behind the gate
   constrain: (p) => pushOutPosts(p, posts, BODY_R),
   objectives: [
     { id: "walk-to-school", text: "Walk to school", target: "school-gate" },

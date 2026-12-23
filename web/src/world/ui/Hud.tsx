@@ -73,7 +73,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onRun, onHor
             {s.meter && <Meter label={s.meter.label} value={s.meter.value} />}
           </div>
         )}
-        <div className={"card" + (card ? "" : " gone")} aria-hidden={!card}>
+        <div className={"card" + (s.opening ? " chapname" : card ? "" : " gone")} aria-hidden={!card && !s.opening}>
           <span className="label">Chapter {chapter.id}</span>
           <b>{chapter.en}</b>
           <span className="dv" lang="ne">{chapter.dv} · {chapter.place}</span>
