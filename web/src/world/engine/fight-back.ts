@@ -4,7 +4,7 @@ import { PUNCH_DURATION, PUNCH_HIT_AT, type PunchSide } from "./punch";
 // Pure state per fighter (time and chance injected, so it is tested); game.ts runs it for a chapter's `fighters()`
 // (Ch.8 only) and applies what lands. Which pedestrians are feisty is a hash of their id: no rnd() draws, layouts keep.
 
-export const FIGHT = { odds: 5, reach: 1.3, cool: [0.9, 1.4], calmAfter: 6, calmDist: 12, hitWindow: 10, hitsToAngry: 3, secondHitChance: 1 / 3, tackleWindow: 6, stamina: 0.15, tackleStamina: 0.25, push: 6, lock: 0.4, /* flinch, s */ speed: 2.4 } as const;
+export const FIGHT = { odds: 5, reach: 1.3, cool: [0.9, 1.4], calmAfter: 6, calmDist: 12, hitWindow: 10, hitsToAngry: 3, secondHitChance: 1 / 3, tackleWindow: 6, stamina: 0.15, tackleStamina: 0.25, push: 6, lock: 0.4, /* flinch, s */ speed: 1.85 /* a little under your walk */ } as const;
 /** Mesh2Motion models that read young: never feisty (CLAUDE.md "Young NPCs"). */
 export const YOUNG_MODELS: ReadonlySet<string> = new Set(["male-05", "male-06", "male-10", "male-15", "female-08", "female-09"]);
 /** FNV-1a, 32 bit. */

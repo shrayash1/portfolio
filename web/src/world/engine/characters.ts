@@ -36,7 +36,7 @@ const LOCO = new Set<string>(["walk", "jog", "tiredWalk"]);
 const ALL: Motion[] = [...NAMES, "tired", "tiredWalk", "listen", "greet", "arms"]; // the four loaded clips, the two made in code (engine/tired.ts), then the people's own
 /** Ground speed (m/s) a planted foot travels at timeScale 1 on a retargeted avatar (measured, see characters.test.ts), and the fastest
  *  cadence worth playing: the clip is sped up to the movement speed so the feet stay on the ground instead of skating. */
-export const STRIDE: Record<"walk" | "jog" | "tiredWalk", { nominal: number; max: number }> = { walk: { nominal: 1.5, max: 2 }, jog: { nominal: 5.17, max: 2 }, tiredWalk: { nominal: 0.8, max: 1 } };
+export const STRIDE: Record<"walk" | "jog" | "tiredWalk", { nominal: number; max: number }> = { walk: { nominal: 1.5, max: 2 }, jog: { nominal: 5.17, max: 2 }, tiredWalk: { nominal: 1.45, max: 1.2 } };
 export const strideScale = (m: keyof typeof STRIDE, speed: number) => Math.min(STRIDE[m].max, Math.max(0.5, speed / STRIDE[m].nominal));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // all models and clips are meshopt-compressed
 
