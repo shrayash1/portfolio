@@ -306,15 +306,24 @@ export function buildBreak(scene: THREE.Scene) {
   const rnd = seeded(41);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
   const mats: Record<string, THREE.Material> = { ground3d: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }), "crag", 0, [RIVER_Z, 3.4, 0.012]), timber: timber() };
+  // dawn: over the height dawnU.x the mountains stand in the first sun (dawnU.y: how strongly), below it they are still in the night
+  const dawnU = { value: new THREE.Vector2(0, 0) };
+  { const m = mats.ground3d, look = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { look.call(m, s, r); s.uniforms.uDawn = dawnU;
+    s.fragmentShader = s.fragmentShader.replace("void main() {", "uniform vec2 uDawn;\nvoid main() {").replace("#include <opaque_fragment>", `if (uDawn.y > 0.) {
+    float day = smoothstep(uDawn.x - 5., uDawn.x + 9., vAt.y + 5. * sin(vAt.x * .021 + vAt.z * .013)) * uDawn.y, sunward = max(0., dot(normalize(normal), normalize((viewMatrix * vec4(1., .16, .22, 0.)).xyz)));
+    outgoingLight += diffuseColor.rgb * mix(vec3(1.05, .42, .3), vec3(1.25, .72, .42), sunward) * day * (.16 + 1.5 * sunward);
+  }
+  #include <opaque_fragment>`); }; m.customProgramCacheKey = () => "breakGround"; }
 
   // ---------- the study ----------
-  room(ROOM, { wall: 0xd9cdb8, floor: 0x7a5a3e });
+  room(ROOM, { wall: 0xd9cdb8, floor: 0x7a5a3e, panels: false }); // (a home: no office lights)
+  c("k-in", BOX, 0x8a6a48, ROOM.x, ROOM.h - 0.03, ROOM.z, 0, 0, 0, ROOM.w, 0.04, ROOM.d); for (let k = -3; k <= 3; k++) c("k-in", BOX, 0x4a3222, ROOM.x + k * 0.64, ROOM.h - 0.11, ROOM.z, 0, 0, 0, 0.1, 0.13, ROOM.d); // boards on beams, as in the old houses
   desk(DESK[0], DESK[1]); chair(DESK[0], DESK[1] + 0.75);
   c("k-in-metal", rbox(0.34, 0.018, 0.24, 0.006), 0x9aa0a8, DESK[0] + 0.05, 0.775, DESK[1] - 0.16); // the laptop, pushed back
   c("k-in-metal", rbox(0.34, 0.23, 0.012, 0.006), 0x9aa0a8, DESK[0] + 0.05, 0.89, DESK[1] - 0.28, 0, -0.25);
   put("k-screen", new THREE.PlaneGeometry(0.3, 0.19), DESK[0] + 0.05, 0.892, DESK[1] - 0.272, 0, -0.25);
   const flat = (tex: THREE.Texture, w: number, d: number, [x, y, z]: [number, number, number], ry: number) => { // a printed thing lying on the desk
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, envMapIntensity: 0.35 }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, color: 0xc4c0b8, roughness: 0.6, envMapIntensity: 0.35 })); // (paper, not a lamp)
     m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
   };
   { // the IELTS prep books: a stack, the top one open to its cover
@@ -335,6 +344,9 @@ export function buildBreak(scene: THREE.Scene) {
   c("k-glow", new THREE.SphereGeometry(0.035, 8, 6), 0xffe0a8, DESK[0] - 0.52, 1.14, DESK[1] - 0.2);
   const lamp = new THREE.PointLight(0xffc98a, 3.5, 5, 1.6); lamp.position.set(DESK[0] - 0.5, 1.05, DESK[1] - 0.1); scene.add(lamp);
   const fill = new THREE.PointLight(0x9fb0e0, 0.8, 6, 1.6); fill.position.set(ROOM.x, ROOM.h - 0.3, ROOM.z + 0.5); scene.add(fill); // moonlight-ish fill
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.89, 2.08, 0.05).translate(0.445, 1.04, 0), new THREE.MeshStandardMaterial({ color: 0x6a4630, roughness: 0.6, envMapIntensity: 0.35 })); leaf.position.set(ROOM.x - 0.445, Y_ROOM, RZ1 + 0.04); scene.add(leaf); // the door, on its hinges
+  { const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshStandardMaterial({ color: 0xb9a070, roughness: 0.35, metalness: 0.8 })); knob.position.set(0.8, 1, -0.05); leaf.add(knob); }
+  const outside = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.6, 1.45), side: THREE.DoubleSide, fog: false, toneMapped: false })); outside.position.set(ROOM.x, 1.4, RZ1 + 0.8); outside.visible = false; scene.add(outside); // the morning behind it
   poster(scene, RX0 + 0.02, 1.5, -1.0, Math.PI / 2, 0.9, 0.9, canvasTexture(256, 256, nightWindow), 0.3, true); // the window, at night
   if (interiorNow()) { // the CC0 house interior: a real bed, the bookshelf, a rug, curtains at the window, a nightstand, a plant
     furnish("bed", RX0 + 0.5, 0.85, 0, Y_ROOM); furnish("nightstand", RX0 + 0.3, -0.42, 0, Y_ROOM); furnish("bookshelf", RX1 - 0.2, -0.3, Math.PI / 2, Y_ROOM);
@@ -590,6 +602,7 @@ export function buildBreak(scene: THREE.Scene) {
       c("vc", BOX, 0x2a2a30, tx + Math.sin(ry) * 1.11, y + 0.4, tz + Math.cos(ry) * 1.11, ry, 0, 0, 0.6, 0.8, 0.02); // the door flap
     }
     for (let a = 2.2; a < 4.4; a += 0.16) c("vc", rbox(0.5, 0.6, 0.4, 0.05), lerpHex(0x6e6a64, 0x8e8a82, rnd()), -4.3 + Math.cos(a) * 3.2, y + 0.3, CAMP.z + 2.8 + Math.sin(a) * 3.2, a); // a dry-stone windbreak
+    c("vc", new THREE.CylinderGeometry(0.09, 0.11, 0.05, 10), 0x2a2d33, -3.9, y + 0.03, CAMP.z + 1.8); c("vc", new THREE.CylinderGeometry(0.03, 0.09, 0.06, 10), 0x2a2d33, -3.9, y + 0.31, CAMP.z + 1.8); c("k-glow", new THREE.CylinderGeometry(0.06, 0.06, 0.2, 10), 0xffd08a, -3.9, y + 0.16, CAMP.z + 1.8); // the camp lantern, between the tents
     for (const dx of [-0.7, 0.7]) c("vc", BOX, 0x5a3a22, SIGN[0] + dx, y + 0.9, SIGN[1], 0, 0, 0, 0.1, 1.8, 0.1);
     poster(scene, SIGN[0], y + 1.6, SIGN[1] + 0.06, 0, 1.6, 0.66, canvasTexture(384, 160, campSign), 0.1, false, true); // a solid board from behind
   }
@@ -610,8 +623,18 @@ export function buildBreak(scene: THREE.Scene) {
 
   mergeBuckets(scene, { ...kitMats(), ...mats });
 
+  const mist = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,.9)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, opacity: 0, color: 0xe4ecf6 })); mist.visible = false; scene.add(mist); // his breath, up in the cold
   const fm = new THREE.Matrix4(), fq = new THREE.Quaternion(), fe = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
   return {
+    /** The room's door: 0 shut … 1 open, on a white morning. */
+    door(k: number) { leaf.rotation.y = 1.5 * k; outside.visible = k > 0; if (k > 0) { fill.color.setHex(0xfff0d8); fill.position.set(ROOM.x, 1.6, RZ1 + 0.3); fill.intensity = 14 * k; } else { fill.color.setHex(0x9fb0e0); fill.position.set(ROOM.x, ROOM.h - 0.3, ROOM.z + 0.5); fill.intensity = 0.8; } },
+    /** The desk lamp's light: elsewhere, as strong as `power` (the camp lantern); no arguments: back on the desk. */
+    lamp(at: [number, number, number] | null = null, power = 3.5) { if (at) lamp.position.set(...at); else lamp.position.set(DESK[0] - 0.5, 1.05, DESK[1] - 0.1); lamp.intensity = power; },
+    /** The first sun on a face at camp. */
+    key(at: [number, number, number] | null, power = 0) { if (at) { fill.color.setHex(0xffa860); fill.position.set(...at); fill.intensity = power; } else { fill.color.setHex(0x9fb0e0); fill.position.set(ROOM.x, ROOM.h - 0.3, ROOM.z + 0.5); fill.intensity = 0.8; } },
+    /** Sunlight on the mountains over the height `line`, `k` strong. */
+    dawn(line: number, k: number) { dawnU.value.set(line, k); },
+    breathe(at: THREE.Vector3 | null, yaw = 0, t = 0) { mist.visible = !!at; if (!at) return; const p = (t % 2.9) / 1.6; mist.material.opacity = p < 1 ? 0.34 * Math.min(1, p * 7) * (1 - p) : 0; const f = 0.13 + 0.34 * p; mist.position.set(at.x - Math.sin(yaw) * f, at.y - 0.09 + 0.08 * p, at.z - Math.cos(yaw) * f); mist.scale.setScalar(0.07 + 0.32 * p); },
     /** The hills kit's pieces near (x, z) only. */
     cull(x: number, z: number) { cullNature(x, z); },
     update(t: number) {

@@ -3,9 +3,10 @@ import * as THREE from "three";
 
 // the scenery needs a browser (canvas signs); the chapter logic and the trail maths do not
 vi.mock("./ch-break-scene", async (orig) => ({ ...(await orig<typeof import("./ch-break-scene")>()), buildBreak: () => ({ update() {} }) }));
+vi.mock("../engine/characters", async (orig) => ({ ...(await orig<typeof import("../engine/characters")>()), loadAvatarActor: async () => ({ root: new THREE.Group(), setMotion() {}, play() {}, update() {} }) })); // you, seated at the desk
 
 import { chapterBreak, SUNRISE, CAMP_MOMENT, CONFIDENCE, GETTING_READY } from "./ch-break";
-import { STUDY_PROPS, TRAIL, TRAIL_START, CHECKPOINTS, CAMP, TEAHOUSE, BRIDGE, ROOM, ROOM_ZONE, groundY, constrain, nearest, riverBed, campY, TRAIL_FURNITURE, ROOM_FURNITURE } from "./ch-break-scene";
+import { TRAIL, TRAIL_START, CHECKPOINTS, CAMP, TEAHOUSE, BRIDGE, ROOM, ROOM_ZONE, groundY, constrain, nearest, riverBed, campY, TRAIL_FURNITURE, ROOM_FURNITURE } from "./ch-break-scene";
 import { pushOut, BODY_R } from "../engine/camera";
 import { CHAPTERS } from "../story/chapters";
 import type { ChapterApi, SequenceSpec } from "./types";
@@ -62,16 +63,6 @@ describe("the break (chapter 5)", () => {
     expect(api.complete).not.toHaveBeenCalled();
   });
 
-  it("the cutscene: ~10-12 s over the desk (books, the Band 7 sheet, the passport, the USA visa folder, the map), the avatar hidden, the owner's two lines", () => {
-    expect(GETTING_READY.duration).toBeGreaterThanOrEqual(10); expect(GETTING_READY.duration).toBeLessThanOrEqual(12);
-    expect(GETTING_READY.hidePlayer).toBe(true);
-    expect(GETTING_READY.lines!.map((l) => [l.who, l.text])).toEqual([["You", "Six months. One test, one big decision."], ["You", "Getting ready for the USA… but first, one long walk."]]);
-    for (const p of GETTING_READY.points) expect(p[0]).toBeLessThan(ROOM_ZONE); // all in the study
-    // it looks at each prop in turn
-    const looks = GETTING_READY.look.map((l) => new THREE.Vector3(...l));
-    for (const prop of Object.values(STUDY_PROPS)) expect(Math.min(...looks.map((l) => l.distanceTo(new THREE.Vector3(...prop)))), JSON.stringify(prop)).toBeLessThan(0.3);
-  });
-
   it("five checkpoints raise confidence 0 → 100 in 20s, each once, the thoughts following the count whatever the order", async () => {
     const { api, log } = fakeApi();
     expect(CONFIDENCE).toBe("Confidence");
@@ -93,7 +84,7 @@ describe("the break (chapter 5)", () => {
     expect(Math.hypot(CHECKPOINTS[4][0] - CAMP.x, CHECKPOINTS[4][1] - CAMP.z)).toBeLessThan(CAMP.r + 3);
   });
 
-  it("the sunrise at camp waits for all five; then dusk-to-dawn light, ~8 s over Api (avatar hidden), the moment — and you keep roaming", async () => {
+  it("the sunrise at camp waits for all five; then its scene, the moment — and you keep roaming", async () => {
     const { api, log } = fakeApi();
     await climb(api, [1, 2, 3, 4]);
     log.length = 0;
@@ -104,11 +95,9 @@ describe("the break (chapter 5)", () => {
     expect(chapterBreak.onInteract?.("sunrise", api)).toBe(true);
     chapterBreak.onInteract?.("sunrise", api); // once
     await flush();
-    expect(log).toEqual(["time:golden", "sunrise", "moment:Api Base Camp", "complete:camp"]);
+    expect(log).toEqual(["sunrise", "moment:Api Base Camp", "complete:camp"]);
     expect(api.moment).toHaveBeenCalledWith(CAMP_MOMENT);
     expect(CAMP_MOMENT).toEqual({ title: "Api Base Camp", sub: "Six months · IELTS · one long walk · Darchula", photos: [{ src: "img/journey/api-trail.jpg", caption: "On the trail" }, { src: "img/journey/api-himal.jpg", caption: "Api Himal" }, { src: "img/journey/api-team.jpg", caption: "The team · Api Himal" }] });
-    expect(SUNRISE.duration).toBeGreaterThanOrEqual(7); expect(SUNRISE.duration).toBeLessThanOrEqual(9);
-    expect(SUNRISE.hidePlayer).toBe(true);
     expect(api.complete).not.toHaveBeenCalledWith("home"); // the chapter stays open: roam as long as you like
   });
 

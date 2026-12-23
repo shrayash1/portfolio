@@ -13,7 +13,7 @@ const inst = meshes.filter((m) => (m as THREE.InstancedMesh).isInstancedMesh) as
 
 it("the valley, the trail, the room: a few merged meshes and instanced forest and flags (draw-call budget)", () => {
   for (const m of meshes) expect(m.geometry?.getAttribute("position")?.count, "every bucket merged").toBeGreaterThan(0);
-  expect(meshes.length).toBeLessThanOrEqual(27); // incl. the study's props (in the room: frustum-culled on the trail)
+  expect(meshes.length).toBeLessThanOrEqual(30); // with the room's door, its knob and the morning behind it (drawn only in the opening); incl. the study's props (in the room: frustum-culled on the trail)
   expect(meshes.filter((m) => m.castShadow).length).toBeLessThanOrEqual(9); // (the bridge's timber casts too)
   expect(() => world.update(2)).not.toThrow();
 });

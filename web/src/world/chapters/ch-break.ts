@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import { memories } from "../story/memories";
 import { loadAlbum, addPhoto } from "../story/album";
-import type { ChapterScene, SequenceSpec, Moment } from "./types";
+import type { ChapterScene, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
-import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, SEAT_BOXES, STUDY_PROPS, TRAIL_START, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM, TRAIL, TEAHOUSE } from "./ch-break-scene";
+import { buildBreak, groundY, constrain, terrain, ROOM, ROOM_DOOR, ROOM_FURNITURE, TRAIL_FURNITURE, SEAT_BOXES, TRAIL_START, DESK, CHECKPOINTS, CAMP, CAIRN, SIGN, campY, Y_ROOM, TRAIL, TEAHOUSE } from "./ch-break-scene";
 import { roomBoxes } from "../engine/kit";
-import { AMB5, AMB_SUNRISE } from "./ambience";
+import { loadAvatarActor } from "../engine/characters";
+import { AMB5 } from "./ambience";
+import { GETTING_READY, SUNRISE, set } from "./ch-break-film";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
 const CLIP = (name: string) => `journey/clips/${name}.glb`;
@@ -18,19 +20,6 @@ const CHECK_LINES = [ // spoken by the count reached, whichever checkpoint it is
   "The bridge shakes. I don't.",
   "Base camp. I can do hard things. IELTS, a new country… bring it on.",
 ];
-// the opening: getting ready for the USA, at the desk (a cutscene; nothing to play here)
-const [B, S, P, F, M] = [STUDY_PROPS.books, STUDY_PROPS.sheet, STUDY_PROPS.passport, STUDY_PROPS.folder, STUDY_PROPS.map];
-const over = ([x, , z]: [number, number, number], dx = -0.15): [number, number, number] => [x + dx, 1.3, z + 0.5]; // above and in front of a prop
-export const GETTING_READY: SequenceSpec = {
-  duration: 11,
-  hidePlayer: true,
-  points: [over(B), over(S), over(P), over(F), [M[0] + 1.1, 1.6, M[2] + 1.6], [M[0] + 1.0, 1.62, M[2] + 1.75]],
-  look: [B, S, P, F, M, M],
-  lines: [
-    { at: 0.6, who: "You", text: "Six months. One test, one big decision." },
-    { at: 6.0, who: "You", text: "Getting ready for the USA… but first, one long walk." },
-  ],
-};
 const BREAK_CARD: Moment = { title: "Six months off. One big walk.", sub: "Api Base Camp · Darchula, far-west Nepal" };
 export const CAMP_MOMENT: Moment = {
   title: "Api Base Camp", sub: "Six months · IELTS · one long walk · Darchula",
@@ -40,15 +29,7 @@ const NOT_YET: DialogueLine[] = [{ who: "You", text: "Not yet. I want to earn th
 const NOT_HOME: DialogueLine[] = [{ who: "You", text: "Not before the sunrise. I came all this way." }];
 const SPAWN = new THREE.Vector3(ROOM.x + 0.8, Y_ROOM, ROOM.z + 0.8);
 
-// the sunrise: from beside the cairn, the camera lifts its gaze from the moraine up the face of Api to the summits
-export const SUNRISE: SequenceSpec = {
-  duration: 8,
-  hidePlayer: true,
-  ambience: AMB_SUNRISE,
-  points: [[3.5, campY + 1.7, CAMP.z - 2], [2.0, campY + 2.4, CAMP.z - 7], [0.6, campY + 3.2, CAMP.z - 11]],
-  look: [[0, campY + 30, -480], [0, campY + 120, -640], [0, campY + 190, -720]],
-};
-
+export { GETTING_READY, SUNRISE };
 let world: ReturnType<typeof buildBreak> | null = null;
 // the fog thickens as you climb: thin at the trailhead, hazier by the bridge and the snowline, the preset's own (approved)
 // density at camp. It scales whatever fog the current time of day set (a new FogExp2 from setTime is the new maximum).
@@ -112,11 +93,12 @@ export const chapterBreak: ChapterScene = {
     MEM.build(scene); framing = null;
     visit++;
     reached = new Set(); introStarted = false; rising = false; campDone = false;
-    world = buildBreak(scene);
+    world = buildBreak(scene); set.world = world; set.me = undefined; set.packed = false; const me = visit;
+    await loadAvatarActor("college", CLIP("sitting-writing")).then((c) => { if (me !== visit) return; c.root.position.set(DESK[0], Y_ROOM, DESK[1] + 0.75); c.root.visible = false; scene.add(c.root); set.me = c; }).catch((e) => console.warn("you at the desk failed to load", e));
     fogScene = scene; fogRef = null; fogK = -1;
   },
   shot: () => (framing ? { pos: framing.pos.clone(), look: framing.look.clone() } : null), // a viewpoint framed: the camera holds its view
-  update(t, dt, player) { MEM.update(t);
+  update(t, dt, player) { MEM.update(t); set.time = t; if (set.me?.root.visible) set.me.update(dt);
     if (framing && player && Math.hypot(player.x - framing.at[0], player.z - framing.at[2]) > 2.2) { setLabel(`photo-${framing.id}`, "Viewpoint: frame a photo"); framing = null; } // walked away: cancelled
     world?.update(t); if (player) world?.cull?.(player.x, player.z);
     const fog = fogScene?.fog as THREE.FogExp2 | null | undefined;
@@ -126,7 +108,7 @@ export const chapterBreak: ChapterScene = {
     const first = fogK < 0; fogK = first ? target : fogK + (target - fogK) * (1 - Math.exp(-dt * 0.8)); // eased: no pops, even after a cut
     fog.density = fogMax * fogK; litY = first ? player.y : litY + (player.y - litY) * (1 - Math.exp(-dt * 0.8)); if (player.x > -300) light(litY, fog);
   },
-  bag: (x) => x > -300, // on the trek, not in your room
+  bag: (x) => x > -300 || set.packed, // on the trek, and on your way out of the door
   spawn: SPAWN,
   bounds: { minX: ROOM.x - ROOM.w / 2 + 0.4, maxX: 820, minZ: -1050, maxZ: 70 },
   groundY,
@@ -198,8 +180,7 @@ export const chapterBreak: ChapterScene = {
       if (reached.size < 5) { void api.dialogue(NOT_YET); return true; }
       rising = true;
       void (async () => {
-        api.setTime("golden"); // dawn over the massif
-        await api.sequence(SUNRISE);
+        await api.sequence(SUNRISE); // (it leaves the light golden)
         if (me !== visit) return;
         await api.moment(CAMP_MOMENT);
         if (me !== visit) return;

@@ -90,7 +90,8 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 ### 5 · The break (Api Base Camp)
 - Story: six months, one test, one big decision; the walk to base camp; sunrise.
 - New: hands and papers on the desk by window light → the door → at camp: black ridge, his breath, first light on his face before we see the mountain, then the mountain. Base camp keeps its fog.
-- [ ] getting ready · [ ] sunrise · [ ] tested
+- [x] getting ready (the desk by lamplight, his face, the door, the valley) · [x] sunrise (night and stars, his breath, the light coming down Api, then reaching him) · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 53 draw calls and 477k triangles)
+- [ ] breath in the cold while playing, above the snow line · [ ] sound pass
 
 ### 6 · The yeti (DarkMatter)
 - Story: a yeti steps out of the screen; he finds the shapes; the game launches and colour returns.

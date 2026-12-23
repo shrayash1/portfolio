@@ -12,5 +12,5 @@ export const loadFilmPref = (): boolean => { try { return localStorage.getItem(K
 export const saveFilmPref = (on: boolean) => { try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* private mode */ } };
 /** Show a film only when the chapter has one, the player left it on, and the device is capable (pointer device, not Lite). */
 /** Chapters that open and end with their own directed scenes in the 3D world: the drawn films step aside there. */
-export const IN_WORLD = new Set([1, 2, 3, 4]);
+export const IN_WORLD = new Set([1, 2, 3, 4, 5]);
 export const wantsFilm = (chapterId: number, on: boolean, capable: boolean = isCapable()) => on && capable && chapterId in FILMS;
