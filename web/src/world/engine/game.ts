@@ -163,11 +163,11 @@ export class Game {
     this.input = createInput(r.renderer.domElement, (hold) => store.set({ mouse: hold }));
     r.renderer.domElement.addEventListener("wheel", this.onWheel, { passive: true });
     addEventListener("resize", this.onResize);
-    const { pos, look } = followCamera(this.player.position, this.yaw, this.pitch, this.dist);
-    this.camera.position.copy(pos); this.camLook.copy(look);
+    const { pos, look: aim } = followCamera(this.player.position, this.yaw, this.pitch, this.dist);
+    this.camera.position.copy(pos); this.camLook.copy(aim); this.camera.lookAt(aim); this.camera.updateMatrixWorld();
     this.sound = new Soundscape(audio, chapter.ambience);
     if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") { this.wp = new Waypoint(this.scene, this.opts.host); if (chapter.minimap) this.map = new Minimap(this.opts.host, chapter.minimap, undefined, () => this.openMap()); }
-    await r.prepare?.(this.scene, this.camera); if (this.disposed) return;
+    look(this.camera, false); await r.prepare?.(this.scene, this.camera); if (this.disposed) return; // (as play will draw it: whoever is out of the picture left out)
     store.set({ loading: false, hasMap: !!chapter.minimap, ...this.objectiveText() });
     if (import.meta.env.DEV) (globalThis as unknown as { __world: unknown }).__world = { game: this, step: (dt: number) => { this.step(dt); this.render(); } };
     this.step(1); this.render();

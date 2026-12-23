@@ -494,7 +494,7 @@ html.still { .gauge-car.crit { animation: none; } }
 
 /* sprint stamina: a slim bar over the player while it drains or refills (fades in; gone when full) */
 .stamina { width: 120px; height: 7px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; animation: toast-in .25s ease-out; }
-.stamina i { display: block; height: 100%; background: linear-gradient(90deg, #5eead4, #a3e635); border-radius: inherit; transition: width .15s linear; }
+.stamina i { display: block; height: 100%; min-width: 6px; /* (narrower than its own round ends, the browser stopped for 0.2 s) */ background: linear-gradient(90deg, #5eead4, #a3e635); border-radius: inherit; transition: width .15s linear; }
 .stamina.tired i { background: linear-gradient(90deg, #ff6b4a, #ffb347); animation: stamina-pulse .8s ease-in-out infinite; }
 @keyframes stamina-pulse { 50% { opacity: .55; } }
 

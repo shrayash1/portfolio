@@ -28,7 +28,8 @@ export function createInput(el: HTMLElement, onHold?: (held: boolean) => void) {
     // only swallow scroll keys when the game has focus, so focused HUD buttons keep working
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k) && (e.target === document.body || e.target === el)) e.preventDefault();
     if (k === "e" && !e.repeat) interact = true;
-    if (k === "escape" && !e.repeat && !holding && performance.now() - freed > 250) pause = true; // (the Esc that frees the mouse only does that)
+    if (k === "escape" && holding) document.exitPointerLock?.();
+    else if (k === "escape" && !e.repeat && !holding && performance.now() - freed > 250) pause = true; // (the Esc that frees the mouse only does that)
     if (k === "h" && !e.repeat) horn = true;
     if (k === " " && !e.repeat) jump = true; // Space: jump on foot (the handbrake in a car)
     if (k === "f" && !e.repeat) punch = true;

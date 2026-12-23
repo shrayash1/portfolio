@@ -14,25 +14,26 @@ void main() {
 }`;
 const FS = `uniform vec3 uLight, uSun, uSunDir; varying vec2 vQ; varying vec4 vLook; varying vec3 vTint;
 ${NOISE}void main() {
-  float r = length(vQ), age = vLook.y, k = vLook.z; vec3 c; float a, lit = 0.;
+  float r = length(vQ), age = vLook.y, k = vLook.z; vec3 c; float a, m; // c its colour, m how much of that is added, a how much it covers
   if (k < 1.5) {
     if (r > 1.) discard;
     vec2 p = vQ * 2.1 + vLook.w * 60.; float n = vn(p + age) * .6 + vn(p * 2.3 - age * 1.5) * .4;
     if (k < .5) { // smoke, dust, mist
       a = (1. - smoothstep(.1, 1., r + (n - .45) * 1.1)) * smoothstep(0., .08, age) * pow(1. - age, 1.2) * .75;
-      vec3 face = normalize(vec3(vQ + (n - .5) * .9, sqrt(max(0., 1. - r * r)) + .25)); c = vTint * (uLight + uSun * (.25 + .75 * max(0., dot(face, uSunDir)))) * (.72 + .5 * n);
+      vec3 face = normalize(vec3(vQ + (n - .5) * .9, sqrt(max(0., 1. - r * r)) + .25)); c = vTint * (uLight + uSun * (.25 + .75 * max(0., dot(face, uSunDir)))) * (.72 + .5 * n); m = a;
     } else { // fire: eaten away from the rim as it ages
       float burn = (1. - r) * .75 + n * .75 - age * 1.15; a = smoothstep(.12, .5, burn); float hot = smoothstep(.35, 1., burn);
-      c = mix(vec3(1., .13, .02), mix(vec3(1., .5, .1), vec3(1., .86, .5), hot), smoothstep(.2, .7, burn)) * (1.2 + 5. * hot) * a; lit = 1.; a *= .5 * (1. - age);
+      c = mix(vec3(1., .13, .02), mix(vec3(1., .5, .1), vec3(1., .86, .5), hot), smoothstep(.2, .7, burn)) * (1.2 + 5. * hot); m = a; a *= .5 * (1. - age);
     }
   } else {
     a = (1. - smoothstep(.1, 1., abs(vQ.x))) * (1. - smoothstep(.1, 1., abs(vQ.y)));
-    if (k < 2.5) { c = mix(vec3(1., .8, .45), vec3(1., .3, .06), age) * 7. * a * (1. - age); lit = 1.; a = 0.; } // a spark
-    else { a *= .55; c = vec3(.8, .9, .97) * (uLight * 1.3 + uSun * .9); } // water
+    if (k < 2.5) { c = mix(vec3(1., .8, .45), vec3(1., .3, .06), age) * 7. * (1. - age); m = a; a = 0.; } // a spark
+    else { a *= .55; c = vec3(.8, .9, .97) * (uLight * 1.3 + uSun * .9); m = a; } // water
   }
-  gl_FragColor = vec4(lit > .5 ? c : c * a, a); // (premultiplied: the bright ones add their light, the others cover)
+  gl_FragColor = vec4(c, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  gl_FragColor.rgb *= m; // (after the tone curve: Lite applies it right here)
 }`;
 
 const SKY = new THREE.Color();

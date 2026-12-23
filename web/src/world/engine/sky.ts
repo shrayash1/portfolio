@@ -68,6 +68,7 @@ ${NIGHT_SKY}void main() {`).replace("gl_FragColor = vec4( retColor, 1.0 );", `ve
   s2.scale.setScalar(4500);
   s2.material.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, envLook); sh.fragmentShader = "uniform float amb, night; uniform vec3 moon;\n" + sh.fragmentShader.replace("void main() {", NIGHT_SKY + "void main() {").replace("vec4( retColor, 1.0 )", "vec4( mix( retColor * amb, nightSky( normalize( vWorldPosition - cameraPosition ) ) * 2.4, night ), 1.0 )"); };
   envScene.add(s2);
+  envScene.background = new THREE.DataTexture(new Uint8Array(4), 1, 1); envScene.background.needsUpdate = true; // (never seen, behind the sky: with none, three makes and compiles a throw-away one at every remake, a 50 ms stop)
   const lit = { elev: 1e9, night: 0, amb: 0, az: 0 }; // what the image-based light was last made from
 
   /** Lights the scene as t says. fresh: remake the image-based light now (it costs a few ms); without it only once the sky has moved enough to show. */

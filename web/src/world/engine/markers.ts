@@ -106,7 +106,7 @@ export class Waypoint {
     const p = edgePoint(this.v.x, this.v.y, behind, w, h, { top: 130, right: 24, left: 24, bottom: touch ? 180 : 150 });
     const text = `${Math.round(dist)} m`;
     if (p.onScreen) {
-      this.arrow.hidden = true; this.label.hidden = false; this.label.textContent = text;
+      this.arrow.hidden = true; this.label.hidden = false; if (this.label.textContent !== text) this.label.textContent = text;
       this.label.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y + 26)}px) translate(-50%, 0)`;
     } else {
       this.label.hidden = true; this.arrow.hidden = false; this.sprite.visible = false;
