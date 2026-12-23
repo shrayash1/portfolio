@@ -3,7 +3,7 @@ import { buildVillage, houseBox, villageNow, type House, type VillageSet } from 
 import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
-import { brickFronts, detailed, flagstones, plaster, snowRange, terrain, dapple } from "../engine/surface";
+import { brickFronts, detailed, flagstones, plaster, snowRange, terrain } from "../engine/surface";
 import { pagoda, tiles } from "../engine/pagoda";
 import { fitFont, canvasTexture, desk, monitor, chair, kitMats } from "../engine/kit";
 import { lampPost, lampHead, POT } from "../engine/kit-props";
@@ -547,6 +547,5 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   // flowers by the café and the tea shop's steps (pots of marigolds and the like), on the sidewalk's outer edge
   if (nature) for (const zc of [CAFE_Z, TEA_Z]) for (const s of [-1, 1]) for (const dz of [-1.4, 1.4]) plants.push({ kind: "flowers", x: s * (WALK - 0.5), y: 0.16, z: zc + dz, s: 0.32, ry: zc + dz });
   if (nature) placeNature(scene, nature, plants);
-  if (nature) dapple(scene, Array.from({ length: 9 }, (_, i) => [[-1.6, 0.9, -0.4][i % 3], 7 - i * 7.4]), 160, 37); // (the golden preset's sun)
   return { glass: mats.glass, bulb: mats.bulb, updateFlags, colliders, houses, doors, poles: polesXZ, painted };
 }

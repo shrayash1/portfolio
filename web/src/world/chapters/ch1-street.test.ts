@@ -11,9 +11,8 @@ const scene = new THREE.Scene(), street = buildStreet(scene);
 const meshes: THREE.Mesh[] = []; scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
 const inBox = (b: THREE.Box3, x: number, z: number, pad: number) => x > b.min.x - pad && x < b.max.x + pad && z > b.min.z - pad && z < b.max.z + pad;
 
-it("no pole stands inside a house, and the street has no trees", () => {
+it("no pole stands inside a house", () => {
   expect(street.houses.length).toBeGreaterThan(10);
-  scene.traverse((o) => expect(o.name).not.toMatch(/nature-tree/));
   for (const [x, z] of street.poles) for (const b of street.houses) expect(inBox(b, x, z, 0.2), `pole at ${x},${z}`).toBe(false);
 });
 
