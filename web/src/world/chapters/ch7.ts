@@ -8,7 +8,8 @@ import type { DialogueLine } from "../story/types";
 import type { TimeName } from "../engine/sky";
 import type { AmbienceSpec } from "../engine/ambience";
 import { buildHall, buildSets, HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, SEATS, INTERVIEW, EX, Y, HOME, CURB, USA, along, takeoffAt, cruiseAt, oceanAt, landingAt, type PlaneAt } from "./ch7-scene";
-import { buildStudio, yetiCoat, YETI_END, Y as SY } from "./ch6-scene";
+import { growYeti } from "./ch6-yeti";
+import { buildStudio, YETI_END, Y as SY } from "./ch6-scene";
 import { YETI } from "./ch6";
 import { roomBoxes } from "../engine/kit";
 import { loadNpc, loadAvatarActor, type Character } from "../engine/characters";
@@ -219,7 +220,7 @@ export const chapter7: ChapterScene = {
         .map(([n, x, clip], k) => place("studio", studioCast, NPC(n), [x, SY, -2.7 - (k % 2) * 0.4], Math.PI, clip)),
       loadNpc(YETI.url, YETI.tint, CLIP("cheer-two-arms")).then((c) => {
         if (mine !== visit) return;
-        c.root.scale.setScalar(YETI.scale); c.root.position.set(YETI_END[0], YETI_END[1], YETI_END[2] + 0.2); c.root.rotation.y = Math.PI; yetiCoat(c.root);
+        c.root.scale.setScalar(YETI.scale); c.root.position.set(-2.2, SY, YETI_END[2] + 0.2); c.root.rotation.y = Math.PI; { const y = growYeti(c); if (y) y.smile = 0.8; }
         studioCast.add(c.root); myCast.push({ c, set: "studio" });
       }).catch((e) => console.warn("the yeti failed to load", e)),
       // home: the family at the gate (generic adults); the airport: the family again, and you in your hoodie

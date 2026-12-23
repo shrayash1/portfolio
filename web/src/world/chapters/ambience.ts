@@ -149,6 +149,6 @@ export const AMB6: AmbienceSpec = {
   surface: "carpet",
 };
 export const AMB_LAUNCH: AmbienceSpec = {
-  beds: [{ noise: "pink", freq: 3000, gain: 0.03, level: (h) => THREE.MathUtils.smoothstep(h.seq, 0.1, 0.6) }], // the room opens up as the colour floods in
-  cues: [{ at: 0.12, sfx: "cascade" }, { at: 0.5, sfx: "chime", gain: 0.8 }],
+  beds: [{ noise: "pink", freq: 3000, gain: 0.03, level: (h) => THREE.MathUtils.smoothstep(h.seq, 0.36, 0.6) }], // the room opens up as the colour floods in (ch6-film's LAUNCH: the dark beat ends at 0.37)
+  cues: [{ at: 0.38, sfx: "cascade" }, { at: 0.69, sfx: "chime", gain: 0.8 }],
 };

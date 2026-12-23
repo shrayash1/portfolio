@@ -19,8 +19,8 @@ const IX0 = OFFICE.x - OFFICE.w / 2, IX1 = OFFICE.x + OFFICE.w / 2, IZ0 = OFFICE
 export const SCREEN = { x: 0, z: IZ0 + 0.07, w: 5.6, h: 2.9, y: 1.5 }; // the LED wall's face, floor to near the ceiling
 export const DESK_X = [-5.4, -3.6, 3.6, 5.4];
 export const ROW_A = 0.4, ROW_B = 3.4; // desk centres (z), every desk facing -z (toward the wall), chairs 0.75 behind
-export const YETI_START: [number, number, number] = [-2.2, Y, IZ0 - 0.5]; // behind the screen's face, inside the wall, beside the bench
-export const YETI_END: [number, number, number] = [-2.2, Y, IZ0 + 1.6];
+export const YETI_START: [number, number, number] = [2.1, Y, IZ0 - 0.5]; // behind the screen's face, inside the wall, beside the bench: where the painted snow comes down to the glass
+export const YETI_END: [number, number, number] = [2.1, Y, IZ0 + 1.55];
 export const SAT0 = 0.12; // how much colour the office has before the launch
 export const SHAPES: { kind: "circle" | "triangle" | "square"; color: number; pos: [number, number, number]; spot: string }[] = [
   { kind: "circle", color: 0xffb020, pos: [DESK_X[0], 0.16, ROW_A - 0.1], spot: "under a desk" },
@@ -63,6 +63,13 @@ function screenArt(g: CanvasRenderingContext2D, img?: HTMLImageElement) { // Kid
   g.fillStyle = "#ffffff"; g.font = "900 120px 'Arial Black', Arial, sans-serif"; g.textAlign = "center"; g.lineWidth = 18; g.strokeStyle = "#2a3a8a";
   g.strokeText("KidSage Colorbook", 1410, 150, 1130); g.fillText("KidSage Colorbook", 1410, 150, 1130);
 }
+function walker(g: CanvasRenderingContext2D) { // the one who lives in there, as the painting shows him: a big white shape in the snow
+  const rnd = seeded(23), blob = (x: number, y: number, w: number, h: number, n: number, len: number) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()), px = x + Math.cos(a) * r * w, py = y + Math.sin(a) * r * h, k = 0.4 + 0.3 * (0.5 - (px - x) / w / 2) * (1.15 - 0.3 * (py / 320)); g.strokeStyle = `rgb(${Math.round(225 * k)},${Math.round(238 * Math.min(1, k + 0.05))},${Math.round(255 * Math.min(1, k + 0.1))})`; g.lineWidth = 2 + rnd() * 2; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (rnd() - 0.5) * 6, py + len * (0.7 + rnd() * 0.6)); g.stroke(); } };
+  g.clearRect(0, 0, 256, 320); g.lineCap = "round";
+  blob(100, 250, 24, 52, 260, 16); blob(156, 250, 24, 52, 260, 16); blob(100, 304, 28, 6, 60, 8); blob(158, 304, 28, 6, 60, 8); // legs, feet
+  blob(58, 165, 18, 62, 260, 18); blob(198, 165, 18, 62, 260, 18); blob(128, 160, 58, 70, 900, 18); blob(128, 60, 40, 44, 420, 14); // arms, body, head
+  g.fillStyle = "#33455a"; g.beginPath(); g.ellipse(128, 66, 25, 27, 0, 0, 7); g.fill();
+}
 function sign(g: CanvasRenderingContext2D) {
   g.fillStyle = "#101018"; g.fillRect(0, 0, 768, 192);
   g.fillStyle = "#7a5cff"; g.beginPath(); g.arc(96, 96, 54, 0, Math.PI * 2); g.fill(); g.fillStyle = "#101018"; g.beginPath(); g.arc(118, 84, 40, 0, Math.PI * 2); g.fill();
@@ -90,15 +97,19 @@ function nightPosters(g: CanvasRenderingContext2D) { // two concept paintings: a
 }
 
 /** Points every Standard/Basic material in `root` (not marked userData.keepColour) at one saturation uniform. */
-function desaturate(root: THREE.Object3D, uSat: { value: number }) {
+function desaturate(root: THREE.Object3D, uSat: { value: number }, uWave: { value: THREE.Vector3 }) {
   const patch = (m: THREE.Material) => {
     if (m.userData.keepColour || !((m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshBasicMaterial).isMeshBasicMaterial)) return;
     const prev = m.onBeforeCompile.bind(m); // (a material's own patch first: the nature kit's leaf tint)
     m.onBeforeCompile = (sh, r) => {
       prev(sh, r);
-      sh.uniforms.uSat = uSat;
-      sh.fragmentShader = "uniform float uSat;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
-        "#include <opaque_fragment>\n  gl_FragColor.rgb = mix(vec3(.84, 1., 1.2) * dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)), gl_FragColor.rgb, uSat); // (drained to a cold night grey)");
+      sh.uniforms.uSat = uSat; sh.uniforms.uWave = uWave;
+      sh.vertexShader = "varying vec3 vSatW;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n  { vec4 w6 = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n w6 = instanceMatrix * w6;\n#endif\n vSatW = (modelMatrix * w6).xyz; }");
+      sh.fragmentShader = "uniform float uSat; uniform vec3 uWave; varying vec3 vSatW;\n" + sh.fragmentShader.replace("#include <opaque_fragment>",
+        `#include <opaque_fragment>
+  float s6 = uSat, e6 = 0.; // the colour comes back as a wave: round uWave.xy, as far as uWave.z
+  if (uWave.z > 0.) { float d6 = length(vSatW.xz - uWave.xy) + .2 * sin(vSatW.y * 2.3 + vSatW.x * 1.7) + .14 * sin(vSatW.z * 3.1 + vSatW.y * 4.), k6 = 1. - smoothstep(uWave.z - 1., uWave.z, d6); s6 = mix(uSat, 1., k6); e6 = k6 * (1. - k6) * 4.; }
+  gl_FragColor.rgb = mix(vec3(.84, 1., 1.2) * dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)), gl_FragColor.rgb, s6) * (1. + e6 * .7); // (drained to a cold night grey)`);
     };
     const prevKey = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => "desat-" + prevKey();
     m.needsUpdate = true;
@@ -155,6 +166,18 @@ export function buildStudio(scene: THREE.Scene) {
   img.onload = () => { screenArt((art.image as HTMLCanvasElement).getContext("2d")!, img); art.needsUpdate = true; };
   img.src = "img/kidsage-colorbook.jpg";
   const screenMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.3, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 0.85 });
+  const uFig = { value: new THREE.Vector4(0.5, 0.2, 0.1, 0) }, uRip = { value: new THREE.Vector4(0.5, 0.5, 0, 0) }, figure = canvasTexture(256, 320, walker);
+  screenMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uFig, uRip, tFig: { value: figure } });
+    sh.fragmentShader = "uniform sampler2D tFig; uniform vec4 uFig, uRip;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", `
+  vec2 a6 = vec2(${SCREEN.w.toFixed(2)}, ${SCREEN.h.toFixed(2)}), r6 = (vEmissiveMapUv - uRip.xy) * a6; float l6 = length(r6) + 1e-4, g6 = sin(l6 * 15. - uRip.z * 10.) * exp(-l6 * 1.6) * uRip.w;
+  vec2 u6 = vEmissiveMapUv + r6 / l6 * g6 * .022, f6 = (u6 - uFig.xy) * a6 / uFig.z; // f6: feet at 0, the top of the head at 1
+  vec4 art6 = texture2D(emissiveMap, u6), who6 = texture2D(tFig, vec2(f6.x / .8 + .5, f6.y), 1.5 + uFig.z); // (softer the nearer he is: breath on the glass)
+  who6.rgb /= max(who6.a, .05);
+  who6.a *= step(abs(f6.x), .39) * step(0., f6.y) * step(f6.y, .99) * uFig.w;
+  totalEmissiveRadiance *= mix(art6.rgb, who6.rgb, who6.a) * (1. + g6 * 1.6);`);
+  };
+  screenMat.customProgramCacheKey = () => "led-wall";
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), screenMat); screen.name = "led-wall"; // in front of its bezel
   screen.position.set(SCREEN.x, SCREEN.y, SCREEN.z); studio.add(screen);
   const screenLight = new THREE.PointLight(0xcfe4ff, 4, 9, 1.6); screenLight.position.set(0, 1.6, IZ0 + 1.2); scene.add(screenLight);
@@ -210,133 +233,61 @@ export function buildStudio(scene: THREE.Scene) {
     const m = new THREE.Mesh(shapeGeo[s.kind], mat); m.name = `shape-${s.kind}`; m.position.set(...s.pos); m.rotation.y = faces[s.kind]; m.castShadow = true;
     scene.add(m); return m; // the glow is emissive + bloom (no light each: fewer lights)
   });
+  const held = new Set<number>();
   // so they can be found: sparks in the shape's own colour circling it and rising above the desks
   const sparks = SHAPES.map((s) => { const p = motes(s.color); p.name = `sparks-${s.kind}`; p.visible = true; p.position.set(s.pos[0], s.pos[1] - 0.12, s.pos[2]); p.scale.setScalar(0.8); scene.add(p); return p; });
 
   const ns = natureNow(); if (ns) placeNature(studio, ns, kitPotsTake(), false, true); // the potted bushes (own copies: greyed with the rest)
-  const uSat = { value: SAT0 };
-  desaturate(studio, uSat);
+  const uSat = { value: SAT0 }, uWave = { value: new THREE.Vector3(0, 0, 0) };
+  desaturate(studio, uSat, uWave);
+
+  // a light for the scenes (a monitor on a face, the colour arriving), off in play
+  const key = new THREE.PointLight(0xffffff, 0, 5, 1.8); scene.add(key);
+  // what is in the air in the scenes: snow out of the screen, then paint
+  const FLAKES = 240, fr = seeded(31), seeds = Array.from({ length: FLAKES }, () => [fr(), fr(), fr(), fr(), fr()]), flakeGeo = new THREE.BufferGeometry();
+  flakeGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(FLAKES * 3), 3)); flakeGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(FLAKES * 3), 3));
+  const air = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ size: 0.05, map: canvasTexture(32, 32, (g) => { const d = g.createRadialGradient(16, 16, 0, 16, 16, 15); d.addColorStop(0, "#fff"); d.addColorStop(0.5, "rgba(255,255,255,.75)"); d.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = d; g.fillRect(0, 0, 32, 32); }), vertexColors: true, transparent: true, depthWrite: false })); air.name = "air"; air.visible = false; air.frustumCulled = false; scene.add(air);
+  const PAINT = [0xff7a2a, 0xffc02a, 0x1fd0c0, 0xff4aa0, 0x8a4aff, 0x3cbf6a].map((h) => new THREE.Color(h)), SNOW = new THREE.Color(0xf4f8ff), lampK = (k: number, i: number) => { lamps[i].color.lerpColors(COLD, WARM[i], k); lamps[i].intensity = (13 + 7 * k) * dimmed; }; let dimmed = 1, level = 0;
 
   return {
     update(t: number, player?: THREE.Vector3) {
       shapes.forEach((m, k) => {
+        if (held.has(k)) { m.rotation.z = Math.sin(t * 1.3 + k) * 0.15; return; } // the launch holds it
         m.rotation.z = Math.sin(t * 1.3 + k) * 0.15; m.position.y = SHAPES[k].pos[1] + Math.sin(t * 2 + k * 2) * 0.02;
         const near = player ? 1 - THREE.MathUtils.smoothstep(Math.hypot(player.x - SHAPES[k].pos[0], player.z - SHAPES[k].pos[2]), 1.5, 4) : 0; // busier when you're close
         tickMotes(sparks[k], t + k); sparks[k].scale.setScalar(0.8 + near * 0.25);
       });
     },
     /** 0 = grey, 1 = full colour; one write recolours the whole studio. */
-    setSaturation(s: number) { uSat.value = s; const k = (s - SAT0) / (1 - SAT0); lamps.forEach((l, i) => { l.color.lerpColors(COLD, WARM[i], k); l.intensity = 13 + 7 * k; }); },
+    setSaturation(s: number) { uSat.value = s; uWave.value.z = 0; level = (s - SAT0) / (1 - SAT0); lamps.forEach((_l, i) => lampK(level, i)); },
+    /** The colour comes back in a wave: a circle round (x, z), r metres out so far (0 = not begun). */
+    wave(x: number, z: number, r: number) { uWave.value.set(x, z, r); lamps.forEach((l, i) => lampK(Math.max(level, THREE.MathUtils.smoothstep(r - Math.hypot(l.position.x - x, l.position.z - z), -1, 1)), i)); },
+    /** The room's lamps, 1 = as in play. */
+    dim(k: number) { dimmed = k; lamps.forEach((_l, i) => lampK(level, i)); },
+    key(at: [number, number, number] | null, power = 0, color = 0xffffff) { key.intensity = at ? power : 0; if (at) key.position.set(...at); key.color.set(color); },
+    /** Someone in the painting: x across the screen 0..1, his feet y, his height in metres; null = nobody. */
+    figure(x: number | null, y = 0, h = 1) { uFig.value.set(x ?? 0, y, h, x === null ? 0 : 1); },
+    /** Rings in the glass round a point of the room, t seconds old. */
+    ripple(x: number, y: number, t: number, k: number) { uRip.value.set((x - SCREEN.x) / SCREEN.w + 0.5, (y - SCREEN.y) / SCREEN.h + 0.5, t, k); },
+    /** Snow blown in through the screen, or paint thrown off the wave; t seconds since it began, under 0 = none. */
+    flakes(kind: "snow" | "paint", from: [number, number, number], t: number) {
+      air.visible = t >= 0; if (t < 0) return;
+      const p = flakeGeo.getAttribute("position"), c = flakeGeo.getAttribute("color"), out = (1 - Math.exp(-1.5 * t)) / 1.5;
+      seeds.forEach(([a, b, d, e, f], i) => {
+        const late = Math.max(0, t - d * 0.9), go = kind === "snow" ? (1 - Math.exp(-1.4 * late)) / 1.4 : out, sway = Math.sin(t * (1 + e) + i) * 0.12;
+        if (kind === "snow") p.setXYZ(i, from[0] + (a - 0.5) * 1.1 + (e - 0.5) * 2.6 * go + sway, Math.max(0.03, from[1] + b * 2.4 + (0.4 * go - 0.32 * late * (0.5 + f)) * (late > 0 ? 1 : 0)), late > 0 ? from[2] + (1.5 + 3 * e) * go : from[2] - 1);
+        else { const an = a * 6.283, sp = 2 + 7 * b; p.setXYZ(i, from[0] + Math.cos(an) * sp * out + sway, Math.max(0.03, from[1] + (1.2 + 3 * d) * out - 0.42 * t * t * (0.35 + 0.4 * e)), from[2] + Math.sin(an) * sp * out); }
+        const k = kind === "snow" ? SNOW : PAINT[i % PAINT.length]; c.setXYZ(i, k.r, k.g, k.b);
+      });
+      p.needsUpdate = c.needsUpdate = true;
+    },
+    /** A found shape, back for the launch: where it hangs and how big (null = gone). */
+    shape(k: number, at: [number, number, number] | null, size = 1) { shapes[k].visible = !!at && size > 0.01; if (at) { held.add(k); shapes[k].position.set(...at); shapes[k].rotation.y = 0; shapes[k].scale.setScalar(Math.max(0.01, size)); } },
     /** Greys something added later along with the studio. */
-    grey(o: THREE.Object3D) { desaturate(o, uSat); },
+    grey(o: THREE.Object3D) { desaturate(o, uSat, uWave); },
     /** The screen's brightness (1 = normal); the yeti's arrival and the launch pulse it, and its glow blooms. */
     setGlow(g: number) { screenMat.emissiveIntensity = 0.85 * g; screenLight.intensity = 4 * g; },
     /** Shape k has been collected: it and its sparks go. */
     collect(k: number) { for (const o of [shapes[k], sparks[k]]) if (o) o.visible = false; },
   };
-}
-
-// ---------- the yeti's coat ----------
-// one soft blob, shared by every tuft: sphere normals so the fur shades softly, its surface pushed in and out a little
-const TUFT = (() => {
-  const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = g.getAttribute("position"), n = g.getAttribute("normal"), v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize(); n.setXYZ(i, v.x, v.y, v.z);
-    v.multiplyScalar(1 + 0.16 * Math.sin(3.3 * v.x + 1.9 * v.y) * Math.cos(2.7 * v.z));
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  return g;
-})();
-const BALL = new THREE.SphereGeometry(1, 12, 8).toNonIndexed();
-
-/** The yeti's coat on a Mesh2Motion body: shaggy white tufts along the torso, arms and legs, a big round furry head
- *  and a friendly light-blue face (eyes, nose, smile, cheeks). It is ONE skinned mesh on the body's own skeleton (each
- *  tuft weighted to the bone it sits on), so it follows every clip for one extra draw call. Null if there is no rig. */
-export function yetiCoat(root: THREE.Object3D): THREE.SkinnedMesh | null {
-  let body: THREE.SkinnedMesh | null = null;
-  root.traverse((o) => { if (!body && (o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh; });
-  if (!body) return null;
-  const b: THREE.SkinnedMesh = body, sk = b.skeleton;
-  const idx = (name: string) => sk.bones.findIndex((x) => x.name === name);
-  const at = (name: string) => { const i = idx(name); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(sk.boneInverses[i]).invert()); };
-  const head = at("head"), pelvis = at("pelvis");
-  if (!head || !pelvis) return null;
-  const U = head.distanceTo(pelvis) / 0.75; // ~1 for a 1.75 m figure
-  const up = new THREE.Vector3(0, 1, 0), foot = at("foot_l"), ball = at("ball_l");
-  const fwd = foot && ball ? ball.clone().sub(foot).setY(0) : new THREE.Vector3(0, 0, 1);
-  if (fwd.lengthSq() < 1e-8) fwd.set(0, 0, 1);
-  fwd.normalize();
-  const right = new THREE.Vector3().crossVectors(up, fwd).normalize();
-  const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd));
-  const rnd = seeded(17);
-  const FUR = [0xf6f8fc, 0xeaf0f8, 0xfdfeff, 0xdfe7f2].map((h) => new THREE.Color(h));
-  const parts: THREE.BufferGeometry[] = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  const add = (geo: THREE.BufferGeometry, p: THREE.Vector3, rot: THREE.Quaternion, s: THREE.Vector3, color: THREE.Color, bone: number) => {
-    const g = geo.clone().applyMatrix4(m.compose(p, rot, s)).applyMatrix4(b.bindMatrixInverse); // into the body's bind space
-    const n = g.getAttribute("position").count, col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { col.set([color.r, color.g, color.b], i * 3); si[i * 4] = bone; sw[i * 4] = 1; }
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(si, 4));
-    g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(sw, 4));
-    parts.push(g);
-  };
-  const tuft = (p: THREE.Vector3, size: number, bone: number) =>
-    add(TUFT, p, q.setFromEuler(e.set(rnd() * 6, rnd() * 6, rnd() * 6)), new THREE.Vector3(size, size * 1.2, size), FUR[Math.floor(rnd() * FUR.length)], bone);
-  // a ring of tufts all along a bone, from it to its child
-  const limb = (name: string, child: string, r: number, n: number, s: number) => {
-    const i = idx(name), A = at(name), B = at(child);
-    if (i < 0 || !A || !B) return;
-    const d = B.clone().sub(A), dir = d.clone().normalize();
-    const u = new THREE.Vector3().crossVectors(dir, Math.abs(dir.y) < 0.9 ? up : right).normalize(), w = new THREE.Vector3().crossVectors(dir, u);
-    for (let k = 0; k < n; k++) {
-      const t = (k + 0.5) / n, a = k * 2.39996 + rnd(), rr = r * U * (0.85 + 0.3 * rnd());
-      tuft(A.clone().addScaledVector(d, t).addScaledVector(u, Math.cos(a) * rr).addScaledVector(w, Math.sin(a) * rr), s * U * (0.8 + 0.4 * rnd()), i);
-    }
-  };
-  // the body: bulky and broad through the chest and shoulders
-  limb("pelvis", "spine_01", 0.17, 9, 0.13);
-  limb("spine_01", "spine_02", 0.21, 11, 0.14);
-  limb("spine_02", "spine_03", 0.24, 12, 0.15);
-  limb("spine_03", "neck_01", 0.24, 12, 0.15);
-  limb("neck_01", "head", 0.13, 6, 0.11);
-  for (const s of ["l", "r"]) {
-    limb("clavicle_" + s, "upperarm_" + s, 0.13, 5, 0.13);
-    limb("upperarm_" + s, "lowerarm_" + s, 0.11, 9, 0.11);
-    limb("lowerarm_" + s, "hand_" + s, 0.1, 9, 0.1);
-    limb("hand_" + s, "middle_01_" + s, 0.06, 4, 0.09); // mitten paws
-    limb("thigh_" + s, "calf_" + s, 0.14, 11, 0.13);
-    limb("calf_" + s, "foot_" + s, 0.12, 10, 0.12);
-    limb("foot_" + s, "ball_" + s, 0.08, 5, 0.11); // big fluffy feet
-  }
-  // the head: a big round ball of fur with the face left open
-  const hi = idx("head"), C = head.clone().addScaledVector(up, 0.1 * U), R = 0.16 * U;
-  for (let k = 0; k < 34; k++) {
-    const y = 1 - (2 * (k + 0.5)) / 34, r = Math.sqrt(1 - y * y), a = k * 2.39996;
-    const dir = new THREE.Vector3().addScaledVector(right, Math.cos(a) * r).addScaledVector(up, y).addScaledVector(fwd, Math.sin(a) * r);
-    if (dir.dot(fwd) > 0.55 && dir.y < 0.6) continue; // the face
-    tuft(C.clone().addScaledVector(dir, R), 0.095 * U * (0.85 + 0.3 * rnd()), hi);
-  }
-  // the face: a light-blue patch, big friendly eyes with a glint, a little nose, a smile, rosy cheeks
-  const F = C.clone().addScaledVector(fwd, R * 0.72);
-  const on = (dx: number, dy: number, dz: number) => F.clone().addScaledVector(right, dx * U).addScaledVector(up, dy * U).addScaledVector(fwd, dz * U);
-  const col = (h: number) => new THREE.Color(h), S = (x: number, y = x, z = x) => new THREE.Vector3(x * U, y * U, z * U);
-  add(BALL, on(0, 0, 0), face, S(0.13, 0.12, 0.07), col(0x9fd3f2), hi);
-  for (const s of [-1, 1]) {
-    add(BALL, on(s * 0.048, 0.026, 0.055), face, S(0.026, 0.03, 0.018), col(0xffffff), hi);
-    add(BALL, on(s * 0.046, 0.022, 0.07), face, S(0.016, 0.019, 0.01), col(0x1a1a2a), hi);
-    add(BALL, on(s * 0.04 + 0.006, 0.032, 0.079), face, S(0.005), col(0xffffff), hi);
-    add(BALL, on(s * 0.078, -0.022, 0.045), face, S(0.02, 0.012, 0.01), col(0xf2a0b8), hi);
-  }
-  add(BALL, on(0, -0.004, 0.072), face, S(0.018, 0.013, 0.012), col(0x4a6aa8), hi);
-  const smile = new THREE.TorusGeometry(1, 0.2, 6, 14, Math.PI).toNonIndexed().rotateZ(Math.PI); // the lower half: a smile
-  add(smile, on(0, -0.045, 0.062), face, S(0.032, 0.032, 0.03), col(0x4a2a3a), hi);
-
-  const geo = mergeGeometries(parts)!;
-  const coat = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
-  coat.name = "yeti-coat";
-  coat.position.copy(b.position); coat.quaternion.copy(b.quaternion); coat.scale.copy(b.scale);
-  b.parent!.add(coat);
-  coat.bind(sk, b.bindMatrix);
-  coat.frustumCulled = false; coat.castShadow = true; coat.receiveShadow = true;
-  return coat;
 }

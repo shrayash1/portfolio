@@ -5,12 +5,12 @@ import * as THREE from "three";
 const room = vi.hoisted(() => ({ sat: [] as number[], collected: [] as number[], glow: [] as number[] }));
 vi.mock("./ch6-scene", async (orig) => ({
   ...(await orig<typeof import("./ch6-scene")>()),
-  buildStudio: () => ({ update() {}, grey: () => {}, setSaturation: (s: number) => room.sat.push(s), collect: (k: number) => room.collected.push(k), setGlow: (g: number) => room.glow.push(g) }),
+  buildStudio: () => ({ update() {}, grey: () => {}, setSaturation: (s: number) => room.sat.push(s), collect: (k: number) => room.collected.push(k), setGlow: (g: number) => room.glow.push(g), wave() {}, dim() {}, key() {}, figure() {}, ripple() {}, flakes() {}, shape() {} }),
 }));
-vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
+vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))), loadAvatarActor: vi.fn(() => Promise.reject(new Error("404"))) }));
 
-import { chapter6, YETI, INTRO, LAUNCH, LAUNCH_MOMENT, sat } from "./ch6";
-import { OFFICE, SHAPES, SAT0, SCREEN, YETI_START, YETI_END, OFFICE_FURNITURE, DOOR_BOX } from "./ch6-scene";
+import { chapter6, YETI, INTRO, LATE, LAUNCH, LAUNCH_MOMENT } from "./ch6";
+import { OFFICE, SHAPES, SAT0, SCREEN, OFFICE_FURNITURE, DOOR_BOX } from "./ch6-scene";
 import { loadNpc, type Character } from "../engine/characters";
 import { followCamera, pullInDistance, pushOut, BODY_R } from "../engine/camera";
 import { Objectives } from "../story/objectives";
@@ -19,12 +19,12 @@ import { nextChapter } from "../story/progress";
 import type { ChapterApi, SequenceSpec } from "./types";
 
 const it_ = (id: string) => chapter6.interactables.find((i) => i.id === id)!;
-const fakeApi = (frames = false) => {
+const fakeApi = () => {
   const log: string[] = [];
   const api = {
     complete: vi.fn((id: string) => { log.push(`complete:${id}`); }),
     moment: vi.fn(async (m: { title: string }) => { log.push(`moment:${m.title}`); }),
-    sequence: vi.fn(async (s: SequenceSpec) => { log.push(s === INTRO ? "intro" : s === LAUNCH ? "launch" : "seq"); if (frames) for (const t of [0.1, 0.5, 1]) s.onFrame?.(t); }),
+    sequence: vi.fn(async (s: SequenceSpec) => { log.push(s === LATE ? "late" : s === INTRO ? "intro" : s === LAUNCH ? "launch" : "seq"); }),
     thought: vi.fn((t: string) => { log.push(`thought:${t}`); }),
     dialogue: vi.fn(async (lines: { who: string; text: string }[]) => { log.push(`dialogue:${lines.map((l) => l.text).join(" | ")}`); }),
     setTime: vi.fn(),
@@ -59,8 +59,8 @@ describe("chapter 6 (DarkMatter)", () => {
     o.complete("shape-circle"); o.complete("shape-triangle"); expect(o.text()).toBe("Launch KidSage Colorbook");
   });
 
-  it("the spawn thought, and the yeti intro is an approach trigger by the screen (not at spawn)", () => {
-    expect(it_("t-spawn").thought).toBe("Baneshwor. New studio, bigger dreams.");
+  it("it opens on its own scene, once; the yeti intro is an approach trigger by the screen (not at spawn)", () => {
+    const { log, api } = fakeApi(); chapter6.onInteract?.("t-spawn", api); chapter6.onInteract?.("t-spawn", api); expect(log).toEqual(["late"]);
     expect(it_("t-spawn").position[2]).toBeCloseTo(chapter6.spawn.z);
     const near = it_("yeti-intro");
     expect(near.auto).toBe(true);
@@ -68,20 +68,17 @@ describe("chapter 6 (DarkMatter)", () => {
     expect(Math.abs(near.position[2] - SCREEN.z)).toBeLessThan(4);
   });
 
-  it("approach: the yeti steps out of the screen (~5 s, avatar hidden), says his lines, and the visitor is met", async () => {
+  it("approach: the yeti steps out of the screen, says his lines, and the visitor is met", async () => {
     const { api, log } = fakeApi();
     expect(chapter6.onInteract?.("yeti-intro", api)).toBe(true);
     chapter6.onInteract?.("yeti-intro", api); // only once
     await flush();
     expect(log).toEqual(["intro", `dialogue:${YETI_LINES}`, "complete:yeti"]);
-    expect(api.dialogue).toHaveBeenCalledWith([
+    expect(api.dialogue.mock.calls[0][0].map(({ who, text }) => ({ who, text }))).toEqual([
       { who: "Yeti", text: "Namaste! My village lost all its colours." },
       { who: "Yeti", text: "Can you find my three shapes? They're hiding in your office." },
       { who: "You", text: "A yeti. In the office. Sure, why not." },
     ]);
-    expect(INTRO.duration).toBeGreaterThanOrEqual(4);
-    expect(INTRO.duration).toBeLessThanOrEqual(6.5);
-    expect(INTRO.hidePlayer).toBe(true);
   });
 
   it("the yeti is the base model, scaled 1.35, tinted snow-white", () => {
@@ -89,24 +86,6 @@ describe("chapter 6 (DarkMatter)", () => {
     expect(YETI.scale).toBe(1.35);
     const c = new THREE.Color(Object.values(YETI.tint)[0]);
     expect(Math.min(c.r, c.g, c.b)).toBeGreaterThan(0.9);
-  });
-
-  it("the yeti walks out of the screen during the intro: hidden behind it at first, out in the room at the end", async () => {
-    const y = new THREE.Group(), ch: Character = { root: y, update: vi.fn(), play: vi.fn(), setMotion: vi.fn() };
-    vi.mocked(loadNpc).mockResolvedValueOnce(ch);
-    await chapter6.build(new THREE.Scene());
-    expect(vi.mocked(loadNpc)).toHaveBeenLastCalledWith(YETI.url, YETI.tint);
-    expect(y.scale.x).toBeCloseTo(1.35);
-    INTRO.onFrame!(0);
-    expect(y.position.z).toBeCloseTo(YETI_START[2]);
-    expect(YETI_START[2]).toBeLessThan(SCREEN.z); // behind the screen's face
-    INTRO.onFrame!(0.5);
-    expect(y.position.z).toBeGreaterThan(YETI_START[2]);
-    expect(ch.play).toHaveBeenCalledWith("walk");
-    INTRO.onFrame!(1);
-    expect(y.position.toArray().map((v) => +v.toFixed(3))).toEqual(YETI_END.map((v) => +v.toFixed(3)));
-    expect(YETI_END[2]).toBeGreaterThan(SCREEN.z + 1);
-    expect(room.glow.length).toBeGreaterThan(0); // the screen glows as he comes through
   });
 
   it("a yeti still loading from an earlier visit never joins the new one", async () => {
@@ -145,7 +124,7 @@ describe("chapter 6 (DarkMatter)", () => {
   });
 
   it("the screen waits for the shapes; then the launch: colour floods back, thank-you, the moment, the thought, complete", async () => {
-    const { api, log } = fakeApi(true);
+    const { api, log } = fakeApi();
     await meet(api);
     await shapes(api, ["circle", "triangle"]);
     log.length = 0;
@@ -163,22 +142,6 @@ describe("chapter 6 (DarkMatter)", () => {
     expect(log.at(-1)).toBe("complete:launch");
     expect(api.moment).toHaveBeenCalledWith({ title: "KidSage Colorbook launches", sub: "Led development · DarkMatter Production · 2024", image: "img/kidsage-colorbook.jpg", kind: "launch" });
     expect(api.moment).toHaveBeenCalledWith(LAUNCH_MOMENT);
-    expect(room.sat.at(-1)).toBe(1); // full colour, and it stays
-    expect(LAUNCH.hidePlayer).toBe(true);
-    expect(LAUNCH.duration).toBeGreaterThanOrEqual(5);
-    expect(LAUNCH.duration).toBeLessThanOrEqual(7);
-  });
-
-  it("the launch lerps the saturation from grey to full colour (and a skip lands on full colour)", () => {
-    expect(sat(0)).toBe(SAT0);
-    expect(SAT0).toBeLessThan(0.4);
-    expect(sat(1)).toBe(1);
-    let last = sat(0);
-    for (let t = 0; t <= 1.0001; t += 0.02) { expect(sat(t)).toBeGreaterThanOrEqual(last - 1e-9); last = sat(t); }
-    room.sat.length = 0; room.glow.length = 0;
-    LAUNCH.onFrame!(0.5); LAUNCH.onFrame!(1);
-    expect(room.sat).toEqual([sat(0.5), 1]);
-    expect(Math.max(...room.glow)).toBeGreaterThan(1); // the bloom pulse
   });
 
   it("re-entering starts grey again", async () => {

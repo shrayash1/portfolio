@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { buildStudio, yetiCoat, SAT0, SHAPES, SCREEN, BENCH_BOX, OFFICE_FURNITURE, YETI_START, YETI_END } from "./ch6-scene";
+import { buildStudio, SAT0, SHAPES, SCREEN, BENCH_BOX, OFFICE_FURNITURE, YETI_START, YETI_END } from "./ch6-scene";
 
 // jsdom has no 2D canvas: a context whose every call is a no-op is enough to build the scene's geometry
 const noop: unknown = new Proxy(() => noop, { get: (_t, k) => (k === "canvas" ? document.createElement("canvas") : noop), apply: () => noop });
@@ -44,7 +44,7 @@ it("the office starts grey: one shared saturation uniform on every material, whi
   expect(shaders.every((sh) => sh.uniforms.uSat.value === 1)).toBe(true); // shared: one write recolours everything
   const keys = new Set(patched.map((m) => (m.material as THREE.Material).customProgramCacheKey()));
   expect([...keys].every((k) => k.startsWith("desat-"))).toBe(true);
-  expect(keys.size).toBeLessThanOrEqual(4); // plain, the walls, the floor, the furniture's wood grain
+  expect(keys.size).toBeLessThanOrEqual(5); // the screen, plain, the walls, the floor, the furniture's wood grain
   // a new visit starts grey again
   const again = build().meshes.find((m) => !(m.material as THREE.Material).userData.keepColour)!;
   expect(compile(again.material as THREE.Material).uniforms.uSat.value).toBe(SAT0);
@@ -83,47 +83,22 @@ it("the media bench is solid and the yeti steps out beside it; a trimmed set of 
   expect(lights).toBeLessThanOrEqual(5);
 });
 
-it("Y1: the yeti's coat is one skinned mesh on the body's own skeleton: tufts follow their bones, a big furry head, a blue face", () => {
-  // a small stand-in rig: pelvis -> spine_01 -> neck_01 -> head -> head_leaf, and a leg with a foot pointing +z
-  const mk = (name: string, y: number, z = 0) => { const b = new THREE.Bone(); b.name = name; b.position.set(0, y, z); return b; };
-  const pelvis = mk("pelvis", 1), spine = mk("spine_01", 0.3), neck = mk("neck_01", 0.35), head = mk("head", 0.12), leaf = mk("head_leaf", 0.2);
-  const thigh = mk("thigh_l", -0.05), calf = mk("calf_l", -0.45), foot = mk("foot_l", -0.45), ball = mk("ball_l", -0.05, 0.12);
-  pelvis.add(spine, thigh); spine.add(neck); neck.add(head); head.add(leaf); thigh.add(calf); calf.add(foot); foot.add(ball);
-  const bones = [pelvis, spine, neck, head, leaf, thigh, calf, foot, ball];
-  const g = new THREE.BoxGeometry(0.3, 1.8, 0.2);
-  const n = g.getAttribute("position").count;
-  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(new Array(n * 4).fill(0), 4));
-  g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
-  const body = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial());
-  const model = new THREE.Group(); model.add(body, pelvis); model.updateMatrixWorld(true);
-  body.bind(new THREE.Skeleton(bones));
-  const coat = yetiCoat(model)!;
-  expect(coat).toBeTruthy();
-  expect((coat as THREE.SkinnedMesh).isSkinnedMesh).toBe(true);
-  expect(coat.skeleton).toBe(body.skeleton);
-  expect(coat.parent).toBe(model);
-  let meshes = 0; model.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes++; });
-  expect(meshes).toBe(2); // the body and one coat: one extra draw call
-  const pos = coat.geometry.getAttribute("position"), idx = coat.geometry.getAttribute("skinIndex"), col = coat.geometry.getAttribute("color");
-  const headI = bones.indexOf(head), headW = head.getWorldPosition(new THREE.Vector3());
-  let onHead = 0, blue = 0, far = 0;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    if (idx.getX(i) !== headI) continue;
-    onHead++;
-    v.fromBufferAttribute(pos, i);
-    if (v.distanceTo(headW) > 0.6) far++;
-    if (col.getZ(i) > col.getX(i) + 0.15) blue++;
-  }
-  expect(onHead).toBeGreaterThan(200); // a big furry head
-  expect(far).toBe(0);
-  expect(blue).toBeGreaterThan(0); // the light-blue face
-  // the coat follows the bones: turn the head and its tufts move with it
-  const i0 = Array.from({ length: pos.count }, (_, i) => i).find((i) => idx.getX(i) === headI)!;
-  const rest = coat.applyBoneTransform(i0, new THREE.Vector3().fromBufferAttribute(pos, i0));
-  head.rotation.y = 1.2; head.position.x += 0.3; model.updateMatrixWorld(true); coat.skeleton.update();
-  const moved = coat.applyBoneTransform(i0, new THREE.Vector3().fromBufferAttribute(pos, i0));
-  expect(moved.distanceTo(rest)).toBeGreaterThan(0.2);
+it("the launch's colour comes as a wave from a point, reaching the lamps as it passes; a full saturation clears it", () => {
+  const { meshes, s, scene } = build(), m = meshes.find((x) => !(x.material as THREE.Material).userData.keepColour)!, u = compile(m.material as THREE.Material).uniforms as unknown as { uWave: { value: THREE.Vector3 } }, lamps: THREE.PointLight[] = [];
+  scene.traverse((o) => { if ((o as THREE.PointLight).isPointLight) lamps.push(o as THREE.PointLight); });
+  s.setSaturation(SAT0); const cold = lamps.map((l) => l.color.getHex()), changed = () => lamps.filter((l, i) => l.color.getHex() !== cold[i]).length;
+  s.wave(0, -3, 1); expect(u.uWave.value.toArray()).toEqual([0, -3, 1]); expect(changed()).toBe(0); // not there yet
+  s.wave(0, -3, 15); expect(changed()).toBeGreaterThanOrEqual(2);
+  s.setSaturation(1); expect(u.uWave.value.z).toBe(0);
+});
+
+it("the launch can hang a found shape in the air and take it away again; the air is clear unless a scene fills it", () => {
+  const { scene, s } = build(), circle = scene.getObjectByName("shape-circle")!, air = scene.getObjectByName("air")!;
+  s.collect(0); expect(circle.visible).toBe(false); expect(air.visible).toBe(false);
+  s.shape(0, [0, 1.5, -3], 0.5); s.update(3); expect(circle.visible).toBe(true); expect(circle.position.toArray()).toEqual([0, 1.5, -3]); // (its own bobbing lets go of it)
+  s.shape(0, null); expect(circle.visible).toBe(false);
+  for (const kind of ["snow", "paint"] as const) for (const t of [0, 1, 4]) { s.flakes(kind, [2, 0, -5], t); const p = (air as THREE.Points).geometry.getAttribute("position"); for (let i = 0; i < p.count; i++) expect(p.getY(i)).toBeGreaterThan(0); }
+  s.flakes("snow", [0, 0, 0], -1); expect(air.visible).toBe(false);
 });
 
 it("each shape has sparks in its own colour rising above the desks; they go with it", () => {

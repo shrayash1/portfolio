@@ -96,7 +96,8 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 ### 6 · The yeti (DarkMatter)
 - Story: a yeti steps out of the screen; he finds the shapes; the game launches and colour returns.
 - New: grey room, he is alone with the monitor's glow → a hand of light on the glass → the yeti ducks under the frame; he steps back → at the launch, colour starts from his face outwards.
-- [ ] arrival · [ ] launch · [ ] tested
+- [x] opening (his desk late in the day, his face in the monitor's light, the grey village at the end of the room) · [x] the yeti himself (real hair, a sculpted face that blinks, talks and looks at you) · [x] arrival (a shape walking up inside the painting, rings in the glass, the hand, the snow, two faces) · [x] the talk · [x] launch (shapes into the screen, a dark beat, colour spreading from him across the room, the hand on his shoulder) · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 42 draw calls and 180k triangles)
+- [ ] sound pass
 
 ### 7 · Take-off
 - Story: the visa interview, goodbyes, the airport, the flight, dawn in America.

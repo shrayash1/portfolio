@@ -464,7 +464,7 @@ export class Game {
     const p = this.player.position, both = lines.some((l) => l.who !== "You"); let who: Character | null = null, best = 3.4;
     if (both) for (const n of this.npcs) { const d = Math.hypot(n.c.root.position.x - p.x, n.c.root.position.z - p.z); if (n.c.root.visible && !n.spec.patrol && d < best) { best = d; who = n.c; } }
     const it = this.pending, at = new THREE.Vector3(); if (it) at.set(it.position[0], p.y + 1.5, it.position[2]);
-    this.talk = both && !who && !it ? null : { who, at: both ? at : at.set(0, 0, 0), side: 1, n: -1, total: lines.length, set: null, t: 0 };
+    this.talk = both && !who && !it && !lines.some((l) => l.shot) ? null : { who, at: both ? at : at.set(0, 0, 0), side: 1, n: -1, total: lines.length, set: null, t: 0 };
     if (!both && this.talk) this.talk.who = null;
   }
   /** Each line has its own shot, cut on the change of speaker. A set-up something stands in front of is tried from the other side, then dropped. */
