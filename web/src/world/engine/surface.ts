@@ -8,8 +8,11 @@ const load = (file: string, srgb = true) => {
 /** Photographed masonry (ambientCG, CC0; web/public/journey/CREDITS.txt): `c` its colour, `n` its normal in red and green, its height in blue. */
 const kept = new Map<string, { c: THREE.Texture; n: THREE.Texture }>();
 const real = (name: string) => { let t = kept.get(name); if (!t) kept.set(name, (t = { c: load(`real/${name}`), n: load(`real/${name}-n`, false) })); return t; };
-const NOISE = `float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
+/** Soft noise is looked up in one small picture of random greys, not worked out: it is asked for many times at every pixel. */
+export const noise = { value: (() => { const d = new Uint8Array(256 * 256); let k = 7; for (let i = 0; i < d.length; i++) d[i] = (k = (k * 16807) % 2147483647) >> 8; const t = new THREE.DataTexture(d, 256, 256, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })() };
+export const NOISE = `uniform sampler2D tNoise;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(tNoise, (i + f * f * (3. - 2. * f) + .5) / 256., 0.).r; }
 `;
 
 /** Open ground and hillsides: `color` broken up by patches of `other` (woods, dry grass), instead of one flat tone. */
@@ -18,7 +21,7 @@ export function terrain(color: number, other: number, size: number) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.other = { value: b };
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = position;");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform vec3 other; varying vec3 vAt;\nvoid main() {")
+    sh.uniforms.tNoise = noise; sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform vec3 other; varying vec3 vAt;\nvoid main() {")
       .replace("#include <color_fragment>", `vec2 q = vec2(vAt.x + vAt.y * .4, vAt.z + vAt.y * .9) / ${size.toFixed(1)}; float k = vn(q) * .5 + vn(q * 2.7) * .3 + vn(q * 9.) * .2;
   diffuseColor.rgb = mix(diffuseColor.rgb, other, smoothstep(.38, .62, k)) * (.72 + .5 * mix(.5, vn(q * 31.), 1. - smoothstep(.25, .7, length(fwidth(q)) * 31.)));`);
   };
@@ -114,7 +117,7 @@ export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall
     if (pic) sh.uniforms.tPlaster = { value: pic };
     sh.vertexShader = sh.vertexShader.replace("void main() {", `${inside ? "attribute vec3 aRoom; varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;\nvoid main() {`)
       .replace("#include <uv_vertex>", `#include <uv_vertex>\n  vAt = ${kind === "paint" || kind === "prop" ? "position" : "(modelMatrix * vec4(position, 1.)).xyz"}; vFace = abs(normal);${inside ? " vRoom = aRoom;" : ""}`);
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `${pic ? "uniform sampler2D tPlaster; " : ""}${inside ? "varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;${wet ? " float wetK = 0.;" : ""}${gloss ? ` float ${gloss[0]} = 0.;` : ""}\nvoid main() {`)
+    sh.uniforms.tNoise = noise; sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `${pic ? "uniform sampler2D tPlaster; " : ""}${inside ? "varying vec3 vRoom; " : ""}varying vec3 vAt, vFace;${wet ? " float wetK = 0.;" : ""}${gloss ? ` float ${gloss[0]} = 0.;` : ""}\nvoid main() {`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n  { ${shader} }`);
     if (wet) sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, .3, wetK);");
     if (gloss) sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, ${gloss[1]}, ${gloss[0]});`);
@@ -130,7 +133,7 @@ export function plaster(color: number) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tPlaster = { value: pic };
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vFace;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vFace = abs(mat3(modelMatrix) * normal);");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tPlaster; varying vec3 vAt, vFace;\nvoid main() {")
+    sh.uniforms.tNoise = noise; sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tPlaster; varying vec3 vAt, vFace;\nvoid main() {")
       .replace("#include <color_fragment>", `vec2 q = vFace.x > max(vFace.y, vFace.z) ? vAt.zy : vFace.y > vFace.z ? vAt.xz : vAt.xy;
   float side = 1. - step(max(vFace.x, vFace.z), vFace.y), along = vAt.x + vAt.z, foot = 1. - smoothstep(.1, 1.3, vAt.y - vn(vec2(along * 1.3, 0.)) * .7), streak = smoothstep(.55, .9, vn(vec2(along * 2.2, vAt.y * .16))) * side;
   diffuseColor.rgb *= mix(vec3(1.), texture2D(tPlaster, q / 2.6).rgb / vec3(.43, .34, .21), .55) * (.86 + .24 * vn(q * .55)) * (1. - .38 * foot * side) * (1. - .16 * streak);`);
@@ -146,7 +149,7 @@ export function brickFronts(walls: THREE.Mesh, grime = true, tone: [number, numb
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tB: { value: b.c }, tP: { value: p.c }, tR: { value: r.c } }, flat ? {} : { tBn: { value: b.n }, tPn: { value: p.n }, tRn: { value: r.n } });
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vNw;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = position; vNw = normal;");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `uniform sampler2D tB, tP, tR${flat ? "" : ", tBn, tPn, tRn"}; varying vec3 vAt, vNw; vec2 relief = vec2(0.);\nvoid main() {`)
+    sh.uniforms.tNoise = noise; sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `uniform sampler2D tB, tP, tR${flat ? "" : ", tBn, tPn, tRn"}; varying vec3 vAt, vNw; vec2 relief = vec2(0.);\nvoid main() {`)
       .replace("#include <color_fragment>", `vec3 fw = abs(vNw); vec2 q = fw.x > .5 ? vAt.zy : fw.y > .5 ? vAt.xz : vAt.xy, gx = dFdx(q), gy = dFdy(q);
   if (vColor.r > 2.25 * max(vColor.g, .001)) { // brick
     float k = 1. / ${size.toFixed(2)}; vec3 t = textureGrad(tB, q * k, gx * k, gy * k).rgb; float mortar = 1. - smoothstep(.2, .5, (t.r - t.b) / max(t.r, .01));
@@ -175,7 +178,7 @@ export function flagstones(wide: number, deep: number, color = 0xffffff, pavers 
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tC: { value: t.c } }, flat ? {} : { tN: { value: t.n } });
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vNw;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vNw = mat3(modelMatrix) * normal;");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `uniform sampler2D tC${flat ? "" : ", tN"}; varying vec3 vAt, vNw; vec2 relief = vec2(0.);
+    sh.uniforms.tNoise = noise; sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + `uniform sampler2D tC${flat ? "" : ", tN"}; varying vec3 vAt, vNw; vec2 relief = vec2(0.);
 float cut(float i, float r) { return i + .46 * (h2(vec2(i, r) + .37) - .5); }
 void main() {`).replace("#include <map_fragment>", `vec3 fw = abs(vNw); vec2 wp = fw.y > .5 ? vAt.xz : vec2(fw.x > .5 ? vAt.z : vAt.x, vAt.y + .1), gx = dFdx(wp), gy = dFdy(wp), p = wp + (vec2(vn(wp * .7), vn(wp * .7 + 9.)) - .5) * ${pavers ? ".02" : ".09"}; float px = length(gx) + length(gy);
   ${pavers ? `vec2 g0 = p / ${deep.toFixed(2)}, c0 = floor(g0), f0 = fract(g0); float d0 = floor(mod(c0.x - c0.y, 4.) + .5), far = d0 < 1.5 ? d0 : d0 < 2.5 ? 1. : 0.; bool lay = d0 < 1.5; if (!lay) { gx = gx.yx; gy = gy.yx; }
@@ -246,7 +249,7 @@ export function stream(color: number) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = u.t;
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt; varying float vSide;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vSide = abs(uv.y * 2. - 1.);");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform float uT; varying vec3 vAt; varying float vSide;\nvoid main() {").replace("#include <color_fragment>", `
+    sh.uniforms.tNoise = noise; sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform float uT; varying vec3 vAt; varying float vSide;\nvoid main() {").replace("#include <color_fragment>", `
   { vec2 q = vAt.xz; q.x -= uT * 1.6; float w = vn(q * vec2(.5, 1.4)) * 2.2, a = vn(q * vec2(1.1, 2.4) + w), b = vn(q * vec2(1.3, 2.1) - w + 7.3), ca = pow(1. - abs(a - b), 9.),
       foam = smoothstep(.52, .8, vn(q * vec2(.35, 3.2)) * .55 + vn(q * vec2(1.4, 6.)) * .25 + smoothstep(.45, 1., vSide) * .45);
     diffuseColor.rgb *= mix(.55, 1.05, smoothstep(0., .8, vSide)); diffuseColor.rgb += vec3(.16, .24, .22) * ca * (1. - vSide * .6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .88, .88), foam * .85); }`);
@@ -302,7 +305,7 @@ export function wild(size = 6, wet?: [number, number, number], o: { cold?: boole
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { tRock: { value: rock.c }, tRockN: { value: rock.n }, tFloor: { value: floor.c }, tFloorN: { value: floor.n } });
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vFace;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vFace = normal;");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tRock, tRockN, tFloor, tFloorN; varying vec3 vAt, vFace; float wildH = 0., wildWet = 0.;\nvoid main() {").replace("#include <color_fragment>", `#include <color_fragment>
+    sh.uniforms.tNoise = noise; sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tRock, tRockN, tFloor, tFloorN; varying vec3 vAt, vFace; float wildH = 0., wildWet = 0.;\nvoid main() {").replace("#include <color_fragment>", `#include <color_fragment>
   { vec3 w = normalize(vFace); vec3 aw = abs(w); float side = smoothstep(.35, .65, aw.x / (aw.x + aw.z + .001)), d = length(vViewPosition);
     vec2 ra = vAt.zy / ${f(size)}, rb = vAt.xy / ${f(size)}, g = vAt.xz; ra.y *= 1.15; rb.y *= 1.15;
     float rh = mix(texture2D(tRockN, rb).b, texture2D(tRockN, ra).b, side), fh = texture2D(tFloorN, g / 2.4).b;
@@ -328,7 +331,7 @@ export function falling() {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = u.t;
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec2 vS;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vS = uv;");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform float uT; varying vec2 vS;\nvoid main() {").replace("#include <color_fragment>", `#include <color_fragment>
+    sh.uniforms.tNoise = noise; sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform float uT; varying vec2 vS;\nvoid main() {").replace("#include <color_fragment>", `#include <color_fragment>
   { float y = pow(vS.y, .72), x = vS.x + (vn(vec2(vS.x * 5., y * 3. - uT * .9)) - .5) * .06, a = vn(vec2(x * 13. + y * 1.5, y * 9. - uT * 3.4)), b = vn(vec2(x * 37. - y * 3., y * 17. - uT * 5.2)), c = vn(vec2(x * 5., y * 4. - uT * 2.1));
     float edge = smoothstep(0., .22, vS.x + (c - .5) * .18) * smoothstep(0., .22, 1. - vS.x + (c - .5) * .18), k = a * .45 + b * .3 + c * .4;
     diffuseColor.a *= edge * smoothstep(.3, .74, k + (1. - y) * .16) * smoothstep(0., .035, vS.y) * mix(.95, .8, y); diffuseColor.rgb *= mix(.5, 1.08, smoothstep(.35, .8, k)); }`);
@@ -341,7 +344,7 @@ export function frozen() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, envMapIntensity: 0.9 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "varying vec3 vAt; float iceK = 0., dustK = 0.;\nvoid main() {").replace("#include <color_fragment>", `#include <color_fragment>
+    sh.uniforms.tNoise = noise; sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "varying vec3 vAt; float iceK = 0., dustK = 0.;\nvoid main() {").replace("#include <color_fragment>", `#include <color_fragment>
   { vec2 g = vAt.xz, w = g + 2.4 * vec2(vn(g * .31), vn(g * .31 + 7.)); float n = vn(w / 11.) * .55 + vn(w / 4.2) * .3 + vn(w / 1.4) * .15, far = 1. - smoothstep(30., 110., length(vViewPosition));
     iceK = smoothstep(.43, .455, n); dustK = smoothstep(.45, .75, vn(g * vec2(.22, .6) + 3.) * .6 + vn(g * 1.9) * .4) * iceK;
     float c1 = abs(vn(w / 3.1 + 11.) - .5), c2 = abs(vn(w / 1.1 + 5.) - .5), crack = max(1. - smoothstep(.004, .022, c1), .5 * (1. - smoothstep(.004, .03, c2))) * iceK * far, rim = smoothstep(.40, .43, n) * (1. - smoothstep(.455, .5, n));

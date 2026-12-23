@@ -22,7 +22,7 @@ const SKY_PARAMS = { turbidity: 7, rayleigh: 2.2, mieCoefficient: 0.006, mieDire
 
 export function createSky(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const sky = new Sky();
-  sky.scale.setScalar(4500);
+  sky.scale.setScalar(4500); sky.renderOrder = 5; // after everything solid: only the sky that shows is painted (its clouds are the dearest pixels in the picture)
   const look = { dome: { value: 1 }, clouds: { value: 0 }, blue: { value: 0 }, night: { value: 0 }, moon: { value: MOON }, moonMap: { value: null as THREE.Texture | null } };
   sky.material.onBeforeCompile = (sh) => { // soft high clouds, lit gold toward the sun
     Object.assign(sh.uniforms, look);

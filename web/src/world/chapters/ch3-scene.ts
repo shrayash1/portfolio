@@ -209,7 +209,7 @@ function duskDome() {
     vertexShader: DOME_VS, fragmentShader: DOME_FS, side: THREE.BackSide, depthWrite: false,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), mat);
-  m.name = "dusk-sky"; m.renderOrder = 1; m.frustumCulled = false; m.visible = false;
+  m.name = "dusk-sky"; m.renderOrder = 6; m.frustumCulled = false; m.visible = false;
   return m;
 }
 

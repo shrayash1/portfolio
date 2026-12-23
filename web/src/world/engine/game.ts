@@ -6,6 +6,7 @@ import { BODY_R, angleDiff, clampDt, followCamera, pullInDistance, pushOut } fro
 import { loadPlayer, loadNpc, type Character } from "./characters";
 import { outfit } from "./person";
 import { wearBag, type BagPick } from "./bag";
+import { look, forgetPeople } from "./sight";
 import { contactDiscs } from "./contact";
 import { pacer } from "./pace";
 import { Dialogue } from "../story/dialogue";
@@ -159,13 +160,14 @@ export class Game {
     }
     this.feet = contactDiscs(this.npcs.length + 1); this.scene.add(this.feet.mesh);
     this.objectives = new Objectives(chapter.objectives);
-    this.input = createInput(r.renderer.domElement);
+    this.input = createInput(r.renderer.domElement, (hold) => store.set({ mouse: hold }));
     r.renderer.domElement.addEventListener("wheel", this.onWheel, { passive: true });
     addEventListener("resize", this.onResize);
     const { pos, look } = followCamera(this.player.position, this.yaw, this.pitch, this.dist);
     this.camera.position.copy(pos); this.camLook.copy(look);
     this.sound = new Soundscape(audio, chapter.ambience);
     if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") { this.wp = new Waypoint(this.scene, this.opts.host); if (chapter.minimap) this.map = new Minimap(this.opts.host, chapter.minimap, undefined, () => this.openMap()); }
+    await r.prepare?.(this.scene, this.camera); if (this.disposed) return;
     store.set({ loading: false, hasMap: !!chapter.minimap, ...this.objectiveText() });
     if (import.meta.env.DEV) (globalThis as unknown as { __world: unknown }).__world = { game: this, step: (dt: number) => { this.step(dt); this.render(); } };
     this.step(1); this.render();
@@ -188,15 +190,16 @@ export class Game {
     this.render();
   }
   setQuality(q: Quality): void { this.r.setQuality(q); this.pace = pacer((s) => this.r.ease?.(s) ?? false); this.render(); }
+  private gaugeAt = 0;
   private pace = pacer((s) => this.r.ease?.(s) ?? false);
   bag: BagPick = "auto"; // the pause menu's Backpack
   setLook(v: number): void { this.r.setLook?.(v); this.render(); }
 
-  pause() { this.paused = true; cancelAnimationFrame(this.raf); audio.setPaused(true); }
+  pause() { this.paused = true; this.input?.free?.(); cancelAnimationFrame(this.raf); audio.setPaused(true); }
   resume() { this.input?.state(); /* drop one-shot keys (the Esc that closed the menu) */ this.paused = false; audio.setPaused(false); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.loop); }
 
   dispose() {
-    this.disposed = true;
+    this.disposed = true; forgetPeople();
     const clip = this.seq && this.seqClip;
     this.endSeq(); this.endMoment(); this.endMiniGame(false); // resolve anything a chapter is awaiting; all skip the store once disposed
     if (clip && store.get().clip === clip) store.set({ clip: null }); // our clip: it must not outlive the chapter
@@ -237,7 +240,7 @@ export class Game {
   private render() {
     this.fit();
     if (this.packed) { this.packed = false; return; } // the scene has already packed up (set, lens, actor): its last picture stays up for this one frame
-    this.r.render(this.scene, this.camera);
+    look(this.camera, !!this.seq || !!this.dialogue || !!this.momentDone); this.r.render(this.scene, this.camera);
   }
 
   /** A story sound; never from a disposed game. */
@@ -316,7 +319,7 @@ export class Game {
       } catch { return null; }
     },
     sfx: (name, gain) => this.cue(name, gain),
-    gauge: (g) => { if (!this.disposed) store.set({ gauge: g }); },
+    gauge: (g) => { const now = performance.now(); if (this.disposed || (g && now - this.gaugeAt < 100)) return; this.gaugeAt = g ? now : 0; store.set({ gauge: g }); }, // (ten times a second reads as smooth: each one redraws the HUD)
     wanted: (stars, searching) => { if (this.disposed) return; const w = stars > 0 ? { stars, searching } : null, o = store.get().wanted; if (w?.stars !== o?.stars || w?.searching !== o?.searching) store.set({ wanted: w }); },
   };
 
@@ -533,7 +536,7 @@ export class Game {
     const was = this.objectives.isDone(id);
     this.objectives.complete(id);
     store.set(this.objectiveText());
-    if (this.objectives.allRequiredDone() && !this.completed) { this.completed = true; this.cue("flourish"); this.opts.onComplete?.(); store.set({ complete: true }); }
+    if (this.objectives.allRequiredDone() && !this.completed) { this.completed = true; this.cue("flourish"); this.opts.onComplete?.(); this.input.free?.(); store.set({ complete: true }); }
     else if (!was && this.objectives.isDone(id)) this.cue("chime");
   }
 
@@ -558,11 +561,12 @@ export class Game {
     this.orbitPitch = THREE.MathUtils.clamp(this.orbitPitch + inp.lookDY * 0.003, -0.2, 0.6);
     if (this.lookIdle > 1.5) { const k = Math.exp(-dt * 3); this.orbit *= k; this.orbitPitch *= k; }
     this.input.consumeLook();
+    if (this.miniDone || this.momentDone) this.input.free?.();
     const busy = !!this.seq || !!this.momentDone || !!this.miniDone; // a sequence, moment card or mini game owns the screen: no walking, no talking
     if (inp.pause && this.seq && this.may(this.seq.spec)) { this.escHeld = 0; this.skip(); return; } // this frame keeps the rail shot: a chained cutscene starts before the next one
     if (this.seq?.spec.group && inp.held) { if ((this.escHeld += dt) >= 0.7) { this.escHeld = 0; this.skipGroup(); return; } } else this.escHeld = 0; // holding Esc: the whole trip
     if (inp.pause) { if (this.miniDone) this.endMiniGame(); else if (!this.momentDone) this.opts.onPause?.(); } // a moment card ignores Esc (the menu would open behind it)
-    if (inp.interact && !busy) this.interact();
+    if ((inp.interact || (inp.punch && this.dialogue)) && !busy) this.interact(); // (a click carries a talk on too)
     if (!busy && !this.dialogue && (inp.map || (inp.manual && !this.ride))) { this.openMap(); if (store.get().map) return; } // Tab, or M on foot (M is the gearbox in a car)
     // a vehicle (Ch.8's car): the chapter steps it; while it returns a view the player rides it, hidden, and the camera chases it
     const still = busy || !!this.dialogue;

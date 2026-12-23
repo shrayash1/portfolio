@@ -422,13 +422,19 @@ function gltfParts(file) { // every primitive in world space, by material name
   return out;
 }
 const TEX = { Bark_NormalTree: "bark", Leaves_NormalTree: "leaves", Leaves_TwistedTree: "bush", Grass: "grass", Leaves: "plant", Flowers: "flowers", Rocks: "rock", PathRocks: "path" };
+/** Fewer triangles, flat-faced: corners at one spot count as one (their hard edges would stop it). */
+function lighter(g, tris) {
+  const p = g.getAttribute("position").array, at = new Map(), spots = [], from = [], idx = Uint32Array.from(g.index.array, (i) => { const v = [...p.slice(i * 3, i * 3 + 3)], k = v.map((c) => Math.round(c * 1e4)).join(); if (!at.has(k)) { at.set(k, from.length); from.push(i); spots.push(...v); } return at.get(k); });
+  g.setIndex([...MeshoptSimplifier.simplify(idx, new Float32Array(spots), 3, tris * 3, 0.2)[0]].map((i) => from[i])); const flat = g.toNonIndexed(); flat.computeVertexNormals(); flat.setIndex([...flat.getAttribute("position").array.keys()].slice(0, flat.getAttribute("position").count)); return flat;
+}
 const nature = [];
 for (const [file, id] of [["CommonTree_3", "tree"], ["Bush_Common", "bush"], ["Grass_Wispy_Short", "grass"], ["Flower_3_Group", "flowers"], ["Rock_Medium_1", "rock"], ["RockPath_Square_Small_1", "stone"]]) {
   const parts = gltfParts(file), by = {};
   for (const p of parts) (by[TEX[p.mat] ?? p.mat] ??= []).push(p.geo);
   const all = new THREE.Box3(); for (const p of parts) { p.geo.computeBoundingBox(); all.union(p.geo.boundingBox); }
   const c = all.getCenter(new THREE.Vector3()), size = all.getSize(new THREE.Vector3());
-  const children = Object.entries(by).map(([name, gs]) => { const g = merge(gs); g.translate(-c.x, -all.min.y, -c.z); g.userData.tiling = [...g.getAttribute("uv").array].some((v) => v < -0.001 || v > 1.001); return { name, geo: g }; });
+  const children = Object.entries(by).map(([name, gs]) => { const g = id === "stone" ? lighter(merge(gs), 130) : merge(gs); // (stepping stones are seen from above, 180 at a time)
+     g.translate(-c.x, -all.min.y, -c.z); g.userData.tiling = [...g.getAttribute("uv").array].some((v) => v < -0.001 || v > 1.001); return { name, geo: g }; });
   console.log(id.padEnd(8), file.padEnd(24), "size", size.toArray().map((v) => v.toFixed(2)).join(" x "), Object.keys(by).join(","), "tris", parts.reduce((a, p) => a + p.geo.index.count / 3, 0));
   nature.push({ name: id, children });
 }

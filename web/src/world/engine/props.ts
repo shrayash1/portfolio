@@ -1,3 +1,4 @@
+import { isHigh, qualityNow } from "./renderer";
 // Breakable street props and pooled debris, as pure state (tested). A car hitting a prop at 4 m/s or more knocks it over
 // (a hydrant bursts into a spray); slower, the prop holds and stops the car. A broken prop comes back 60 s later, once
 // it is off-screen. Debris is a fixed pool: at the cap the oldest piece is reused.
@@ -42,16 +43,22 @@ export function stepProps(list: Prop[], dt: number, offscreen: (p: Prop) => bool
   return back;
 }
 
-export const DEBRIS_CAP = 80;
-export interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; color: number; size: number; rise: boolean; fire?: boolean } // fire: a flame puff (bright, it rises and dies)
-/** A fixed pool of debris bits (shards, chips, smoke puffs, water drops). */
+export const DEBRIS_CAP = 220;
+/** What a bit is: solid (chip, glass) or a soft card (smoke: also dust and mist by its colour; fire, spark, water: engine/particles.ts). */
+export type BitKind = "chip" | "glass" | "smoke" | "fire" | "spark" | "water";
+export interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; span: number; color: number; size: number; kind: BitKind; seed: number; turn: number } // life of span seconds left; turn: how far it has tumbled
+/** Soft ones float: they slow, drift up at `rise` m/s and spread `grow` m a second. The others fall. */
+const FLOAT: Partial<Record<BitKind, { rise: number; drag: number; grow: number }>> = { smoke: { rise: 1.1, drag: 1.8, grow: 0.75 }, fire: { rise: 2, drag: 2.6, grow: 0.9 } };
+/** A fixed pool of debris bits. */
 export class Debris {
   bits: Bit[] = []; private next = 0;
   constructor(readonly cap = DEBRIS_CAP) {}
-  /** n bits at (x, y, z), flung along (ix, iz) and up, for `life` s. At the cap, the oldest are reused. */
-  spawn(n: number, x: number, y: number, z: number, ix: number, iz: number, color: number, rnd: () => number, o: { life?: number; size?: number; rise?: boolean; up?: number; fire?: boolean } = {}) {
-    for (let k = 0; k < n; k++) {
-      const b: Bit = { x, y, z, vx: ix * (0.4 + rnd() * 0.8) + (rnd() - 0.5) * 3, vy: (o.up ?? 3) * (0.5 + rnd()), vz: iz * (0.4 + rnd() * 0.8) + (rnd() - 0.5) * 3, life: (o.life ?? 2.2) * (0.7 + rnd() * 0.6), color, size: (o.size ?? 0.14) * (0.6 + rnd() * 0.8), rise: !!o.rise, fire: o.fire };
+  /** n bits at (x, y, z) (half of them on Lite, more on High), flung along (ix, iz) and up, `spread` m/s apart, for `life` s. At the cap, the oldest are reused. */
+  spawn(n: number, x: number, y: number, z: number, ix: number, iz: number, color: number, o: { life?: number; size?: number; up?: number; kind?: BitKind; spread?: number } = {}, rnd = Math.random) {
+    const many = n < 2 ? n : Math.ceil(n * (qualityNow === "lite" ? 0.5 : isHigh(qualityNow) ? 1.4 : 1)), sp = o.spread ?? 3;
+    for (let k = 0; k < many; k++) {
+      const span = (o.life ?? 2.2) * (0.7 + rnd() * 0.6);
+      const b: Bit = { x, y, z, vx: ix * (0.4 + rnd() * 0.8) + (rnd() - 0.5) * sp, vy: (o.up ?? 3) * (0.5 + rnd()), vz: iz * (0.4 + rnd() * 0.8) + (rnd() - 0.5) * sp, life: span, span, color, size: (o.size ?? 0.14) * (0.6 + rnd() * 0.8), kind: o.kind ?? "chip", seed: rnd(), turn: 0 };
       if (this.bits.length < this.cap) this.bits.push(b);
       else { this.bits[this.next] = b; this.next = (this.next + 1) % this.cap; }
     }
@@ -60,10 +67,13 @@ export class Debris {
     for (const b of this.bits) {
       if (b.life <= 0) continue;
       b.life -= dt;
-      if (b.rise) { b.vy = 1.1; b.vx *= 0.96; b.vz *= 0.96; b.size += dt * 0.35; } // smoke drifts up and spreads
+      const f = FLOAT[b.kind];
+      if (f) { const k = Math.exp(-f.drag * dt); b.vx *= k; b.vz *= k; b.vy = f.rise + (b.vy - f.rise) * k; b.size += dt * f.grow; }
       else b.vy -= 9.8 * dt;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      if (!b.rise && b.y < 0.05) { b.y = 0.05; b.vy *= -0.3; b.vx *= 0.6; b.vz *= 0.6; } // a bounce, then it settles
+      if (f || b.y >= 0.05) { b.turn += dt * 11; continue; }
+      if (b.kind === "water") { b.life = 0; continue; } // it lands
+      b.y = 0.05; b.vy *= -0.3; b.vx *= 0.6; b.vz *= 0.6; // a bounce, then it settles
     }
   }
   get live() { return this.bits.filter((b) => b.life > 0).length; }

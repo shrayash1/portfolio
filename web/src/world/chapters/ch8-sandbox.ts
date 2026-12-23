@@ -8,6 +8,7 @@ import { Wanted, Arrest, unitsFor, roadblocksFor, type HeatKind } from "../engin
 import { sees, visionFan, inHideout, type Eye, type Hideout } from "../engine/vision";
 import { roadGraph, waypoint, driveTo, spawnNode, roadblockAt, aggression, targetFor, exitsAround, type Driver } from "../engine/police";
 import { LINES, isRoad } from "./ch8-districts";
+import { inSight } from "../engine/sight";
 import type { SfxName } from "../engine/sfx";
 
 // Ch.8's sandbox rules, apart from the scene (tested): what a car breaks (props, shop fronts, other cars) and what that
@@ -114,7 +115,11 @@ export class Sandbox {
       const r = carHitsProp(c, p);
       if (r !== "break") continue;
       car.damage += 0.02; this.heat(PUBLIC.has(p.kind) ? "public" : "prop");
-      this.debris.spawn(p.kind === "hydrant" ? 4 : 7, p.x, 0.6, p.z, fx * Math.abs(c.speed) * 0.6, fz * Math.abs(c.speed) * 0.6, PROP_COLOR[p.kind], this.rnd);
+      const ix = fx * Math.abs(c.speed) * 0.6, iz = fz * Math.abs(c.speed) * 0.6;
+      this.debris.spawn(p.kind === "hydrant" ? 4 : 8, p.x, 0.6, p.z, ix, iz, PROP_COLOR[p.kind], { size: 0.12 });
+      if (PUBLIC.has(p.kind)) this.debris.spawn(9, p.x, 0.5, p.z, ix, iz, 0xffffff, { kind: "spark", size: 0.07, life: 0.55, up: 4, spread: 5 });
+      if (p.kind === "hydrant") this.debris.spawn(18, p.x, 0.4, p.z, 0, 0, 0xffffff, { kind: "water", size: 0.1, up: 6, life: 1.2, spread: 5 });
+      else this.debris.spawn(2, p.x, 0.3, p.z, ix * 0.4, iz * 0.4, 0xa79f92, { kind: "smoke", size: 0.5, up: 1, life: 0.9 }); // dust
       out.push({ sfx: p.kind === "hydrant" ? "spray" : "crunch", prop: p });
     }
     if (hitWall && v0 >= 3) car.damage += v0 * 0.012;
@@ -123,10 +128,11 @@ export class Sandbox {
       const k = this.shopBoxes.findIndex((b) => { const cx = Math.max(b.min.x, Math.min(c.x, b.max.x)), cz = Math.max(b.min.z, Math.min(c.z, b.max.z)); return Math.hypot(c.x - cx, c.z - cz) < CAR.half + 0.6; });
       if (k >= 0 && this.shopLevel[k] < 3) {
         this.shopLevel[k]++; this.shopT[k] = 0; this.heat("prop");
-        this.debris.spawn(12, c.x + fx * 2.2, 1.4, c.z + fz * 2.2, fx * 2, fz * 2, 0xbfd8e8, this.rnd, { size: 0.1 });
+        this.debris.spawn(26, c.x + fx * 2.2, 1.4, c.z + fz * 2.2, fx * -1.5, fz * -1.5, 0xd4e6ee, { kind: "glass", size: 0.09, spread: 5 });
         out.push({ sfx: this.shopLevel[k] === 1 ? "shatter" : "crunch", shop: k, shake: 0.6 });
       } else out.push({ sfx: "crunch", shake: 0.4 });
     }
+    if (hitWall && v0 >= 6) this.crash(c.x + fx * 2, c.z + fz * 2, -fx * 2, -fz * 2, v0);
     for (const o of this.fleet.cars) {
       if (o === car) continue;
       const before = { x: o.body.x, z: o.body.z }, j = bump(c, o.body);
@@ -134,6 +140,7 @@ export class Sandbox {
       if (o.ai) absorbBump(o.ai, before);
       car.damage += j * 0.03; o.damage += j * 0.03;
       out.push({ sfx: "crunch", shake: Math.min(1, 0.35 + j / 10) });
+      if (j > 2.5) this.crash((c.x + o.body.x) / 2, (c.z + o.body.z) / 2, fx * 2, fz * 2, j * 2);
       if (j > 2.5) { this.heat(o.police ? "police" : "crash"); scare(this.peds, c.x, c.z, 20); }
     }
     // pedestrians: knocked down (they tumble, get up and run off); it's heat
@@ -155,11 +162,24 @@ export class Sandbox {
     // wrecked: it goes up in flames; you're thrown clear
     if (car.damage >= 1 && car.charred === undefined) {
       car.charred = 0; car.body.speed = 0;
-      for (let k = 0; k < 18; k++) this.debris.spawn(1, car.body.x + (this.rnd() - 0.5) * 2, 0.8 + this.rnd(), car.body.z + (this.rnd() - 0.5) * 3, 0, 0, [0xffe08a, 0xffa03a, 0xff6a1a][k % 3], this.rnd, { rise: true, fire: true, life: 1.2 + this.rnd(), size: 0.7 });
-      this.debris.spawn(10, car.body.x, 1, car.body.z, 0, 0, 0x2a2622, this.rnd, { up: 6, life: 2.5, size: 0.18 });
+      const { x, z } = car.body, fxs = this.debris;
+      fxs.spawn(9, x, 0.8, z, 0, 0, 0x2b2826, { kind: "smoke", size: 1.1, up: 4.5, life: 3.2, spread: 5 }); // the black smoke, then the ball of fire in front of it, sparks and scraps
+      fxs.spawn(14, x, 0.8, z, 0, 0, 0xffffff, { kind: "fire", size: 1.2, up: 4, life: 0.95, spread: 7 }); fxs.spawn(26, x, 0.9, z, 0, 0, 0xffffff, { kind: "spark", size: 0.1, up: 8, life: 1.1, spread: 15 }); fxs.spawn(14, x, 1, z, 0, 0, 0x2a2622, { up: 6, life: 2.8, size: 0.12, spread: 9 });
       out.push({ sfx: "boom", shake: 1, exploded: car }); scare(this.peds, c.x, c.z, 30);
     }
     return out;
+  }
+
+  /** Sparks, bits of glass and trim, a little dust where metal meets something at v m/s. */
+  private crash(x: number, z: number, ix: number, iz: number, v: number) {
+    const n = Math.min(16, 5 + v); this.debris.spawn(n, x, 0.6, z, ix, iz, 0xffffff, { kind: "spark", size: 0.07, life: 0.6, up: 3.5, spread: 8 }); this.debris.spawn(n * 0.6, x, 0.8, z, ix, iz, 0xd4e6ee, { kind: "glass", size: 0.06, spread: 5 });
+    this.debris.spawn(3, x, 0.6, z, ix, iz, 0x35383d, { size: 0.13 }); this.debris.spawn(2, x, 0.4, z, ix * 0.4, iz * 0.4, 0xa79f92, { kind: "smoke", size: 0.6, up: 1, life: 0.9 });
+  }
+  private skidT = 0; private skidSide = 1;
+  /** White smoke off the back tyres while they slide. */
+  skid(c: CarState, dt: number) {
+    if ((this.skidT -= dt) > 0) return; this.skidT = 0.05; const [fx, fz] = forward(c.yaw), s = this.skidSide = -this.skidSide;
+    this.debris.spawn(1, c.x - fx * 1.35 - fz * 0.75 * s, 0.2, c.z - fz * 1.35 + fx * 0.75 * s, 0, 0, 0xcfccc6, { kind: "smoke", size: 0.35, up: 0.5, life: 0.9, spread: 0.8 });
   }
 
   /** The throttle a damaged car can give: none once it has stalled. */
@@ -177,13 +197,14 @@ export class Sandbox {
     });
     // smoke from wrecked cars, water from burst hydrants (nearby only)
     if ((this.smokeT -= dt) <= 0) { // a puff now and then from under the bonnet (the front of the car), not a column
-      this.smokeT = 0.45;
-      for (const v of this.fleet.cars) if (v.damage > 0.55 && !far(v.body.x, v.body.z)) { const [fx, fz] = forward(v.body.yaw); this.debris.spawn(1, v.body.x + fx * 1.4, 1.0, v.body.z + fz * 1.4, 0, 0, 0x55575a, this.rnd, { rise: true, life: 1.4, size: 0.22 }); }
+      this.smokeT = 0.14;
+      for (const v of this.fleet.cars) if (v.damage > 0.55 && v.charred === undefined && !far(v.body.x, v.body.z)) { const [fx, fz] = forward(v.body.yaw); this.debris.spawn(1, v.body.x + fx * 1.4, 1, v.body.z + fz * 1.4, 0, 0, v.damage > 0.8 ? 0x3c3a39 : 0xa9abad, { kind: "smoke", life: 1.5, size: 0.3, up: 1.6, spread: 0.8 }); } // (steam, then black)
     }
     if ((this.sprayT -= dt) <= 0) {
-      this.sprayT = 0.09; this.sprayCue -= 0.09;
+      this.sprayT = 0.05; this.sprayCue -= 0.05;
       for (const p of this.props) if (p.kind === "hydrant" && p.down && Math.hypot(p.x - player.x, p.z - player.z) < 40) {
-        this.debris.spawn(1, p.x, 0.4, p.z, 0, 0, 0x9fc8ee, this.rnd, { up: 7, life: 1.1, size: 0.12 });
+        this.debris.spawn(3, p.x, 0.4, p.z, 0, 0, 0xffffff, { kind: "water", up: 7.5, life: 1.5, size: 0.16, spread: 1.7 });
+        if (this.rnd() < 0.3) this.debris.spawn(1, p.x, 1.6, p.z, 0, 0, 0xdfeaf0, { kind: "smoke", up: 2, life: 1.1, size: 0.7, spread: 2 }); // the mist round it
         if (this.sprayCue <= 0 && Math.hypot(p.x - player.x, p.z - player.z) < 14) { this.sprayCue = 1.3; out.push({ sfx: "spray" }); }
       }
     }
@@ -205,10 +226,17 @@ export class Sandbox {
     }
     for (const u of this.units) reactToCar(this.peds, u.v.body);
     this.shoutCd -= dt;
-    // burnt-out shells go once out of sight, a minute on (the traffic tops itself up)
-    for (const v of [...this.fleet.cars]) if (v.charred !== undefined && (v.charred += dt) > RESET_AFTER && far(v.body.x, v.body.z) && !v.driven) this.fleet.cars.splice(this.fleet.cars.indexOf(v), 1);
-    // smoke from the shells
-    for (const v of this.fleet.cars) if (v.charred !== undefined && v.charred < 20 && this.rnd() < dt * 3 && !far(v.body.x, v.body.z)) this.debris.spawn(1, v.body.x, 1.3, v.body.z, 0, 0, 0x3a3836, this.rnd, { rise: true, life: 2.2, size: 0.45 });
+    // burnt-out shells are cleared away: ten seconds on when nobody is looking, else at twenty in a last cloud of smoke (the traffic tops itself up)
+    for (const v of [...this.fleet.cars]) if (v.charred !== undefined && (v.charred += dt) > 10 && !v.driven) {
+      const { x, z } = v.body, seen = !far(x, z) && inSight(x, 1, z, 3); if (seen && v.charred < 20) continue;
+      if (seen) this.debris.spawn(9, x, 0.6, z, 0, 0, 0x55524f, { kind: "smoke", size: 1.6, up: 1.5, life: 1.8, spread: 5 });
+      this.fleet.cars.splice(this.fleet.cars.indexOf(v), 1);
+    }
+    // the shells burn for a while, and smoke for longer
+    for (const v of this.fleet.cars) if (v.charred !== undefined && v.charred < 20 && !far(v.body.x, v.body.z)) {
+      if (v.charred < 9 && this.rnd() < dt * 11) this.debris.spawn(1, v.body.x + (this.rnd() - 0.5) * 1.3, 1.1, v.body.z + (this.rnd() - 0.5) * 1.8, 0, 0, 0xffffff, { kind: "fire", life: 0.8, size: 0.8, up: 1.6, spread: 0.6 });
+      if (this.rnd() < dt * 6) this.debris.spawn(1, v.body.x, 1.6, v.body.z, 0, 0, 0x2b2927, { kind: "smoke", life: 3, size: 0.7, up: 2.2, spread: 0.7 });
+    }
     this.police(dt, t, player, driving, out);
     return out;
   }

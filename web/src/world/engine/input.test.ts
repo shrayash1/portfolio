@@ -42,6 +42,22 @@ it("lifting the stick finger leaves the look finger working", () => {
   input.dispose();
 });
 
+it("a mouse passing over the game doesn't turn the camera; a click gives it the mouse, Esc gives it back without opening the menu", () => {
+  const el = document.createElement("div"), told: boolean[] = []; let held: Element | null = null, now = 1000;
+  Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => held }); const clock = performance.now; performance.now = () => now;
+  const hold = (e: Element | null) => { held = e; document.dispatchEvent(new Event("pointerlockchange")); };
+  (el as any).requestPointerLock = () => hold(el);
+  const input = createInput(el, (h) => told.push(h)), esc = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  const move = (x: number) => { const e = new MouseEvent("pointermove", { clientX: 5, clientY: 5 }); Object.assign(e, {}); for (const [k, v] of Object.entries({ pointerId: 1, pointerType: "mouse", movementX: x, movementY: 0 })) Object.defineProperty(e, k, { value: v }); el.dispatchEvent(e); };
+  move(40); expect(input.state().lookDX).toBe(0);
+  ptr(el, "pointerdown", 1, 5, 5, "mouse"); ptr(el, "pointerup", 1, 5, 5, "mouse"); expect(told).toEqual([true]); expect(input.state().punch).toBe(false); // that click only takes the mouse
+  move(10); expect(input.state().lookDX).toBeCloseTo(6); input.consumeLook();
+  ptr(el, "pointerdown", 1, 5, 5, "mouse"); ptr(el, "pointerup", 1, 5, 5, "mouse"); expect(input.state().punch).toBe(true);
+  hold(null); esc(); expect(told).toEqual([true, false]); expect(input.state().pause).toBe(false); move(10); expect(input.state().lookDX).toBe(0);
+  now += 900; esc(); expect(input.state().pause).toBe(true);
+  input.dispose(); performance.now = clock; delete (document as any).pointerLockElement;
+});
+
 it("only prevents default for scroll keys aimed at the body or the game element", () => {
   const el = document.createElement("div");
   document.body.append(el);

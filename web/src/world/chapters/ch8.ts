@@ -391,6 +391,7 @@ export const chapter8: ChapterScene = {
     shake *= Math.exp(-dt * 5);
     if (au > 18) shake = Math.max(shake, (au - 18) * 0.012); // a little road shake at speed
     const y = groundY(c.x, c.z) * 0.6, sh = shake * 0.35, [cx, cz] = forward(c.yaw);
+    if (sim.slip > 0.2 && au > 5) sandbox?.skid(c, dt);
     const view = { seat: new THREE.Vector3(c.x, y, c.z), yaw: c.yaw, speed: c.speed, rpm: sim.rpm, load: sim.load, screech: au > 4 && sim.slip > 0.14 ? Math.min(1, (sim.slip - 0.14) * 3) : 0, fov: 58 + Math.min(14, au * 0.45) };
     if (hood) return { ...view, snap: true, cam: new THREE.Vector3(c.x + cx * 0.4, y + 1.3 + sim.heave, c.z + cz * 0.4), look: new THREE.Vector3(c.x + cx * 12, y + 1.1, c.z + cz * 12) };
     const [fx, fz] = forward(camYaw), back = 6.4 + Math.min(2.5, au * 0.1) + (towing() ? 7 : 0); // (a car on the hook: the camera stands off behind it too) // close and low enough to see the wheels on the road

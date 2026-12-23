@@ -22,11 +22,11 @@ it("a broken prop comes back after 60 s, but only once it is off-screen", () => 
 
 it("debris is a capped pool: past the cap, old bits are reused; bits fall and settle, smoke rises", () => {
   const d = new Debris(), rnd = () => 0.5;
-  d.spawn(DEBRIS_CAP + 30, 0, 1, 0, 1, 0, 0xffffff, rnd);
+  d.spawn(DEBRIS_CAP + 30, 0, 1, 0, 1, 0, 0xffffff, {}, rnd);
   expect(d.bits).toHaveLength(DEBRIS_CAP);
   for (let k = 0; k < 60; k++) d.step(1 / 60);
   expect(d.bits.every((b) => b.y >= 0.05)).toBe(true);
-  const s = new Debris(4); s.spawn(1, 0, 1, 0, 0, 0, 0x888888, rnd, { rise: true, life: 5 }); for (let k = 0; k < 60; k++) s.step(1 / 60);
+  const s = new Debris(4); s.spawn(1, 0, 1, 0, 0, 0, 0x888888, { kind: "smoke", life: 5 }, rnd); for (let k = 0; k < 60; k++) s.step(1 / 60);
   expect(s.bits[0].y).toBeGreaterThan(1.5);
   for (let k = 0; k < 400; k++) d.step(1 / 60); expect(d.live).toBe(0);
 });

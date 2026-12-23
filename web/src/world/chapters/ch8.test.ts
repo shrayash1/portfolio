@@ -282,6 +282,9 @@ describe("Ch.8 · Now · Maryland", () => {
     expect(api.placePlayer).toHaveBeenCalled(); expect(ch8State().fleet.nearest(me.body.x, me.body.z)).not.toBe(me); // a shell can't be driven
     chapter8.update?.(1, 0, at(me.body.x + 100, me.body.z)); for (let k = 0; k < 65; k++) chapter8.drive?.(1, STILL, api);
     expect(ch8State().fleet.cars).not.toContain(me); // gone once out of sight
+    const near = ch8State().fleet.cars.find((c) => !c.ai && !c.police)!; near.charred = 0; chapter8.update?.(0, 0, at(near.body.x + 5, near.body.z)); // one you are looking at stays twenty seconds
+    for (let k = 0; k < 15; k++) chapter8.drive?.(1, STILL, api); expect(ch8State().fleet.cars).toContain(near);
+    for (let k = 0; k < 7; k++) chapter8.drive?.(1, STILL, api); expect(ch8State().fleet.cars).not.toContain(near);
   });
 });
 

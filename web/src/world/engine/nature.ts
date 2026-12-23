@@ -116,6 +116,6 @@ export function forest(parent: THREE.Object3D, spots: [number, number, number, n
     m.setMatrixAt(i, m4.makeScale(...s.set(h * wide, h, h * wide).toArray()).setPosition(x, y - (bush ? 0.1 : 0.2) * h, z)); // (in among each other the trunks hardly show)
     m.setColorAt(i, col.setHex(pine ? 0x35552f : tones[i % tones.length]).multiplyScalar((pine ? 0.7 : bush ? 0.42 : 0.85) + (bush ? 0.15 : 0.35) * Math.abs(Math.sin(i * 4.7))));
   });
-  geo.setAttribute("cell", new THREE.InstancedBufferAttribute(cell, 1)); m.name = "forest"; m.computeBoundingSphere(); parent.add(m); return m;
+  geo.setAttribute("cell", new THREE.InstancedBufferAttribute(cell, 1)); m.name = "forest"; m.renderOrder = 0.5; /* after the walls that hide it: leaves are dear */ m.computeBoundingSphere(); parent.add(m); return m;
 }
 

@@ -66,6 +66,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onRun, onHor
     fit(); v.addEventListener("resize", fit); v.addEventListener("scroll", fit);
     return () => { v.removeEventListener("resize", fit); v.removeEventListener("scroll", fit); };
   }, []);
+  const hold = s.mouse ? <><Keys k="mouse">Look</Keys><Keys k="Esc">Free the mouse</Keys></> : <Keys k="mouse">Click to look</Keys>;
   const keepFocus = (e: React.MouseEvent) => e.preventDefault(); // a clicked button must not take the keyboard from the game (Space would press it again)
   return (
     <div className={hudClass(s) + (s.hasMap ? " map" : "")}>
@@ -99,10 +100,10 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onRun, onHor
           <div className="ring" aria-hidden="true"><svg viewBox="0 0 124 124"><path d="M62 9l7 10H55zM62 115l7-10H55zM9 62l10-7v14zM115 62l-10-7v14z" /></svg><i ref={knob} /></div>
           <div className="help">
             {s.driving ? <>
-              <Keys k="W S">{s.scooter ? "Pedal, brake" : "Gas, brake"}</Keys><Keys k="A D">Steer</Keys>{!s.scooter && <Keys k="Space">Handbrake</Keys>}<Keys k="H">{s.scooter ? "Bell" : "Horn"}</Keys>
+              {hold}<Keys k="W S">{s.scooter ? "Pedal, brake" : "Gas, brake"}</Keys><Keys k="A D">Steer</Keys>{!s.scooter && <Keys k="Space">Handbrake</Keys>}<Keys k="H">{s.scooter ? "Bell" : "Horn"}</Keys>
               {!s.scooter && <><Keys k="C">Camera</Keys><Keys k="M">Manual</Keys><Keys k="Q R">Shift</Keys><Keys k="Tab">Map</Keys></>}<Keys k="E">{s.scooter ? "Hop off" : "Get out"}</Keys>
             </> : <>
-              <Keys k="W A S D">Move</Keys><Keys k="mouse">Look</Keys><Keys k="Shift">Run</Keys><Keys k="E">Interact</Keys>{s.hasMap && <Keys k="M">Map</Keys>}
+              {hold}<Keys k="W A S D">Move</Keys><Keys k="Shift">Run</Keys><Keys k="E">Interact</Keys>{s.hasMap && <Keys k="M">Map</Keys>}
             </>}
           </div>
         </div>

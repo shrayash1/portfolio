@@ -6,6 +6,8 @@ import { room, desk, chair, canvasTexture, poster, fitFont, kitMats, type RoomSp
 import { light, makeLoop, type Loop } from "../engine/traffic";
 import type { Vehicle } from "../engine/fleet";
 import { localThumb, VLOGS } from "../story/vlogs";
+import { Puffs } from "../engine/particles";
+import { inSight } from "../engine/sight";
 import { newProp, DEBRIS_CAP, type Prop, type PropKind, type Bit } from "../engine/props";
 import type { CarState } from "../engine/car";
 import { LAMPS_ON, NIGHT } from "./ch8-autos";
@@ -444,7 +446,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       for (const [set, geo] of Object.entries(sets)) {
         const tinted = set === "leaves" || set === "bush", bands = kind === "tree" ? [{ from: 0, to: () => SHADOW_TREES, every: 1, cast: true }, { from: SHADOW_TREES, to: () => NEAR_TREES, every: 1, cast: false }, { from: NEAR_TREES, to: (l: boolean) => (l ? NEAR_TREES : 90), every: 2, cast: false }] : [{ from: 0, to: (l: boolean) => (kind === "stone" && l ? 38 : kind === "stone" || kind === "rock" ? 70 : 55), every: 1, cast: false }];
         for (const b of bands) {
-          const m = new THREE.InstancedMesh(kind !== "tree" ? geo : set === "leaves" ? crownOf(geo) : b.from ? farTrunk(9.4) : qualityNow === "lite" ? farTrunk(9.4, 9) : geo, kind === "tree" && set === "leaves" ? crownMat : nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false;
+          const m = new THREE.InstancedMesh(kind !== "tree" ? geo : set === "leaves" ? crownOf(geo) : b.from ? farTrunk(9.4) : qualityNow === "lite" ? farTrunk(9.4, 9) : geo, kind === "tree" && set === "leaves" ? crownMat : nm[set] ?? nm.bark, list.length); m.count = 0; m.frustumCulled = false; m.renderOrder = 0.5; // (after the walls that hide them, before the ground)
           m.castShadow = b.cast; m.receiveShadow = kind !== "tree"; m.name = `nature-${kind}-${set}${b.from ? `-${b.from}` : ""}`;
           if (tinted) list.forEach((p, i) => m.setColorAt(i, col.setHex(p.c ?? GREENS[i % GREENS.length]))); // the leaves' (and bushes') colour
           if (kind === "tree" && !b.from) { const q8 = new THREE.InstancedMesh(m.geometry, m.material, 3); [[-10.6, 416.4, 1.25, 0.4], [-11.6, 420.9, 1.1, 2.1], [-10.2, 425.2, 1.35, 4]].forEach(([x, z, s, a], i) => { q8.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, -1.1, z), new THREE.Quaternion().setFromAxisAngle(up, a), new THREE.Vector3(s, s, s))); if (tinted) q8.setColorAt(i, col.setHex([0xc9461c, 0xe0962a, 0xb8351a][i])); }); q8.frustumCulled = false; lecture.add(q8); } // the maples outside the lecture room's windows
@@ -554,18 +556,9 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       for (const m of ms) { m.count = n; m.visible = n > 0; if (n) m.computeBoundingSphere(); if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     }
   };
-  // debris: a capped pool of little boxes, one instanced mesh
-  const debris = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.6 }), DEBRIS_CAP);
-  for (let i = 0; i < DEBRIS_CAP; i++) { debris.setColorAt(i, col.setHex(0xffffff)); debris.setMatrixAt(i, m4.compose(v.set(0, -10, 0), q.identity(), zero)); }
-  debris.frustumCulled = false; debris.visible = false; town.add(debris);
-  // smoke: soft round grey puffs (not the debris' little boxes), see-through, swelling and shrinking away
-  const smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshLambertMaterial({ color: 0x8a8c90, transparent: true, opacity: 0.38, depthWrite: false }), DEBRIS_CAP);
-  for (let i = 0; i < DEBRIS_CAP; i++) smoke.setMatrixAt(i, m4.compose(v.set(0, -10, 0), q.identity(), zero));
-  smoke.frustumCulled = false; smoke.visible = false; smoke.renderOrder = 2; town.add(smoke);
-  // fire: bright puffs (unlit, past white: the bloom makes them glow), only while something burns
-  const fire = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false }), DEBRIS_CAP);
-  for (let i = 0; i < DEBRIS_CAP; i++) { fire.setMatrixAt(i, m4.compose(v.set(0, -10, 0), q.identity(), zero)); fire.setColorAt(i, col.setHex(0xffffff)); }
-  fire.frustumCulled = false; fire.visible = false; fire.renderOrder = 4; town.add(fire);
+  // debris: the solid scraps (jagged chips, slivers of glass) in one instanced mesh; smoke, fire, sparks and water are soft cards (engine/particles.ts)
+  const debris = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.85, 0).scale(1, 0.5, 0.75), new THREE.MeshStandardMaterial({ roughness: 0.4, flatShading: true }), 90), puffs = new Puffs(DEBRIS_CAP);
+  debris.setColorAt(0, col.setHex(0xffffff)); debris.count = 0; debris.frustumCulled = false; debris.visible = false; town.add(debris, puffs.mesh);
   // police light bars: two boxes on each roof, flashing red and blue
   const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.14, 0.3), new THREE.MeshBasicMaterial({ toneMapped: false }), 20);
   for (let i = 0; i < 20; i++) bars.setColorAt(i, col.setHex(0xffffff));
@@ -604,13 +597,13 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   }
   let lastLights = "";
   return {
-    lecture, town, cars, carMeshes, bulbs, cabs, screens, merged, heads, groups, propMeshes, debris, bars, drawProp, parts,
+    lecture, town, cars, carMeshes, bulbs, cabs, screens, merged, heads, groups, propMeshes, debris, puffs, bars, drawProp, parts,
     /** Draws the fleet: each car where it is, on the kerb's height, in its model's mesh; damage darkens the paint. */
     drawCars(list: Vehicle[]) {
       const n = carMeshes.map(() => 0);
       for (const veh of list) {
         const mi = veh.police ? 3 : Math.min(carMeshes.length - 1, veh.model ?? 0), m = carMeshes[mi];
-        if (n[mi] >= m.instanceMatrix.count) continue;
+        if (n[mi] >= m.instanceMatrix.count || !inSight(veh.body.x, 1, veh.body.z, 9)) continue; // (9 m: its shadow may still fall into the picture)
         if (veh.id === playerId) continue; // drawn apart, with its springs and wheels
         const b = veh.body, i = n[mi]++;
         m.setMatrixAt(i, m4.compose(v.set(b.x, groundY(b.x, b.z) * 0.6, b.z), q.setFromAxisAngle(up, b.yaw), one));
@@ -644,21 +637,13 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     setCarModels(list: (CarModel | null)[]) { list.forEach((md, k) => { if (!md || !carMeshes[k]) return; models[k] = md; carMeshes[k].geometry = md.instanced; carMeshes[k].material = md.material as THREE.MeshStandardMaterial; }); pkey = null; },
     /** The debris pool as it is now. */
     drawDebris(bits: Bit[]) {
-      for (let i = 0; i < DEBRIS_CAP; i++) {
-        const b = bits[i], hide = m4.compose(v.set(0, -10, 0), q.identity(), zero);
-        if (!b || b.life <= 0) { debris.setMatrixAt(i, hide); smoke.setMatrixAt(i, hide); fire.setMatrixAt(i, hide); continue; }
-        if (b.fire) { fire.setMatrixAt(i, m4.compose(v.set(b.x, b.y, b.z), q.identity(), v2.setScalar(b.size * Math.min(1, b.life / 0.6)))); fire.setColorAt(i, col.setHex(b.color).multiplyScalar(1 + b.life * 1.5)); debris.setMatrixAt(i, hide); smoke.setMatrixAt(i, hide); continue; }
-        fire.setMatrixAt(i, hide);
-        const fade = Math.min(1, b.life / 0.5); // the last half second: shrinking away
-        if (b.rise) { smoke.setMatrixAt(i, m4.compose(v.set(b.x, b.y, b.z), q.identity(), v2.setScalar(b.size * fade))); debris.setMatrixAt(i, hide); continue; }
-        smoke.setMatrixAt(i, hide);
-        debris.setMatrixAt(i, m4.compose(v.set(b.x, b.y, b.z), q.setFromAxisAngle(up, b.x * 3 + b.z), v2.setScalar(b.size * fade)));
-        debris.setColorAt(i, col.setHex(b.color));
+      puffs.draw(bits); let n = 0;
+      for (const b of bits) {
+        if (b.life <= 0 || (b.kind !== "chip" && b.kind !== "glass") || n >= 90) continue;
+        const k = b.size * Math.min(1, b.life / 0.5); // the last half second: shrinking away
+        debris.setMatrixAt(n, m4.compose(v.set(b.x, b.y, b.z), q.setFromEuler(we.set(b.turn + b.seed * 6, b.seed * 40, b.turn * 0.7)), v2.set(k, b.kind === "glass" ? k * 0.15 : k, k))); debris.setColorAt(n++, col.setHex(b.color));
       }
-      debris.visible = bits.some((b) => b.life > 0 && !b.rise); smoke.visible = bits.some((b) => b.life > 0 && b.rise && !b.fire); fire.visible = bits.some((b) => b.life > 0 && b.fire); // no draw call while there's none
-      fire.instanceMatrix.needsUpdate = true; if (fire.instanceColor) fire.instanceColor.needsUpdate = true;
-      smoke.instanceMatrix.needsUpdate = true;
-      debris.instanceMatrix.needsUpdate = true; if (debris.instanceColor) debris.instanceColor.needsUpdate = true;
+      debris.count = n; debris.visible = n > 0; debris.instanceMatrix.needsUpdate = true; debris.instanceColor!.needsUpdate = true; // (no draw call while there's none)
     },
     /** The light bars on these police cars, flashing at time t. */
     drawBars(units: CarState[], t: number) {

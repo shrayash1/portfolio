@@ -8,6 +8,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import type { Era } from "../story/types";
 import { retarget } from "./retarget";
 import { backpack, wearBag } from "./bag";
+import { watchFor, shown } from "./sight";
 import type { PunchPose } from "./punch";
 import { cadence, runShare } from "./gait";
 import { makeFace, type Face } from "./face";
@@ -178,7 +179,7 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   // the foot bones: foot_l/foot_r on the Mesh2Motion rig, LeftFoot/RightFoot (any prefix) on the avatars
   const bone = (m: (n: string) => boolean) => { let b: THREE.Object3D | null = null; model.traverse((o) => { if (!b && m(o.name)) b = o; }); return b as THREE.Object3D | null; };
   const footL = bone((n) => n === "foot_l" || /LeftFoot$/.test(n)), footR = bone((n) => n === "foot_r" || /RightFoot$/.test(n));
-  const wp = new THREE.Vector3();
+  const wp = new THREE.Vector3(), sight = watchFor(root, model); let owed = 0, beat = Math.floor(Math.random() * 6), posed = false; // (far-off people take turns)
   const heightOf = (b: THREE.Object3D) => { b.updateWorldMatrix(true, false); return wp.setFromMatrixPosition(b.matrixWorld).y - root.matrixWorld.elements[13]; };
   return {
     root, play,
@@ -192,7 +193,9 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
     pose(k) { want = k; },
     face, nod() { nodT = 0; }, greet(how) { if (hello) return; if (how === "wave" && looping) { nodT = 0; return; } /* (seated, or on the phone: a nod) */ hello = { how, t: 0, then: current }; if (how === "wave") play("greet"); }, gaze(p) { if (p) { if (!gazing && gw < 0.02) { aimY = 0; aimP = 0; } aimAt.copy(p); } gazing = !!p; },
     headAt(out) { if (!bones.head) return out.copy(root.position).setY(root.position.y + 1.6); bones.head.updateWorldMatrix(true, false); out.setFromMatrixPosition(bones.head.matrixWorld); out.y += 0.09; return out; },
-    update: (dt) => {
+    update: (step) => {
+      owed = Math.min(owed + step, 0.1); if (posed && (!shown(root) || !sight.every || ++beat % sight.every)) return; // not in the picture, or not this one's turn (engine/sight.ts)
+      const dt = owed; owed = 0; posed = true;
       for (const [b, q] of clipPose) b.quaternion.copy(q); // undo last frame's code-made pose: the mixer rewrites a bone only when its clip moves it, so in a still clip a look would add up and spin
       if (hello && (hello.t += dt) >= HELLO[hello.how]) { if (current === "greet") play(hello.then); hello = null; }
       const wave = want.wave ?? (hello?.how === "namaste" ? { kind: "namaste" as const, t: hello.t, blend: THREE.MathUtils.smoothstep(hello.t, 0, 0.45) * (1 - THREE.MathUtils.smoothstep(hello.t, 1.6, HELLO.namaste)) } : undefined);

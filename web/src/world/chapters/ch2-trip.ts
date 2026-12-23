@@ -115,7 +115,7 @@ export function buildTrip() {
   const roots = Object.fromEntries(TRIP_KEYS.map((k) => { const g = new THREE.Group(); g.name = `trip-${k}`; g.visible = false; return [k, g]; })) as Record<TripKey, THREE.Group>;
   const merge = (k: TripKey) => {
     const m = mergeBuckets(roots[k], mats);
-    for (const d of [m.sky, m.dawn]) if (d) { d.castShadow = d.receiveShadow = false; d.renderOrder = 1; d.frustumCulled = false; } // over the sky shader, under everything else
+    for (const d of [m.sky, m.dawn]) if (d) { d.castShadow = d.receiveShadow = false; d.renderOrder = 6; d.frustumCulled = false; } // over the sky shader, under everything else
     return m;
   };
 

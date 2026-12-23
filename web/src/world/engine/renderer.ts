@@ -7,6 +7,10 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 
+// The sky's light on a rough thing (nearly everything here) is the same looked up along its mirror or its face: one look-up, not two.
+THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.replace("radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );",
+  "#ifdef ENVMAP_TYPE_CUBE_UV\n if ( material.roughness > .8 ) radiance += iblIrradiance * RECIPROCAL_PI; else\n#endif\n radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );");
+
 export type Quality = "lite" | "standard" | "high" | "ultra";
 export const QUALITIES: Quality[] = ["lite", "standard", "high", "ultra"];
 
@@ -22,6 +26,8 @@ export function initialQuality(): Quality {
   try { const s = localStorage.getItem(KEY) as Quality | null; if (s && QUALITIES.includes(s)) return s; } catch { /* none */ }
   return defaultQuality(typeof matchMedia === "function" && matchMedia("(hover: none)").matches);
 }
+/** How sharp this quality could be kept smooth last time (1: full). */
+const recall = (q: Quality) => { try { const v = Number(localStorage.getItem(KEY + "." + q)); return v >= 0.7 && v < 1 ? v : 1; } catch { return 1; } };
 /** The quality the renderer runs at now (for materials picked at load: a car's clearcoat only on High/Ultra). */
 export let qualityNow: Quality = "standard";
 
@@ -80,7 +86,7 @@ export type RendererResult =
       setQuality(q: Quality): void;
       setLook(v: number): void;
       render(scene: THREE.Scene, camera: THREE.Camera): void;
-      resize(): void; ease(step: 1 | -1): boolean;
+      resize(): void; ease(step: 1 | -1): boolean; prepare(scene: THREE.Scene, camera: THREE.Camera): Promise<void>;
       setAO(on: boolean): void;
     setLens(focus: number, amount: number): void;
     }
@@ -90,7 +96,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   let renderer: THREE.WebGLRenderer | null = null;
   // try the best settings first, then simpler ones, before giving up
   for (const opts of [
-    { antialias: true, powerPreference: "high-performance" as const },
+    { antialias: initialQuality() === "lite", powerPreference: "high-performance" as const },
     { antialias: false },
     { antialias: false, failIfMajorPerformanceCaveat: false, precision: "mediump" as const },
   ]) {
@@ -104,6 +110,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   if (!renderer) return { ok: false, message: NO_WEBGL };
   const r = renderer;
 
+  r.debug.checkShaderErrors = import.meta.env.DEV; // (asking makes the page wait for each shader)
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.toneMappingExposure = 0.55;
   r.shadowMap.enabled = true;
@@ -112,14 +119,15 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
 
   const composer = new EffectComposer(r);
   let quality: Quality = initialQuality(); qualityNow = quality;
-  let look = lookFor(quality);
+  let look = lookFor(quality), eased = 1; // eased: a slow computer gets a slightly softer picture (engine/pace.ts), remembered for the next visit
   let materialsDirty = false;
   let built: { scene: THREE.Scene; camera: THREE.Camera } | null = null;
   let aoOn = true, aoPass: { enabled: boolean } | null = null;
   let lens: ShaderPass | null = null, drawn: THREE.WebGLRenderTarget | null = null; const wantLens = { focus: 3, amount: 0 };
   for (const t of [composer.renderTarget1, composer.renderTarget2]) t.depthTexture = new THREE.DepthTexture(1, 1); // the lens reads how far things are
   let filmic: ShaderPass | null = null, fxaa: ShaderPass | null = null, bloom: UnrealBloomPass | null = null;
-  const applyAO = () => { if (aoPass) aoPass.enabled = aoOn && quality !== "standard"; }; // Standard skips AO (the heaviest extra)
+  const thrifty = () => eased <= 0.8; // High and Ultra on a computer that can't keep up: without their dearest extras (AO, Ultra's 4 samples)
+  const applyAO = () => { if (aoPass) aoPass.enabled = aoOn && quality !== "standard" && !thrifty(); }; // Standard skips AO (the heaviest extra)
 
   // passes need the scene and camera, so they are built on first render (and rebuilt if either changes)
   function buildPasses(scene: THREE.Scene, camera: THREE.Camera) {
@@ -142,7 +150,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
       /* AO unsupported: skip it */
     }
     lens = new ShaderPass(LENS); lens.enabled = false; const blur = lens.render.bind(lens); lens.render = (r2, w2, read, ...more) => { lens!.uniforms.tDepth.value = (w2 === drawn ? (aoPass as unknown as GTAOPass | null)?.depthTexture : drawn?.depthTexture) ?? null; /* (after the shadows pass the world's own depth belongs to the buffer being drawn into, which browsers refuse: black. Its copy then) */ blur(r2, w2, read, ...more); }; composer.addPass(lens);
-    bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.6, 0.86); composer.addPass(bloom);
+    bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.6, 0.86); composer.addPass(bloom); const size = bloom.setSize.bind(bloom); bloom.setSize = (w2, h2) => size(w2 / 2, h2 / 2); // (a glow is soft: half the size looks the same at a quarter of the work)
     composer.addPass(new OutputPass());
     fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa);
     filmic = new ShaderPass(FILMIC); // after the output pass: it grades display colours
@@ -156,21 +164,19 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     composer.setSize(innerWidth, innerHeight);
   }
 
-  let eased = 1; // Standard only: a slow computer gets a slightly softer picture (engine/pace.ts)
   function resize() {
     const dpr = devicePixelRatio || 1;
-    r.setPixelRatio(quality === "lite" ? 1 : quality === "standard" ? Math.min(dpr, 1.5) * eased : quality === "high" ? Math.min(dpr, 2) : Math.min(Math.max(dpr, 1.5), 2)); // Ultra supersamples a 1x screen
+    r.setPixelRatio(quality === "lite" ? eased : quality === "standard" ? Math.min(dpr, 1.5) * eased : quality === "high" ? Math.min(dpr, 2) * eased : Math.min(Math.max(dpr, 1.5), 2) * eased); // Ultra supersamples a 1x screen
+    for (const t of [composer.renderTarget1, composer.renderTarget2]) { const n = quality === "ultra" && !thrifty() ? 4 : 0; if (t.samples !== n) { t.samples = n; t.dispose(); } } // smooth edges on Ultra; the others get the cheap FXAA pass (the canvas's own antialiasing never reaches a post-processed picture)
     r.setSize(innerWidth, innerHeight);
-    syncComposer();
+    syncComposer(); applyAO();
   }
 
   function setQuality(q: Quality) {
     if (isHigh(q) !== isHigh(quality) || (q === "lite") !== (quality === "lite")) materialsDirty = true;
-    quality = q; qualityNow = q; eased = 1;
+    quality = q; qualityNow = q; eased = recall(q);
     r.shadowMap.enabled = q !== "lite";
     // ponytail: Ultra = higher pixel ratio only; denser per-light shadow maps are scene-owned, add if wanted
-    for (const t of [composer.renderTarget1, composer.renderTarget2]) { const n = q === "ultra" ? 4 : 0; if (t.samples !== n) { t.samples = n; t.dispose(); } } // smooth edges on Ultra; Standard and High get the cheap FXAA pass (the canvas's own antialiasing never reaches a post-processed picture)
-    applyAO();
     resize();
   }
 
@@ -185,11 +191,21 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     setLook(v: number) { look = Math.max(0, Math.min(1, v)); },
     resize,
     /** One step (10 %) softer or sharper; false when there is none left. */
-    ease(step: 1 | -1) { const to = Math.round((eased + step * 0.1) * 10) / 10; if (quality !== "standard" || to < 0.7 || to > 1) return false; eased = to; resize(); return true; },
+    ease(step: 1 | -1) { const to = Math.round((eased + step * 0.1) * 10) / 10; if (to < 0.7 || to > 1) return false; eased = to; try { localStorage.setItem(KEY + "." + quality, String(to)); } catch { /* fine */ } resize(); return true; },
     /** Ambient occlusion on or off (it draws the scene again: a big world can do without it). */
     setAO(on: boolean) { aoOn = on; applyAO(); },
     /** The lens: what distance is sharp (m) and how soft the rest is (0 = everything sharp, and the pass is off). Not on Lite. */
     setLens(focus: number, amount: number) { wantLens.focus = focus; wantLens.amount = amount; },
+    /** Every shader made ready behind the loading screen, also those of what is hidden now: none is first met in the middle of a chase. */
+    async prepare(scene, camera) {
+      try {
+        if (quality !== "lite") { if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera); r.setRenderTarget(composer.readBuffer); } // (as it will be drawn: into the effects' own picture)
+        const ready = r.compileAsync(scene, camera); r.setRenderTarget(null);
+        await Promise.race([ready, new Promise((ok) => setTimeout(ok, 8000))]);
+        const gl = r.getContext(), dot = new Uint8Array(4); // then a few frames against the clock: a picture this computer can't draw 60 times a second is made softer here, not in play
+        do { let best = Infinity; for (let k = 0; k < 4; k++) { await new Promise((ok) => setTimeout(ok)); const t = performance.now(); this.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); if (k) best = Math.min(best, performance.now() - t); } if (best < 17) break; } while (this.ease(-1)); // (the first one only warms up)
+      } catch { r.setRenderTarget(null); /* then each is made when it is first seen */ }
+    },
     render(scene, camera) {
       if (materialsDirty) {
         materialsDirty = false;
@@ -201,7 +217,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
       if (quality === "lite") return r.render(scene, camera);
       if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera);
       if (bloom) bloom.threshold = 1 / r.toneMappingExposure; // (it works before the exposure) lamps, screens and the sun glow; a sunlit wall or a white shirt does not
-      if (fxaa) { fxaa.enabled = quality !== "ultra"; const k = r.getPixelRatio(); fxaa.uniforms.resolution.value.set(1 / (innerWidth * k), 1 / (innerHeight * k)); }
+      if (fxaa) { fxaa.enabled = quality !== "ultra" || thrifty(); const k = r.getPixelRatio(); fxaa.uniforms.resolution.value.set(1 / (innerWidth * k), 1 / (innerHeight * k)); }
       if (lens) { const c = camera as THREE.PerspectiveCamera; lens.enabled = wantLens.amount > 0.01; lens.uniforms.focus.value = Math.max(0.3, wantLens.focus); lens.uniforms.amount.value = wantLens.amount; lens.uniforms.near.value = c.near; lens.uniforms.far.value = c.far; lens.uniforms.res.value.set(innerWidth, innerHeight); }
       if (filmic) {
         filmic.enabled = look > 0;

@@ -66,4 +66,5 @@ export function backpack(model: THREE.Object3D) {
 export type BagPick = "auto" | "on" | "off";
 
 /** The avatar's bag, on or off. */
-export function wearBag(root: THREE.Object3D, on: boolean) { for (const n of ["backpack", "straps"]) { const b = root.getObjectByName(n); if (b) b.visible = on; } }
+const worn = new WeakMap<THREE.Object3D, boolean>();
+export function wearBag(root: THREE.Object3D, on: boolean) { if (worn.get(root) === on) return; worn.set(root, on); /* (asked every frame) */ for (const n of ["backpack", "straps"]) { const b = root.getObjectByName(n); if (b) b.visible = on; } }
