@@ -24,7 +24,7 @@ export function rideStep(c: CarState, ctl: DriveInput, dt: number, walls: THREE.
 
 /** The bicycles' looks, however many there are, in two draw calls: the frames, each in its paint, and the cranks. Returns what puts bicycle i in its place. */
 function rack(scene: THREE.Scene, paints: number[]) {
-  const mat = bikeMaterial(), frames = new THREE.InstancedMesh(bicycleGeometry(0xffffff, false), mat, paints.length), turning = new THREE.InstancedMesh(cranks().translate(0, -CRANK.y, -CRANK.z), mat, paints.length);
+  const frames = new THREE.InstancedMesh(bicycleGeometry(0xffffff, false), bikeMaterial(), paints.length), turning = new THREE.InstancedMesh(cranks().translate(0, -CRANK.y, -CRANK.z), bikeMaterial(), paints.length); // (a material each: one shared by a painted and an unpainted set picks its shader again every draw)
   paints.forEach((p, i) => frames.setColorAt(i, new THREE.Color(p)));
   for (const m of [frames, turning]) { m.castShadow = true; m.frustumCulled = false; scene.add(m); } // (one may be ridden anywhere)
   frames.name = "bicycles"; turning.name = "bicycle-cranks";

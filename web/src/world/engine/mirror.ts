@@ -22,6 +22,7 @@ void main() {
   #include <colorspace_fragment>
 }` } });
   m.rotation.x = -Math.PI / 2; m.scale.set(o.rx, o.rz, 1); m.position.set(o.x, o.y, o.z); m.visible = false; m.name = "lake-mirror";
+  const reflect = m.onBeforeRender; m.onBeforeRender = (r, s, ...more) => { if (!s.overrideMaterial) reflect.call(m, r, s, ...more); }; // (not again for the soft-shading pass, which only wants its shape)
   const u = (m.material as THREE.ShaderMaterial).uniforms; u.nMap.value = n;
   return { mesh: m, on(v: boolean) { m.visible = v; }, step(dt: number) { u.t.value += dt; }, at(t: number) { u.t.value = t; } };
 }
