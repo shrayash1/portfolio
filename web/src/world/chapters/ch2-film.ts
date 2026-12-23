@@ -40,7 +40,7 @@ export const RIDE = film([
   },
   {
     dur: 3.4, cam: () => by(0, 1.62, 0.5), look: () => by(-0.4, 1.35, 7), fov: 44, ease: "none", shake: 0.8,
-    start: () => { cast.me?.c.face?.say(null); cast.me?.c.gaze?.(null); pack(0.42, 6.5, 10); }, play: (u, dt) => { pack(at + go(dt), 6.5, 10); const f = cast.friends[0]?.c, w = THREE.MathUtils.smoothstep(u, 0.12, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.82, 1)); f?.gaze?.(w > 0.3 ? new THREE.Vector3(...by(0, 1.6, 0.4)) : null); f?.pose?.({ wave: { blend: w, t: cast.time, kind: "raise" } }); },
+    start: () => { cast.me?.c.face?.say(null); cast.me?.c.gaze?.(null); cast.friends[0]?.c.face?.mood("happy"); cast.friends[0]?.c.face?.say("Wave for the camera!"); pack(0.42, 6.5, 10); }, play: (u, dt) => { pack(at + go(dt), 6.5, 10); const f = cast.friends[0]?.c, w = THREE.MathUtils.smoothstep(u, 0.12, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.82, 1)); f?.gaze?.(w > 0.3 ? new THREE.Vector3(...by(0, 1.6, 0.4)) : null); f?.pose?.({ wave: { blend: w, t: cast.time, kind: "raise" } }); },
   },
   { dur: 3, cam: () => by(3.2, 0.85, 1.9), look: () => by(-0.6, 1.05, 0.8), fov: 42, ease: "none", shake: 0.35, start: () => { cast.friends[0]?.c.gaze?.(null); cast.friends[0]?.c.pose?.({}); pack(0.6, 3.4, -4); }, play: (_u, dt) => pack(at + go(dt), 3.4, -4) },
   {

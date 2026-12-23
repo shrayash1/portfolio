@@ -63,10 +63,10 @@ export const NUMBER = film([
 
 // ---------- the interview ----------
 const OFF: V3 = [MY_WINDOW, 1.55, COUNTER_Z - 1.55], ME: V3 = [MY_WINDOW, 1.6, COUNTER_Z + 0.65]; // the officer's face, yours
-const speaks = (on: boolean) => set.officer?.play(on ? "talk" : "idle");
+const speaks = (text: string | null) => { set.officer?.play(text ? "talk" : "listen"); set.officer?.face?.say(text); if (!text) set.officer?.nod?.(); };
 export const HELLO: DialogueLine[] = [
-  { who: "Officer", text: "Good morning. Passport and your admission papers, please.", shot: { cam: [MY_WINDOW + 0.66, 1.76, COUNTER_Z + 1.6], look: [MY_WINDOW - 0.12, 1.4, COUNTER_Z - 1.55], fov: 38, blur: 0.4, at: OFF, on: () => { speaks(true); set.hero?.mood("focus"); } } },
-  { who: "You", text: "Good morning. Here you are.", shot: { cam: [MY_WINDOW - 0.72, 1.64, COUNTER_Z - 1.05], look: [MY_WINDOW + 0.06, 1.5, COUNTER_Z + 0.65], fov: 33, blur: 0.6, at: OFF, on: () => { speaks(false); if (set.desk) { set.desk.papers.visible = true; set.desk.mark.visible = false; } } } },
+  { who: "Officer", text: "Good morning. Passport and your admission papers, please.", shot: { cam: [MY_WINDOW + 0.66, 1.76, COUNTER_Z + 1.6], look: [MY_WINDOW - 0.12, 1.4, COUNTER_Z - 1.55], fov: 38, blur: 0.4, at: OFF, on: () => { speaks("Good morning. Passport and your admission papers, please."); set.hero?.mood("focus"); } } },
+  { who: "You", text: "Good morning. Here you are.", shot: { cam: [MY_WINDOW - 0.72, 1.64, COUNTER_Z - 1.05], look: [MY_WINDOW + 0.06, 1.5, COUNTER_Z + 0.65], fov: 33, blur: 0.6, at: OFF, on: () => { speaks(null); if (set.desk) { set.desk.papers.visible = true; set.desk.mark.visible = false; } } } },
 ];
 /** The questions, closer and closer: wide over your shoulder, across the glass, his side again, then only your face (its place in the frame leaves the lower half to the quiz). */
 export const SIZES: { pos: V3; look: V3 }[] = [
@@ -80,7 +80,7 @@ export const sizeFor = (asked: number) => [0, 1, 2, 3, 2, 3][Math.min(5, Math.ma
 export const VERDICT = film([
   {
     dur: 3.2, cam: [[MY_WINDOW + 0.78, 1.82, COUNTER_Z + 1.75], [MY_WINDOW + 0.62, 1.76, COUNTER_Z + 1.5]], look: [MY_WINDOW - 0.08, 1.38, COUNTER_Z - 1.55], fov: [37, 34], ease: "none", blur: 0.4,
-    start: (h) => { set.hero = h; h.at(ME[0], ME[2], 0); h.gaze(OFF); h.mood("focus"); speaks(false); set.officer?.gaze?.(v3([MY_WINDOW, 0.9, COUNTER_Z - 0.9])); if (set.desk) { set.desk.papers.visible = true; set.desk.mark.visible = false; } },
+    start: (h) => { set.hero = h; h.at(ME[0], ME[2], 0); h.gaze(OFF); h.mood("focus"); speaks(null); set.officer?.gaze?.(v3([MY_WINDOW, 0.9, COUNTER_Z - 0.9])); if (set.desk) { set.desk.papers.visible = true; set.desk.mark.visible = false; } },
     play: (u, dt, h) => { for (const t of [0.1, 0.17, 0.22]) if (once(u, dt, 3.2, t)) h.sfx("keys", 0.3); for (const t of [0.4, 0.72]) if (once(u, dt, 3.2, t)) h.sfx("tick", 0.45); },
   },
   { // the longest four seconds of the year
@@ -97,8 +97,8 @@ export const VERDICT = film([
   finish: (h) => { set.hero = h; h.at(ME[0], ME[2], 0); set.officer?.gaze?.(null); set.lamp?.(0, null); if (set.desk) { set.desk.stamp.visible = false; set.desk.papers.visible = set.desk.mark.visible = true; } },
 });
 export const APPROVAL: DialogueLine[] = [
-  { who: "Officer", text: "Your visa is approved. Good luck with your studies.", shot: { cam: [MY_WINDOW + 0.5, 1.74, COUNTER_Z + 1.2], look: [MY_WINDOW - 0.1, 1.44, COUNTER_Z - 1.55], fov: 33, blur: 0.5, at: OFF, on: () => { speaks(true); set.hero?.mood("awe"); } } },
-  { who: "You", text: "Thank you. Really, thank you.", shot: { cam: [MY_WINDOW - 0.52, 1.62, COUNTER_Z - 0.6], look: [MY_WINDOW + 0.03, 1.52, COUNTER_Z + 0.65], fov: 27, blur: 0.8, at: OFF, on: () => { speaks(false); set.hero?.mood("happy"); } } },
+  { who: "Officer", text: "Your visa is approved. Good luck with your studies.", shot: { cam: [MY_WINDOW + 0.5, 1.74, COUNTER_Z + 1.2], look: [MY_WINDOW - 0.1, 1.44, COUNTER_Z - 1.55], fov: 33, blur: 0.5, at: OFF, on: () => { speaks("Your visa is approved. Good luck with your studies."); set.officer?.face?.mood("warm"); set.hero?.mood("awe"); } } },
+  { who: "You", text: "Thank you. Really, thank you.", shot: { cam: [MY_WINDOW - 0.52, 1.62, COUNTER_Z - 0.6], look: [MY_WINDOW + 0.03, 1.52, COUNTER_Z + 0.65], fov: 27, blur: 0.8, at: OFF, on: () => { speaks(null); set.hero?.mood("happy"); } } },
 ];
 
 // ---------- three goodbyes ----------
@@ -164,7 +164,7 @@ export const AIRPORT = film([
   { // the doors, and he turns round once
     dur: 5.6, cam: [[CX - 0.05, 1.62, CZ - 3.1], [CX - 0.02, 1.62, CZ - 2.7]], look: [[CX + 0.1, 1.62, CZ + 6], [CX + 0.1, 1.55, CZ + 6]], fov: [38, 31], ease: "none", fade: [0, 0.9], blur: 0.35, focus: "hero",
     start: (h) => { turnFolk(true); h.at(CX + 0.1, CZ + 1, Math.PI, 0.12); h.gaze(null); },
-    play: (u, dt, h) => { if (u < 0.5) h.walk(CX + 0.1, CZ + 5.4, 1.7, dt); else { h.face(0, dt); h.gaze([CX, 1.6, CZ - 0.5]); h.wave?.(ease(u, 0.62, 0.7)); } if (once(u, dt, 5.6, 0.62)) wave(set.curb, true); },
+    play: (u, dt, h) => { if (u < 0.5) h.walk(CX + 0.1, CZ + 5.4, 1.7, dt); else { h.face(0, dt); h.gaze([CX, 1.6, CZ - 0.5]); h.wave?.(ease(u, 0.58, 0.68), "namaste"); } if (once(u, dt, 5.6, 0.7)) wave(set.curb, true); /* a namaste to his parents, and they wave him off */ },
   },
 ], { ...GOODBYE, title: "Tribhuvan International Airport", score: [[3.8, "low", 4, 8]], clip: CLIPS.usa, lines: [{ at: 4.7, for: 3.6, who: "You", text: "Don't cry. I'll be back, with stories." }], finish: (h) => { if (set.hood) h.wear?.(set.hood); turnFolk(false); clear(h); } });
 

@@ -13,13 +13,7 @@ const el = () => ({ addEventListener() {}, removeEventListener() {}, style: {}, 
 globalThis.window = globalThis.self = globalThis; globalThis.document = { createElementNS: el, createElement: el };
 const { FBXLoader } = await import("three/examples/jsm/loaders/FBXLoader.js");
 
-const both = (n, k = 1) => [[`${n}Left`, k], [`${n}Right`, k]];
-export const SHAPES = {
-  blink: both("eyeBlink"), squint: [...both("eyeSquint"), ...both("cheekSquint", 0.5)], wide: both("eyeWide"),
-  browUp: [["browInnerUp", 1], ...both("browOuterUp", 0.5)], browDown: both("browDown"),
-  open: [["jawOpen", 1]], smile: [...both("mouthSmile"), ...both("cheekSquint", 0.35)], sad: both("mouthFrown"),
-  round: [["mouthFunnel", 0.7], ["mouthPucker", 0.5]], press: [...both("mouthPress"), ["mouthRollLower", 0.3]], stretch: both("mouthStretch"),
-};
+import { SHAPES } from "./shapes.mjs";
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
 
 for (const [era, dir] of [["school", "avatar"], ["college", "avatar (1)"], ["me", "avatar (3)"]]) {

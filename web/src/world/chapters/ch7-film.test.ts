@@ -34,7 +34,7 @@ describe("Chapter 7's scenes", () => {
   });
   it("at the window: every line has its own shot inside the hall, from the listener's side, and only the officer's own lines move him", () => {
     const { officer } = stage(); expect([...HELLO, ...APPROVAL].map((l) => l.text)).toEqual(["Good morning. Passport and your admission papers, please.", "Good morning. Here you are.", "Your visa is approved. Good luck with your studies.", "Thank you. Really, thank you."]);
-    for (const l of [...HELLO, ...APPROVAL]) { expect(inHall(l.shot!.cam)).toBe(true); expect(l.shot!.cam[2] > COUNTER_Z).toBe(l.who === "Officer"); l.shot!.on!(); expect(officer.play).toHaveBeenLastCalledWith(l.who === "Officer" ? "talk" : "idle"); }
+    for (const l of [...HELLO, ...APPROVAL]) { expect(inHall(l.shot!.cam)).toBe(true); expect(l.shot!.cam[2] > COUNTER_Z).toBe(l.who === "Officer"); l.shot!.on!(); expect(officer.play).toHaveBeenLastCalledWith(l.who === "Officer" ? "talk" : "listen"); if (l.who === "Officer") expect(officer.face.say).toHaveBeenLastCalledWith(l.text); }
   });
   it("the verdict: a silence, then the stamp comes down, and only then its mark is on the paper", () => {
     const { h, desk } = stage(); let low = 9;

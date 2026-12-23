@@ -4,6 +4,7 @@ import { createSky, type TimeName } from "./sky";
 import { createInput } from "./input";
 import { BODY_R, angleDiff, clampDt, followCamera, pullInDistance, pushOut } from "./camera";
 import { loadPlayer, loadNpc, type Character } from "./characters";
+import { outfit } from "./person";
 import { wearBag, type BagPick } from "./bag";
 import { contactDiscs } from "./contact";
 import { pacer } from "./pace";
@@ -75,7 +76,7 @@ export class Game {
   private dlgDone: (() => void) | null = null;
   private seq: { spec: SequenceSpec; t: number; done: () => void; shot?: number } | null = null;
   // the player as an actor in a film made of shots, and the camera of a conversation
-  private heroY: number | null = null; private heroV = 0; private heroTalk = false; private heroWave = 0; private veil: HTMLElement | null = null; private cutNext = false; private packed = false; // packed: a scene ended in this frame
+  private heroY: number | null = null; private heroV = 0; private heroTalk = false; private heroWave = 0; private heroHello: "namaste" | undefined; private veil: HTMLElement | null = null; private cutNext = false; private packed = false; // packed: a scene ended in this frame
   private talk: { who: Character | null; at: THREE.Vector3; side: 1 | -1; n: number; total: number; set: Setup | null; t: number; eyes?: THREE.Vector3 | null } | null = null;
   private readonly hero: Hero = {
     pos: new THREE.Vector3(),
@@ -89,7 +90,7 @@ export class Game {
     },
     face: (yaw, dt) => { this.yaw = this.player.rotation.y += angleDiff(yaw, this.player.rotation.y) * (1 - Math.exp(-dt * 6)); },
     gaze: (g) => this.pc.gaze?.(g ? (Array.isArray(g) ? new THREE.Vector3(...g) : g) : null),
-    mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), talk: (on) => { this.heroTalk = on; }, wave: (k) => { this.heroWave = k; },
+    mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), talk: (on) => { this.heroTalk = on; }, wave: (k, kind) => { this.heroWave = k; this.heroHello = kind; },
     wear: (c) => { const o = this.pc; if (o === c) return; c.root.position.copy(o.root.position); c.root.rotation.copy(o.root.rotation); c.root.visible = o.root.visible; this.scene.add(c.root); o.root.removeFromParent(); this.pc = c; },
     light: (name, over) => this.api.setTime(name, over),
     follow: () => { const f = followCamera(this.player.position, this.yaw, this.pitch, this.dist); return { pos: f.pos.toArray(), look: f.look.toArray() }; },
@@ -145,7 +146,8 @@ export class Game {
     this.yaw = this.pc.root.rotation.y = chapter.spawnYaw ?? 0;
     this.scene.add(this.pc.root);
     for (const spec of chapter.npcs) {
-      const c = await loadNpc(spec.url, spec.tint, spec.clip).catch(() => null); // a missing NPC model just leaves that NPC out
+      const nth = chapter.npcs.slice(0, chapter.npcs.indexOf(spec)).filter((s) => s.url === spec.url).length; // (someone met twice in a chapter is two people: other clothes)
+      const c = await loadNpc(spec.url, spec.tint ?? (nth ? outfit(nth) : undefined), spec.clip).catch(() => null); // a missing NPC model just leaves that NPC out
       if (this.disposed) return;
       if (!c) continue;
       c.root.position.set(...spec.position); c.root.rotation.y = spec.rotationY;
@@ -474,13 +476,15 @@ export class Game {
   /** Each line has its own shot, cut on the change of speaker. A set-up something stands in front of is tried from the other side, then dropped. */
   private direct(line: DialogueLine | null) {
     const k = this.talk; if (!line) { this.endTalk(); return; }
-    this.pc.face?.say(line.who === "You" ? line.text : null); this.heroTalk = line.who === "You";
+    this.pc.face?.say(line.who === "You" ? line.text : null); this.heroTalk = line.who === "You"; this.talk?.who?.face?.say(this.heroTalk ? null : line.text);
     line.shot?.on?.(); if (!k || this.ride || this.chapter.shot?.(this.player.position)) return;
     k.n++; k.t = 0;
     const me = this.hero.head(), mono = k.at.lengthSq() === 0 && !k.who, to = k.who?.headAt?.(new THREE.Vector3()) ?? k.at.clone();
     if (mono) { const f = this.player.rotation.y; to.set(me.x - Math.sin(f) * 2, me.y, me.z - Math.cos(f) * 2); }
     const mine = line.who === "You", want = mono ? "solo" : pick(k.n, k.total), kinds = [want, "over", "close"] as const;
-    if (k.who && !this.npcs.find((n) => n.c === k.who)?.spec.clip) k.who.play(mine ? "idle" : "talk"); if (mine) k.who?.nod?.(); else if (k.n > 0) this.pc.nod?.();
+    if (k.who && !this.npcs.find((n) => n.c === k.who)?.spec.clip) { k.who.play(mine ? "idle" : "talk"); if (mine) k.who.play("listen"); }
+    if (k.n === 0 && k.who && !line.shot && !this.met.has(k.who)) { this.met.add(k.who); const elder = /(male-32|female-31)/.test(this.npcs.find((n) => n.c === k.who)?.spec.url ?? "") && this.chapter.id !== 8; k.who.greet?.(elder ? "namaste" : "wave"); if (elder) this.pc.greet?.("namaste"); }
+    if (mine) k.who?.nod?.(); else if (k.n > 0) this.pc.nod?.();
     k.set = null; k.eyes = null;
     if (line.shot) { const s = line.shot, v = (p: [number, number, number]) => new THREE.Vector3(...p); k.set = { pos: v(s.cam), look: v(s.look), fov: s.fov, blur: s.blur ?? 0.4 }; k.eyes = s.at ? v(s.at) : null; return; }
     for (const kind of kinds) for (const s of k.n === 0 ? [1, -1] as const : [k.side]) {
@@ -490,10 +494,11 @@ export class Game {
       if (this.clear(c.look, c.pos) && (kind !== "two" || this.clear(me, c.pos))) { k.set = c; k.side = s; }
     }
   }
+  private met = new WeakSet<Character>(); // who has said hello already
   private endTalk() {
     const k = this.talk; this.talk = null; this.heroTalk = false; if (this.disposed) return;
     this.pc.face?.say(null); this.pc.gaze?.(null); this.r.setLens?.(3, 0);
-    if (k?.who) { k.who.gaze?.(null); const n = this.npcs.find((x) => x.c === k.who); if (n && !n.spec.clip) k.who.play(n.spec.motion); }
+    if (k?.who) { k.who.face?.say(null); k.who.face?.mood("calm"); k.who.gaze?.(null); const n = this.npcs.find((x) => x.c === k.who); if (n && !n.spec.clip) k.who.play(n.spec.motion); }
     if (k?.set) { this.cutNext = true; this.camera.fov = 58; this.camera.updateProjectionMatrix(); }
   }
   private worldHidden = false; private npcWas: boolean[] = [];
@@ -617,7 +622,7 @@ export class Game {
     if (this.puncher.step(dt)) this.punch(p);
     this.fightStep(dt, p, talking || !!ride);
     this.hurtT -= dt;
-    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jumpK, hurt: this.hurtT > 0 || fell ? 1 : 0, crouch: this.landing.step(dt) * 7, look: this.glance(talking || !!ride), wave: this.heroWave > 0 ? { blend: this.heroWave, t: this.t } : undefined });
+    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jumpK, hurt: this.hurtT > 0 || fell ? 1 : 0, crouch: this.landing.step(dt) * 7, look: this.glance(talking || !!ride), wave: this.heroWave > 0 ? { blend: this.heroWave, t: this.t, kind: this.heroHello } : undefined });
     this.jumpK += (Math.min(1, this.jump.y / 0.5) - this.jumpK) * (1 - Math.exp(-dt * 30)); // tucked at the top, feet down in time to land
     const speed = this.vel.length();
     let yawRate = 0;

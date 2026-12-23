@@ -46,8 +46,9 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Relaxed, open hands for everyone (all chapters)
 - [x] Breathing and small weight shifts for everyone who stands still
 - [x] Listeners look at the speaker and nod (measured in the tea-shop talk: face to face, one nod of 8 to 9 degrees in a line)
-- [ ] Better people for the close shots (needs a download: waiting for the owner's yes)
-- [ ] More acting clips: greeting, nod, listening, turning, sitting down, namaste (needs a download: waiting for the owner's yes)
+- [x] Better people: eight new ones (Microsoft Rocketbox, MIT), 6,700 to 8,400 triangles near and 1,700 far, with faces that speak, blink and look; warm skin, dark hair; clothes can be re-coloured, so two people from one model differ. Seen in every chapter, at phone quality too: at most 88 draw calls and 435k triangles in those views
+- [x] More acting: listening, a wave from the young and a namaste from the elders at a first meeting (he returns it), a walk of their own for women and men, namaste to his parents at the airport doors (the namaste is made in code: the free clip kneels)
+- [ ] Acting still missing: turning on the spot and sitting down as movements (they cut to the seated pose)
 - [~] Sound for the cutscenes: his own footsteps, cloth, paper, pen, doors, the stamp, wind, room echo, and one tune written for the game that enters where each scene asks for it (`engine/score.ts`). Cues, timing and levels are measured; nobody has listened to it yet: needs the owner's ears
 
 ### Menus and the skip rule
@@ -130,4 +131,4 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Phone quality in the lake scenes, the mirror's second look at the world counted: at most 106 draw calls and 563k triangles. Counted, not timed on a real phone
 - [x] Chapter 8: each application has its own shot, turned to the street with the shop behind him (it showed his back); speed signs no longer glow at night; hedges and the green trees calmer; the houses' model is no longer loaded there for nothing
 - [ ] Small things left in chapter 8: the moon is a drawn disc; cars reflect a fixed sky, not the street; some kit lorries are over the phone triangle aim (the chapter as a whole is under its limit)
-- [ ] Some people share a model or clothes (the tea-shop owner and chapter 3's Lead; chapter 2's classmate and a chapter 4 intern): solved by the download above
+- [~] There are eight people for the whole game, so faces come back in other chapters, in other clothes where they are someone else

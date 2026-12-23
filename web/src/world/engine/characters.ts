@@ -10,9 +10,10 @@ import { backpack, wearBag } from "./bag";
 import type { PunchPose } from "./punch";
 import { cadence, runShare } from "./gait";
 import { makeFace, type Face } from "./face";
+import { dress, forPeople, isPerson, wear } from "./person";
 
-export interface PoseWant { look?: { yaw: number; pitch: number }; crouch?: number; punch?: PunchPose; jump?: number; hurt?: number; chin?: number; wave?: { blend: number; t: number; kind?: "raise" | "cheer" } }
-export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk";
+export interface PoseWant { look?: { yaw: number; pitch: number }; crouch?: number; punch?: PunchPose; jump?: number; hurt?: number; chin?: number; wave?: { blend: number; t: number; kind?: "raise" | "cheer" | "namaste" } }
+export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk" | "listen" | "greet" | "arms"; // the last three: the game's people only (elsewhere they are ignored)
 export interface Character {
   root: THREE.Group;
   setMotion(speed: number): void;
@@ -24,13 +25,14 @@ export interface Character {
   face?: Face | null; // his own face (blinks, moods, talking); null on models without facial shapes
   gaze?(p: THREE.Vector3 | null): void; // look at a point in the world: the eyes go first, the head follows
   nod?(): void;
+  greet?(how: "wave" | "namaste"): void; // once, then back to what they were doing
   headAt?(out: THREE.Vector3): THREE.Vector3; // between the eyes, in the world
   feet?(): [number, number] | null; // the left/right foot bones' heights above the root, as the mixer last posed them (footsteps)
 }
 
 const NAMES: Motion[] = ["idle", "walk", "jog", "talk"];
 const LOCO = new Set<string>(["walk", "jog", "tiredWalk"]);
-const ALL: Motion[] = [...NAMES, "tired", "tiredWalk"]; // the four loaded clips, then the two made in code (engine/tired.ts)
+const ALL: Motion[] = [...NAMES, "tired", "tiredWalk", "listen", "greet", "arms"]; // the four loaded clips, the two made in code (engine/tired.ts), then the people's own
 /** Ground speed (m/s) a planted foot travels at timeScale 1 on a retargeted avatar (measured, see characters.test.ts), and the fastest
  *  cadence worth playing: the clip is sped up to the movement speed so the feet stay on the ground instead of skating. */
 export const STRIDE: Record<"walk" | "jog" | "tiredWalk", { nominal: number; max: number }> = { walk: { nominal: 1.19, max: 2 }, jog: { nominal: 4.2, max: 2 }, tiredWalk: { nominal: 0.8, max: 1 } };
@@ -44,8 +46,19 @@ const loadClips = () =>
     .then((g) => { const clips = g.map((x, i) => { const c = x.animations[0]; c.name = NAMES[i]; return c; }); /* named: retarget.ts keys its swing gains and lean on the name */ return { scene: g[0].scene, clips: [...clips, ...tiredClips(g[0].scene, clips[0], clips[1])] }; }) // + the two tired clips, keyframed on the same rig
     .catch((e) => { clipsP = null; throw e; }));
 
-// a model plus its four clips (indexed like NAMES), cached by URL
-interface Prepared { model: THREE.Object3D; clips: THREE.AnimationClip[]; shared: boolean }
+// the game's people stand and walk their own way: a woman's and a man's clips, once each (planted: the ground speed of the walk's standing foot, measured)
+const WAYS = { f: { idle: "idle-subtle", walk: "walk-female", planted: 0.91 }, m: { idle: "", walk: "walk-relaxed", planted: 0.86 } };
+const people = new Map<string, Promise<THREE.AnimationClip[]>>();
+function peopleClips(sex: "f" | "m"): Promise<THREE.AnimationClip[]> {
+  let p = people.get(sex); if (p) return p;
+  const w = WAYS[sex], url = (n: string) => `journey/clips/${n}.glb`;
+  p = Promise.all([loadClips(), w.idle ? loadLoop(url(w.idle)) : null, loadLoop(url(w.walk)), ...["idle-listening", "greeting", "idle-foldarms"].map((n) => loadLoop(url(n)))])
+    .then(([{ scene, clips }, idle, walk, ...more]) => [idle ?? clips[0], walk!, ...clips.slice(2), ...(more as THREE.AnimationClip[])].map((c) => forPeople(scene, c)));
+  p.catch(() => people.delete(sex)); people.set(sex, p); return p;
+}
+
+// a model plus its clips (indexed like ALL), cached by URL
+interface Prepared { model: THREE.Object3D; clips: THREE.AnimationClip[]; shared: boolean; planted?: number }
 const cache = new Map<string, Promise<Prepared>>();
 
 function prepare(url: string): Promise<Prepared> {
@@ -56,12 +69,13 @@ function prepare(url: string): Promise<Prepared> {
       const model = gltf.scene;
       model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       // Mesh2Motion models share the clips' rig, so they play them as they are
-      const shared = !!model.getObjectByName("pelvis");
-      if (shared) model.traverse((o) => { // their clothes are painted in pure white, brighter than any cloth: in sunlight a shirt burned out. The brightest come down a quarter, dark ones and skin hardly change
+      const shared = !!model.getObjectByName("pelvis"), person = await dress(model, url);
+      if (shared && !person) model.traverse((o) => { // their clothes are painted in pure white, brighter than any cloth: in sunlight a shirt burned out. The brightest come down a quarter, dark ones and skin hardly change
         const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m)) m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= 1. - .28 * diffuseColor.rgb;"); };
       });
       { let h: THREE.Object3D | undefined; model.traverse((o) => { if (!h && /(^head|Head)$/.test(o.name)) h = o; }); if (h) { model.updateMatrixWorld(true); model.userData.headRest = model.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(h.getWorldQuaternion(new THREE.Quaternion())).invert().toArray(); } } // which way the face points on the head bone
       if (/(school|college|me)\.glb$/.test(url)) backpack(model);
+      if (person) { const sex = /female/.test(url) ? "f" : "m"; return { model, clips: await peopleClips(sex), shared, planted: WAYS[sex].planted }; }
       return { model, clips: shared ? clips : retarget(model, scene, clips), shared };
     })();
     p.catch(() => cache.delete(url));
@@ -82,7 +96,7 @@ function loadLoop(url: string): Promise<THREE.AnimationClip> {
   return p;
 }
 
-function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE.AnimationClip): Character {
+function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE.AnimationClip, planted = STRIDE.walk.nominal): Character {
   model.rotation.y = Math.PI; // the rig faces +z; the player group faces -z
   const root = new THREE.Group(); root.add(model);
   const mixer = new THREE.AnimationMixer(model);
@@ -94,12 +108,13 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   const fingers: THREE.Object3D[] = []; for (const h of [bones.handR, bones.handL]) h?.traverse((o) => { if (/thumb|index|middle|ring|pinky/i.test(o.name)) fingers.push(o); });
   // Every clip plays at once with its own weight: the wanted one's rises, the others' fall. The walk and the run are one
   // gait: their weights follow the speed, and they share one phase, so the feet always agree.
+  const open = fingers.map((f) => (model.getObjectByName("pelvis") ? f.quaternion.clone() : _id)); // an open hand: the shared rig's fingers as it stands at rest, the avatars' own straight ones
   const looping = loop ? mixer.clipAction(loop) : null;
   const every: [string, THREE.AnimationAction][] = [...Object.entries(actions), ...(looping ? [["loop", looping] as [string, THREE.AnimationAction]] : [])];
   let current: Motion | "loop" = loop ? "loop" : "idle", gaitV = 0, phase = 0;
   const weight: Record<string, number> = { [current]: 1 };
   for (const [n, a] of every) { a.play(); a.setEffectiveWeight(weight[n] ?? 0); if (LOCO.has(n)) a.timeScale = 0; }
-  const metres = (m: keyof typeof STRIDE) => STRIDE[m].nominal * (actions[m]?.getClip().duration ?? 1); // ground covered per cycle
+  const metres = (m: keyof typeof STRIDE) => (m === "walk" ? planted : STRIDE[m].nominal) * (actions[m]?.getClip().duration ?? 1); // ground covered per cycle
   const play = (name: Motion | "loop") => {
     if (name === "loop") { if (looping) current = "loop"; return; }
     if (name === current || !actions[name]) return;
@@ -116,7 +131,8 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
     }
     for (const [n, a] of every) { a.setEffectiveWeight(weight[n] / (sum || 1)); if (LOCO.has(n)) a.time = phase * a.getClip().duration; }
   };
-  let lookYaw = 0, lookPitch = 0;
+  let lookYaw = 0, lookPitch = 0, hello: { how: "wave" | "namaste"; t: number; then: Motion | "loop" } | null = null;
+  const HELLO = { wave: 2.7, namaste: 2.1 };
   // looking at something: the eyes jump to it, the head comes after, the shoulders a little; on its own the eyes still wander
   const face = makeFace(model), eyes: THREE.Object3D[] = []; for (const re of [/LeftEye$/, /RightEye$/]) { let e: THREE.Object3D | undefined; model.traverse((o) => { if (!e && re.test(o.name)) e = o; }); if (e) eyes.push(e); }
   const rest = model.userData.headRest ? new THREE.Quaternion().fromArray(model.userData.headRest) : null, aimAt = new THREE.Vector3(), _f = new THREE.Vector3(), _h = new THREE.Vector3();
@@ -166,21 +182,23 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       if (LOCO.has(current)) gaitV = speed; // (slowing to a stop, the last step keeps its size while it fades out)
     },
     pose(k) { want = k; },
-    face, nod() { nodT = 0; }, gaze(p) { if (p) { if (!gazing && gw < 0.02) { aimY = 0; aimP = 0; } aimAt.copy(p); } gazing = !!p; },
+    face, nod() { nodT = 0; }, greet(how) { if (hello) return; if (how === "wave" && looping) { nodT = 0; return; } /* (seated, or on the phone: a nod) */ hello = { how, t: 0, then: current }; if (how === "wave") play("greet"); }, gaze(p) { if (p) { if (!gazing && gw < 0.02) { aimY = 0; aimP = 0; } aimAt.copy(p); } gazing = !!p; },
     headAt(out) { if (!bones.head) return out.copy(root.position).setY(root.position.y + 1.6); bones.head.updateWorldMatrix(true, false); out.setFromMatrixPosition(bones.head.matrixWorld); out.y += 0.09; return out; },
     update: (dt) => {
       for (const [b, q] of clipPose) b.quaternion.copy(q); // undo last frame's code-made pose: the mixer rewrites a bone only when its clip moves it, so in a still clip a look would add up and spin
+      if (hello && (hello.t += dt) >= HELLO[hello.how]) { if (current === "greet") play(hello.then); hello = null; }
+      const wave = want.wave ?? (hello?.how === "namaste" ? { kind: "namaste" as const, t: hello.t, blend: THREE.MathUtils.smoothstep(hello.t, 0, 0.45) * (1 - THREE.MathUtils.smoothstep(hello.t, 1.6, HELLO.namaste)) } : undefined);
       blend(dt); mixer.update(dt);
       for (const [b, q] of clipPose) q.copy(b.quaternion);
       const k = 1 - Math.exp(-dt * 5); lookYaw += ((want.look?.yaw ?? 0) - lookYaw) * k; lookPitch += ((want.look?.pitch ?? 0) - lookPitch) * k;
       if (Math.abs(lookYaw) > 0.01) { turnBone(model, bones.spine, [0, 1, 0], lookYaw * 0.25); turnBone(model, bones.head, [0, 1, 0], lookYaw * 0.75); }
       if (Math.abs(lookPitch) > 0.01) turnBone(model, bones.head, [1, 0, 0], -lookPitch);
       alive(dt); watch(dt); face?.update(dt);
-      if (want.punch || want.jump || want.hurt || want.wave || want.chin) applyPose(model, bones, want);
+      if (want.punch || want.jump || want.hurt || wave || want.chin) applyPose(model, bones, { ...want, wave });
       model.position.y = want.crouch ? -crouch(model, bones, want.crouch) : 0;
       const loose = want.punch ? 0 : 0.62 * Math.max(0, 1 - (weight.loop ?? 0) - (weight.jog ?? 0)); // standing, walking, talking: the hands hang loosely open (the clips hold fists)
-      if (loose > 0.01) for (const f of fingers) f.quaternion.slerp(_id, /thumb/i.test(f.name) ? loose * 0.4 : loose);
-      if (want.wave) for (const f of fingersR) f.quaternion.slerp(_id, want.wave.blend); // an open hand: the fingers straight, not curled like the idle fist
+      if (loose > 0.01) fingers.forEach((f, i) => f.quaternion.slerp(open[i], /thumb/i.test(f.name) ? loose * 0.4 : loose));
+      if (wave) for (const f of wave.kind === "namaste" ? fingers : fingersR) f.quaternion.slerp(open[fingers.indexOf(f)], wave.blend); // an open hand: the fingers straight, not curled like the idle fist
     },
   };
 }
@@ -227,6 +245,22 @@ function applyPunch(model: THREE.Object3D, bones: Bones, k: PunchPose) {
     aim(model, bones[`arm${n}`], bones[`fore${n}`], up, w); aim(model, bones[`fore${n}`], bones[`hand${n}`], fore, w); // (upper arm first: the forearm moves with it)
   }
 }
+/** Palms together at the chest, a small bow: each wrist to a point in front of the breastbone, then the hand turned fingers up. */
+function namaste(model: THREE.Object3D, bones: Bones, w: number) {
+  turnBone(model, bones.spine, [1, 0, 0], 0.07 * w); turnBone(model, bones.head, [1, 0, 0], 0.2 * w);
+  const inv = model.getWorldQuaternion(new THREE.Quaternion()).invert(), at = (b: THREE.Object3D) => { b.updateWorldMatrix(true, false); return new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).applyQuaternion(inv); };
+  if (!bones.armL || !bones.armR || !bones.handL || !bones.handR) return; const mid = at(bones.armL).add(at(bones.armR)).multiplyScalar(0.5);
+  for (const [n, s] of [["L", 1], ["R", -1]] as const) {
+    const arm = bones[`arm${n}`]!, fore = bones[`fore${n}`]!, hand = bones[`hand${n}`]!, S = at(arm), E = at(fore), H = at(hand), l1 = S.distanceTo(E), l2 = E.distanceTo(H);
+    const to = mid.clone().add(new THREE.Vector3(0.028 * s, -0.2, 0.25)).sub(S), d = Math.min(to.length(), (l1 + l2) * 0.98), dir = to.clone().normalize(), a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), pole = D(0.75 * s, -0.7, -0.1); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    const elbow = dir.clone().multiplyScalar(a).addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - a * a)));
+    aim(model, arm, fore, elbow.clone().normalize(), w); aim(model, fore, hand, to.clone().sub(elbow).normalize(), w);
+    const f: Record<string, THREE.Object3D | undefined> = {}; hand.traverse((o) => { const k = /(index|middle|pinky)/i.exec(o.name)?.[1].toLowerCase(); if (k) f[k] ??= o; }); if (!f.index || !f.middle || !f.pinky) continue;
+    const p = at(hand), basis = (x: THREE.Vector3, y: THREE.Vector3) => { x.normalize(); y.addScaledVector(x, -y.dot(x)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y))); };
+    const now = basis(at(f.middle).sub(p), at(f.index).sub(at(f.pinky))), goal = basis(D(-0.1 * s, 1, 0.28), D(0, 0, -1)), q = model.getWorldQuaternion(new THREE.Quaternion()); // (fingers up, the first finger towards him)
+    turnWorld(hand, new THREE.Quaternion().slerp(q.clone().multiply(goal.multiply(now.invert())).multiply(q.clone().invert()), w));
+  }
+}
 /** Bends both knees by `a` radians, feet flat; returns how far the hips come down (m). */
 function crouch(model: THREE.Object3D, bones: Bones, a: number) {
   for (const s of ["L", "R"]) { turnBone(model, bones[`thigh${s}`], [1, 0, 0], -a); turnBone(model, bones[`calf${s}`], [1, 0, 0], 2 * a); turnBone(model, bones[`foot${s}`], [1, 0, 0], -a); }
@@ -246,6 +280,7 @@ function applyPose(model: THREE.Object3D, bones: Bones, k: PoseWant) {
   if (k.punch) applyPunch(model, bones, k.punch);
   if (k.wave) { // a hello: elbow out and bent, forearm upright with the palm to the front, the hand swinging side to side
     const { blend: w, t } = k.wave, sw = Math.sin(t * 8);
+    if (k.wave.kind === "namaste") { namaste(model, bones, w); return; }
     if (k.wave.kind === "cheer") { // both arms up, hands swaying: a win
       aim(model, bones.armR, bones.foreR, D(-0.5, 0.9, 0.1), w); aim(model, bones.foreR, bones.handR, D(-0.15 + 0.2 * sw, 1, 0.1), w);
       aim(model, bones.armL, bones.foreL, D(0.5, 0.9, 0.1), w); aim(model, bones.foreL, bones.handL, D(0.15 - 0.2 * sw, 1, 0.1), w);
@@ -273,10 +308,11 @@ export async function loadPlayer(era: Era, onNote: (text: string) => void): Prom
 
 /** An NPC; with `clip` (a URL in journey/clips/) it loops that clip from the start instead of idle. */
 export async function loadNpc(url: string, tint?: Record<string, number>, clip?: string): Promise<Character> {
-  const [{ model, clips, shared }, loop] = await Promise.all([prepare(url), clip ? loadLoop(clip) : undefined]);
+  const [{ model, clips, shared, planted }, loop] = await Promise.all([prepare(url), clip ? loadLoop(clip) : undefined]);
   // each NPC gets its own skeleton; the clips address bones by name, so they carry over
-  const copy = cloneSkinned(model);
-  if (tint) {
+  const copy = cloneSkinned(model), person = isPerson(copy);
+  if (tint && person) wear(copy, tint);
+  else if (tint) {
     // clone the materials first: the cached model's are shared with every other NPC
     copy.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -289,7 +325,7 @@ export async function loadNpc(url: string, tint?: Record<string, number>, clip?:
       if (m.material.length === 1) m.material = m.material[0];
     });
   }
-  return build(copy, clips, shared ? loop : undefined); // ponytail: loops are Mesh2Motion-rig only; retarget them if a non-M2M NPC ever needs one
+  return build(copy, clips, loop && person ? forPeople((await loadClips()).scene, loop) : shared ? loop : undefined, planted); // ponytail: loops are Mesh2Motion-rig only; retarget them if a non-M2M NPC ever needs one
 }
 
 /** The player's own avatar as a cutscene actor (a second copy, not the player), looping a clip retargeted from the
@@ -301,7 +337,7 @@ export async function loadAvatarActor(era: Era, clipUrl: string, bag = !/sitting
   // every clip retargeted to the copy itself: retargeted tracks address bones by uuid, so the player's own clips would not
   // move the copy's bones (it would stay frozen in the last pose it had: seated)
   const all = retarget(copy, scene, [...clips, loop]);
-  return build(copy, all.slice(0, ALL.length), all[ALL.length]);
+  return build(copy, all.slice(0, -1), all[all.length - 1]); // (the loop is the last one: ALL also names moves only the game's people have)
 }
 
 // an animal (or any model) looping one clip made for its own rig, e.g. the Mesh2Motion dog asleep

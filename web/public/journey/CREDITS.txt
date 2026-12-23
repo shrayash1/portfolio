@@ -2,9 +2,9 @@ Animations and rig: Mesh2Motion (https://mesh2motion.org), CC0. Player avatars: 
 
 NPC models npcs/base.glb and npcs/mannequin-female.glb: Mesh2Motion human variations, CC0 (art assets are CC0 per the README), https://github.com/Mesh2Motion/mesh2motion-app/tree/main/static/assets/human/variations
 
-NPC models npcs/female-08, female-09, female-31, male-05, male-06, male-10, male-15, male-32 (.glb): Mesh2Motion human variations "PSX" set by elbolilloduro, CC0, https://app.mesh2motion.org/api/rigs/human/variations
+People npcs/female-08, female-09, female-31, male-05, male-06, male-10, male-15, male-32 (.glb, .webp): Microsoft Rocketbox Avatar Library, MIT licence (text at the end of this file), https://github.com/microsoft/Microsoft-Rocketbox; made lighter, re-skinned to the game's skeleton and re-coloured by web/scripts/convert-people.mjs
 Street dog animals/dog.glb and animals/dog-sleep.glb: Mesh2Motion fox rig "Dog" variation and "Sleep" animation, CC0, https://app.mesh2motion.org/api/rigs/fox/variations
-Extra human clips clips/*.glb (driving, sitting-idle, sitting-writing, sitting-talking, cheer-two-arms, clapping, idle-talkingphone): Mesh2Motion human animations (some from Quaternius), CC0, https://app.mesh2motion.org
+Extra human clips clips/*.glb (driving, sitting-idle, sitting-writing, sitting-talking, cheer-two-arms, clapping, idle-talkingphone, greeting, idle-listening, idle-subtle, idle-foldarms, walk-relaxed, walk-female): Mesh2Motion human animations (some from Quaternius), CC0, https://app.mesh2motion.org
 Car models car-1, car-2, cybertruck: supplied by the owner (licensed for use on this site)
 Ch.8 cars cars/q-cars.glb: Quaternius, "Cars" pack (7 cars), CC0, https://quaternius.com
 Ch.8 rare specials cars/kenney-cars.glb (+ kenney-colormap.png): Kenney, Car Kit 3.1, CC0, https://kenney.nl
@@ -17,3 +17,26 @@ Nepal buildings village/*: Quaternius, Medieval Village MegaKit (Standard), CC0,
 Furniture interior/interior.glb (beds, kitchen units, shelves, plants, lamps, rugs, curtains): Quaternius, house interior pack (FBX), CC0, https://quaternius.com
 Masonry, cliff and forest-floor textures real/*: ambientCG (Bricks108A, Bricks097, Bricks075A, PaintedPlaster010, Rock030, Ground068), CC0, https://ambientcg.com
 Measured colours of real materials: physicallybased.info (CC0)
+
+--- Microsoft Rocketbox Avatar Library ---
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

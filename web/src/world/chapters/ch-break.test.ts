@@ -182,14 +182,14 @@ describe("the break (chapter 5)", () => {
     for (const box of [...TRAIL_FURNITURE, ...ROOM_FURNITURE]) expect(cols).toContain(box);
   });
 
-  it("casts the teahouse didi and a porter (adults) and one or two young trekkers; no tints", () => {
+  it("casts the teahouse didi and a porter (adults) and one or two young trekkers; only the didi is re-dressed", () => {
     const url = (n: string) => `journey/npcs/${n}.glb`;
     const urls = chapterBreak.npcs.map((n) => n.url);
     expect(urls).toContain(url("female-31"));
     expect(urls).toContain(url("male-32"));
     const young = urls.filter((u) => ["male-05", "male-06", "male-10", "male-15", "female-08", "female-09"].map(url).includes(u));
     expect(young.length).toBeGreaterThanOrEqual(1); expect(young.length).toBeLessThanOrEqual(2);
-    expect(chapterBreak.npcs.every((n) => !n.tint)).toBe(true);
+    expect(chapterBreak.npcs.filter((n) => n.tint).map((n) => n.url)).toEqual([url("female-31")]); // no office suit on the trail
     for (const n of chapterBreak.npcs) expect(Math.abs(n.position[1] - groundY(n.position[0], n.position[2]))).toBeLessThan(0.6); // standing (or sitting) on the land
   });
 

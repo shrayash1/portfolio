@@ -155,10 +155,10 @@ describe("chapter 3", () => {
     expect(lamps).toHaveBeenLastCalledWith(1);
   });
 
-  it("casts the lead (male-32), two co-workers at desks and one on the phone; no tints", () => {
+  it("casts the lead (male-32), two co-workers at desks and one on the phone; only the lead is re-dressed", () => {
     const url = (n: string) => `journey/npcs/${n}.glb`, clip = (n: string) => `journey/clips/${n}.glb`;
     const by = (n: string) => chapter3.npcs.find((s) => s.url === url(n))!;
-    expect(chapter3.npcs.every((n) => !n.tint)).toBe(true);
+    expect(chapter3.npcs.filter((n) => n.tint).map((n) => n.url)).toEqual([url("male-32")]);
     const lead = by("male-32"), [lx, , lz] = it_("lead").position;
     expect(Math.hypot(lead.position[0] - lx, lead.position[2] - lz)).toBeLessThan(0.5);
     expect(by("male-06").clip).toBe(clip("sitting-writing"));

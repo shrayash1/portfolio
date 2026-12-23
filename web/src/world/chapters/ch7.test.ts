@@ -186,7 +186,7 @@ describe("chapter 7: Take-off", () => {
     }
     expect(front.filter((n) => /sitting/.test(n.clip ?? "")).length).toBeGreaterThanOrEqual(4); // waiting on the chairs
     expect(chapter7.npcs.length + 1).toBeGreaterThanOrEqual(10); // + your officer, loaded by the chapter
-    expect(chapter7.npcs.every((n) => !n.tint)).toBe(true);
+    expect(chapter7.npcs.every((n) => !n.tint || n.position[2] < COUNTER_Z)).toBe(true); // only the officers are re-dressed
   });
 
   it("walkable: the body reaches window 2 from the door round the chairs and the queue lane", () => {
@@ -265,7 +265,7 @@ describe("chapter 7: Take-off", () => {
     const officers: { play: ReturnType<typeof vi.fn> }[] = [];
     vi.mocked(loadNpc).mockImplementation(async (url: string) => {
       const c = { root: new THREE.Group(), play: vi.fn(), setMotion() {}, update() {} };
-      if (url.includes("male-32")) officers.push(c);
+      if (url.includes("male-10")) officers.push(c);
       return c as never;
     });
     try {
@@ -279,7 +279,7 @@ describe("chapter 7: Take-off", () => {
       called(api);
       mine.play.mockClear();
       chapter7.onInteract?.("window", api); await flush();
-      expect(mine.play.mock.calls.map((c) => c[0])).toEqual(["talk", "idle", "idle", "talk", "idle", "idle"]); // his hello, yours, the quiz ends, approval, your thanks, the card
+      expect(mine.play.mock.calls.map((c) => c[0])).toEqual(["talk", "listen", "idle", "talk", "listen", "idle"]); // his hello, yours, the quiz ends, approval, your thanks, the card
     } finally {
       vi.mocked(loadNpc).mockImplementation(() => Promise.reject(new Error("404")));
     }

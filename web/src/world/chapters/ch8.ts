@@ -34,6 +34,7 @@ import { Fleet, exitSpot, driverDoor, type Vehicle, type Walker } from "../engin
 import { ranRed, Rules } from "../engine/traffic";
 import { pushOut } from "../engine/camera";
 import { loadNpc, loadAvatarActor, type Character } from "../engine/characters";
+import { outfit } from "../engine/person";
 import { wearBag } from "../engine/bag";
 import { VLOGS, localThumb } from "../story/vlogs";
 import { GAMES } from "../../portfolio/data";
@@ -269,10 +270,10 @@ export const chapter8: ChapterScene = {
       ok(loadNpc(NPC("male-32"))).then((c) => { if (!c || mine !== visit) return; c.root.position.set(CX - 2.6, 0, CZ - CLASS.d / 2 + 1.1); c.root.rotation.y = Math.PI * 0.92; c.play("talk"); lecture.add(c.root); myPeople.push(c); set.prof = c; }), // the professor, at the board
       ...CAST.map(([n, clip], k) => ok(loadNpc(NPC(n), undefined, CLIP(clip))).then((c) => { if (!c || mine !== visit) return; const [x, z] = seats[[0, 2, 3, 5, 6, 7][k]]; c.root.position.set(x, 0, z); lecture.add(c.root); myPeople.push(c); })),
       ok(loadAvatarActor("college", CLIP("sitting-writing"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; wearBag(c.root, false); c.root.position.set(MY_SEAT[0], 0, MY_SEAT[1]); c.root.rotation.y = 0; scene.add(c.root); set.me = c; }), // you, in class
-      ...["male-05", "female-08"].map((n) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out
+      ...["male-05", "female-08"].map((n, k) => ok(loadNpc(NPC(n), outfit(k + 2))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out
       ok(loadNpc(NPC("male-10"))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.visible = false; scene.add(c.root); officer = c; }), // the officer on foot (and at an arrest)
-      ...PED_CAST.map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.setMotion(1.25); scene.add(c.root); pedFigs[k] = c; })), // people on the sidewalks
-      ...["male-10", "female-08", "male-32", "female-31"].map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); cabFigs[k] = c; })), // the cab's fares (the last two older)
+      ...PED_CAST.map((n, k) => ok(loadNpc(NPC(n), outfit(k))).then((c) => { if (!c || mine !== visit) return; c.setMotion(1.25); scene.add(c.root); pedFigs[k] = c; })), // people on the sidewalks
+      ...["male-10", "female-08", "male-32", "female-31"].map((n, k) => ok(loadNpc(NPC(n), outfit(k + 1))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); cabFigs[k] = c; })), // the cab's fares (the last two older)
       ...(["female-08", "male-06"] as const).map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.position.set(POLICE_DOOR[0] - 1.6, SLAB, POLICE_DOOR[1] + (k ? 2.2 : -2.2)); c.root.rotation.y = -Math.PI / 2 + (k ? 0.5 : -0.5); c.play(k ? "talk" : "idle"); scene.add(c.root); station.push(c); })), // two at the station's door
     ]);
   },
@@ -580,7 +581,8 @@ function arrest(api: ChapterApi) {
     if (driving) { fleet.leave(driving); driving = null; meterKey = ""; api.setMeter(null); api.gauge(null); }
     const a = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4).find((q) => { const ux = Math.sin(q), uz = Math.cos(q); return [[1.35, 0], [2.5, 0.75], [1.1, -0.7]].every(([f, s]) => roomAt(x + ux * f - uz * s, z + uz * f + ux * s)); }) ?? 0, dir: [number, number] = [Math.sin(a), Math.cos(a)];
     if (officer) { arrestShot = true; const ox = x + dir[0] * 1.35, oz = z + dir[1] * 1.35; officer.root.visible = true; officer.root.position.set(ox, groundY(ox, oz), oz); officer.root.rotation.y = Math.atan2(dir[0], dir[1]); officer.play("talk"); }
-    await api.sequence(stopShot([x, z], dir, wasDriving ? "Step out of the car, please. License and registration." : "Hold it right there. You're coming with me."));
+    const order = wasDriving ? "Step out of the car, please. License and registration." : "Hold it right there. You're coming with me."; officer?.face?.mood("focus"); officer?.face?.say(order);
+    await api.sequence(stopShot([x, z], dir, order));
     if (mine !== visit) return;
     await api.moment(arrestCard(stars, arrests++));
   })().then(() => {

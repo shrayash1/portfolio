@@ -49,7 +49,7 @@ const AMB_CLASS: AmbienceSpec = { beds: [{ noise: "brown", freq: 240, gain: 0.09
 export const LECTURE = film([
   { // the room: the low sun across nine tables, the board at the far end
     dur: 5, cam: [[CX + 4.7, 1.72, CZ + 4.35], [CX + 3.7, 1.62, CZ + 3.7]], look: [[CX - 1.5, 1.32, CZ - 2.4], [CX - 1.3, 1.36, CZ - 2.8]], fov: [48, 44],
-    start: (h) => { seated(h); h.light("golden", { ...dayAt(0), ...CLASS_SUN }); set.prof?.play("talk"); set.me?.face?.mood("focus"); }, play: (u, dt, h) => { if (once(u, dt, 5, 0.82)) h.sfx("murmur", 0.25); },
+    start: (h) => { seated(h); h.light("golden", { ...dayAt(0), ...CLASS_SUN }); set.prof?.play("talk"); set.prof?.face?.say("Okay everyone: design patterns today. And yes, it's on the exam."); set.me?.face?.mood("focus"); }, play: (u, dt, h) => { if (once(u, dt, 5, 0.82)) h.sfx("murmur", 0.25); },
   },
   { // what he writes down
     dur: 2.8, cam: [[NOTEBOOK[0] + 0.3, 1.34, NOTEBOOK[2] + 0.3], [NOTEBOOK[0] + 0.22, 1.24, NOTEBOOK[2] + 0.24]], look: [NOTEBOOK[0] + 0.03, NOTEBOOK[1], NOTEBOOK[2] - 0.02], fov: 34, blur: 0.5, shake: 0.2,

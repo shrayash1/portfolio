@@ -43,7 +43,7 @@ function call() {
   wait.api?.complete("wait");
 }
 /** The quiz screen's phase: your officer talks while a question is up, and listens between; each question is a closer shot. */
-export function quizPhase(asking: boolean) { officer?.play(asking ? "talk" : "idle"); if (asking) asked++; }
+export function quizPhase(asking: boolean) { officer?.play(asking ? "talk" : "idle"); officer?.face?.say(asking ? "Tell me about your studies and your plans." : null); if (asking) asked++; }
 let unlisten = () => {};
 let interviewing = false, asked = 0; // the quiz: you stand square at window 2, the camera cuts with the questions
 const HELD = SIZES.map(({ pos, look }) => ({ pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look) }));
@@ -160,19 +160,20 @@ export const chapter7: ChapterScene = {
     } satisfies Partial<typeof set>);
     const studioCast = new THREE.Group(); scene.add(studioCast); studioObjs.push(studioCast);
     show(null);
-    const place = (key: SetKey, parent: THREE.Object3D, url: string, pos: [number, number, number], ry: number, clip?: string, motion: "idle" | "talk" = "idle", list?: Character[]) =>
-      loadNpc(url, undefined, clip && CLIP(clip))
+    const MUM = { top: 0x8a2436, low: 0x3f2430 }; // the same crimson at the gate and at the airport
+    const place = (key: SetKey, parent: THREE.Object3D, url: string, pos: [number, number, number], ry: number, clip?: string, motion: "idle" | "talk" = "idle", list?: Character[], tint?: Record<string, number>) =>
+      loadNpc(url, tint, clip && CLIP(clip))
         .then((c) => { if (mine !== visit) return; c.root.position.set(...pos); c.root.rotation.y = ry; if (!clip) c.play(motion); parent.add(c.root); myCast.push({ c, set: key }); list?.push(c); })
         .catch((e) => console.warn("a goodbye guest failed to load", e));
     await Promise.all([
       loadAvatarActor("me", CLIP("sitting-idle")).then((c) => { if (mine !== visit) return; c.root.position.set(...CHAIR); c.root.visible = false; scene.add(c.root); set.me = c; }).catch((e) => console.warn("you in the waiting row failed to load", e)),
       loadPlayer("college", (t) => console.warn(t)).then((c) => { if (mine === visit) set.hood = c; }), // the hoodie you travel in
-      ...([["female-08", -2, 1], ["male-10", 1, 0], ["female-31", 1, 2], ["male-06", 0, 3], ["male-32", 1, 4]] as [string, number, number][]).map(([who, row, k]) => { const [x, y, z] = seatAt(row, k), g = cabin!.group.position; return place("cabin", cabin!.group, NPC(who), [x - g.x, y, z - g.z], 0, "sitting-idle"); }), // the other passengers
+      ...([["female-08", -2, 1], ["male-10", 1, 0], ["female-09", 1, 2], ["male-06", 0, 3], ["male-15", 1, 4]] as [string, number, number][]).map(([who, row, k]) => { const [x, y, z] = seatAt(row, k), g = cabin!.group.position; return place("cabin", cabin!.group, NPC(who), [x - g.x, y, z - g.z], 0, "sitting-idle"); }), // the other passengers
       loadAvatarActor("college", CLIP("sitting-idle")).then((c) => { if (mine !== visit || !lounge) return; c.root.visible = false; c.root.position.set(SEAT_AT[0], LY, SEAT_AT[1] + 0.12); lounge.group.add(c.root); sitter = c; set.seat = c; }).catch((e) => console.warn("the lounge seat actor failed to load", e)),
       ...([["female-31", [-66.9, PARTITION + 1.9], Math.PI], ["male-32", [-62.2, PARTITION + 0.9], Math.PI], ["female-08", [-66.5, SEAT_ROW.z + 4.92], 0, "sitting-idle"], ["male-10", [-57.15, SEAT_ROW.z + 4.92], 0, "sitting-idle"]] as [string, [number, number], number, string?][]) // the check-in agent, the officer at the arch, two passengers
-        .map(([who, [x, z], ry, clip]) => loadNpc(NPC(who), undefined, clip && CLIP(clip)).then((c) => { if (mine !== visit || !lounge) return; c.root.position.set(x, LY, z); c.root.rotation.y = ry; if (!clip) c.play("idle"); lounge.group.add(c.root); crew.push(c); }).catch((e) => console.warn("someone at the airport failed to load", e))), // you, seated at the window
+        .map(([who, [x, z], ry, clip]) => loadNpc(NPC(who), clip ? undefined : { top: 0x1f2a44, low: 0x1a1d26 }, clip && CLIP(clip)).then((c) => { if (mine !== visit || !lounge) return; c.root.position.set(x, LY, z); c.root.rotation.y = ry; if (!clip) c.play("idle"); lounge.group.add(c.root); crew.push(c); }).catch((e) => console.warn("someone at the airport failed to load", e))), // you, seated at the window
       // your officer at window 2, behind the glass, facing you (the chapter drives his talk / idle during the quiz)
-      loadNpc(NPC("male-32")).then((c) => {
+      loadNpc(NPC("male-10"), { top: 0x232a38, low: 0x1b1f29 }).then((c) => { // (not the face that waits at home)
         if (mine !== visit) return;
         c.root.position.set(...AT_WINDOW(1).officer); c.root.rotation.y = Math.PI; c.play("idle");
         scene.add(c.root); hallObjs.push(c.root); officer = set.officer = c; myCast.push({ c, set: "hall" });
@@ -187,9 +188,9 @@ export const chapter7: ChapterScene = {
       }).catch((e) => console.warn("the yeti failed to load", e)),
       // home: the family at the gate (generic adults); the airport: the family again, and you in your hoodie
       place("home", sets.home, NPC("male-32"), [HOME.x - 0.7, Y, HOME.z + 2.4], 0, undefined, "idle", set.home),
-      place("home", sets.home, NPC("female-31"), [HOME.x + 0.7, Y, HOME.z + 2.6], -0.15, undefined, "idle", set.home),
+      place("home", sets.home, NPC("female-31"), [HOME.x + 0.7, Y, HOME.z + 2.6], -0.15, undefined, "idle", set.home, MUM),
       place("tia", sets.tia, NPC("male-32"), [CURB.x - 0.7, 0.12, CURB.z - 0.6], 0.1, undefined, "idle", set.curb),
-      place("tia", sets.tia, NPC("female-31"), [CURB.x + 0.6, 0.12, CURB.z - 0.5], -0.2, undefined, "idle", set.curb),
+      place("tia", sets.tia, NPC("female-31"), [CURB.x + 0.6, 0.12, CURB.z - 0.5], -0.2, undefined, "idle", set.curb, MUM),
       // (other people's goodbyes, further along the kerb)
       place("tia", sets.tia, NPC("female-09"), [CURB.x + 5.4, 0.12, CURB.z - 0.6], 0.9, undefined, "talk"),
       place("tia", sets.tia, NPC("male-15"), [CURB.x + 4.3, 0.12, CURB.z + 0.1], -2.3, undefined, "idle"),
@@ -301,9 +302,9 @@ export const chapter7: ChapterScene = {
   },
   npcs: [ // (your officer at window 2 is loaded by build(), so the chapter can drive him)
     // windows 1 and 3, mid-interview: an officer behind the glass facing an applicant at the counter
-    { url: NPC("female-31"), position: AT_WINDOW(0).officer, rotationY: Math.PI, motion: "talk" },
+    { url: NPC("female-31"), position: AT_WINDOW(0).officer, rotationY: Math.PI, motion: "talk", tint: { top: 0x2a3040, low: 0x1b1f29 } },
     { url: NPC("male-05"), position: AT_WINDOW(0).applicant, rotationY: 0, motion: "talk" },
-    { url: NPC("male-32"), position: AT_WINDOW(2).officer, rotationY: Math.PI, motion: "idle" },
+    { url: NPC("male-32"), position: AT_WINDOW(2).officer, rotationY: Math.PI, motion: "idle", tint: { top: 0x2b2f36, low: 0x1b1f29 } },
     { url: NPC("female-09"), position: AT_WINDOW(2).applicant, rotationY: 0, motion: "talk" },
     // the waiting area: applicants of all ages on the chairs, filling in forms or on their phones, one in the queue lane
     { url: NPC("female-08"), position: [SEATS[0][0], Y, SEATS[0][1]], rotationY: 0, motion: "idle", clip: CLIP("sitting-idle") },

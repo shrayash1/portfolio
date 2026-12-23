@@ -48,7 +48,7 @@ export interface Hero {
   gaze(p: V3 | THREE.Vector3 | null): void; // look at it: the eyes first, then the head
   mood(m: import("../engine/face").Mood): void;
   nod(): void;
-  wave?(k: number): void; // an arm up, waving, 0..1
+  wave?(k: number, kind?: "namaste"): void; // an arm up, waving, 0..1 (or palms together)
   wear?(c: Character): void; // the same person in other clothes (loaded beforehand), from here on
   talk(on: boolean): void; // the talking gestures
   npc(i: number): Character | undefined; // one of the chapter's people, by its place in `npcs`, to join the scene

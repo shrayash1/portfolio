@@ -10,6 +10,7 @@ import { buildStudio, OFFICE, DOOR_BOX, OFFICE_FURNITURE, DESK_X, ROW_A, ROW_B, 
 import { roomBoxes, kitPotsOn, kitPotsTake } from "../engine/kit";
 import { AMB3 } from "./ambience";
 import { loadNpc, type Character } from "../engine/characters";
+import { outfit } from "../engine/person";
 import { bikeMaterial, motorbikeGeometry } from "../engine/bikes";
 import { FIRST_DESK, PACE, PEOPLE, SIGN_ON, START, street } from "./ch3-film";
 
@@ -60,7 +61,7 @@ export const chapter3: ChapterScene = {
     // the street's own people, seen only in the two scenes; one that fails to load is left out
     const join = (c: Character) => { c.root.visible = false; scene.add(c.root); myChars.push(c); };
     await Promise.all([
-      ...PEOPLE.map((w, k) => loadNpc(NPC(w.name)).then((c) => {
+      ...PEOPLE.map((w, k) => loadNpc(NPC(w.name), outfit(k + 1)).then((c) => {
         if (me !== visit) return; // left (or came back) while this was loading
         c.root.position.set(w.x, 0.15, w.z); c.root.rotation.y = w.dir > 0 ? Math.PI : 0; c.setMotion(PACE); join(c); street.people[k] = { c, x: w.x, z: w.z, dir: w.dir }; // facing the way they walk
       }).catch((e) => console.warn("passer-by failed to load", e))),
@@ -124,7 +125,7 @@ export const chapter3: ChapterScene = {
     return true;
   },
   npcs: [
-    { url: NPC("male-32"), position: [LEAD[0], Y, LEAD[1]], rotationY: Math.atan2(-(SPAWN.x - LEAD[0]), -(SPAWN.z - LEAD[1])), motion: "talk" }, // the lead, facing the way in
+    { url: NPC("male-32"), position: [LEAD[0], Y, LEAD[1]], rotationY: Math.atan2(-(SPAWN.x - LEAD[0]), -(SPAWN.z - LEAD[1])), motion: "talk", tint: { top: 0x3b4654, low: 0x2a2b30 } }, // the lead, facing the way in
     { url: NPC("male-06"), position: [DESK_X[1], Y, ROW_A + 0.75], rotationY: 0, motion: "idle", clip: CLIP("sitting-writing") },
     { url: NPC("female-08"), position: [DESK_X[0], Y, ROW_B + 0.75], rotationY: 0, motion: "idle", clip: CLIP("sitting-idle") },
     { url: NPC("female-09"), position: [IX1 - 1.5, Y, IZ0 + 1.3], rotationY: Math.PI / 2 + 0.5, motion: "idle", clip: CLIP("idle-talkingphone") }, // on a call by the window
