@@ -297,6 +297,64 @@ export function polished(map: THREE.Texture | null, color: number, { panels: p, 
   return m;
 }
 
+/** Wild land from photographs (ambientCG, CC0): the vertex colour is the grass; steep faces turn to rock, worn patches to forest floor, near-white stays
+ *  snow where it can lie. `size`: how many metres one rock picture covers (6 for a bank beside you, 60 for a mountain). `wet`: [x, z, radius] of spray. */
+export function wild(size = 6, wet?: [number, number, number]) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, envMapIntensity: 0.7 }); if (typeof document === "undefined") return m;
+  const rock = real("rock"), floor = real("forest"), bump = qualityNow !== "lite", f = (v: number) => v.toFixed(3);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { tRock: { value: rock.c }, tRockN: { value: rock.n }, tFloor: { value: floor.c }, tFloorN: { value: floor.n } });
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt, vFace;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz; vFace = normal;");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform sampler2D tRock, tRockN, tFloor, tFloorN; varying vec3 vAt, vFace; float wildH = 0., wildWet = 0.;\nvoid main() {").replace("#include <color_fragment>", `#include <color_fragment>
+  { vec3 w = normalize(vFace); vec3 aw = abs(w); float side = smoothstep(.35, .65, aw.x / (aw.x + aw.z + .001)), d = length(vViewPosition);
+    vec2 ra = vAt.zy / ${f(size)}, rb = vAt.xy / ${f(size)}, g = vAt.xz; ra.y *= 1.15; rb.y *= 1.15;
+    float rh = mix(texture2D(tRockN, rb).b, texture2D(tRockN, ra).b, side), fh = texture2D(tFloorN, g / 2.4).b;
+    vec3 rk = mix(texture2D(tRock, rb).rgb, texture2D(tRock, ra).rgb, side) * (.4 + .6 * mix(texture2D(tRock, rb * .23).rgb, texture2D(tRock, ra * .23).rgb, side) / .063) * 3.1;
+    { float top = smoothstep(.55, .8, aw.y); rk = mix(rk, texture2D(tRock, g / ${f(size)}).rgb * (.4 + .6 * texture2D(tRock, g / ${f(size)} * .23).g / .063) * 3.1, top); rh = mix(rh, texture2D(tRockN, g / ${f(size)}).b, top); }
+    vec3 fl = texture2D(tFloor, g / 2.4).rgb * (.45 + .55 * texture2D(tFloor, g / 17.).g / .089) * 1.5;
+    float n = vn(g / 11.) * .55 + vn(g / 3.1) * .3 + vn(g * 1.7) * .15, snow = smoothstep(.55, .75, min(diffuseColor.r, diffuseColor.b));
+    float k = smoothstep(mix(.38, ${size > 20 ? ".5" : ".3"}, snow), mix(.54, ${size > 20 ? ".7" : ".44"}, snow), 1. - w.y + (rh - .55) * .16 + (n - .5) * .2);
+    vec3 grass = diffuseColor.rgb * mix(.66, 1.22, vn(g * 5.3) * .5 + vn(g * 19.) * .5 * (1. - smoothstep(20., 60., d)) + .25 * smoothstep(20., 60., d));
+    vec3 soft = mix(mix(grass, fl, smoothstep(.5, .72, n) * .75), diffuseColor.rgb * mix(.93, 1.04, n), snow);
+    rk = mix(rk, rk * diffuseColor.rgb * 5., .35 * (1. - snow)); ${wet ? `wildWet = (1. - smoothstep(.45, 1., length(g - vec2(${f(wet[0])}, ${f(wet[1])})) / ${f(wet[2])} + (vn(vAt.xy * .9) - .5) * .3)); rk *= mix(1., .42, wildWet); soft *= mix(1., .7, wildWet);` : ""}
+    diffuseColor.rgb = mix(soft, rk, k); wildH = mix(fh * .05 * (1. - snow), rh * ${f(Math.min(0.5, size * 0.035))}, k) * (1. - smoothstep(${f(size * 5)}, ${f(size * 14)}, d)); }`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, .28, wildWet);");
+    if (bump) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dFdx(wildH) * r1 + dFdy(wildH) * r2)); }`);
+  };
+  m.customProgramCacheKey = () => `wild${size}${wet ?? ""}${bump}`; return m;
+}
+
+/** Falling water on a sheet (uv: x across, y down from the lip): ragged white strands with gaps, faster toward the foot. Set `.u.t.value` each frame. */
+export function falling() {
+  const u = { t: { value: 0 } }, m = Object.assign(new THREE.MeshStandardMaterial({ color: 0xf4fafd, roughness: 0.35, transparent: true, depthWrite: false, side: THREE.DoubleSide, emissive: 0xbfd6e4, emissiveIntensity: 0.16 }), { u });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = u.t;
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec2 vS;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vS = uv;");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "uniform float uT; varying vec2 vS;\nvoid main() {").replace("#include <color_fragment>", `#include <color_fragment>
+  { float y = pow(vS.y, .72), x = vS.x + (vn(vec2(vS.x * 5., y * 3. - uT * .9)) - .5) * .06, a = vn(vec2(x * 13. + y * 1.5, y * 9. - uT * 3.4)), b = vn(vec2(x * 37. - y * 3., y * 17. - uT * 5.2)), c = vn(vec2(x * 5., y * 4. - uT * 2.1));
+    float edge = smoothstep(0., .22, vS.x + (c - .5) * .18) * smoothstep(0., .22, 1. - vS.x + (c - .5) * .18), k = a * .45 + b * .3 + c * .4;
+    diffuseColor.a *= edge * smoothstep(.3, .74, k + (1. - y) * .16) * smoothstep(0., .035, vS.y) * mix(.95, .8, y); diffuseColor.rgb *= mix(.5, 1.08, smoothstep(.35, .8, k)); }`);
+  };
+  m.customProgramCacheKey = () => "falling"; return m;
+}
+
+/** A half-frozen lake seen from the shore: plates of pale, cracked, wind-swept ice with open dark water between them. */
+export function frozen() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, envMapIntensity: 0.9 });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("void main() {", "varying vec3 vAt;\nvoid main() {").replace("#include <uv_vertex>", "#include <uv_vertex>\n  vAt = (modelMatrix * vec4(position, 1.)).xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("void main() {", NOISE + "varying vec3 vAt; float iceK = 0., dustK = 0.;\nvoid main() {").replace("#include <color_fragment>", `#include <color_fragment>
+  { vec2 g = vAt.xz, w = g + 2.4 * vec2(vn(g * .31), vn(g * .31 + 7.)); float n = vn(w / 11.) * .55 + vn(w / 4.2) * .3 + vn(w / 1.4) * .15, far = 1. - smoothstep(30., 110., length(vViewPosition));
+    iceK = smoothstep(.43, .455, n); dustK = smoothstep(.45, .75, vn(g * vec2(.22, .6) + 3.) * .6 + vn(g * 1.9) * .4) * iceK;
+    float c1 = abs(vn(w / 3.1 + 11.) - .5), c2 = abs(vn(w / 1.1 + 5.) - .5), crack = max(1. - smoothstep(.004, .022, c1), .5 * (1. - smoothstep(.004, .03, c2))) * iceK * far, rim = smoothstep(.40, .43, n) * (1. - smoothstep(.455, .5, n));
+    vec3 ice = mix(vec3(.23, .42, .5), vec3(.5, .66, .71), vn(w / 5.) * .6 + vn(w * 2.3) * .4);
+    diffuseColor.rgb = mix(mix(vec3(.012, .045, .062), ice, iceK), vec3(.84, .88, .92), max(dustK * .85, rim * .7)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .92, .95), crack * .6); }`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(mix(.05, .24, iceK), .9, dustK);");
+  };
+  m.customProgramCacheKey = () => "frozen"; return m;
+}
+
 /** A tiling normal map of soft crossing ripples (a data texture: no canvas). */
 export function ripples() {
   const N = 64, data = new Uint8Array(N * N * 4), h = (x: number, y: number) => Math.sin((x / N) * Math.PI * 2 * 3 + Math.sin((y / N) * Math.PI * 2) * 1.5) + 0.6 * Math.sin((y / N) * Math.PI * 2 * 5 + (x / N) * Math.PI * 2 * 2);

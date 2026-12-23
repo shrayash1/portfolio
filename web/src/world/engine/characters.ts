@@ -16,7 +16,7 @@ export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk";
 export interface Character {
   root: THREE.Group;
   setMotion(speed: number): void;
-  play(name: Motion): void;
+  play(name: Motion | "loop"): void; // "loop": back to the clip it was loaded with
   update(dt: number): void;
   motion?(): Motion | "loop"; // the clip playing now ("loop": its own looping clip, e.g. sitting)
   setTired?(on: boolean): void; // out of breath: standing, the tired loop; walking, the slumped walk (the next setMotion picks them)
@@ -88,6 +88,7 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   const bones: Record<string, THREE.Object3D | undefined> = {}; model.traverse((o) => { for (const [n, re] of ARM) if (!bones[n] && re.test(o.name)) bones[n] = o; });
   const fingersR: THREE.Object3D[] = []; // the right hand's four fingers (the thumb keeps its clip pose)
   bones.handR?.traverse((o) => { if (/index|middle|ring|pinky/i.test(o.name)) fingersR.push(o); });
+  const fingers: THREE.Object3D[] = []; for (const h of [bones.handR, bones.handL]) h?.traverse((o) => { if (/thumb|index|middle|ring|pinky/i.test(o.name)) fingers.push(o); });
   // Every clip plays at once with its own weight: the wanted one's rises, the others' fall. The walk and the run are one
   // gait: their weights follow the speed, and they share one phase, so the feet always agree.
   const looping = loop ? mixer.clipAction(loop) : null;
@@ -96,7 +97,8 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
   const weight: Record<string, number> = { [current]: 1 };
   for (const [n, a] of every) { a.play(); a.setEffectiveWeight(weight[n] ?? 0); if (LOCO.has(n)) a.timeScale = 0; }
   const metres = (m: keyof typeof STRIDE) => STRIDE[m].nominal * (actions[m]?.getClip().duration ?? 1); // ground covered per cycle
-  const play = (name: Motion) => {
+  const play = (name: Motion | "loop") => {
+    if (name === "loop") { if (looping) current = "loop"; return; }
     if (name === current || !actions[name]) return;
     if (!LOCO.has(name)) actions[name].time = 0; else if (!LOCO.has(current)) phase = 0; // from standing: the same first foot
     current = name;
@@ -165,6 +167,8 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       watch(dt); face?.update(dt);
       if (want.punch || want.jump || want.hurt || want.wave || want.chin) applyPose(model, bones, want);
       model.position.y = want.crouch ? -crouch(model, bones, want.crouch) : 0;
+      const loose = want.punch ? 0 : 0.62 * Math.max(0, 1 - (weight.loop ?? 0) - (weight.jog ?? 0)); // standing, walking, talking: the hands hang loosely open (the clips hold fists)
+      if (loose > 0.01) for (const f of fingers) f.quaternion.slerp(_id, /thumb/i.test(f.name) ? loose * 0.4 : loose);
       if (want.wave) for (const f of fingersR) f.quaternion.slerp(_id, want.wave.blend); // an open hand: the fingers straight, not curled like the idle fist
     },
   };
@@ -279,10 +283,10 @@ export async function loadNpc(url: string, tint?: Record<string, number>, clip?:
 
 /** The player's own avatar as a cutscene actor (a second copy, not the player), looping a clip retargeted from the
  *  Mesh2Motion rig (e.g. sitting-writing); setMotion() moves it on to walking. */
-export async function loadAvatarActor(era: Era, clipUrl: string): Promise<Character> {
+export async function loadAvatarActor(era: Era, clipUrl: string, bag = !/sitting/.test(clipUrl)): Promise<Character> { // (off your back on a chair)
   const [{ model }, { scene, clips }, loop] = await Promise.all([prepare(`journey/${era}.glb`), loadClips(), loadLoop(clipUrl)]);
   const copy = cloneSkinned(model); copy.rotation.set(0, 0, 0); copy.position.set(0, 0, 0); // at rest, as prepare() retargeted it
-  wearBag(copy, !/sitting/.test(clipUrl)); // off your back on a chair
+  wearBag(copy, bag);
   // every clip retargeted to the copy itself: retargeted tracks address bones by uuid, so the player's own clips would not
   // move the copy's bones (it would stay frozen in the last pose it had: seated)
   const all = retarget(copy, scene, [...clips, loop]);

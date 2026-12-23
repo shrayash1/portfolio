@@ -32,7 +32,7 @@ export interface Shot {
   ease?: "both" | "in" | "out" | "none"; // how the move starts and stops (default both)
   shake?: number; // a hand holding the camera, 0..1
   blur?: number; focus?: number | V3 | "hero"; // how soft the rest is (0..1), and what is sharp (default: what the camera looks at)
-  fade?: [number, number]; // seconds up from black at the start, down to black at the end
+  fade?: [number, number]; white?: boolean; // seconds up from black at the start, down to black at the end (white: a camera's flash)
   start?(h: Hero): void; // at the cut: put people in place
   play?(u: number, dt: number, h: Hero): void; // every frame of the shot
 }
@@ -41,7 +41,7 @@ export interface Hero {
   pos: THREE.Vector3; // the feet
   head(): THREE.Vector3; // between the eyes
   yaw(): number;
-  at(x: number, z: number, yaw?: number): void; // stand there now (a cut)
+  at(x: number, z: number, yaw?: number, y?: number): void; // stand there now (a cut); y: the ground's height on a set of its own, off the chapter's map
   walk(x: number, z: number, speed: number, dt: number): boolean; // a step toward a spot; true once there
   face(yaw: number, dt: number): void; // turn on the spot
   gaze(p: V3 | THREE.Vector3 | null): void; // look at it: the eyes first, then the head
@@ -50,10 +50,11 @@ export interface Hero {
   talk(on: boolean): void; // the talking gestures
   npc(i: number): Character | undefined; // one of the chapter's people, by its place in `npcs`, to join the scene
   sfx(name: SfxName, gain?: number): void;
+  light(name: TimeName, over?: Parameters<ChapterApi["setTime"]>[1]): void; // the scene's own time of day (the chapter calls api.restoreTime() afterwards)
   follow(): { pos: V3; look: V3 }; // where the walking camera would be: end a film there and play goes on without a cut
 }
 
-export type SequenceSpec = { opening?: boolean; /* the chapter's first scene: its name shows over it */ shots?: Shot[]; finish?(h: Hero): void; /* shots: directed shots instead of the one move along points; finish: once, at the end or on a skip */ points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; for?: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; hideWorld?: boolean; ambience?: AmbienceSpec; clip?: Clip; group?: string; groupLabel?: string }; // groupLabel: the group-skip button's words ("Skip trip", "Skip intro"; default "Skip") // group: chained shots of one trip: "Skip trip" (or holding Esc) skips the rest of the group // clip: a muted picture-in-picture of the real vlog while it plays // hideWorld: an off-map shot: the player, the NPCs and the chapter's statics (showWorld) are hidden while it plays // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
+export type SequenceSpec = { opening?: boolean; /* the chapter's first scene: its name shows over it */ shots?: Shot[]; finish?(h: Hero): void; /* shots: directed shots instead of the one move along points; finish: once, at the end or on a skip */ points: [number, number, number][]; look: [number, number, number][]; duration: number; rec?: boolean; title?: string; lines?: { at: number; for?: number; who: string; text: string }[]; onFrame?(t01: number): void; hidePlayer?: boolean; hideWorld?: boolean; ambience?: AmbienceSpec; clip?: Clip; group?: string; groupLabel?: string }; // groupLabel: the group-skip button's words ("Skip trip", "Skip intro"; default "Skip") // group: chained shots of one trip: "Skip trip" (or holding Esc) skips the rest of the group // clip: a muted picture-in-picture of the real vlog while it plays // hideWorld: an off-map scene: the NPCs, the chapter's statics (showWorld) and, unless it is made of shots, the player are hidden while it plays // hidePlayer: the avatar is hidden for this shot (e.g. it would stand in front of what the camera shows)
 
 /** Someone the player can punch who may hit back (a chapter lists them live; game.ts runs engine/fight-back.ts on them and writes the fields below). */
 export interface Fighter {

@@ -1,9 +1,9 @@
 import * as THREE from "three";
-import { ripples } from "../engine/surface";
+import { ripples, wild } from "../engine/surface";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { poster, canvasTexture, kitMats } from "../engine/kit";
-import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
+import { broadleaf, canopy, heightfield, mountainRange, wave } from "../engine/nature";
 import type { Character } from "../engine/characters";
 
 // Pokhara, off-map to the west (x ≈ -420): a wide Phewa Lake with doonga boats, densely forested hills, Machhapuchhre's
@@ -29,7 +29,8 @@ function fishtail(cx: number, cz: number, H: number) {
   return (x: number, z: number) => {
     const a = pyr(x, z, cx - 26, cz, H, 170, 150), b = pyr(x, z, cx + 26, cz + 6, H * 0.92, 160, 140);
     const shoulder = H * 0.42 * Math.max(0, 1 - Math.abs(z - cz) / 200 - Math.abs(x - cx) / 520) ** 1.2;
-    return Math.max(a, b, shoulder) * (0.94 + 0.12 * wave(x * 3, z * 3, 13)) - 6;
+    const h = Math.max(a, b, shoulder), t = Math.atan2(z - cz, x - cx + (a > b ? 26 : -26)), rib = 1 - Math.abs(Math.sin(t * 5.5 + 1.6 * wave(x * 1.4, z * 1.4, 5) * Math.PI)); // buttresses and gullies running down from the two tops
+    return h * (0.94 + 0.12 * wave(x * 3, z * 3, 13)) + (rib * 26 - 11 + 9 * (wave(x * 7, z * 7, 3) - 0.5)) * THREE.MathUtils.smoothstep(h, 8, 70) * (1 - 0.55 * THREE.MathUtils.smoothstep(h, H * 0.7, H)) - 6;
   };
 }
 
@@ -49,6 +50,7 @@ export const FACULTY = [ // adults on the stage
 // the rail: low over the near water among the doongas, the lake wide before it and Machhapuchhre above the far shore;
 // then gliding across the lake to the venue and down into the aisle facing the stage
 const FX = PKX + 40, FZ = PKZ + 560; // Machhapuchhre
+export const MACHHA: [number, number, number] = [FX, 190, FZ];
 export const RAIL = {
   points: [[PKX + 10, 6, PKZ - 70], [PKX + 14, 8, PKZ - 50], [PKX + 20, 10, PKZ - 16], [PKX + 30, 8, PKZ + 26], [PKX + 37, 3.8, PKZ + 56], [AISLE, 1.85, PKZ + 70.5]] as [number, number, number][],
   look: [[FX, 95, FZ], [FX, 90, FZ], [FX, 60, FZ - 60], [AISLE, 12, PKZ + 200], [AISLE, 3.5, STAGE_Z + 6], [AISLE, 4, STAGE_Z + 9]] as [number, number, number][],
@@ -64,7 +66,7 @@ export function buildPokhara() {
   const terrain = heightfield(PKX + 20, PKZ + 80, 1000, 800, 80, 64, pokharaHeight, (y, steep, x, z) => {
     const e = lakeE(x, z);
     if (e < 1.05) return 0xb9a684; // the shore
-    if (y < 0.3) return new THREE.Color(0x5f8a45).lerp(new THREE.Color(0x7aa055), wave(x * 3, z * 3, 5)).getHex(); // the flat venue lawn
+    if (y < 0.3) return new THREE.Color(0x4c6e30).lerp(new THREE.Color(0x6a8a3e), wave(x * 3, z * 3, 5)).getHex(); // the flat venue lawn
     const g = new THREE.Color(0x2c4f27).lerp(new THREE.Color(0x46733a), wave(x * 4, z * 4, 5)); // forest floor and canopy shadow
     return g.lerp(new THREE.Color(0x6a655a), THREE.MathUtils.smoothstep(steep, 0.45, 0.7)).getHex();
   });
@@ -126,17 +128,17 @@ export function buildPokhara() {
 
   // ---------- the Himalaya: Machhapuchhre in front, the Annapurna range behind (no fog: a clear morning) ----------
   const H = 260;
-  put("peaks@pkr", heightfield(FX, FZ, 520, 400, 104, 80, fishtail(FX, FZ, H), (y, steep, x, z) => {
+  put("peaks@pkr", heightfield(FX, FZ, 520, 400, 150, 112, fishtail(FX, FZ, H), (y, steep, x, z) => {
     const snowLine = H * 0.34 + 26 * wave(x, z, 2);
-    if (y > snowLine) return steep > 0.85 ? 0x737987 : 0xf6f8fc;
+    if (y > snowLine) return 0xf6f8fc; // (the surface itself shows the rock where snow can't lie)
     return y > H * 0.16 ? (steep > 0.6 ? 0x60636c : 0x7b7e8a) : 0x3e5a3a;
   }), 0, 0, 0);
   put("peaks@pkr", mountainRange(PKX + 20, PKZ + 680, 1700, 240, 230, 21), 0, 0, 0);
 
   const mats = {
-    terrain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+    terrain: wild(7),
     lake: new THREE.MeshStandardMaterial({ color: 0x2f6474, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.6, normalMap: ripples(), normalScale: new THREE.Vector2(0.18, 0.18) }),
-    peaks: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false }),
+    peaks: Object.assign(wild(75), { fog: false }),
   };
   const set = mergeBuckets(root, { ...kitMats(), ...mats });
   mats.lake.normalMap!.repeat.set(30, 12);
@@ -149,28 +151,15 @@ export function buildPokhara() {
   glass(set["terrain@pkr"], 0.62, true);
   const under = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshBasicMaterial({ color: 0xa9c3da, fog: false }));
   under.rotation.x = -Math.PI / 2; under.position.set(PKX, -420, PKZ); root.add(under);
-  // dense forest on every hill: one instanced tree (three squashed leafy blobs on a stub of trunk), tinted per instance
-  {
-    const leaf = new THREE.IcosahedronGeometry(1, 0);
-    const tree = mergeGeometries([
-      tint(new THREE.CylinderGeometry(0.12, 0.2, 1.4, 5).translate(0, 0.7, 0), 0x4a3426),
-      tint(leaf.clone().scale(1.3, 1.0, 1.3).translate(0, 2.0, 0), 0x3f6b34),
-      tint(leaf.clone().scale(0.95, 0.8, 0.95).translate(0.7, 2.5, 0.3), 0x4d7d3b),
-      tint(leaf.clone().scale(0.9, 0.75, 0.9).translate(-0.6, 2.6, -0.35), 0x5b8a40),
-    ])!;
-    const spots: THREE.Matrix4[] = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i < 4000 && spots.length < 1100; i++) {
-      const x = PKX + 20 + (rnd() - 0.5) * 900, z = PKZ - 60 + rnd() * 500; // the far side and flanks: what the camera sees
-      if (lakeE(x, z) < 1.1 || Math.hypot((x - AISLE) / 52, (z - (PKZ + 72)) / 36) < 1.25) continue;
-      const y = pokharaHeight(x, z), s2 = 1.6 + rnd() * 1.4;
-      if (y < 0.5 && rnd() < 0.6) continue; // thinner on the flat
-      spots.push(m.clone().compose(new THREE.Vector3(x, y - 0.3, z), q.setFromAxisAngle(up, rnd() * 6), new THREE.Vector3(s2, s2 * (0.9 + rnd() * 0.3), s2)));
-    }
-    const forest = new THREE.InstancedMesh(tree, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }), spots.length);
-    const tintC = new THREE.Color();
-    spots.forEach((mm, i) => { forest.setMatrixAt(i, mm); forest.setColorAt(i, tintC.setScalar(0.75 + rnd() * 0.4)); });
-    forest.receiveShadow = true; root.add(forest);
+  // dense forest on every hill, thinner on the flat, and nobody's crown over the lawn
+  const spots: [number, number, number, number][] = [];
+  for (let i = 0; i < 9000 && spots.length < 1900; i++) {
+    const near = i % 3 === 0, x = PKX + 20 + (rnd() - 0.5) * (near ? 320 : 900), z = PKZ - 20 + rnd() * (near ? 230 : 460); // the far side and flanks: what the camera sees
+    if (lakeE(x, z) < 1.1 || Math.hypot((x - AISLE) / 58, (z - (PKZ + 72)) / 36) < 1.25) continue;
+    const y = pokharaHeight(x, z); if (y < 0.5 && rnd() < 0.8) continue;
+    spots.push([x, y - 0.6, z, near ? 1.9 + rnd() * 2 : 3 + rnd() * 3.6]);
   }
+  canopy(root, spots, [0x3f6a2c, 0x4d7a31, 0x5f8a38, 0x36602b, 0x6d8f3c]);
 
   const banner = canvasTexture(1024, 160, (g) => {
     g.fillStyle = "#14306b"; g.fillRect(0, 0, 1024, 160);
@@ -181,38 +170,51 @@ export function buildPokhara() {
   });
   root.add(poster(new THREE.Scene(), AISLE, 4.9, SZ + 4.27, Math.PI, 18, 2.8, banner, 0.15));
 
-  // gowns and mortarboards for the young graduates: they follow the pelvis and the head every frame
-  const robeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-  const gownGeo = mergeGeometries([
-    tint(new THREE.CylinderGeometry(0.19, 0.31, 1.1, 16, 1, true), 0x1b1d2a),
-    tint(new THREE.SphereGeometry(0.2, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.45, 0.85).translate(0, 0.55, 0), 0x1b1d2a),
-    ...[-0.08, 0.08].map((x) => tint(new THREE.BoxGeometry(0.07, 0.75, 0.02).translate(x, 0.16, -0.235).rotateX(-0.06), 0x8a2430)),
+  // gowns and mortarboards for the young graduates: they hang from the neck, follow the arms, and the cap tilts with the head
+  const robeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide }), BLACK = new THREE.Color(0x1b1d2a), RED = new THREE.Color(0x9a2430), GOLD = new THREE.Color(0xc9a24a);
+  const gownGeo = (() => { // y 0 (hem) to 1 (neck); folds deepen toward the hem; a red stole with a gold edge down the front (−z)
+    const N = 96, prof = [[1, 0.07], [0.985, 0.1], [0.955, 0.165], [0.9, 0.195], [0.78, 0.2], [0.62, 0.215], [0.45, 0.24], [0.25, 0.262], [0.1, 0.29], [0, 0.305]], pos: number[] = [], col: number[] = [], idx: number[] = [];
+    prof.forEach(([y, r]) => { for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2, fold = 1 + (1 - y) ** 0.8 * (0.075 * Math.sin(a * 11) + 0.04 * Math.sin(a * 5 + 1)), off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * r, stole = y > 0.3 && off > 0.028 && off < 0.095, rr = r * fold + (stole ? 0.006 : 0);
+      pos.push(Math.sin(a) * rr * 1.1, y, -Math.cos(a) * rr * 0.9); const c = stole ? (off < 0.036 || off > 0.087 || y < 0.36 ? GOLD : RED) : BLACK; col.push(c.r, c.g, c.b);
+    } });
+    for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  })();
+  const capGeo = mergeGeometries([ // origin: the crown of the head
+    tint(new THREE.BoxGeometry(0.27, 0.014, 0.27).rotateY(Math.PI / 4).translate(0, 0.045, 0), 0x15161c),
+    tint(new THREE.CylinderGeometry(0.088, 0.104, 0.085, 18).translate(0, 0, 0), 0x15161c),
+    tint(new THREE.BoxGeometry(0.008, 0.11, 0.008).translate(0.15, -0.01, -0.03), 0xc9a24a), tint(new THREE.BoxGeometry(0.15, 0.004, 0.008).translate(0.075, 0.054, -0.015), 0xc9a24a),
   ])!;
-  const capGeo = mergeGeometries([
-    tint(new THREE.BoxGeometry(0.3, 0.022, 0.3), 0x15161c),
-    tint(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 12).translate(0, -0.045, 0), 0x15161c),
-    tint(new THREE.BoxGeometry(0.012, 0.12, 0.012).translate(0.14, -0.06, 0.1), 0xc9a24a),
-  ])!;
-  const robes: { c: Character; gown: THREE.Mesh; cap: THREE.Mesh; pelvis: THREE.Object3D; head: THREE.Object3D }[] = [];
-  const v = new THREE.Vector3();
+  type Robe = { c: Character; gown: THREE.Mesh; cap: THREE.Mesh; pelvis: THREE.Object3D; neck: THREE.Object3D; head: THREE.Object3D; rest: THREE.Quaternion; arms: THREE.Object3D[][]; own: boolean };
+  const robes: Robe[] = [], sleeves = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 0.62, 1, 12, 1, true).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0x1b1d2a, roughness: 0.82, side: THREE.DoubleSide }), 40); // from a joint (y 0) to the next (y 1), wider there
+  sleeves.count = 0; sleeves.frustumCulled = false; sleeves.castShadow = true; root.add(sleeves);
+  const v = new THREE.Vector3(), w = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), size = new THREE.Vector3();
 
   return {
     root,
     /** Puts a loaded person in the set; young graduates get a gown and cap when their rig has the bones to follow. */
     add(c: Character, spec: { x: number; z: number; ry: number }, onStage = false, gown = false) {
       c.root.position.set(PKX + spec.x, onStage ? 1.22 : 0, PKZ + spec.z); c.root.rotation.y = spec.ry;
-      root.add(c.root);
-      const pelvis = c.root.getObjectByName("pelvis"), head = c.root.getObjectByName("head");
-      if (!gown || !pelvis || !head) return;
-      const robe = { c, gown: new THREE.Mesh(gownGeo, robeMat), cap: new THREE.Mesh(capGeo, robeMat), pelvis, head };
+      root.add(c.root); if (!gown) return;
+      const own = !!c.root.getObjectByName("outfit_top"), find = (re: RegExp) => { let b: THREE.Object3D | undefined; c.root.traverse((o) => { if (!b && re.test(o.name)) b = o; }); return b as THREE.Object3D | undefined; };
+      const pelvis = find(/^pelvis$|Hips$/), head = find(/^head$|Head$/), neck = find(/^neck(_01)?$|Neck$/) ?? head; if (!pelvis || !head || !neck) return;
+      if (own) c.root.traverse((o) => { const m = o as THREE.Mesh; if (m.name === "outfit_top") { const dark = (m.material as THREE.MeshStandardMaterial).clone(); dark.map = null; dark.color.setHex(0x1b1d2a); m.material = dark; } }); // his own sleeves and hood, gown-black
+      const rest = new THREE.Quaternion(); c.root.traverse((o) => { const m = o as THREE.SkinnedMesh, i = m.isSkinnedMesh ? m.skeleton.bones.indexOf(head as THREE.Bone) : -1; if (i >= 0) m.skeleton.boneInverses[i].decompose(v, rest, w); }); rest.multiply(q.setFromAxisAngle(UP, -Math.PI)); // a level head, from the pose the body was bound in (which faces the other way)
+      const arms = own ? [] : [["upperarm_l", "lowerarm_l", "hand_l"], ["upperarm_r", "lowerarm_r", "hand_r"]].map((n) => n.map((x) => c.root.getObjectByName(x)!)).filter((a) => a.every(Boolean));
+      const robe: Robe = { c, gown: new THREE.Mesh(gownGeo, robeMat), cap: new THREE.Mesh(capGeo, robeMat), pelvis, neck, head, rest, arms, own }; robe.gown.castShadow = true;
       root.add(robe.gown, robe.cap); robes.push(robe);
     },
     update(t = 0) {
       mats.lake.normalMap!.offset.set(t * 0.004, t * 0.009); // gentle ripples drifting
+      let n = 0;
       for (const r of robes) {
-        r.pelvis.getWorldPosition(v); r.gown.position.set(v.x, r.c.root.position.y + 0.9, v.z); r.gown.rotation.y = r.c.root.rotation.y;
-        r.head.getWorldPosition(v); r.cap.position.set(v.x, v.y + 0.13, v.z); r.cap.rotation.y = r.c.root.rotation.y + 0.3;
+        const k = 1.14; r.neck.getWorldPosition(w); r.pelvis.getWorldPosition(v); const foot = r.c.root.position.y + 0.24, top = w.y + (r.own ? 0.015 : 0.03);
+        r.gown.position.set((v.x + w.x) / 2, foot, (v.z + w.z) / 2); r.gown.scale.set(k, top - foot, 1.3); r.gown.rotation.y = r.c.root.rotation.y;
+        r.head.getWorldQuaternion(q).multiply(r.rest); r.cap.quaternion.copy(q); r.head.getWorldPosition(v); r.cap.position.copy(v).add(w.set(0, r.own ? 0.185 : 0.2, r.own ? 0.015 : 0).applyQuaternion(q)); r.cap.scale.setScalar(k);
+        for (const a of r.arms) for (let i = 0; i < 2 && n < 40; i++) { a[i].getWorldPosition(v); a[i + 1].getWorldPosition(w); d.subVectors(w, v); const L = d.length(); sleeves.setMatrixAt(n++, m4.compose(v, q.setFromUnitVectors(UP, d.normalize()), size.set(i ? 0.125 : 0.09, L * (i ? 0.92 : 1.06), i ? 0.125 : 0.09))); }
       }
+      sleeves.count = n; sleeves.instanceMatrix.needsUpdate = true;
     },
   };
 }

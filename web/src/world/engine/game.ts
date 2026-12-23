@@ -57,6 +57,9 @@ export function orbitView(ride: DriveView, pos: THREE.Vector3, look: THREE.Vecto
 }
 const TOUCH = () => typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
 
+/** A scene the player is not in (glides over other places; a film's actors are always in it). */
+const unseen = (s: SequenceSpec) => !!s.hidePlayer || (!!s.hideWorld && !s.shots);
+
 export class Game {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1200);
@@ -71,13 +74,13 @@ export class Game {
   private dlgDone: (() => void) | null = null;
   private seq: { spec: SequenceSpec; t: number; done: () => void; shot?: number } | null = null;
   // the player as an actor in a film made of shots, and the camera of a conversation
-  private heroV = 0; private heroTalk = false; private veil: HTMLElement | null = null; private cutNext = false;
+  private heroY: number | null = null; private heroV = 0; private heroTalk = false; private veil: HTMLElement | null = null; private cutNext = false; private packed = false; // packed: a scene ended in this frame
   private talk: { who: Character | null; at: THREE.Vector3; side: 1 | -1; n: number; total: number; set: Setup | null; t: number } | null = null;
   private readonly hero: Hero = {
     pos: new THREE.Vector3(),
     head: () => this.pc.headAt?.(new THREE.Vector3()) ?? this.player.position.clone().setY(this.player.position.y + 1.6),
     yaw: () => this.player.rotation.y,
-    at: (x, z, yaw) => { const p = this.player.position; p.set(x, this.chapter.groundY?.(x, z) ?? this.chapter.spawn.y, z); this.groundY = p.y; this.stepUp = 0; if (yaw !== undefined) this.yaw = this.player.rotation.y = yaw; this.heroV = 0; this.hero.pos.copy(p); },
+    at: (x, z, yaw, y) => { const p = this.player.position; this.heroY = y ?? null; p.set(x, y ?? this.chapter.groundY?.(x, z) ?? this.chapter.spawn.y, z); this.groundY = p.y; this.stepUp = 0; if (yaw !== undefined) this.yaw = this.player.rotation.y = yaw; this.heroV = 0; this.hero.pos.copy(p); },
     walk: (x, z, speed, dt) => {
       const p = this.player.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 0.04) { this.heroV = 0; return true; }
       const v = this.heroV = Math.min(speed, 0.5 + d * 2.2, this.heroV + dt * 3 + 0.3), s = Math.min(d, v * dt); p.x += (dx / d) * s; p.z += (dz / d) * s; // eases off at the end instead of stopping dead
@@ -86,6 +89,7 @@ export class Game {
     face: (yaw, dt) => { this.yaw = this.player.rotation.y += angleDiff(yaw, this.player.rotation.y) * (1 - Math.exp(-dt * 6)); },
     gaze: (g) => this.pc.gaze?.(g ? (Array.isArray(g) ? new THREE.Vector3(...g) : g) : null),
     mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), talk: (on) => { this.heroTalk = on; },
+    light: (name, over) => this.api.setTime(name, over),
     follow: () => { const f = followCamera(this.player.position, this.yaw, this.pitch, this.dist); return { pos: f.pos.toArray(), look: f.look.toArray() }; },
   };
   private momentDone: (() => void) | null = null;
@@ -193,6 +197,7 @@ export class Game {
     if (this.ambClip && store.get().clip === this.ambClip) store.set({ clip: null });
     this.ambClip = null;
     if (this.pc) this.pc.root.visible = true;
+    this.veil?.remove(); this.veil = null;
     this.showWorld(true);
     this.wp?.dispose(); this.wp = null; this.map?.dispose(); this.map = null;
     delete (globalThis as { __world?: unknown }).__world;
@@ -222,7 +227,11 @@ export class Game {
     this.step(dt); this.render();
   };
 
-  private render() { this.fit(); this.r.render(this.scene, this.camera); }
+  private render() {
+    this.fit();
+    if (this.packed) { this.packed = false; return; } // the scene has already packed up (set, lens, actor): its last picture stays up for this one frame
+    this.r.render(this.scene, this.camera);
+  }
 
   /** A story sound; never from a disposed game. */
   /** Tired: bent over, hands toward the knees when standing (a lean while walking), breathing hard (a soft sound and a
@@ -396,7 +405,7 @@ export class Game {
     if (this.seqEndT !== this.t) this.cue("whoosh"); // not between chained shots
     return new Promise((res) => {
       this.seq = { spec, t: 0, done: res };
-      if ((spec.hidePlayer || spec.hideWorld) && this.pc) this.pc.root.visible = false;
+      if (this.pc) { if (unseen(spec)) this.pc.root.visible = false; else if (spec.shots) this.pc.root.visible = true; }
       if (spec.hideWorld) this.showWorld(false);
       store.set({ clip: spec.clip ?? null, cinema: true, opening: !!spec.opening, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, seqSkip: spec.group ? spec.groupLabel ?? "Skip" : null, subtitle: null, prompt: null });
     });
@@ -419,25 +428,25 @@ export class Game {
   private endSeq() {
     const q = this.seq; this.seq = null;
     if (!q) return;
-    this.seqEndT = this.t;
+    this.seqEndT = this.t; this.packed = true;
     if (q.spec.shots) { // the lens, the focus and the actor go back to how play has them
       q.spec.finish?.(this.hero); this.heroV = 0; this.heroTalk = false; this.pc?.gaze?.(null); this.pc?.face?.mood("calm"); this.pc?.face?.say(null);
-      this.setVeil(0); this.r?.setLens?.(3, 0); this.camera.fov = 58; this.camera.updateProjectionMatrix(); this.cutNext = true; // straight to the walking camera (a film that ends on it: no cut to see)
+      this.r?.setLens?.(3, 0); this.camera.fov = 58; this.camera.updateProjectionMatrix(); this.cutNext = true; // straight to the walking camera (a film that ends on it: no cut to see)
     }
     q.done();
     // drop the letterbox only if no cutscene follows straight on: the chapter's `await` resumes first (it was queued by done())
     queueMicrotask(() => {
       if (!this.seq && !this.disposed) store.set({ cinema: false, opening: false, rec: null, seqTitle: null, seqGroup: null, seqSkip: null, subtitle: null, clip: null });
-      if (this.pc && !this.seq?.spec.hidePlayer && !this.seq?.spec.hideWorld) this.pc.root.visible = true; // back in shot, unless a chained hidden shot follows
+      if (this.pc && !(this.seq && unseen(this.seq.spec))) this.pc.root.visible = true; // back in shot, unless a chained hidden shot follows
       if (q.spec.hideWorld && !this.seq?.spec.hideWorld) this.showWorld(true); // the campus comes back, unless another off-map shot follows
     });
   }
 
   /** The world around the player for an off-map shot: the NPCs and the chapter's statics (fewer draw calls while away). */
   /** Fade to and from black: a plain layer over the picture (so it works on Lite too). */
-  private setVeil(k: number) {
+  private setVeil(k: number, white = false) {
     if (!this.veil) { if (k <= 0 || typeof document === "undefined" || typeof this.opts.host.append !== "function") return; this.veil = document.createElement("div"); Object.assign(this.veil.style, { position: "absolute", inset: "0", background: "#000", pointerEvents: "none" }); this.opts.host.append(this.veil); }
-    this.veil.style.opacity = String(k); this.veil.style.display = k > 0 ? "" : "none";
+    this.veil.style.background = white ? "#fff" : "#000"; this.veil.style.opacity = String(k); this.veil.style.display = k > 0 ? "" : "none";
   }
   private rays = new THREE.Raycaster();
   /** Nothing solid stands between two points (walls first, then the scene itself; people don't count). Used only at a cut. */
@@ -523,6 +532,7 @@ export class Game {
   }
 
   step(dt: number) {
+    if (this.veil && !this.seq) this.setVeil(0); // a scene that ended in black lifts with the first frame of play, not over its own last picture
     this.t += dt;
     if (this.thoughtT > 0 && (this.thoughtT -= dt) <= 0) store.set({ thought: null });
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) store.set({ toast: null });
@@ -589,7 +599,7 @@ export class Game {
     if (talking || ride || fell) this.jump.cancel();
     else if (inp.jump && !this.jump.air && this.stamina.spend(JUMP_COST)) this.jump.start();
     if (this.jump.step(dt)) { this.cue("thunk", 0.25); this.landing.hit(); }
-    const ground = this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y, dg = ground - this.groundY; this.groundY = ground;
+    const ground = (acting ? this.heroY : null) ?? this.chapter.groundY?.(p.x, p.z) ?? this.chapter.spawn.y, dg = ground - this.groundY; this.groundY = ground;
     if (Math.abs(dg) < 0.5 && Math.abs(dg) > Math.hypot(p.x - x0, p.z - z0) + 0.02) this.stepUp -= dg; // a step or a kerb is climbed, not teleported; a slope is followed exactly
     this.stepUp *= Math.exp(-dt * 18); if (Math.abs(this.stepUp) < 1e-4) this.stepUp = 0;
     p.y = ground + this.stepUp + this.jump.y;
@@ -688,7 +698,7 @@ export class Game {
       const f = sampleSequence(q.spec, (q.t += dt), calm, this.hero);
       if (f.fov !== undefined) {
         const v = fitFov(f.fov, this.camera.aspect); if (this.camera.fov !== v) { this.camera.fov = v; this.camera.updateProjectionMatrix(); }
-        this.r.setLens?.(f.focus!, f.blur!); this.setVeil(f.veil!); this.pc.face?.say(f.line?.who === "You" ? f.line.text : null);
+        this.r.setLens?.(f.focus!, f.blur!); this.setVeil(f.veil!, q.spec.shots?.[f.shot!].white); this.pc.face?.say(f.line?.who === "You" ? f.line.text : null);
       }
       this.camera.position.copy(f.pos); this.camLook.copy(f.look); this.camera.lookAt(f.look);
       q.spec.onFrame?.(f.t01);

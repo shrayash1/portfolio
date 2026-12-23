@@ -50,9 +50,7 @@ export const COLLEGE_SOLID = (() => {
 })();
 export const GATE_Z = 5.2, WALL_X = 14.7; // the gate is in the east compound wall
 // the hill road to Simba Falls, ending in the waterfall clearing
-export const ROAD = new THREE.CatmullRomCurve3([[400, 95], [410, 66], [397, 38], [404, 10], [416, -18], [408, -44], [401, -62], [400, -74]].map(([x, z]) => new THREE.Vector3(x, 0.03, z)));
-export const FALLS: [number, number, number] = [400, 9, -94]; // where the camera ends up looking
-const POOL_Z = FALLS[2] + 8;
+export { ROAD, FALLS, fallsHeight } from "./ch2-falls";
 
 // raised brick planters (x0, x1, z0, z1): along the college front, round the trees on the paving, beside the paths
 export const PLANTERS: [number, number, number, number][] = [[-8, -3.4, -16.7, -15.7], [3.4, 13.4, -16.7, -15.7], [5.3, 7.9, -3.4, -1.6], [8.2, 10.8, -12, -10], [-4.1, -2.1, -13.7, -11.3], [11.1, 12.9, -5.4, -2.6], [2.7, 3.7, -9.6, -5.2], [-6.6, -4.4, 9.5, 11.5], [5.5, 7.6, 9.4, 11.5]];
@@ -66,12 +64,18 @@ export const CAMPUS_GREEN: Plant[] = [
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const smooth = (a: number, b: number, x: number) => { const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-// the falls' hills: cut flat along the road, flattened around the pool, a plateau above the cliff behind the falls
-const cut = roadCut(ROAD, { flat: 5, rise: 18, height: 22, seed: 4 });
-export const fallsHeight = (x: number, z: number) => {
-  const h = cut(x, z) * smooth(11, 22, Math.hypot(x - FALLS[0], z - POOL_Z));
-  return Math.max(h, 27 * smooth(-95.5, -100, z) * (0.9 + 0.2 * wave(x, z, 9)) - 0.08);
-};
+/** The square that jumps: a still, or a moment `t` (s) of it being played (it runs, clears a block and scores). */
+function drawGame(g: CanvasRenderingContext2D, t = 0.3) {
+  const p = (t / 1.5) % 1, u = p / 0.62, up = u < 1 ? 4 * u * (1 - u) : 0, run = t * 128; // one jump, then a short run
+  g.fillStyle = "#0e1a2e"; g.fillRect(0, 0, 256, 148);
+  g.fillStyle = "#1b2c4a"; for (let i = 0; i < 6; i++) g.fillRect(((i * 61 - run * 0.25) % 366 + 366) % 366 - 60, 70 - (i % 3) * 16, 40, 60); // a far skyline
+  g.fillStyle = "#29d17a"; g.fillRect(0, 112, 256, 36);
+  g.fillStyle = "#1f9e5c"; for (let x = -(run % 32); x < 256; x += 32) g.fillRect(x, 112, 16, 6);
+  g.fillStyle = "#ffd447"; g.fillRect(64, 82 - up * 46, 30, 30); g.fillStyle = "#0e1a2e"; g.fillRect(84, 90 - up * 46, 4, 6);
+  if (up > 0.1) { g.fillStyle = "rgba(255,212,71,.35)"; g.fillRect(64, 116 - up * 46, 30, 4); }
+  g.fillStyle = "#e8407e"; g.fillRect(70 + (0.31 - p) * 192 + (p > 0.8 ? 192 : 0), 88, 18, 24);
+  g.fillStyle = "#ffffff"; g.font = "700 14px 'Courier New', monospace"; g.fillText(`SCORE ${String(1 + Math.floor(t / 1.5)).padStart(4, "0")}`, 10, 20);
+}
 
 /** The warm room light hangs in whichever room (x, z) is in, or is about to enter; the lab by default. */
 export function lightRoom(scene: THREE.Object3D, x: number, z: number) {
@@ -80,6 +84,7 @@ export function lightRoom(scene: THREE.Object3D, x: number, z: number) {
 }
 
 export function buildCampus(scene: THREE.Scene) {
+  let playScreen: (t: number) => void = () => {};
   const before = new Set(scene.children);
   const rnd = seeded(11);
   const c = (key: string, geo: THREE.BufferGeometry, color: number, ...a: number[]) => put(key, tint(geo, color), ...(a as [number, number, number]));
@@ -266,15 +271,8 @@ export function buildCampus(scene: THREE.Scene) {
     });
     poster(scene, ox + 0.01, 1.75, LAB.z + 1.65, Math.PI / 2, 0.9, 0.34, labSign, 0.15);
     // the one glowing screen: the square that jumps
-    const game = canvasTexture(256, 148, (g) => {
-      g.fillStyle = "#0e1a2e"; g.fillRect(0, 0, 256, 148);
-      g.fillStyle = "#29d17a"; g.fillRect(0, 112, 256, 36);
-      g.fillStyle = "#1f9e5c"; for (let x = 0; x < 256; x += 32) g.fillRect(x, 112, 16, 6);
-      g.fillStyle = "#ffd447"; g.fillRect(92, 50, 30, 30);
-      g.fillStyle = "rgba(255,212,71,.35)"; g.fillRect(92, 84, 30, 4); g.fillRect(92, 94, 30, 3);
-      g.fillStyle = "#e8407e"; g.fillRect(190, 88, 18, 24);
-      g.fillStyle = "#ffffff"; g.font = "700 14px 'Courier New', monospace"; g.fillText("SCORE 0001", 10, 20);
-    });
+    const game = canvasTexture(256, 148, (g) => drawGame(g));
+    playScreen = (t) => { const g = (game.image as HTMLCanvasElement).getContext("2d"); if (g) { drawGame(g, t); game.needsUpdate = true; } };
     const hero = heroScreen(new THREE.MeshBasicMaterial({ map: game, color: new THREE.Color(1.5, 1.5, 1.5), toneMapped: false }), HERO_X, ROW_A); scene.add(hero);
     // one warm light under the ceiling panels (the roof shades the room from the sun); it follows you from room to room (lightRoom).
     // Only one: every surface of the campus pays for each light, on every pixel, even outdoors
@@ -328,52 +326,6 @@ export function buildCampus(scene: THREE.Scene) {
     }, (y, steep, x, z) => new THREE.Color(0x4d6a50).lerp(new THREE.Color(0x71836a), wave(x * 2, z * 2, 1)).lerp(new THREE.Color(0x7f9cbd), 0.42 + (steep > 0.45 ? 0.15 : 0)).getHex()), 0, 0, 0);
   }
 
-  // ---------- Simba Falls (off-map) ----------
-  {
-    const ribbon = (half: number, y: number) => {
-      const n = 180, pos: number[] = [], idx: number[] = [];
-      for (let i = 0; i <= n; i++) {
-        const p = ROAD.getPointAt(i / n), t = ROAD.getTangentAt(i / n);
-        pos.push(p.x + t.z * half, y, p.z - t.x * half, p.x - t.z * half, y, p.z + t.x * half);
-        if (i < n) idx.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-      g.setAttribute("uv", new THREE.Float32BufferAttribute(new Array((n + 1) * 4).fill(0), 2));
-      g.computeVertexNormals();
-      if (g.attributes.normal.getY(0) < 0) { idx.reverse(); g.setIndex(idx); g.computeVertexNormals(); } // face up
-      return g;
-    };
-    c("flat@falls", ribbon(3.6, 0.015), 0x8a7458, 0, 0, 0);
-    c("flat@falls", ribbon(2.4, 0.03), 0x4e4b47, 0, 0, 0);
-    put("terrain@falls", heightfield(400, -10, 150, 250, 75, 125, fallsHeight, grassRock(4)), 0, 0, 0);
-    for (let i = 0; i < 46; i++) { // trees on the slopes either side of the road
-      const u = rnd() * 0.9, p = ROAD.getPointAt(u), t = ROAD.getTangentAt(u), off = (rnd() < 0.5 ? -1 : 1) * (6 + rnd() * 14);
-      const x = p.x + t.z * off, z = p.z - t.x * off;
-      broadleaf("vc@falls", x, fallsHeight(x, z) - 0.2, z, 0.9 + rnd() * 0.7, rnd);
-    }
-    for (let i = 0; i < 10; i++) { // boulders on the cut
-      const u = rnd(), p = ROAD.getPointAt(u), t = ROAD.getTangentAt(u), off = (rnd() < 0.5 ? -1 : 1) * (4.6 + rnd() * 2), x = p.x + t.z * off, z = p.z - t.x * off;
-      c("vc@falls", new THREE.DodecahedronGeometry(0.5 + rnd() * 0.9, 1), 0x77706a, x, Math.max(0, fallsHeight(x, z)) + 0.2, z, rnd() * 3, rnd() * 3, 0, 1, 0.7, 1);
-    }
-    // the clearing: a pool, rocks, the cliff and the falling water
-    const [fx, , fz] = FALLS;
-    put("pool@falls", new THREE.CircleGeometry(9, 40), fx, 0.04, POOL_Z, 0, -Math.PI / 2);
-    for (let k = 0; k < 18; k++) {
-      const a = (k / 18) * Math.PI * 2, r = 9 + rnd() * 1.2;
-      if (Math.sin(a) > 0.55) continue; // leave the near side open, toward the road
-      c("vc@falls", new THREE.DodecahedronGeometry(0.6 + rnd() * 1.1, 1), [0x6b6660, 0x7a736a, 0x5e5953][k % 3], fx + Math.cos(a) * r, 0.3, POOL_Z - Math.sin(a) * r, rnd() * 3, rnd() * 3, 0, 1, 0.7, 1);
-    }
-    c("vc@falls", rbox(56, 26, 10, 0.8), 0x5a544e, fx, 13, fz - 6);
-    for (let k = 0; k < 14; k++) {
-      const r = 3.5 + rnd() * 3.5, x = fx + (k % 2 ? 1 : -1) * (4 + r + rnd() * 18); // clear of the water
-      c("vc@falls", new THREE.DodecahedronGeometry(r, 1), [0x5a544e, 0x635c55, 0x514c47][k % 3], x, 2 + rnd() * 24, fz - 1.2 + rnd() * 1.5, rnd() * 3, rnd() * 3, 0, 1, 1.2, 0.6);
-    }
-    for (let k = 0; k < 12; k++) { const x = fx + (rnd() - 0.5) * 54, z = fz - 8 - rnd() * 20; broadleaf("vc@falls", x, fallsHeight(x, z) - 0.2, z, 0.9 + rnd() * 0.5, rnd); }
-    c("vc@falls", new THREE.CircleGeometry(3.4, 24), 0xf2f7fa, fx, 0.06, fz + 1.6, 0, -Math.PI / 2, 0, 1.3, 1, 1); // foam
-    for (let k = 0; k < 8; k++) c("vc@falls", new THREE.IcosahedronGeometry(0.5 + rnd() * 0.5, 1), 0xf2f7fa, fx + (rnd() - 0.5) * 5, 0.2, fz + 1 + rnd() * 1.5);
-  }
-
   (mats.lane as THREE.MeshStandardMaterial).color.setRGB(2.1, 1.38, 1.12); // (brighter than the stone pictures they are cut from)
   const merged = mergeBuckets(scene, { ...kitMats(), ...mats });
   // the merged meshes all sit at the origin, so three can't sort them near to far: buildings first, then the paving, the land last (what they hide is never shaded)
@@ -390,40 +342,15 @@ export function buildCampus(scene: THREE.Scene) {
   if (village) for (const m of buildVillage(scene, village, ([[-21, 5, 4, BRICK[0]], [-9.5, 4, 3, 0xe2c08a], [15.5, 4, 3, BRICK[1]], [25.5, 5, 4, 0xe6dcc8], [37, 4, 3, 0xbcd3dd]] as const).map(([z, w, floors, paint]) => ({ x: 21, y: 0, z, ry: -Math.PI / 2, w, d: 4, floors, paint, modern: true, blind: "back" as const })))) { m.castShadow = false; if (m.name === "village-stone") brickFronts(m); }
   dapple(scene, [[-1.2, 9], [1.6, 4.5], [-5, 6], [5.5, 6.5], [0.4, -1], [-1.4, -7], [4.6, -8], [7.5, -13], [-6, -11.5], [9.5, 0.5], [0.6, 15], [-1, 23]], SUN.az, SUN.elev);
 
-  // the water: a plane with streaks scrolling down, and a little mist at the bottom
-  const [fx, , fz] = FALLS;
-  const streaks = canvasTexture(128, 256, (g) => {
-    g.fillStyle = "rgba(225,240,250,0.85)"; g.fillRect(0, 0, 128, 256);
-    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${0.4 + rnd() * 0.6})`; g.fillRect(rnd() * 128, rnd() * 256, 1 + rnd() * 3, 20 + rnd() * 60); }
-    for (let i = 0; i < 20; i++) { g.fillStyle = "rgba(150,190,210,0.5)"; g.fillRect(rnd() * 128, rnd() * 256, 1 + rnd() * 2, 30 + rnd() * 50); }
-  });
-  streaks.wrapS = streaks.wrapT = THREE.RepeatWrapping; streaks.repeat.set(1, 3);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(6, 24), new THREE.MeshStandardMaterial({ map: streaks, transparent: true, roughness: 0.15, emissive: 0xcfe8ff, emissiveIntensity: 0.3, depthWrite: false }));
-  water.position.set(fx, 12.4, fz - 0.6); scene.add(water);
-  const blob = canvasTexture(64, 64, (g) => {
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  });
-  const mist = [0, 0.33, 0.66].map((off) => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: blob, transparent: true, depthWrite: false, opacity: 0 }));
-    sp.position.set(fx, 1, fz + 1.5); scene.add(sp); return { sp, off };
-  });
-
   // the campus's own statics (not the falls, the far valley or the ground the ride needs): hidden during off-map shots
-  const keep = new Set<THREE.Object3D>([water, ...mist.map((m) => m.sp), ...Object.entries(merged).filter(([k]) => k.includes("@") || k === "far" || k === "ground").map(([, m]) => m)]);
+  const keep = new Set<THREE.Object3D>([...Object.entries(merged).filter(([k]) => k.includes("@") || k === "far" || k === "ground").map(([, m]) => m)]);
   const statics = scene.children.filter((o) => !before.has(o) && !keep.has(o) && !(o as THREE.Light).isLight);
   return {
-    statics,
+    statics, playScreen,
     far: merged.far, ground: merged.ground, // hidden while the Pokhara set is on screen (it brings its own valley and peaks)
     setFound: grounds.setFound,
     update(t: number) {
       grounds.update(t);
-      streaks.offset.y = t * 0.9;
-      for (const { sp, off } of mist) {
-        const ph = (t * 0.25 + off) % 1;
-        sp.position.y = 0.8 + ph * 3; sp.position.x = fx + Math.sin((t + off * 9) * 0.7) * 1.2; sp.scale.setScalar(4 + ph * 5);
-        (sp.material as THREE.SpriteMaterial).opacity = Math.sin(ph * Math.PI) * 0.45;
-      }
     },
   };
 }

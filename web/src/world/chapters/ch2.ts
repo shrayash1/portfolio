@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { natureNow, placeNature, type Plant } from "../engine/kit-nature";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
 import { VLOGS, CLIPS, localThumb } from "../story/vlogs";
-import { buildTrip, TRIP_KEYS, TRIP_RAILS, TRIP_PEOPLE, TRIP_AIR, type TripKey } from "./ch2-trip";
+import { buildTrip, TRIP_KEYS, TRIP_PEOPLE, type TripKey } from "./ch2-trip";
 import type { TimeName } from "../engine/sky";
 import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
@@ -12,14 +12,15 @@ import { takeSolids, pushOutPosts, solidPost, type Post } from "../engine/build"
 import { BODY_R } from "../engine/camera";
 import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
 import { makeFutsal, SPOT as PEN_SPOT, GOAL_Z } from "./ch2-futsal";
-import { buildPokhara, GRADS, FACULTY, RAIL } from "./ch2-pokhara";
+import { buildPokhara, GRADS, FACULTY } from "./ch2-pokhara";
 import { roomBoxes } from "../engine/kit";
-import { AMB2, AMB_RIDE, AMB_POKHARA } from "./ambience";
-import { loadNpc, type Character } from "../engine/characters";
+import { AMB2 } from "./ambience";
+import { loadAvatarActor, loadNpc, type Character } from "../engine/characters";
+import { FIRST_DAY, IT_WORKS, POKHARA, RIDE, SEAT, TRIP, cast as riders, coder, hall, hills } from "./ch2-film";
+import { buildFalls } from "./ch2-falls";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
 const CLIP = (name: string) => `journey/clips/${name}.glb`;
-const RIDER_Y = 0.4; // lifts a "driving" rider (pelvis 0.54 m up in the clip) onto the bike seat (0.87 m)
 
 const LAB_LINES: DialogueLine[] = [
   { who: "You", text: "Okay… a square that jumps. That counts as a game, right?" },
@@ -57,98 +58,33 @@ const FIND_INFO: Record<keyof typeof FINDS, { name: string; thought: string }> =
 };
 const FIND_IDS = Object.keys(FINDS) as (keyof typeof FINDS)[];
 
-// the ride: the camera is you, filming as you ride; the two friends ride ahead along the same road
-const CAM_END = 0.86; // how far along the road the camera gets (the falls clearing is at 1)
-const AHEAD = [{ lead: 0.05, side: 0.9 }, { lead: 0.08, side: -0.9 }]; // each friend: road share ahead of the camera, metres off centre
-const N = 28;
-const rail = Array.from({ length: N + 1 }, (_, i) => i / N);
-let riders: THREE.Group[] = [];
-let riderChars: Character[] = [];
-
-export const RIDE: SequenceSpec = {
-  clip: CLIPS.ride, // the real ride, muted, in a corner
-  hideWorld: true, // off-map: the campus, its people and the player are hidden while it plays
-  rec: true,
-  ambience: AMB_RIDE,
-  title: "Shrayash's Vlogs · Way to Simba Falls",
-  duration: 14,
-  // eye height on the bike, with a little handheld bob
-  points: rail.map((t, i) => { const p = ROAD.getPointAt(t * CAM_END); return [p.x, 1.45 + Math.sin(i * 2.3) * 0.035, p.z]; }),
-  // look down the road, then up at the falls as the clearing opens
-  look: rail.map((t) => {
-    const a = ROAD.getPointAt(Math.min(1, t * CAM_END + 0.06)), w = THREE.MathUtils.smoothstep(t, 0.7, 1);
-    return [a.x + (FALLS[0] - a.x) * w, 1.2 + (FALLS[1] - 1.2) * w, a.z + (FALLS[2] - a.z) * w];
-  }),
-  lines: [
-    { at: 1, who: "You", text: "Hey everyone, welcome back to the channel!" },
-    { at: 5, who: "Friend", text: "Wave for the camera!" },
-    { at: 10, who: "You", text: "Worth every bump on that road." },
-  ],
-  onFrame(t01) { riders.forEach((g, k) => { g.visible = t01 < 1; placeRider(g, t01, k); }); }, // drawn only during the ride
-};
-
 // the convocation in Pokhara (Pokhara University, which NCIT is affiliated to): its set is drawn only during this shot
 let pokhara: ReturnType<typeof buildPokhara> | null = null;
 let castChars: Character[] = [];
-export const POKHARA: SequenceSpec = {
-  clip: CLIPS.pokhara,
-  hideWorld: true,
-  title: "Graduation day · Pokhara",
-  ambience: AMB_POKHARA,
-  duration: 12,
-  points: RAIL.points,
-  look: RAIL.look,
-  lines: [
-    { at: 0.8, who: "You", text: "Pokhara. The whole class, one last time." },
-    { at: 6.2, who: "You", text: "Even Machhapuchhre showed up for the photo." },
-  ],
-  onFrame(t01) {
-    const on = t01 < 1; // at the end, or on a skip, the set goes away and the campus comes back
-    if (pokhara) pokhara.root.visible = on;
-    if (campus?.far) campus.far.visible = !on;
-    if (campus?.ground) campus.ground.visible = !on;
-  },
+POKHARA.onFrame = (t01) => {
+  const on = t01 < 1; // at the end, or on a skip, the set goes away and the campus comes back
+  if (pokhara) pokhara.root.visible = on;
+  if (campus?.far) campus.far.visible = !on;
+  if (campus?.ground) campus.ground.visible = !on;
 };
+export { POKHARA };
 
 // ---- Sikkim and Darjeeling, April-May 2023: the trip after the convocation (February 2023) ----
 // four short vignettes, one skippable group; each set is drawn only during its own shot, and keeps its last frame until the
 // next shot replaces it (no empty frame between shots); all go after the trip
-let trip: ReturnType<typeof buildTrip> | null = null, tripChars: Character[] = [], tripApi: ChapterApi | null = null, lit: TimeName | null = null, tripScene: THREE.Scene | null = null;
+let trip: ReturnType<typeof buildTrip> | null = null;
 function showTrip(key: TripKey | null) {
   if (trip) for (const k of TRIP_KEYS) trip.roots[k].visible = k === key;
   if (campus?.far) campus.far.visible = !key; // the trip brings its own land and peaks
   if (campus?.ground) campus.ground.visible = !key;
 }
-const TRIP_MORNING = { hemi: 0.5, si: 4.6, fog: 0xc6d2dc, dens: 0.0012, exp: 0.58, clouds: 0.7 }; // the hills' own sun, behind the camera (the campus one would leave the far slopes black)
-const LIGHT: Partial<Record<TripKey, TimeName>> = { gangtok: "dusk", tiger: "golden" }; // night on MG Marg, dawn on Tiger Hill
-const vignette = (key: TripKey, title: string, clip: SequenceSpec["clip"], text: string, duration: number): SequenceSpec => ({
-  group: "trip", groupLabel: "Skip trip", hideWorld: true, title, clip, duration, ...TRIP_RAILS[key],
-  lines: [{ at: 1.2, who: "You", text }],
-  onFrame(t01) {
-    if (t01 >= 1) return; // the last frame stays up until the next shot (or the end of the trip) takes it away
-    showTrip(key); trip?.place(key, t01);
-    const want = LIGHT[key] ?? "morning";
-    if (tripApi && want !== lit) { lit = want; tripApi.setTime(want, want === "morning" ? TRIP_MORNING : undefined); } // each shot's own light, whatever the player picked
-    const air = TRIP_AIR[key], fog = tripScene?.fog;
-    if (air && fog instanceof THREE.FogExp2) { fog.color.setHex(air.fog); fog.density = air.dens; } // and its own air (setTime brings the preset's back)
-  },
-});
-export const TSOMGO = vignette("tsomgo", "Tsomgo Lake · Sikkim", CLIPS.tsomgo, "Cold enough to freeze a momo. Worth it.", 8);
-export const GANGTOK = vignette("gangtok", "Gangtok at night", CLIPS.gangtok, "MG Marg at night: spotless streets, endless momos. I could live here.", 8);
-export const BATASIA = vignette("batasia", "Batasia Loop · Darjeeling", CLIPS.batasia, "A toy train older than my grandparents, still doing loops. Respect.", 8);
-export const TIGER_HILL = vignette("tiger", "Tiger Hill sunrise", CLIPS.tigerHill, "Up at four a.m. for this. Kanchenjunga, you were worth every yawn.", 9);
-export const TRIP = [TSOMGO, GANGTOK, BATASIA, TIGER_HILL];
+TRIP.forEach((v, i) => { const key = TRIP_KEYS[i]; v.onFrame = (t01) => { if (t01 < 1) { showTrip(key); trip?.place(key, t01); } }; }); // the last frame stays up until the next shot (or the end of the trip) takes it away
+export { TRIP };
 export const TRIP_CARD: Moment = {
   title: "Sikkim & Darjeeling", sub: "April–May 2023 · after the convocation",
   vlog: [VLOGS.tsomgoLake, VLOGS.gangtokNight, VLOGS.darjeelingZoo, VLOGS.darjeelingViews],
   photos: [{ src: localThumb(VLOGS.tsomgoLake.id), caption: "Tsomgo Lake · Sikkim" }, { src: localThumb(VLOGS.darjeelingViews.id), caption: "Tiger Hill & Batasia Loop" }],
 };
-
-function placeRider(g: THREE.Group, t01: number, k: number) {
-  const { lead, side } = AHEAD[k], u = Math.min(1, t01 * CAM_END + lead), p = ROAD.getPointAt(u), t = ROAD.getTangentAt(u);
-  g.position.set(p.x + t.z * side, p.y, p.z - t.x * side);
-  g.rotation.y = Math.atan2(-t.x, -t.z);
-}
 
 /** The campus's planting (kit pieces): flower beds along the compound walls and by the paths, shrubs at the corners, rocks. */
 const CAMPUS_PLANTS: Plant[] = (() => {
@@ -160,7 +96,10 @@ const CAMPUS_PLANTS: Plant[] = (() => {
   for (const [x, z, sc] of [[1.2, 41.5, 0.5], [13.4, 19.3, 0.4], [-4.6, 18.9, 0.35]] as const) out.push({ kind: "rock", x, y: Y, z, s: sc, ry: x });
   return out;
 })();
-let campus: ReturnType<typeof buildCampus> | null = null;
+let campus: ReturnType<typeof buildCampus> | null = null, falls: ReturnType<typeof buildFalls> | null = null;
+RIDE.onFrame = (t01) => { const on = t01 < 1; if (falls) falls.root.visible = on; if (campus?.ground) campus.ground.visible = !on; }; // the valley is drawn only while it plays
+IT_WORKS.onFrame = (t01) => { if (coder.me) coder.me.root.visible = t01 < 1; };
+export { RIDE, FIRST_DAY, IT_WORKS };
 let futsal: ReturnType<typeof makeFutsal> | null = null, goals = 0; const me2 = new THREE.Vector3(); // the court's kick-about; where you stand
 let staticsWas: boolean[] = [], stage: THREE.Scene | null = null;
 let labDone = false, riding = false, visit = 0; // visit: which build() is current, so a stale rider load is dropped
@@ -189,9 +128,9 @@ export const chapter2: ChapterScene = {
   async build(scene) {
     const natureSet = natureNow(); // the CC0 nature kit's trees, if in (else the chapter's own); built without waiting
     // build-local lists: a load from an earlier visit (the player left and came back) never reaches this one
-    const me = ++visit, myRiders: THREE.Group[] = [], myRiderChars: Character[] = [], myCast: Character[] = [];
-    labDone = false; riding = false; riders = myRiders; riderChars = myRiderChars; castChars = myCast;
-    const myTripChars: Character[] = []; tripChars = myTripChars; tripApi = null; lit = null; tripScene = stage = scene;
+    const me = ++visit, myCast: Character[] = [];
+    labDone = false; riding = false; riders.friends = []; riders.me = undefined; castChars = myCast;
+    const myTripChars: Character[] = []; hills.folk = myTripChars; stage = scene;
     found = new Set(loadFinds(2));
     takeSolids(); // (nothing left over from another build)
     kitTreesOn(natureSet); campus = buildCampus(scene); kitTreesFlush(scene);
@@ -203,28 +142,26 @@ export const chapter2: ChapterScene = {
     posts = solids.posts;
     kitTreesOn(natureSet); const pk = (pokhara = buildPokhara()); kitTreesFlush(pk.root);
     scene.add(pk.root);
-    const tp = (trip = buildTrip());
+    const tp = (trip = hills.set = buildTrip());
     for (const k of TRIP_KEYS) scene.add(tp.roots[k]);
-    // the two friends on their bikes, waiting off-map at the start of the falls road; a rider that fails to load is left out
-    const mat = bikeMaterial();
-    const rides = ["male-10", "male-06"].map((name, k) =>
-      loadNpc(NPC(name), undefined, CLIP("driving"))
-        .then((c) => {
-          if (me !== visit) return; // the player left (or came back) while this was loading
-          const g = new THREE.Group(), bike = new THREE.Mesh(motorbikeGeometry(k ? 0x2f5f9a : 0xa83a2e), mat);
-          bike.castShadow = true; c.root.position.y = RIDER_Y; g.add(bike, c.root);
-          placeRider(g, 0, k); g.visible = false; scene.add(g); myRiders[k] = g; myRiderChars.push(c); // sparse if one fails: forEach skips the hole, k stays right
-        })
-        .catch((e) => console.warn("rider failed to load", e)));
+    // the ride's valley, with him and two friends on their bikes; a rider that fails to load is left out
+    const valley = (falls = buildFalls()), mat = bikeMaterial(); scene.add(valley.root);
+    const mount = (c: Character, paint: number) => { const g = new THREE.Group(), bike = new THREE.Mesh(motorbikeGeometry(paint), mat); bike.castShadow = true; c.root.position.y = SEAT; g.add(bike, c.root); valley.root.add(g); return { g, bike, c }; };
+    const rides = ["male-10", "male-06"].map((name, k) => loadNpc(NPC(name), undefined, CLIP("driving")).then((c) => { if (me === visit) riders.friends[k] = mount(c, k ? 0x2f5f9a : 0xa83a2e); }) // (me !== visit: the player left, or came back, while this was loading)
+      .catch((e) => console.warn("rider failed to load", e)));
+    void loadAvatarActor("college", CLIP("driving")).then((c) => { if (me === visit) riders.me = mount(c, 0x23272d); }).catch((e) => console.warn("your own ride failed to load", e));
     // the convocation: young graduates (gowned) cheering and clapping, two adults on the stage; anyone missing is left out
     const people = [...GRADS.map((p) => ({ ...p, stage: false })), ...FACULTY.map((p) => ({ ...p, stage: true }))];
     const cast = people.map((p) =>
       loadNpc(NPC(p.name), undefined, p.clip && CLIP(p.clip))
-        .then((c) => { if (me !== visit) return; pk.add(c, p, p.stage, !p.stage); myCast.push(c); })
+        .then((c) => { if (me !== visit) return; pk.add(c, p, p.stage, !p.stage); myCast.push(c); hall.class.set(p.name, c); })
         .catch((e) => console.warn("graduation guest failed to load", e)));
+    coder.me = undefined; void loadAvatarActor("college", CLIP("sitting-writing")).then((c) => { if (me !== visit) return; c.root.position.set(HERO_X, Y, ROW_A + 0.75); c.root.visible = false; scene.add(c.root); coder.me = c; }).catch((e) => console.warn("you at the lab's computer failed to load", e));
+    hall.me = undefined; hall.class.clear();
+    void loadAvatarActor("college", CLIP("cheer-two-arms"), false).then((c) => { if (me !== visit) return; pk.add(c, { x: 40, z: 53, ry: Math.PI }, false, true); myCast.push(c); hall.me = c; }).catch((e) => console.warn("your own graduation failed to load", e));
     // the trip's people on MG Marg (loaded last)
     const locals = TRIP_PEOPLE.map((p) => loadNpc(NPC(p.name), undefined, "clip" in p && p.clip ? CLIP(p.clip) : undefined)
-      .then((c) => { if (me !== visit) return; if (!("clip" in p && p.clip)) c.play(p.motion); tp.add(c, p); myTripChars.push(c); })
+      .then((c) => { if (me !== visit) return; if (!("clip" in p && p.clip)) c.play(p.motion); tp.add(c, p); myTripChars[TRIP_PEOPLE.indexOf(p)] = c; })
       .catch((e) => console.warn("Gangtok local failed to load", e)));
     await Promise.all([...rides, ...cast, ...locals]);
   },
@@ -237,9 +174,12 @@ export const chapter2: ChapterScene = {
   update(t, dt, player) {
     if (player) { me2.copy(player); if (stage) lightRoom(stage, player.x, player.z); }
     campus?.update(t);
-    if (riders.some((g) => g?.visible)) for (const c of riderChars) c.update(dt); // only animate what is on screen
+    if (falls?.root.visible) { falls.update(t); riders.time = t; for (const r of [...riders.friends, riders.me]) r?.c.update(dt); } // only animate what is on screen
     if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(t); }
-    if (trip?.roots.gangtok.visible) for (const c of tripChars) c.update(dt);
+    if (trip?.roots.gangtok.visible || trip?.roots.tiger.visible) for (const c of hills.folk) c?.update(dt);
+    if (coder.me?.root.visible) { coder.me.update(dt); if (Math.floor(t * 24) !== coder.frame) { coder.frame = Math.floor(t * 24); campus?.playScreen(t); } }
+    const lamp = stage?.getObjectByName("room-light") as THREE.PointLight | undefined; if (lamp) { lamp.color.setHex(coder.glow ? 0xbcd6ff : 0xffd2a0); lamp.intensity = coder.glow ? 1.5 : 13; if (coder.glow) lamp.position.set(HERO_X + 0.1, 1.3, ROW_A - 0.05); } // his face by the light of his own game
+    hills.time = t; if (hills.lamp && trip?.roots.gangtok.visible) lamp?.position.set(...hills.lamp);
   },
   drive(dt, _ctl, api) { // (not a vehicle: the frame hook with the api) the futsal ball, kicked about
     if (futsal?.meshes[0].visible && futsal.step(dt, me2)) { goals++; api.toast(goals === 1 ? "GOAL!" : `GOAL! That's ${goals}`); api.sfx("bell", 0.5); }
@@ -283,11 +223,12 @@ export const chapter2: ChapterScene = {
     ...FIND_IDS.map((k) => ({ id: `find-${k}`, label: "", position: [FINDS[k][0], Y, FINDS[k][2]] as [number, number, number], radius: k === "cat" ? 1.7 : 1.3, auto: true })),
   ],
   onInteract(id, api) {
+    if (id === "t-spawn") { void api.sequence(FIRST_DAY); return true; } // the chapter opens on its own film
     if (id === "lab-pc") { // say the first line, play the square that jumps; a win says the second line and finishes the lab
       void (async () => {
         await api.dialogue([LAB_LINES[0]]);
         if (!(await api.miniGame())) return; // quit: try again at the computer
-        await api.dialogue([LAB_LINES[1]]);
+        await api.sequence(IT_WORKS); // his last line, on his face
         labDone = true; api.complete("lab");
       })();
       return true;
@@ -325,10 +266,9 @@ export const chapter2: ChapterScene = {
       await api.moment(GRADUATION);
       api.thought(AFTER);
       await wait(3500); // let the thought be read
-      tripApi = api; lit = null; // the trip: Esc skips a vignette, Skip trip (or holding Esc) all of them; the card always lands
+      // the trip: Esc skips a vignette, Skip trip (or holding Esc) all of them; the card always lands
       for (const v of TRIP) await api.sequence(v);
-      showTrip(null); tripApi = null;
-      if (lit) { lit = null; api.restoreTime(); } // the player's own time of day (and its fog) again
+      showTrip(null); api.restoreTime(); // the player's own time of day (and its fog) again
       await api.moment(TRIP_CARD);
       api.complete("ride");
     })();

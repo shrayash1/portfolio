@@ -42,6 +42,8 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] His face (all three avatars): blinks, eye movement, eight moods, a mouth that follows the text
 - [~] Directed conversations: pair, over the shoulder, close, chosen by who is speaking (seen in chapter 1; to check in each chapter)
 - [ ] Actors: him on screen in every cutscene, able to walk, stop, look and turn on cue
+- [x] A scene's last frame no longer shows the packed-up set or lifts the fade early (all chapters)
+- [x] Relaxed, open hands for everyone (all chapters)
 - [ ] Breathing and small weight shifts for everyone who stands still
 - [~] Listeners look at the speaker and nod
 - [ ] Better people for the close shots (needs a download: waiting for the owner's yes)
@@ -62,7 +64,8 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - Story: his first game in the lab, the ride to Simba Falls, graduation in Pokhara, the class trip.
 - Now: four camera glides past an empty road and views; he is hidden in all of them.
 - New: the screen's light on his face as the square jumps → the ride from beside the bike, wind and handheld → graduation as a slow walk into the group photo → the trip as four short memories, each with him in it.
-- [ ] lab · [ ] ride · [ ] Pokhara · [ ] trip · [ ] tested
+- [x] opening · [x] lab · [x] ride · [x] Pokhara · [x] four trip stops · [x] tested (played through in the browser from the opening to the end card, with the mini game's win stood in for; photos; tests; phone quality 24–70 draw calls and at most 568k triangles in its scenes)
+- [ ] still to add: sound pass · checks on tablet and landscape phone
 
 ### 3 · First studio (Neo Digital)
 - Story: his first shipped work goes up on a billboard.

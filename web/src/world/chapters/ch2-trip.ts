@@ -3,14 +3,16 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { lampPost, lampHead, benchProp } from "../engine/kit-props";
 import { canvasTexture, fitFont } from "../engine/kit";
-import { heightfield, wave } from "../engine/nature";
+import { canopy, heightfield, wave } from "../engine/nature";
+import { hillsNow, placeNature, type Plant } from "../engine/kit-nature";
+import { detailed, frozen, wild } from "../engine/surface";
 import type { Character } from "../engine/characters";
 
 // Sikkim and Darjeeling (April-May 2023), the end of Ch.2: four lean sets far off-map to the south (z 1000-2800), each its
 // own group, drawn only during its own shot. Every shot looks north-ish (+z), the sun behind the camera.
 export const TRIP_KEYS = ["tsomgo", "gangtok", "batasia", "tiger"] as const;
 export type TripKey = (typeof TRIP_KEYS)[number];
-const TS = { x: 0, z: 1000 }, GG = { x: 0, z: 1600 }, BT = { x: 0, z: 2200 }, TH = { x: 0, z: 2800 };
+export const TS = { x: 0, z: 1000 }, GG = { x: 0, z: 1600 }, BT = { x: 0, z: 2200 }, TH = { x: 0, z: 2800 };
 const mix = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), THREE.MathUtils.clamp(t, 0, 1)).getHex();
 const BOX = new THREE.BoxGeometry(1, 1, 1), BALL = new THREE.SphereGeometry(1, 12, 8);
 const CYL = (r: number, h: number, n = 8) => new THREE.CylinderGeometry(r, r, h, n);
@@ -22,7 +24,8 @@ export function tsomgoH(x: number, z: number) {
   const e = lakeE(x, z);
   if (e < 1) return -0.8;
   const back = 0.12 + 0.88 * THREE.MathUtils.smoothstep(z, TS.z - 30, TS.z + 20); // low behind the camera, the high wall beyond the lake
-  return THREE.MathUtils.smoothstep(e, 1, 1.15) * 1.2 + THREE.MathUtils.smoothstep(e, 1.15, 4.2) ** 1.3 * (150 + 110 * wave(x * 0.6, z * 0.6, 3)) * back + 3 * wave(x * 3, z * 3, 5) * THREE.MathUtils.smoothstep(e, 1, 1.6);
+  const rib = 1 - Math.abs(2 * wave(x * 2.1 + z * 0.5, z * 0.7, 12) - 1); // buttresses and gullies down the walls of the bowl
+  return (rib - 0.55) * 22 * THREE.MathUtils.smoothstep(e, 1.7, 3.2) * THREE.MathUtils.smoothstep(z, LK.z - 8, LK.z + 30) + THREE.MathUtils.smoothstep(e, 1, 1.15) * 1.2 + THREE.MathUtils.smoothstep(e, 1.15, 5.4) ** 1.15 * (34 + 62 * wave(x * 0.6, z * 0.6, 3)) * back + 3 * wave(x * 3, z * 3, 5) * THREE.MathUtils.smoothstep(e, 1, 1.6);
 }
 const cableAt = (() => { // the ropeway: from the shore station up the slope, sagging between its towers
   const a = new THREE.Vector3(TS.x - 36, 0, TS.z + 4), b = new THREE.Vector3(TS.x + 70, 0, TS.z + 180);
@@ -40,17 +43,17 @@ export const TRIP_PEOPLE = [ // on the boulevard (x, z relative to the street's 
 const SHOPS = ["MG Marg", "Momo Corner", "Tibet Curio House", "Hill Café", "Baker's Oven", "Sikkim Silk", "Thukpa Point", "Book Nook"];
 
 // ---------- Darjeeling, Batasia Loop ----------
-const LC = { x: BT.x, z: BT.z + 40 }, LOOP_R = 20;
+export const LC = { x: BT.x, z: BT.z + 40 }, LOOP_R = 20;
 const batasiaH = (x: number, z: number) => { // the hilltop; slopes falling ~150 m to the valley, lower ridges rising beyond
   const r = Math.hypot(x - LC.x, z - LC.z);
-  return r < 26 ? 0 : -(THREE.MathUtils.smoothstep(r, 26, 260) ** 0.9) * 150 + THREE.MathUtils.smoothstep(r, 330, 650) * 120 * (0.55 + 0.6 * wave(x * 0.4, z * 0.4, 11));
+  return r < 26 ? 0 : -(THREE.MathUtils.smoothstep(r, 26, 260) ** 0.9) * 150 + THREE.MathUtils.smoothstep(r, 300, 650) * (95 * (0.55 + 0.6 * wave(x * 0.4, z * 0.4, 11)) + 46 * Math.abs(2 * wave(x * 0.9 + 9 * wave(z, x, 2), z * 0.9, 7) - 1) + 12 * wave(x * 2.7, z * 2.7, 5));
 };
-const BCAM: [number, number, number][] = [[LC.x - 42, 24, LC.z - 40], [LC.x - 34, 22.5, LC.z - 44], [LC.x - 26, 21.5, LC.z - 46]];
+export const BCAM: [number, number, number][] = [[LC.x - 42, 24, LC.z - 40], [LC.x - 34, 22.5, LC.z - 44], [LC.x - 26, 21.5, LC.z - 46]];
 const A_CAM = Math.atan2(BCAM[1][2] - LC.z, BCAM[1][0] - LC.x); // the camera's bearing from the loop's centre
 const A_TOWN = A_CAM + 2.2; // Darjeeling town steps down this flank
 
 // ---------- Tiger Hill and Kanchenjunga ----------
-const KX = TH.x, KZ = TH.z + 820;
+export const KX = TH.x, KZ = TH.z + 820;
 export function kanchH(x: number, z: number) {
   const pk = (px: number, pz: number, h: number, sx: number, sz: number) => h * Math.max(0, 1 - Math.abs(x - px) / sx - Math.abs(z - pz) / sz) ** 1.5;
   const summits = Math.max(
@@ -70,16 +73,8 @@ export const TRIP_AIR: Record<TripKey, { fog: number; dens: number } | null> = {
   tiger: { fog: 0xf2cdb4, dens: 0.00045 },
 };
 
-/** The four vignettes' camera rails. */
-export const TRIP_RAILS: Record<TripKey, { points: [number, number, number][]; look: [number, number, number][] }> = {
-  tsomgo: {
-    points: ([[TS.x - 12, TS.z - 30], [TS.x - 5, TS.z - 27], [TS.x + 2, TS.z - 24]] as const).map(([x, z], i) => [x, tsomgoH(x, z) + 1.9 + i * 0.6, z]),
-    look: [[LK.x - 10, 6, LK.z], [LK.x + 8, 18, LK.z + 40], [TS.x + 22, 58, TS.z + 140]],
-  },
-  gangtok: { points: [[GG.x + 1.6, 1.8, GG.z - 6], [GG.x + 1.0, 1.82, GG.z + 2], [GG.x + 0.6, 1.8, GG.z + 9]], look: [[GG.x, 2.6, GG.z + 60], [GG.x - 1, 3, GG.z + 70]] },
-  batasia: { points: BCAM, look: [[LC.x + 26, 12, LC.z + 56], [LC.x + 34, 14, LC.z + 64]] }, // up over the loop: the slopes below, the range above
-  tiger: { points: [[TH.x, 1.3, TH.z - 8], [TH.x, 2.4, TH.z - 5], [TH.x, 5.5, TH.z - 2], [TH.x, 9, TH.z + 1]], look: [[TH.x, 30, TH.z + 300], [TH.x, 70, TH.z + 600], [TH.x, 120, KZ]] },
-};
+/** Where the film cuts from the loop seen from above to the garden inside it (0..1 of the vignette): the train runs on to the far side. */
+export const LOOP_CUT = 0.45;
 
 function quadInto(list: THREE.BufferGeometry[], r: [number, number, number, number], aw: number, ah: number, x: number, y: number, z: number, ry: number, w: number, h: number) {
   const g = new THREE.PlaneGeometry(w, h), uv = g.getAttribute("uv");
@@ -89,12 +84,14 @@ function quadInto(list: THREE.BufferGeometry[], r: [number, number, number, numb
 }
 
 /** A gradient sky dome (horizon colour up to the top colour) for a set: drawn over the sky shader, under everything else. */
-function skyDome(cx: number, cz: number, r: number, horizon: number, top: number) {
+function skyDome(cx: number, cz: number, r: number, horizon: number, top: number, key = "sky") {
   const g = new THREE.SphereGeometry(r, 24, 12), pos = g.getAttribute("position"), col: number[] = [];
   for (let i = 0; i < pos.count; i++) { const cc = new THREE.Color(horizon).lerp(new THREE.Color(top), THREE.MathUtils.smoothstep(pos.getY(i) / r, 0, 0.55)); col.push(cc.r, cc.g, cc.b); }
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  put("sky", g, cx, 0, cz);
+  put(key, g, cx, 0, cz);
 }
+
+const pines = (root: THREE.Object3D, list: Plant[]) => { const kit = hillsNow(); if (kit) placeNature(root, kit, list); };
 
 export function buildTrip() {
   const rnd = seeded(41);
@@ -104,8 +101,9 @@ export function buildTrip() {
   const mats: Record<string, THREE.Material> = {
     vc, "vc-metal": V({ roughness: 0.35, metalness: 0.75 }), flat: V({ roughness: 0.9 }), far: V({ roughness: 1 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-    lake: new THREE.MeshStandardMaterial({ color: 0x1f557d, roughness: 0.14, metalness: 0.05, envMapIntensity: 0.5 }), // deep blue
-    peaks: V({ roughness: 0.9, fog: false }), // the far range stays crisp in the dawn air
+    lake: frozen(), snow: wild(26), land: wild(8), haze: wild(75), pave: detailed(V({ roughness: 0.9 }), "floor"), wall: detailed(V({ roughness: 0.92 }), "paint"), cloud: V({ roughness: 1 }),
+    peaks: Object.assign(wild(75), { fog: false }), // the far range stays crisp in the dawn air
+    dawn: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }),
     sky: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }),
   };
   const blob = canvasTexture(64, 64, (g) => {
@@ -115,20 +113,16 @@ export function buildTrip() {
   const roots = Object.fromEntries(TRIP_KEYS.map((k) => { const g = new THREE.Group(); g.name = `trip-${k}`; g.visible = false; return [k, g]; })) as Record<TripKey, THREE.Group>;
   const merge = (k: TripKey) => {
     const m = mergeBuckets(roots[k], mats);
-    if (m.sky) { m.sky.castShadow = m.sky.receiveShadow = false; m.sky.renderOrder = 1; m.sky.frustumCulled = false; } // over the sky shader, under everything else
+    for (const d of [m.sky, m.dawn]) if (d) { d.castShadow = d.receiveShadow = false; d.renderOrder = 1; d.frustumCulled = false; } // over the sky shader, under everything else
     return m;
   };
 
   // ======== Tsomgo Lake ========
-  put("flat", heightfield(TS.x, TS.z + 150, 700, 600, 90, 80, tsomgoH, (y, steep, x, z) => {
+  put("snow", heightfield(TS.x, TS.z + 130, 640, 560, 170, 150, tsomgoH, (y, _s, x, z) => {
     if (lakeE(x, z) < 1.06) return 0x6f655c; // the shore
-    if (steep > 0.55) return mix(0x34302e, 0x4a433f, wave(x, z, 2)); // dark rock on every steep face: the ridges read
-    const line = 18 + 22 * wave(x * 2, z * 2, 6) - steep * 30;
-    if (y > line) return mix(0xd9e1ea, 0xe8eef4, wave(x * 4, z * 4, 1)); // snow: bright, not blown out
-    return wave(x * 5, z * 5, 9) > 0.78 ? 0xd3dbe3 : mix(0x6e6258, 0x544b44, wave(x * 3, z * 3, 8)); // scree with snow patches
+    return y > 1.6 + 5 * wave(x * 6, z * 6, 9) || wave(x * 5, z * 5, 9) > 0.62 ? mix(0xe4eaf1, 0xf2f6fa, wave(x * 4, z * 4, 1)) : mix(0x6e6258, 0x544b44, wave(x * 3, z * 3, 8)); // snow, with bare scree by the water (the steep faces turn to rock by themselves)
   }), 0, 0, 0);
   put("lake", new THREE.CircleGeometry(1, 64), LK.x, 0.02, LK.z, 0, -Math.PI / 2, 0, LK.rx, LK.rz, 1);
-  for (const [dx, dz, sx, sz] of [[18, 10, 32, 14], [-22, 12, 24, 10], [4, 19, 38, 8], [-36, -4, 12, 9]]) c("flat", new THREE.CircleGeometry(1, 28), 0xdbe6ec, LK.x + dx, 0.05, LK.z + dz, rnd(), -Math.PI / 2, 0, sx, sz, 1); // the ice
   { // the ropeway: two cables, two towers, the stations
     for (const side of [-1, 1]) {
       const pts = Array.from({ length: 41 }, (_, i) => cableAt(i / 40, side));
@@ -176,10 +170,10 @@ export function buildTrip() {
       for (const [lx, lz] of [[0.55, -0.25], [0.55, 0.25], [-0.55, -0.25], [-0.55, 0.25]]) p("vc", CYL(0.09, 0.7), col, [lx, 0.35, lz], [1, 1, 1]);
       p("vc", BALL, col, [-0.98, 0.85, 0], [0.12, 0.35, 0.12], 0.3); // the tail
     };
-    yak(TS.x - 7, TS.z - 6, 0.4, 0x2b2420, 0x2b2420);
-    yak(TS.x - 2.5, TS.z - 3, 2.6, 0x2b2420, 0xe8e2d8);
+    yak(TS.x - 9, TS.z - 5, 0.4, 0x2b2420, 0x2b2420);
+    yak(TS.x - 12.5, TS.z - 2, 2.6, 0x2b2420, 0x6b5a4c);
   }
-  skyDome(TS.x, TS.z + 150, 600, 0xa9c8e4, 0x2a62a8); // a clear high-altitude sky
+  skyDome(TS.x, TS.z + 130, 560, 0xc3d8ea, 0x2f68b0); // a clear high-altitude sky
   merge("tsomgo");
   const cabinGeo = mergeGeometries([
     tint(rbox(2.2, 2, 2.2, 0.15), 0xc0392b), tint(new THREE.BoxGeometry(2.24, 0.7, 2.24).translate(0, 0.35, 0), 0x22303a),
@@ -188,15 +182,15 @@ export function buildTrip() {
   const cabins = [-1, 1].map(() => { const m = new THREE.Mesh(cabinGeo, vc); m.castShadow = true; m.scale.setScalar(1.3); roots.tsomgo.add(m); return m; });
 
   // ======== Gangtok, MG Marg ========
-  const signQuads: THREE.BufferGeometry[] = [];
+  const signQuads: THREE.BufferGeometry[] = [], frontQuads: THREE.BufferGeometry[] = [], shrubs: [number, number, number, number][] = [];
   {
     const Z0 = GG.z - 20, Z1 = GG.z + 95, zc = (Z0 + Z1) / 2;
-    c("flat", BOX, 0x6f6b66, GG.x, 0.05, zc, 0, 0, 0, 14.8, 0.1, Z1 - Z0); // the paving
-    for (let z = Z0; z < Z1; z += 1.2) c("flat", BOX, 0x56524e, GG.x, 0.101, z, 0, 0, 0, 14.8, 0.002, 0.03);
+    c("pave", BOX, 0x8a837a, GG.x, 0.05, zc, 0, 0, 0, 14.8, 0.1, Z1 - Z0); // the paving
+    for (let z = Z0; z < Z1; z += 1.2) c("pave", BOX, 0x56524e, GG.x, 0.101, z, 0, 0, 0, 14.8, 0.002, 0.03);
     for (const s of [-1, 1]) c("vc", BOX, 0x8f8a80, GG.x + s * 7.3, 0.14, zc, 0, 0, 0, 0.3, 0.28, Z1 - Z0); // kerbs
     for (let z = GG.z + 4; z < Z1 - 6; z += 14) { // the median: planters, shrubs, benches facing out
       c("vc", rbox(1.4, 0.55, 8, 0.05), 0x8f8a80, GG.x, 0.38, z);
-      for (let k = 0; k < 5; k++) c("vc", new THREE.IcosahedronGeometry(0.55, 1), [0x2f5a2a, 0x3d6e2e, 0x4a7a34][k % 3], GG.x + (rnd() - 0.5) * 0.5, 0.95, z - 3 + k * 1.5, rnd() * 3, 0, 0, 1, 0.8, 1);
+      for (let k = 0; k < 5; k++) shrubs.push([GG.x + (rnd() - 0.5) * 0.5, 0.55, z - 3 + k * 1.5, 0.52 + rnd() * 0.16]);
       for (const s of [-1, 1]) {
         if (benchProp("vc", GG.x + s * 1.3, z, s * Math.PI / 2)) continue; // Kenney's bench (the old slat bench below when the kit isn't in)
         c("vc", rbox(0.45, 0.07, 1.8, 0.02), 0x6b4a2e, GG.x + s * 1.3, 0.55, z);
@@ -217,10 +211,10 @@ export function buildTrip() {
     let shop = 0;
     for (const s of [-1, 1]) for (let z = Z0; z < Z1;) { // the buildings: shops below, lit windows above
       const w = 8 + rnd() * 5, floors = 3 + Math.floor(rnd() * 3), H = floors * 3.1 + 0.6, face = GG.x + s * 7.5, cz = z + w / 2, cx = face + s * 4.5;
-      c("vc", rbox(9, H, w - 0.2, 0.08), PAL[Math.floor(rnd() * PAL.length)], cx, H / 2, cz);
+      c("wall", rbox(9, H, w - 0.2, 0.08), PAL[Math.floor(rnd() * PAL.length)], cx, H / 2, cz);
       c("vc", BOX, 0x8f8a80, cx, H + 0.25, cz, 0, 0, 0, 9.2, 0.5, w); // the parapet
       if (rnd() < 0.6) c("vc", CYL(0.6, 1.2, 10), 0x1b1b22, cx + s * 2, H + 1.1, cz + (rnd() - 0.5) * 3); // a water tank
-      c("glow", BOX, 0xb8915a, face - s * 0.02, 1.45, cz, 0, 0, 0, 0.04, 2.3, w - 1.4); // the shopfront, lit inside
+      quadInto(frontQuads, [(shop % 4) * 512, 0, 512, 256], 2048, 256, face - s * 0.03, 1.42, cz, s < 0 ? Math.PI / 2 : -Math.PI / 2, w - 1.2, 2.55); // the shopfront, lit inside
       c("vc", BOX, 0x2b2f35, face - s * 0.06, 2.75, cz, 0, 0, 0, 0.12, 0.15, w - 1.2);
       quadInto(signQuads, [0, (shop++ % SHOPS.length) * 64, 1024, 64], 1024, 512, face - s * 0.1, 3.15, cz, s < 0 ? Math.PI / 2 : -Math.PI / 2, Math.min(w - 1.6, 6), 0.42);
       const n = Math.max(2, Math.floor(w / 2.3));
@@ -241,6 +235,17 @@ export function buildTrip() {
       g.fillStyle = "#fff3d6"; fitFont(g, name, 980, 44, "700"); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, 512, i * 64 + 34);
     }));
     const signs = new THREE.Mesh(mergeGeometries(signQuads)!, new THREE.MeshBasicMaterial({ map: atlas, color: new THREE.Color(1.15, 1.1, 1.0), toneMapped: false }));
+    // four shops seen through their glass: shelves of goods under warm lamps, someone at the counter, a door, posters on the pane
+    const inside = canvasTexture(2048, 256, (g) => { for (let n = 0; n < 4; n++) {
+      const X = n * 512, R = seeded(70 + n), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#f3c983"); gr.addColorStop(0.55, "#b9773a"); gr.addColorStop(1, "#4a2a18"); g.fillStyle = gr; g.fillRect(X, 0, 512, 256);
+      for (let r = 0; r < 4; r++) { const y = 62 + r * 40; g.fillStyle = "#5a3520"; g.fillRect(X + 12, y, 350, 5); for (let x = 16; x < 352;) { const bw = 7 + R() * 16, bh = 12 + R() * 20; g.fillStyle = `hsl(${[12, 35, 48, 190, 110, 350][Math.floor(R() * 6)]} ${40 + R() * 35}% ${28 + R() * 34}%)`; g.fillRect(X + x, y - bh, bw, bh); x += bw + 1 + R() * 5; } }
+      for (const x of [90, 220, 330]) { const l = g.createRadialGradient(X + x, 24, 2, X + x, 24, 60); l.addColorStop(0, "rgba(255,244,210,1)"); l.addColorStop(0.2, "rgba(255,226,160,.75)"); l.addColorStop(1, "rgba(255,200,120,0)"); g.fillStyle = l; g.fillRect(X + x - 60, 0, 120, 90); }
+      const p = 120 + n * 60; g.fillStyle = "#2a1a14"; g.beginPath(); g.arc(X + p, 124, 15, 0, 7); g.fill(); g.fillRect(X + p - 24, 138, 48, 70); g.fillStyle = "#6e3f22"; g.fillRect(X + 30, 196, 320, 60); // the keeper behind the counter
+      g.fillStyle = "#33231a"; g.fillRect(X + 372, 0, 10, 256); g.fillRect(X + 502, 0, 10, 256); g.fillRect(X, 0, 8, 256); g.fillRect(X + 186, 0, 6, 256); g.fillRect(X, 0, 512, 8); g.fillRect(X, 236, 382, 20); g.fillStyle = "rgba(40,24,16,.55)"; g.fillRect(X + 382, 150, 120, 106); g.fillStyle = "#d9b46a"; g.fillRect(X + 392, 128, 5, 40); // frames and the door
+      g.fillStyle = ["#c8342a", "#f4efe6", "#1f6f8c", "#e0a22e"][n]; g.fillRect(X + 200, 150, 46, 60); g.fillStyle = "rgba(255,255,255,.75)"; for (let k = 0; k < 4; k++) g.fillRect(X + 207, 162 + k * 11, 32 - k * 4, 4);
+    } });
+    roots.gangtok.add(new THREE.Mesh(mergeGeometries(frontQuads)!, new THREE.MeshBasicMaterial({ map: inside, color: new THREE.Color(0.92, 0.86, 0.8), toneMapped: false })));
+    canopy(roots.gangtok, shrubs, [0x3d6e2e, 0x4a7a34, 0x2f5a2a], 14);
     const pg = new THREE.BufferGeometry(), lp: number[] = [];
     for (let i = 0; i < 700; i++) { const x = GG.x + (rnd() - 0.5) * 800, z = GG.z + 130 + rnd() * 300; lp.push(x, hillH(x, z) + 1, z); }
     pg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
@@ -249,17 +254,18 @@ export function buildTrip() {
   }
 
   // ======== Batasia Loop ========
+  const tea: [number, number, number, number][] = [];
   {
-    put("flat", heightfield(LC.x, LC.z + 100, 1400, 1400, 140, 140, batasiaH, (y, _s, x, z) => {
+    put("land", heightfield(LC.x, LC.z + 100, 1400, 1400, 170, 170, batasiaH, (y, _s, x, z) => {
       const rr = Math.hypot(x - LC.x, z - LC.z);
       if (rr < 24) return mix(0x5f8a45, 0x6f9a50, wave(x * 3, z * 3, 2)); // the garden lawn
       if (rr > 320) return mix(0x46603f, 0x5b6f50, wave(x, z, 3)); // the ridges beyond, in the haze
       return mix(0x2e4f27, 0x3a5d2e, wave(x * 2, z * 2, 6)); // between the tea rows
     }), 0, 0, 0);
     const TOWN_W = 0.7; // half the town's sector (radians)
-    for (let rr = 28; rr < 170; rr += 2.6) { // tea: dense rounded rows following the contours, everywhere but the town
-      const seg = Math.round(rr * 0.7) + 12, arc = Math.PI * 2 - 2 * TOWN_W;
-      c("vc", new THREE.TorusGeometry(rr, 0.62, 5, seg, arc), (rr / 2.6) % 2 < 1 ? 0x3d6e2e : 0x467a34, LC.x, batasiaH(LC.x + rr, LC.z) + 0.25, LC.z, 0, Math.PI / 2, A_TOWN + TOWN_W);
+    for (let rr = 26.5, k = 0; rr < 62; rr += 2.1, k++) for (let a = 0; a < Math.PI * 2 - 2 * TOWN_W; a += 1.02 / rr) { // tea: rows of clipped bushes following the contours, everywhere but the town
+      if (rnd() < 0.02 || Math.abs(((a * 5) % 1) - 0.5) < 0.6 / rr) continue; // the odd gap, and the pickers' paths between the plots
+      const b = A_TOWN + TOWN_W + a, x = LC.x + Math.cos(b) * rr, z = LC.z + Math.sin(b) * rr; tea.push([x, batasiaH(x, z) - 0.28, z, 0.72 + rnd() * 0.14]);
     }
     { // Darjeeling town: houses stepping down the flank, pastel walls, red, green and blue roofs, each on a stone base
       const WALLS = [0xe9dcc4, 0xd8c3a5, 0xc9d3c8, 0xe3c7b8, 0xbfc9d6, 0xf0e6d2], ROOFS = [0x9a3a2e, 0x3f6b4a, 0x3d5f8a, 0x8f9aa3, 0xb8322a];
@@ -289,28 +295,40 @@ export function buildTrip() {
     c("vc", BALL, B, LC.x, 7.75, LC.z, 0, 0, 0, 0.26, 0.3, 0.26); c("vc", CYL(0.45, 0.06, 14), B, LC.x, 8.02, LC.z); c("vc", CYL(0.24, 0.22, 10), B, LC.x, 8.15, LC.z);
     c("vc", BOX, B, LC.x + 0.45, 6.6, LC.z - 0.2, 0, 0, 0.15, 0.08, 1.6, 0.08); // the rifle
     // Kanchenjunga far beyond the valley: the same broad massif as Tiger Hill's, bluer in the day haze
-    put("far", heightfield(KX, KZ + 60, 1800, 600, 120, 40, kanchH, (y, steep, x, z) => (y > 30 + 30 * wave(x * 2, z * 2, 8) - steep * 60 ? mix(0xeef2f8, 0xdfe6f0, steep) : mix(0x5d6577, 0x6d7488, wave(x * 3, z * 3, 5)))).translate(-KX, 0, -KZ), BT.x + 100, -20, BT.z + 850);
-    skyDome(LC.x, LC.z + 300, 780, 0xd7e2ea, 0x5f93c8);
+    put("haze", heightfield(KX, KZ + 60, 1800, 600, 170, 60, kanchH, (y, _s, x, z) => (y > 10 + 30 * wave(x * 2, z * 2, 8) ? 0xeef2f8 : mix(0x5d6577, 0x6d7488, wave(x * 3, z * 3, 5)))).translate(-KX, 0, -KZ), BT.x + 100, -20, BT.z + 850);
   }
+  skyDome(LC.x, LC.z + 300, 780, 0xd7e2ea, 0x4f86c4);
   merge("batasia");
+  { // forest on every slope the tea and the town leave free
+    const spots: [number, number, number, number][] = [];
+    canopy(roots.batasia, tea, [0x3f7a2c, 0x4a8832, 0x376e28], 5).castShadow = false;
+    for (let i = 0; i < 9000 && spots.length < 2100; i++) {
+      const a = rnd() * Math.PI * 2, r = i % 3 ? 64 + rnd() * 270 : 300 + rnd() * 330, x = LC.x + Math.cos(a) * r, z = LC.z + Math.sin(a) * r, off = Math.abs(Math.atan2(Math.sin(a - A_TOWN), Math.cos(a - A_TOWN)));
+      if ((off < 0.75 && r < 245) || wave(x * 1.4, z * 1.4, 4) < 0.3) continue;
+      spots.push([x, batasiaH(x, z) - 1, z, 2.6 + rnd() * 3 + r * 0.006]);
+    }
+    canopy(roots.batasia, spots, [0x2f5a2c, 0x3c6a2f, 0x4d7a36, 0x2a5230]);
+  }
+  // the toy train (no kit has one): a small saddle-tank engine in deep blue with red buffers, and wooden coaches, blue below and cream above
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, col: number, r = 0.03) => tint(rbox(w, h, d, r).translate(x, y, z), col), tube = (r: number, l: number, x: number, y: number, z: number, col: number, r2 = r) => tint(new THREE.CylinderGeometry(r2, r, l, 22).rotateZ(Math.PI / 2).translate(x, y, z), col), up = (r: number, h: number, x: number, y: number, z: number, col: number, r2 = r) => tint(new THREE.CylinderGeometry(r2, r, h, 18).translate(x, y, z), col);
+  const wheel = (r: number, x: number, z: number) => [tint(new THREE.CylinderGeometry(r, r, 0.07, 22).rotateX(Math.PI / 2).translate(x, r, z), 0x1a1a1e), tint(new THREE.TorusGeometry(r * 0.93, 0.02, 6, 22).translate(x, r, z + Math.sign(z) * 0.04), 0xb4b8bd), tint(new THREE.CylinderGeometry(r * 0.3, r * 0.3, 0.03, 12).rotateX(Math.PI / 2).translate(x, r, z + Math.sign(z) * 0.05), 0x8c2f2a)];
+  const NAVY = 0x23508c, DARK = 0x17181c, BRASS = 0xc9a24a, RED = 0xb8322a, CREAM = 0xf0e6cf;
   const engineGeo = mergeGeometries([
-    tint(new THREE.CylinderGeometry(0.45, 0.45, 2.4, 16).rotateZ(Math.PI / 2).translate(0.4, 1.05, 0), 0x2f5f9a),
-    tint(new THREE.CylinderGeometry(0.46, 0.46, 0.3, 16).rotateZ(Math.PI / 2).translate(1.65, 1.05, 0), 0x1b1b22),
-    tint(new THREE.CylinderGeometry(0.11, 0.14, 0.55, 10).translate(1.4, 1.7, 0), 0x1b1b22),
-    tint(new THREE.SphereGeometry(0.2, 10, 6).translate(0.5, 1.5, 0), 0xc9a24a),
-    tint(new THREE.BoxGeometry(1.3, 1.5, 1.3).translate(-0.95, 1.3, 0), 0x2f5f9a),
-    tint(new THREE.BoxGeometry(1.5, 0.12, 1.5).translate(-0.95, 2.1, 0), 0x1b1b22),
-    tint(new THREE.BoxGeometry(3.9, 0.14, 1.3).translate(0, 0.56, 0), 0x1b1b22),
-    tint(new THREE.BoxGeometry(0.12, 0.3, 1.3).translate(1.95, 0.5, 0), 0xc0392b),
-    ...[-1.1, 0, 1.1].flatMap((x) => [-0.55, 0.55].map((z) => tint(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 14).rotateX(Math.PI / 2).translate(x, 0.32, z), 0x1b1b22))),
-  ])!;
+    tube(0.4, 2.3, 0.55, 1.12, 0, NAVY), tube(0.41, 0.34, 1.72, 1.12, 0, DARK), tube(0.3, 0.04, 1.91, 1.12, 0, 0x2b2c31), ...[-0.3, 0.35, 1].map((x) => tube(0.412, 0.05, x, 1.12, 0, BRASS)), // the boiler, its smokebox and bands
+    box(1.3, 0.5, 1.02, 0.35, 1.34, 0, NAVY, 0.14), box(1.1, 0.03, 1.03, 0.35, 1.36, 0, CREAM, 0.01), // the saddle tank, lined
+    up(0.13, 0.5, 1.62, 1.78, 0, DARK, 0.1), up(0.15, 0.08, 1.62, 2.04, 0, BRASS), up(0.17, 0.3, 0.75, 1.7, 0, BRASS, 0.12), tint(new THREE.SphereGeometry(0.12, 14, 8).translate(0.75, 1.86, 0), BRASS), up(0.05, 0.22, 0.15, 1.7, 0.1, BRASS), // chimney, dome, whistle
+    box(0.12, 0.9, 1.35, -0.42, 1.2, 0, NAVY), box(1.2, 0.72, 0.07, -1.02, 1.1, 0.64, NAVY), box(1.2, 0.72, 0.07, -1.02, 1.1, -0.64, NAVY), ...[-0.44, -1.58].flatMap((x) => [-0.64, 0.64].map((z) => box(0.08, 1.5, 0.08, x, 1.4, z, NAVY, 0.02))), box(1.5, 0.09, 1.6, -1.02, 2.17, 0, DARK, 0.04), box(0.5, 0.3, 1.1, -1.35, 0.95, 0, 0x101013), // the open cab
+    box(3.9, 0.13, 1.2, 0, 0.62, 0, DARK), box(0.12, 0.3, 1.45, 1.98, 0.6, 0, RED), box(0.12, 0.3, 1.45, -1.98, 0.6, 0, RED), ...[-0.5, 0.5].map((z) => tube(0.09, 0.2, 2.1, 0.6, z, 0x8e949c)), tint(new THREE.CylinderGeometry(0.13, 0.13, 0.16, 16).rotateZ(Math.PI / 2).translate(1.98, 1.42, 0), BRASS), tint(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 16).rotateZ(Math.PI / 2).translate(2.07, 1.42, 0), 0xfff3d0),
+    ...[-1, 0, 1].flatMap((x) => [-0.52, 0.52].flatMap((z) => wheel(0.33, x, z))), ...[-0.62, 0.62].map((z) => box(2.1, 0.06, 0.04, 0, 0.3, z, 0xb4b8bd, 0.01)), ...[-0.62, 0.62].map((z) => tube(0.13, 0.42, 1.5, 0.42, z, DARK)),
+  ].map((g) => (g.index ? g.toNonIndexed() : g)))!;
   const coachGeo = mergeGeometries([
-    tint(new THREE.BoxGeometry(5.2, 1.6, 1.6).translate(0, 1.3, 0), 0x2f5f9a), tint(new THREE.BoxGeometry(5.0, 0.45, 1.62).translate(0, 1.55, 0), 0xe9e4da),
-    ...[-2, -1, 0, 1, 2].map((x) => tint(new THREE.BoxGeometry(0.6, 0.35, 1.64).translate(x, 1.55, 0), 0x22262e)),
-    tint(new THREE.BoxGeometry(5.4, 0.16, 1.75).translate(0, 2.17, 0), 0x8f9aa3), tint(new THREE.BoxGeometry(4.8, 0.2, 1.2).translate(0, 0.45, 0), 0x1b1b22),
-    ...[-1.8, 1.8].flatMap((x) => [-0.55, 0.55].map((z) => tint(new THREE.CylinderGeometry(0.25, 0.25, 0.1, 12).rotateX(Math.PI / 2).translate(x, 0.28, z), 0x1b1b22))),
-  ])!;
-  const train = [engineGeo, coachGeo, coachGeo].map((g) => { const m = new THREE.Mesh(g, vc); m.castShadow = true; roots.batasia.add(m); return m; });
+    box(5.2, 0.86, 1.56, 0, 1.02, 0, NAVY, 0.05), box(5.22, 0.04, 1.6, 0, 1.44, 0, BRASS, 0.01), box(5.2, 0.24, 1.56, 0, 2.05, 0, CREAM, 0.04), ...[-2.58, -1.75, -0.88, 0, 0.88, 1.75, 2.58].flatMap((x) => [-0.74, 0.74].map((z) => box(0.14, 0.6, 0.08, x, 1.7, z, CREAM, 0.02))), // sides, window posts
+    box(5.04, 0.52, 1.4, 0, 1.7, 0, 0x2a3138, 0.02), ...[-0.72, 0.72].flatMap((z) => [-2.16, -1.3, -0.44, 0.44, 1.3, 2.16].map((x) => box(0.7, 0.05, 0.06, x, 1.72, z, 0xd9d2c0, 0.01))), ...[-2.16, 2.16].flatMap((x) => [-0.79, 0.79].map((z) => box(0.62, 0.8, 0.02, x, 1.02, z, 0x2c5f9f, 0.01))), // glass, rails, doors
+    tint(new THREE.CylinderGeometry(1.28, 1.28, 5.5, 28, 1, false, -0.72, 1.44).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(0, 1.23, 0), 0x9aa3aa), box(4.8, 0.16, 1.15, 0, 0.5, 0, DARK), ...[-1.4, 0, 1.4].map((x) => box(0.26, 0.12, 0.26, x, 2.53, 0, 0x6d7076, 0.03)),
+    ...[-1.95, -1.4, 1.4, 1.95].flatMap((x) => [-0.52, 0.52].flatMap((z) => wheel(0.25, x, z))),
+  ].map((g) => (g.index ? g.toNonIndexed() : g)))!;
+  const paint = V({ roughness: 0.42, metalness: 0.15 });
+  const train = [engineGeo, coachGeo, coachGeo].map((g) => { const m = new THREE.Mesh(g, paint); m.castShadow = true; roots.batasia.add(m); return m; });
   const MIST = [[150, 10, 420], [-220, 0, 380], [30, 25, 540]]; // light mist, only down in the valley far off
   const mist = MIST.map(([dx, y, dz]) => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: blob, transparent: true, depthWrite: false, opacity: 0.3, color: 0xe9eef2 }));
@@ -320,34 +338,45 @@ export function buildTrip() {
   // ======== Tiger Hill ========
   {
     const top = (x: number, z: number) => -(THREE.MathUtils.smoothstep(Math.hypot(x - TH.x, z - (TH.z - 6)), 4, 120) ** 0.8) * 70 + 1.2 * wave(x, z, 3);
-    put("flat", heightfield(TH.x, TH.z, 260, 260, 60, 60, top, (y, _s, x, z) => (y > -2 ? mix(0x3c4a30, 0x4a5a3a, wave(x * 3, z * 3, 1)) : mix(0x1f2e1c, 0x2a3a24, wave(x, z, 4)))), 0, 0, 0);
+    put("land", heightfield(TH.x, TH.z, 260, 260, 80, 80, top, (y, _s, x, z) => (y > -2 ? mix(0x3c4a30, 0x4a5a3a, wave(x * 3, z * 3, 1)) : mix(0x1f2e1c, 0x2a3a24, wave(x, z, 4)))), 0, 0, 0);
     c("vc", rbox(12, 0.3, 4, 0.05), 0x9a958c, TH.x, 0.15, TH.z + 1); // the viewing deck
     for (let x = -5.6; x <= 5.6 + 1e-6; x += 1.4) c("vc-metal", CYL(0.04, 1.1), 0x2b2f35, TH.x + x, 0.85, TH.z + 2.9);
     for (const y of [0.75, 1.35]) c("vc-metal", BOX, 0x2b2f35, TH.x, y, TH.z + 2.9, 0, 0, 0, 11.4, 0.05, 0.05);
-    put("peaks", heightfield(KX, KZ + 60, 1800, 600, 150, 50, kanchH, (y, steep, x, z) => {
-      if (y > 30 + 30 * wave(x * 2, z * 2, 8) - steep * 60) return mix(0xfbece6, 0xf3dcd6, steep); // snow, warm in the first light
+    put("peaks", heightfield(KX, KZ + 60, 1800, 600, 240, 90, kanchH, (y, _s, x, z) => {
+      if (y > 5 + 30 * wave(x * 2, z * 2, 8)) return 0xf8f0f0; // snow (the rock shows by itself where it is steep)
       return mix(0x3e3a46, 0x4a4652, wave(x * 3, z * 3, 5));
     }), 0, 0, 0);
-    for (let i = 0; i < 46; i++) { // the sea of clouds: low billows from the hill to the foot of the range
-      const x = TH.x + (rnd() - 0.5) * 1500, z = TH.z + 90 + rnd() * 700, s = 25 + rnd() * 45;
-      c("far", new THREE.IcosahedronGeometry(1, 1), mix(0xf5e6e6, 0xe8d6dc, rnd()), x, -36, z, rnd() * 3, 0, 0, s, 5 + rnd() * 6, s * (0.5 + rnd() * 0.4));
-    }
-    c("far", new THREE.PlaneGeometry(2400, 1800), 0xeedcdc, TH.x, -33, TH.z + 700, 0, -Math.PI / 2); // under them, the cloud deck
+    const puff = (x: number, z: number, k: number, seed: number) => Math.abs(2 * wave(x * k + 14 * wave(z, x, seed + 3), z * k, seed) - 1); // rounded tops with creases between them
+    const cloudH = (x: number, z: number) => -47 + 17 * puff(x, z, 0.5, 5) + 10 * puff(x, z, 1.7, 2) + 5 * puff(x, z, 4.6, 8);
+    put("cloud", heightfield(TH.x, TH.z + 430, 1900, 1000, 230, 130, cloudH, (y) => mix(0xa792b4, 0xfff4ee, (y + 47) / 28)), 0, 0, 0); // the sea of clouds, from the hill to the foot of the range
   }
-  skyDome(TH.x, TH.z + 300, 850, 0xf4b98e, 0x4d6fa6); // dawn: peach on the horizon, blue above
+  skyDome(TH.x, TH.z + 300, 850, 0xf4b98e, 0x4d6fa6, "dawn"); // dawn: peach on the horizon, blue above
   merge("tiger");
+  pines(roots.tiger, Array.from({ length: 34 }, (_, i) => { const s = i % 2 ? 1 : -1, near = i < 8, x = TH.x + s * (near ? 7.6 + rnd() * 5 : 9 + rnd() * 34), z = near ? TH.z + 2 + rnd() * 5 : TH.z - 34 + rnd() * 62; return { kind: "pine", x, z, y: -(THREE.MathUtils.smoothstep(Math.hypot(x - TH.x, z - (TH.z - 6)), 4, 120) ** 0.8) * 70 - 0.4, s: 0.9 + rnd() * 0.8, ry: rnd() * 6, c: 0x2f4a30 }; }));
+  const breath = (["tsomgo", "tiger"] as const).map((k) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: blob, transparent: true, depthWrite: false, opacity: 0, color: 0xeef4fa })); roots[k].add(sp); return sp; }), smoke = Array.from({ length: 5 }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: blob, transparent: true, depthWrite: false, color: 0xe6e4e0 })); roots.batasia.add(sp); return sp; });
+  const COLD = new THREE.Color(0.26, 0.31, 0.56), GOLD = new THREE.Color(1.25, 0.86, 0.6), WHITE = new THREE.Color(1, 1, 1); let noon = 0;
 
   return {
     roots,
+    /** Cold air: a small cloud at someone's mouth every few seconds. */
+    breathe(at: THREE.Vector3, yaw: number, t: number) { const p = (t % 2.7) / 1.5; for (const sp of breath) { const m = sp.material; m.opacity = p < 1 ? 0.3 * Math.min(1, p * 7) * (1 - p) : 0; sp.position.set(at.x - Math.sin(yaw) * (0.12 + 0.3 * p), at.y - 0.08 + 0.07 * p, at.z - Math.cos(yaw) * (0.12 + 0.3 * p)); sp.scale.setScalar(0.07 + 0.3 * p); } },
+    /** The same locals in another scene: the early risers at Tiger Hill's rail. */
+    stand(c: Character | undefined, key: TripKey, x: number, y: number, z: number, ry: number) { if (!c) return; c.root.position.set(x, y, z); c.root.rotation.y = ry; if (c.root.parent !== roots[key]) roots[key].add(c.root); },
     /** A loaded local on MG Marg. */
     add(c: Character, p: (typeof TRIP_PEOPLE)[number]) { c.root.position.set(GG.x + p.x, 0.1, GG.z + p.z); c.root.rotation.y = p.ry; roots.gangtok.add(c.root); },
     /** What moves during a shot: the ropeway cabins, the toy train round the loop, the mist. */
     place(key: TripKey, t01: number) {
       if (key === "tsomgo") cabins.forEach((m, k) => { const p = cableAt(k ? 0.44 - 0.12 * t01 : 0.14 + 0.12 * t01, k ? 1 : -1); m.position.set(p.x, p.y - 4.5, p.z); m.rotation.y = -Math.atan2(176, 106); }); // along the cable
+      if (key === "tiger") { // the first light: the summits first, then the sky, the clouds and the people at the rail
+        const k = THREE.MathUtils.smoothstep(t01, 0.06, 0.42), sun = roots.tiger.parent?.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight) as THREE.DirectionalLight | undefined;
+        (mats.peaks as THREE.MeshStandardMaterial).color.copy(COLD).lerp(GOLD, k); (mats.dawn as THREE.MeshBasicMaterial).color.copy(COLD).lerp(WHITE, 0.25 + 0.75 * k); (mats.cloud as THREE.MeshStandardMaterial).color.copy(COLD).lerp(WHITE, 0.2 + 0.8 * k);
+        if (sun) { if (t01 < 0.01 || !noon) noon = sun.intensity; sun.intensity = noon * (0.05 + 0.95 * k); }
+      } else noon = 0;
       if (key === "batasia") {
-        const a = A_CAM - 0.95 + 0.75 * t01;
+        const a = t01 < LOOP_CUT ? A_CAM - 0.95 + (0.78 * t01) / LOOP_CUT : Math.PI / 2 - 0.42 + (0.95 * (t01 - LOOP_CUT)) / (1 - LOOP_CUT);
         let back = 0;
         train.forEach((m, k) => { const ak = a - back / LOOP_R; m.position.set(LC.x + Math.cos(ak) * LOOP_R, 0.2, LC.z + Math.sin(ak) * LOOP_R); m.rotation.y = -(ak + Math.PI / 2); back += k ? 5.8 : 4.8; });
+        smoke.forEach((sp, k) => { const age = ((t01 * 9 + k / 5) % 1), ak = a + 1.4 / LOOP_R - age * 0.16; sp.position.set(LC.x + Math.cos(ak) * LOOP_R, 2.3 + age * 1.9, LC.z + Math.sin(ak) * LOOP_R); sp.scale.setScalar(0.45 + age * 1.7); sp.material.opacity = 0.42 * (1 - age); });
         mist.forEach((sp, k) => { sp.position.x = LC.x + MIST[k][0] + t01 * 8; });
       }
     },

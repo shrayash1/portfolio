@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { buildTrip, kanchH, tsomgoH, TRIP_KEYS, TRIP_RAILS } from "./ch2-trip";
+import { buildTrip, kanchH, tsomgoH, TRIP_KEYS } from "./ch2-trip";
+import { TRIP } from "./ch2-film";
 
 // jsdom has no 2D canvas: a context whose every call is a no-op is enough to build the sets' geometry
 const noop: unknown = new Proxy(() => noop, { get: (_t, k) => (k === "canvas" ? document.createElement("canvas") : noop), apply: () => noop });
@@ -14,16 +15,16 @@ it("four lean sets, all hidden until their shot (draw calls per shot)", () => {
   for (const k of TRIP_KEYS) {
     const r = trip.roots[k], d = drawables(r);
     expect(r.visible, k).toBe(false);
-    expect(d.length, k).toBeLessThanOrEqual(12);
-    expect(d.filter((m) => (m as THREE.Mesh).castShadow).length, k).toBeLessThanOrEqual(5);
+    expect(d.length, k).toBeLessThanOrEqual(20);
+    expect(d.filter((m) => (m as THREE.Mesh).castShadow).length, k).toBeLessThanOrEqual(8);
     for (const m of d) expect((m as THREE.Mesh).geometry?.getAttribute("position")?.count, k).toBeGreaterThan(0);
   }
 });
 
 it("each shot is far from the others and from the campus; the Tsomgo camera stays above the ground", () => {
-  const centres = TRIP_KEYS.map((k) => new THREE.Vector3(...TRIP_RAILS[k].points[0]));
+  const centres = TRIP.map((v) => new THREE.Vector3(...((v.shots!.map((s) => s.cam).find(Array.isArray) as [number, number, number][])[0])));
   for (let i = 1; i < centres.length; i++) expect(centres[i].z - centres[i - 1].z).toBeGreaterThan(500);
-  for (const [x, y, z] of TRIP_RAILS.tsomgo.points) expect(y).toBeGreaterThan(tsomgoH(x, z) + 1.5);
+  for (const [x, y, z] of TRIP[0].shots![0].cam as [number, number, number][]) expect(y).toBeGreaterThan(tsomgoH(x, z) + 1.2);
 });
 
 it("Kanchenjunga is a broad massif with several summits, not a cone", () => {

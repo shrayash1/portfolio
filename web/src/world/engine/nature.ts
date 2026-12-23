@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { put, tint } from "./build";
 import { placeNature, type NatureSet, type Plant } from "./kit-nature";
+import { qualityNow } from "./renderer";
+import { fineLeaves, leafCrown, leafMat } from "./surface";
 
 // While on (a chapter loaded the CC0 nature kit), broadleaf() records the kit's tree instead of building its own (it makes
 // the same random draws, so the rest of the layout keeps its numbers); the flush places them instanced, one set of meshes
@@ -90,4 +92,13 @@ export function broadleaf(key: string, x: number, y: number, z: number, s: numbe
     if (!kit) put(key, tint(blob(), c), x + Math.sin(a) * out, yy, z + Math.cos(a) * out, ry, 0, 0, br, br * 0.78, br);
   }
   return kit ? h : 0; // the trunk's height when it is the kit's tree: a chapter can lay a fuller crown over it
+}
+
+/** A forest seen from outside: leafy crowns (x, y of the ground, z, radius) as one instanced mesh, two sizes of green mixed; the wind is left out. */
+export function canopy(parent: THREE.Object3D, spots: [number, number, number, number][], tones: number[], cards = 9) {
+  if (qualityNow === "lite" && spots.length > 500) spots = spots.filter((_, i) => i % 2).map(([x, y, z, r]) => [x, y, z, r * 1.3]); // phones: half as many, each a little wider
+  const mat = leafMat(); if (mat.map) mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping;
+  const m = new THREE.InstancedMesh(fineLeaves(fineLeaves(leafCrown(cards))), mat, spots.length), m4 = new THREE.Matrix4(), col = new THREE.Color(), s = new THREE.Vector3();
+  spots.forEach(([x, y, z, r], i) => { m.setMatrixAt(i, m4.makeRotationY(i * 2.4).scale(s.set(r, r * (0.95 + 0.25 * Math.sin(i * 1.9)), r)).setPosition(x, y + r * 0.62, z)); m.setColorAt(i, col.setHex(tones[i % tones.length]).multiplyScalar(0.8 + 0.35 * Math.abs(Math.sin(i * 4.7)))); });
+  m.castShadow = true; m.receiveShadow = true; m.name = "canopy"; m.computeBoundingSphere(); parent.add(m); return m;
 }

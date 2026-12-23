@@ -549,6 +549,17 @@ describe("Game", () => {
       gg.dispose();
       expect(gg.player.visible).toBe(true); // restored on dispose too
     });
+    it("the frame a scene ends in is not drawn: its set, lens and actor are already put away (the last picture stays up)", async () => {
+      const { gg, api } = await boot();
+      const g = gg as unknown as { r: { render(): void }; render(): void }, draw = vi.spyOn(g.r, "render");
+      const frame = (dt: number) => { gg.step(dt); g.render(); };
+      void api.sequence(seq({ hidePlayer: true }));
+      frame(0.5); expect(draw).toHaveBeenCalledTimes(1);
+      frame(5); expect(draw).toHaveBeenCalledTimes(1); // it ended here
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+      expect(gg.player.visible).toBe(true);
+      frame(0.016); expect(draw).toHaveBeenCalledTimes(2); // and play is drawn from the next one
+    });
     it("skipping one of two chained cutscenes: no campus frame and no overlay flicker in between (I2)", async () => {
       const { gg, api } = await boot();
       const cam = (gg as unknown as { camera: THREE.PerspectiveCamera }).camera;
