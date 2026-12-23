@@ -11,6 +11,8 @@ import type { CarState } from "../engine/car";
 import { LAMPS_ON, NIGHT } from "./ch8-autos";
 import { splitWheels, CHARRED, KENNEY_CARS, Q_CARS, type CarModel } from "./ch8-cars";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
+import { forest } from "../engine/nature";
 import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits } from "./ch8-kits";
 import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY as townY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
 import { awningRun, joiner, shopfront, upper } from "./ch8-fronts";
@@ -280,7 +282,6 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     walk: kits.downtown ? detailed(new THREE.MeshStandardMaterial({ map: groundTex("concrete"), color: new THREE.Color(1.5, 1.42, 1.28), roughness: 0.94 }), "land") : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
     ground: detailed(new THREE.MeshStandardMaterial({ color: 0x55663a, roughness: 1 }), "land"),
     win: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.4, emissive: 0xffc27a, emissiveIntensity: 0 }),
-    far: detailed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "woods"),
     lamp: new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffc070, emissiveIntensity: 0.4 }),
   };
   // ---- the lecture room, in its own group (shown only in the opening) ----
@@ -380,14 +381,17 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // the districts round downtown, then the far, low backdrop: hills and a hazy skyline
   buildDistricts(put, (d) => { zone = d; }, (x, z, sc) => autumnTree(x, z, sc, rnd), rnd, (d, text, bg, fg, x, y, z, ry, w, h) => { signAt.push({ k: signs.length, x, y, z, ry, w, h, d }); signs.push({ text, bg, fg, aspect: w / h }); }, kits.props);
   zone = "far";
-  // the hills: rolling, wooded in autumn colours (each corner its own tree); before the northern ones a hazy city, its floors in bands
-  { const c = new THREE.Color(), WOODS = [0x5d6a43, 0x7a6b3a, 0x8f5a2e, 0x6b7346, 0x94703a, 0x7f4a2c], h1 = (x: number) => { const v = Math.sin(x * 127.1) * 43758.5; return v - Math.floor(v); };
+  // the hills: rolling, wooded in autumn colours (the kit's trees, on the sides you see, over a dark forest floor); before the northern ones a hazy city, its floors in bands
+  const woods: [number, number, number, number][] = [];
+  { const c = new THREE.Color(), h1 = (x: number) => { const v = Math.sin(x * 127.1) * 43758.5; return v - Math.floor(v); };
     for (let k = 0; k < 18; k++) {
       const a = (k / 18) * Math.PI * 2, r = 230 + (k % 3) * 40, g = tint(new THREE.SphereGeometry(1, 34, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff), p = g.getAttribute("position"), col = g.getAttribute("color");
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), id = Math.round(x * 50) * 7.3 + Math.round(z * 50) * 3.1 + k, n = h1(id), roll = 1 + 0.1 * Math.sin(x * 5 + k) * Math.cos(z * 4 + k * 2) + 0.045 * n; p.setXYZ(i, x * roll, y * (roll + 0.03 * n), z * roll); c.setHex(WOODS[Math.floor(h1(id + 9) * 6)]).multiplyScalar(0.72 + 0.4 * h1(id + 3)); col.setXYZ(i, c.r, c.g, c.b); }
-      g.computeVertexNormals(); put("far", g, Math.cos(a) * r, -2, Math.sin(a) * r, 0, 0, 0, 70 + (k % 4) * 20, 18 + (k % 5) * 5, 50);
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), id = Math.round(x * 50) * 7.3 + Math.round(z * 50) * 3.1 + k, n = h1(id), roll = 1 + 0.1 * Math.sin(x * 5 + k) * Math.cos(z * 4 + k * 2) + 0.045 * n; p.setXYZ(i, x * roll, y * (roll + 0.03 * n), z * roll); c.setHex(0x4b4a26).multiplyScalar(0.6 + 0.12 * h1(id + 3)); col.setXYZ(i, c.r, c.g, c.b); }
+      g.scale(70 + (k % 4) * 20, 18 + (k % 5) * 5, 50).translate(Math.cos(a) * r, -2, Math.sin(a) * r).computeVertexNormals(); put("flat", g, 0, 0, 0);
+      let n = k; const on = (new MeshSurfaceSampler(new THREE.Mesh(g)) as MeshSurfaceSampler & { setRandomGenerator(f: () => number): MeshSurfaceSampler }).setRandomGenerator(() => h1(++n * 0.37)).build(), at = new THREE.Vector3(), few = qualityNow === "lite";
+      for (let i = 0; i < (few ? 260 : 620); i++) { on.sample(at); if (at.y > 1 && Math.hypot(at.x, at.z) < r + 12) woods.push([at.x, at.y - 0.6, at.z, (few ? 4.4 : 3) + 1.6 * h1(i + k * 31)]); }
     }
-    for (let k = 0; k < 14; k++) { const x = -120 + k * 18, h = 20 + ((k * 37) % 30), z = -200 - (k % 3) * 12, w = 9 + (k % 4) * 2, wall = [0x8b8f98, 0x9a8f86, 0x7f8792, 0xa09a90][k % 4], glass = [0x5f6b7a, 0x6b7180][k % 2]; put("far", tint(BOX, glass), x, h / 2, z, 0, 0, 0, w, h, w); for (let y = 2.4; y < h; y += 3.2) put("far", tint(BOX, wall), x, y, z, 0, 0, 0, w + 0.5, 1.5, w + 0.5); for (const e of [-1, 0, 1]) put("far", tint(BOX, wall), x + (e * w) / 2.05, h / 2, z, 0, 0, 0, 1, h, w + 0.6); put("far", tint(BOX, wall), x, h + 1.4, z, 0, 0, 0, w * 0.55, 3.4, w * 0.55); if (k % 3 === 0) put("far", tint(BOX, 0x6f757d), x, h + 6, z, 0, 0, 0, 0.35, 8, 0.35); } }
+    for (let k = 0; k < 14; k++) { const x = -120 + k * 18, h = 20 + ((k * 37) % 30), z = -200 - (k % 3) * 12, w = 9 + (k % 4) * 2, wall = [0x8b8f98, 0x9a8f86, 0x7f8792, 0xa09a90][k % 4], glass = [0x5f6b7a, 0x6b7180][k % 2]; put("flat", tint(BOX, glass), x, h / 2, z, 0, 0, 0, w, h, w); for (let y = 2.4; y < h; y += 3.2) put("flat", tint(BOX, wall), x, y, z, 0, 0, 0, w + 0.5, 1.5, w + 0.5); for (const e of [-1, 0, 1]) put("flat", tint(BOX, wall), x + (e * w) / 2.05, h / 2, z, 0, 0, 0, 1, h, w + 0.6); put("flat", tint(BOX, wall), x, h + 1.4, z, 0, 0, 0, w * 0.55, 3.4, w * 0.55); if (k % 3 === 0) put("flat", tint(BOX, 0x6f757d), x, h + 6, z, 0, 0, 0, 0.35, 8, 0.35); } }
   // the signs, as one atlas
   signs.push({ text: "SPEED LIMIT 25", bg: "#ffffff", fg: "#111111", aspect: 52 / 64 });
   const atlas = signAtlas(signs), speedRow = signs.length - 1;
@@ -405,6 +409,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const metalMeshes: { m: THREE.Mesh; x: number; z: number }[] = [];
   if (Object.keys(dtGeo).length) { const dm = downtownMats(); for (const [k, b] of nearMetal.entries()) { const m = new THREE.Mesh(b.geo, dm.metal); m.name = `strip-metal-${k}`; m.receiveShadow = true; m.visible = false; merged[`strip-metal-${k}@dt`] = m; metalMeshes.push({ m, x: b.x, z: b.z }); } Object.assign(mats, { "dt-glass": dm.glass }); for (const set of DOWNTOWN_SETS) if (dtGeo[set]) { const m = new THREE.Mesh(mergeGeometries(dtGeo[set])!, dm[set]); m.name = `strip-${set}`; m.castShadow = set === "brick"; /* the brick carries the shadow; the trim (cornices, frames: most of the triangles) and the glass stay out of the shadow pass */ m.receiveShadow = true; merged[`strip-${set}@dt`] = m; } }
   for (const [k, m] of Object.entries(merged)) { m.name ||= k; const d = (k.split("@")[1] ?? "dt") as District | "far"; (groups[d] ??= Object.assign(new THREE.Group(), { name: d })).add(m); }
+  if (groups.far) forest(groups.far, woods, [0x5d6a43, 0x8a7430, 0xa85f28, 0x6b7346, 0xa5762f, 0x94441f, 0x4d5f38], 10);
   const gnd = merged["ground@far"]; if (gnd) gnd.onBeforeRender = (rr) => { quality.lite = !rr.shadowMap.enabled; }; // (Lite turns the shadow map off)
   for (const [d, g] of Object.entries(groups)) { town.add(g!); if (d !== "dt") g!.traverse((o) => { o.castShadow = false; }); } // only downtown (round the start) casts shadows: fewer shadow-pass draws
 

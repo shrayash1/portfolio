@@ -103,15 +103,12 @@ export function roomsBehind(m: THREE.MeshStandardMaterial): THREE.MeshStandardMa
   };
   m.customProgramCacheKey = () => "rooms"; return m;
 }
-/** Wooded hills seen from afar: tree crowns five metres across, green, gold and rust, dark between them (a grey wall among them, a far city's, stays as it is). */
-const WOODS = `if (diffuseColor.g > diffuseColor.b * 1.35) { vec2 q = vFace.y > .6 ? vAt.xz : vFace.x > vFace.z ? vAt.zy : vAt.xy, g = q / 4.2 + (vec2(vn(q * .09), vn(q * .09 + 7.)) - .5) * 2.; vec2 c = floor(g), f = fract(g) - .5 - (vec2(h2(c), h2(c + 3.7)) - .5) * .5; float k = h2(c + 9.1), crown = 1. - smoothstep(.16, .6, length(f)), px = smoothstep(.25, .8, length(fwidth(g)));
-  vec3 leaf = k < .58 ? vec3(.075, .09, .036) : k < .74 ? vec3(.2, .135, .045) : k < .88 ? vec3(.18, .075, .032) : vec3(.12, .1, .045); diffuseColor.rgb = mix(leaf * mix(.3, 1.15, crown), vec3(.115, .085, .03), px * .7) * (.75 + .5 * vn(q * .02)); }`;
 
 /** Close-up detail on a plain or vertex-coloured material, its colour kept: a room's "wall" (plaster, a tiled ceiling, dark corners) and "floor" (planks or tiles),
  *  both placed by the aRoom attribute (see room() in kit.ts), "paint" (weathered walls and props), "prop" (indoor furniture: wood grain) and "land" (dry patches, bare earth; `step`: terraced fields every so many metres of height). */
-export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall" | "floor" | "land" | "paint" | "crag" | "prop" | "woods", step = 0, wet?: number[]): M {
+export function detailed<M extends THREE.MeshStandardMaterial>(m: M, kind: "wall" | "floor" | "land" | "paint" | "crag" | "prop", step = 0, wet?: number[]): M {
   if (typeof document === "undefined") return m;
-  const pic = kind === "wall" ? load("village/plaster") : null, inside = kind === "wall" || kind === "floor", shader = { wall: WALL, floor: FLOOR, paint: PAINT, prop: PROP, woods: WOODS, land: LAND(step), crag: LAND(step) + CRAG + (wet ? WET(wet) : "") }[kind];
+  const pic = kind === "wall" ? load("village/plaster") : null, inside = kind === "wall" || kind === "floor", shader = { wall: WALL, floor: FLOOR, paint: PAINT, prop: PROP, land: LAND(step), crag: LAND(step) + CRAG + (wet ? WET(wet) : "") }[kind];
   const gloss = kind === "floor" ? ["rugK", ".97"] : kind === "prop" ? ["woodK", ".48"] : null; // where the picture says so, another roughness: carpet is matte, wood is satin
   m.onBeforeCompile = (sh) => {
     if (pic) sh.uniforms.tPlaster = { value: pic };

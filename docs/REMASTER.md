@@ -79,7 +79,7 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - New: he steps out at dusk, tired, phone in hand → he stops; close on his face as light changes on it → what he sees → small figure under the big sign, people walking past not knowing.
 - [x] opening (new) · [x] billboard, now "the sign goes on" · [x] talk with the lead · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 56 draw calls and 513k triangles)
 - [x] street at dusk: lit rooms and studio, light on the pavement, a door that opens, people and a motorbike
-- [ ] on an upright phone the last wide shot shows the street and the sign but not him · [~] sound pass
+- [x] on an upright phone the last wide shot holds him and the sign · [~] sound pass
 
 ### 4 · Team lead (ChimpVine)
 - Story: he helps three interns; the wall of posters fills.
@@ -114,12 +114,13 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Opening: the hall and its maples in the wind, the lecture (five shots; a rebuilt seminar room with sash windows, real sun through them, the Observer pattern on the board, his first game's square jumping across his notebook), the walk-out under the clock to the kerb and the car
 - [x] The evening after the fifth application: out along a new jetty as the sun goes, the town lighting up in the lake, then the card; play goes on from that evening
 - [x] Police stop: over the officer's shoulder, then his face, on foot and at the wheel · getting into the car: two short shots
-- [~] sound pass · [ ] checks on tablet and landscape phone
+- [~] sound pass · [x] checks on tablet and landscape phone
 - [x] leftovers: police light bar height · solid price-board post · switched-off arcade cabinets have a colour · Lite counts by day and night (≤107 draws, under 600k triangles) · frame timing at two spots and through sunset (median 17.6 ms, worst 28 ms, no hitch)
 
 ## 5. Also still open
 - [ ] Menu, chapter select and loading screens with his pictures
 - [x] Phewa lake reflection (chapter 2): the lake is a real mirror now (`engine/mirror.ts`, shared with chapter 8), Machhapuchhre has its split top, and the forests in Pokhara, at the falls and round Batasia are the kit's own trees, photographed once and put up as cards (`forest()` in `engine/nature.ts`)
+- [x] Maryland's hills are an autumn forest now (the same tree cards), and the classroom's sunbeams no longer burn out on phones
 - [x] Simba Falls: the cliff had been built inside out and never showed; now rock, planted ledges and trees on the rim
 - [ ] Final pass on all five screen sizes: 1920×1080, 1366×768, tablet, phone upright, phone sideways
 - [ ] Save, skip, pause and replay tested through every new cutscene

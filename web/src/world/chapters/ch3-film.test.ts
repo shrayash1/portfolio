@@ -6,6 +6,8 @@ import { BILLBOARD } from "./ch3-scene";
 import { IN_WORLD } from "../ui/film/gate";
 import type { Hero, SequenceSpec, V3 } from "./types";
 
+vi.stubGlobal("innerWidth", 1600); vi.stubGlobal("innerHeight", 900);
+
 const actor = () => { // a stand-in for the player: remembers where a scene puts him
   const pos = new THREE.Vector3(), h = { pos, turn: 0, head: () => pos.clone().setY(pos.y + 1.6), yaw: () => h.turn, at: (x: number, z: number, yaw = 0) => { pos.set(x, 0, z); h.turn = yaw; }, walk: (x: number, z: number, v: number, dt: number) => { const d = Math.hypot(x - pos.x, z - pos.z), k = Math.min(1, (v * dt) / (d || 1)); pos.x += (x - pos.x) * k; pos.z += (z - pos.z) * k; return d < 0.01; }, follow: () => ({ pos: [pos.x, 2, pos.z + 4] as V3, look: [pos.x, 1.5, pos.z] as V3 }) };
   return new Proxy(h, { get: (t, k) => (k in t ? t[k as keyof typeof t] : () => undefined) }) as unknown as Hero;

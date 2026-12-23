@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { put, rbox, tint, seeded } from "../engine/build";
 import { room, chair, canvasTexture, fitFont, plant, poster, type RoomSpec } from "../engine/kit";
 import { furnish } from "../engine/kit-interior";
+import { qualityNow } from "../engine/renderer";
 
 // Ch.8's lecture room (off the map: only seen in the opening): an old brick college's classroom late on an autumn day. Tall
 // windows down the west side, the low sun across the tables, today's design pattern on the board. The chairs, shelves and
@@ -101,5 +102,5 @@ function shafts() {
     for (let i = 0; i < 4; i++) { const m = (i + 1) % 4; quad([near[i], near[m], far[m], far[i]], [0.055, 0.055, g[m], g[i]]); }
   }
   const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)).setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.name = "shafts"; return m;
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(qualityNow === "lite" ? 0.3 : 1), /* (phones add light after the tone curve, where it counts for far more) */ transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false })); m.name = "shafts"; return m;
 }

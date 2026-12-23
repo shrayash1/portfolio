@@ -53,6 +53,7 @@ export const FIRST_DESK = film([
 const S: V3 = [1.35, 0.15, DOOR_Z + 0.35], SIGN: V3 = [S[0] + 7, 4.6, BILLBOARD.z]; // (toward the sign, but no higher than a neck bends comfortably)
 const flicker = (t: number) => t < 0 ? 0 : t < 0.1 ? 0.8 : t < 0.34 ? 0.05 : t < 0.42 ? 0.6 : t < 0.8 ? 0.1 : Math.min(1, 0.35 + (t - 0.8) * 1.6); // tubes catching
 const lit = (t: number, face = true) => { const k = flicker(t); street.studio?.sign(k); if (face) street.studio?.key([S[0] + 1.9, 3.1, S[2] - 0.5], 0.4 + 9 * k); };
+const tall = () => innerWidth < innerHeight;
 export const SIGN_ON = film([
   {
     dur: 4.4, cam: [[9.6, 1.5, 3.4], [9.1, 1.5, 3]], look: [[0.4, 1.75, -2.7], [0.6, 1.65, -2.7]], fov: 27, blur: 0.25, focus: "hero", fade: [0.7, 0],
@@ -74,7 +75,8 @@ export const SIGN_ON = film([
     play: (u, _dt, h) => { traffic(13.6 + u * 4.4); lit(9); if (u > 0.3) h.mood("warm"); if (u > 0.62) h.mood("proud"); }, // the smile comes slowly
   },
   {
-    dur: 6, cam: [[0.6, 0.9, 5.6], [0.4, 1.15, 6.4]], look: [[6.3, 5.7, -2.5], [6.1, 5.9, -1.7]], fov: 71, ease: "none", fade: [0, 1.4],
+    dur: 6, fov: 71, // the whole street, him small under his sign; on an upright phone aimed between the two, to hold both
+    cam: (u) => (tall() ? [0.5, 0.9 + 0.2 * u, 4.4 + 0.7 * u] : [0.6 - 0.2 * u, 0.9 + 0.25 * u, 5.6 + 0.8 * u]), look: (u) => (tall() ? [4.2, 4.4 + 0.2 * u, -2.5] : [6.3 - 0.2 * u, 5.7 + 0.2 * u, -2.5 + 0.8 * u]), ease: "none", fade: [0, 1.4],
     start: (h) => { street.studio?.key(null); h.at(S[0], S[2], -Math.PI / 2); h.gaze(SIGN); }, play: (u) => traffic(8 + u * 6, 8.2), // (she passes him early on, not knowing)
   },
 ], {

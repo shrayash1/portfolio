@@ -102,19 +102,19 @@ export function forest(parent: THREE.Object3D, spots: [number, number, number, n
   if (typeof document !== "undefined") { if (!sheet) { sheet = new THREE.TextureLoader().load("journey/nature/forest.webp"); sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 4; } mat.map = sheet; }
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace("void main() {", "attribute float cell;\nvoid main() {\n  vec3 toCam = cameraPosition - (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz; toCam.y = 0.; toCam = normalize(toCam); vec3 across = vec3(toCam.z, 0., -toCam.x);")
-      .replace("#include <uv_vertex>", "#include <uv_vertex>\n  vMapUv = (vec2(mod(cell, 4.), 1. - floor(cell / 4.)) + uv * .992 + .004) / vec2(4., 2.);")
+      .replace("#include <uv_vertex>", "#include <uv_vertex>\n  vMapUv = (vec2(mod(cell, 4.), 1. - floor(cell / 4.)) + uv * vec2(.992, .96) + vec2(.004, 0.)) / vec2(4., 2.);")
       .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normalize(across * position.x * 2.2 + vec3(0., position.y * 1.9 - .75, 0.) + toCam * .55);") // (lit as a round crown)
       .replace("#include <begin_vertex>", "vec3 transformed = across * position.x + vec3(0., position.y, 0.);");
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "vec4 tree = texture2D(map, vMapUv); vec2 lx = dFdx(vMapUv) * vec2(textureSize(map, 0)), ly = dFdy(vMapUv) * vec2(textureSize(map, 0));\n  float leafy = 1. - smoothstep(.02, .12, tree.r - tree.b); tree.a *= 1. + .3 * max(0., .5 * log2(max(dot(lx, lx), dot(ly, ly)) + 1e-6)); diffuseColor = vec4(tree.rgb * mix(vec3(.55), vColor * 4.2, leafy), tree.a);").replace("#include <color_fragment>", "")
       .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n  material.specularColor = vec3(0.); material.specularF90 = 0.;"); // (no sheen: leaves edge-on to the sky went grey)
   };
   mat.customProgramCacheKey = () => "forest";
-  const geo = new THREE.PlaneGeometry(1, 1, 2, 2).translate(0, 0.5, 0), cell = new Float32Array(spots.length), m = new THREE.InstancedMesh(geo, mat, spots.length), m4 = new THREE.Matrix4(), col = new THREE.Color(), s = new THREE.Vector3();
+  const cut = qualityNow === "lite" ? 1 : 2, geo = new THREE.PlaneGeometry(1, 0.96, cut, cut).translate(0, 0.48, 0) /* (short of the cell's top: small pictures bleed into the row above) */, cell = new Float32Array(spots.length), m = new THREE.InstancedMesh(geo, mat, spots.length), m4 = new THREE.Matrix4(), col = new THREE.Color(), s = new THREE.Vector3();
   spots.forEach(([x, y, z, r], i) => {
     const bush = r < 1.3, pine = !bush && (i * 37) % 100 < pines, h = bush ? r * 2.9 : r * (pine ? 2.9 : 2.7) * (0.85 + 0.3 * Math.abs(Math.sin(i * 1.9))), wide = bush ? 1.1 : pine ? 0.85 : 1.32;
     cell[i] = bush ? 7 : pine ? 5 + (i % 2) : [0, 1, 0, 4, 2, 1, 0, 3][i % 8];
     m.setMatrixAt(i, m4.makeScale(...s.set(h * wide, h, h * wide).toArray()).setPosition(x, y - (bush ? 0.1 : 0.2) * h, z)); // (in among each other the trunks hardly show)
-    m.setColorAt(i, col.setHex(tones[i % tones.length]).multiplyScalar((pine ? 0.7 : bush ? 0.42 : 0.85) + (bush ? 0.15 : 0.35) * Math.abs(Math.sin(i * 4.7))));
+    m.setColorAt(i, col.setHex(pine ? 0x35552f : tones[i % tones.length]).multiplyScalar((pine ? 0.7 : bush ? 0.42 : 0.85) + (bush ? 0.15 : 0.35) * Math.abs(Math.sin(i * 4.7))));
   });
   geo.setAttribute("cell", new THREE.InstancedBufferAttribute(cell, 1)); m.name = "forest"; m.computeBoundingSphere(); parent.add(m); return m;
 }
