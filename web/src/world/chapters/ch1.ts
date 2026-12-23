@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { memories } from "../story/memories";
 import { loadNature } from "../engine/kit-nature";
 import { loadVillage } from "../engine/kit-village";
-import type { ChapterScene } from "./types";
+import type { ChapterScene, DriveView } from "./types";
 import { AMB1 } from "./ambience";
 import { MORNING, atTheGate } from "./ch1-film";
 import { buildStreet, ROAD, WALK, CAFE_Z, TEA_Z, GATE_Z } from "./ch1-street";
@@ -17,8 +17,11 @@ let street: ReturnType<typeof buildStreet> | null = null;
 let dog: { update(dt: number): void } | null = null;
 let visit = 0; // which build() is current
 let posts: Post[] = []; // the street's poles, lamps, trees, stools and the dog: solid for the body only
-let bicycle: ReturnType<typeof makeBicycle> | null = null, rider: Character | null = null;
-const BICYCLE_AT: [number, number] = [-1.8, 3.5]; // parked at the road's edge, by where you start, pointing at the school
+type Bicycle = ReturnType<typeof makeBicycle>;
+let bicycles: Bicycle[] = [], bicycle: Bicycle | null = null, rider: Character | null = null; // every parked bicycle can be ridden; `bicycle` is the one you're on, or the nearest
+const BICYCLES: [number, number, number, number][] = [[-1.8, 3.5, 0, 0x1f5f58], [2.7, -8, 0.75, 0x9a2f26], [2.75, -10, 0.75, 0x23262b], [-2.7, -33, -0.75, 0x2f5f9a]]; // x, z, yaw, paint: the first by where you start, pointing at the school; the others nosed out into the road, free to ride off
+const BICYCLE_AT = BICYCLES[0], you = { x: 0.8, z: 8 };
+const nearest = () => bicycles.reduce<Bicycle | null>((a, b) => (!a || Math.hypot(b.c.x - you.x, b.c.z - you.z) < Math.hypot(a.c.x - you.x, a.c.z - you.z) ? b : a), null);
 const bicycleSpot = () => bicycle?.c ?? { x: BICYCLE_AT[0], z: BICYCLE_AT[1] };
 
 const RIDE_BOUNDS = { minX: -(ROAD + 1.2), maxX: ROAD + 1.2, minZ: GATE_Z + 2.5, maxZ: 13 }; // the road and its sidewalks, short of the school gate
@@ -39,7 +42,7 @@ export const chapter1: ChapterScene = {
   colliders: [],
   async build(scene) {
     MEM.build(scene);
-    dog = null; bicycle = null; rider = null;
+    dog = null; bicycles = []; bicycle = null; rider = null;
     const me = ++visit; entering = false;
     // the dog is scenery: if it fails to load, the street still plays (its load starts now, alongside the nature kit's)
     const dogLoad = loadCreature("journey/animals/dog.glb", "journey/animals/dog-sleep.glb", 0.55)
@@ -52,8 +55,8 @@ export const chapter1: ChapterScene = {
     const solids = takeSolids();
     chapter1.colliders!.length = 0;
     chapter1.colliders!.push(...street.colliders, ...solids.boxes); // the houses and the school; the parked bikes, the tea counter
-    bicycle = makeBicycle(scene, BICYCLE_AT[0], BICYCLE_AT[1], 0);
-    posts = [...solids.posts, { x: DOG[0], z: DOG[2], r: 0.4 }, bicycle.post];
+    bicycles = BICYCLES.map((b) => makeBicycle(scene, ...b)); bicycle = bicycles[0];
+    posts = [...solids.posts, { x: DOG[0], z: DOG[2], r: 0.4 }, ...bicycles.map((b) => b.post)];
     void loadAvatarActor("school", "journey/clips/driving.glb") // you on the bicycle (the walking body hides while you ride); without it the bicycle rides itself
       .then((c) => { if (me !== visit || !bicycle) return; rider = c; bicycle.setRider(c.root); })
       .catch((e) => console.warn("bicycle rider failed to load", e));
@@ -66,11 +69,14 @@ export const chapter1: ChapterScene = {
   },
   update(t, dt) { MEM.update(t);
     street?.updateFlags(t); dog?.update(dt); if (bicycle?.riding) { rider?.update(dt); bicycle.pose(); }
+    if (!bicycle?.riding) bicycle = nearest();
     const it = chapter1.interactables.find((i) => i.id === "scooter")!, sp = bicycleSpot(); // the prompt follows the bicycle
     it.position[0] = sp.x; it.position[2] = sp.z; it.label = bicycle?.riding ? "Hop off the bicycle" : "Ride the bicycle";
   },
   drive(dt, ctl, api) {
-    return bicycle?.step(dt, ctl, api, chapter1.colliders!, posts.filter((q) => q !== bicycle!.post), RIDE_BOUNDS, chapter1.groundY!) ?? null;
+    let view: DriveView | null = null;
+    for (const b of bicycles) view = b.step(dt, ctl, api, chapter1.colliders!, posts.filter((q) => q !== b.post), RIDE_BOUNDS, chapter1.groundY!) ?? view;
+    return view;
   },
   onInteract(id, api) {
     if (MEM.handle(id, api)) return true;
@@ -83,6 +89,7 @@ export const chapter1: ChapterScene = {
       return true;
     }
     if (id !== "scooter" || !bicycle) return;
+    if (rider && !bicycle.riding) bicycle.setRider(rider.root);
     if (bicycle.toggle(api) && bicycle.riding) { api.complete("scooter"); api.toast("H bell · E hop off"); }
     return true;
   },
@@ -90,11 +97,11 @@ export const chapter1: ChapterScene = {
   spawn: new THREE.Vector3(0.8, 0.16, 8),
   bounds: { minX: -(WALK - 0.4), maxX: WALK - 0.4, minZ: GATE_Z + 1.5, maxZ: 14 },
   groundY: (x, z) => (Math.abs(x) > ROAD || z < GATE_Z ? 0.16 : 0.01), // the sidewalks, and the school's courtyard behind the gate
-  constrain: (p) => pushOutPosts(p, posts, BODY_R),
+  constrain: (p) => { pushOutPosts(p, posts, BODY_R); you.x = p.x; you.z = p.z; },
   objectives: [
     { id: "walk-to-school", text: "Walk to school", target: "school-gate" },
     { id: "cyber-cafe", text: "Optional: the cyber café is open early today", optional: true, target: "cyber-cafe" },
-    { id: "scooter", text: "Optional: take the bicycle for a spin", optional: true, target: "scooter" },
+    { id: "scooter", text: "Optional: take any bicycle for a spin", optional: true, target: "scooter" },
   ],
   interactables: [
     ...MEM.interactables,

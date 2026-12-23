@@ -26,8 +26,8 @@ const GLYPHS = {
   info: { d: "M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21zM12 5.6a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zM10.6 10.4h2.8v7.8h-2.8z" },
 } as const satisfies Record<string, { d?: string; l?: string }>;
 const Glyph = ({ i }: { i: keyof typeof GLYPHS }) => { const g: { d?: string; l?: string } = GLYPHS[i]; return <svg className={"glyph g-" + i} viewBox="0 0 24 24" aria-hidden="true">{g.d && <path d={g.d} fill="currentColor" fillRule="evenodd" />}{g.l && <path d={g.l} fill="none" stroke="currentColor" strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round" />}</svg>; };
-/** A round action button: its glyph, its name under it (hidden on touch screens, where the glyph says it). */
-const Act = ({ i, label, hint, ...on }: { i: keyof typeof GLYPHS; label: string; hint?: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" className={"tbtn act a-" + i} aria-label={label} title={hint ? `${label} (${hint})` : label} {...on}><i><Glyph i={i} /></i><span>{label}</span></button>;
+/** A round action button: its glyph, its key and name under it (hidden on touch screens until a key is pressed). */
+const Act = ({ i, label, hint, ...on }: { i: keyof typeof GLYPHS; label: string; hint?: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" className={"tbtn act a-" + i} aria-label={label} title={hint ? `${label} (${hint})` : label} {...on}><i><Glyph i={i} /></i><span>{hint && <kbd>{hint}</kbd>}{label}</span></button>;
 /** A control on the keyboard: its key caps and what they do. */
 const Keys = ({ k, children }: { k: string; children: React.ReactNode }) => <span className="chip">{k.split(" ").map((x) => (x === "mouse" ? <Glyph key={x} i="mouse" /> : <kbd key={x}>{x}</kbd>))}{children}</span>;
 
@@ -37,6 +37,11 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onRun, onHor
   const s = useSyncExternalStore(store.subscribe, store.get);
   const [card, setCard] = useState(true);
   const [kmh, setKmh] = useState(false); // Maryland: mph unless asked
+  useEffect(() => { // a keyboard on a touch screen: its keys are written on the controls until a thumb takes the stick again
+    const cl = document.documentElement.classList, on = () => cl.add("keyboard"), off = (e: TouchEvent) => { if (e.touches[0]?.clientX < innerWidth * 0.4) cl.remove("keyboard"); };
+    addEventListener("keydown", on); addEventListener("touchstart", off, { passive: true });
+    return () => { removeEventListener("keydown", on); removeEventListener("touchstart", off); };
+  }, []);
   useEffect(() => {
     const t = setTimeout(() => setCard(false), 4000);
     return () => clearTimeout(t);

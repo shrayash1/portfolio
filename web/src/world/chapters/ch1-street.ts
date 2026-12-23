@@ -3,7 +3,6 @@ import { buildVillage, houseBox, villageNow, type House, type VillageSet } from 
 import { placeNature, type NatureSet, type Plant } from "../engine/kit-nature";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put as rawPut, rbox, mergeBuckets, tint, solidBox, solidPost, seeded } from "../engine/build";
-import { bicycleGeometry, bikeMaterial } from "../engine/bikes";
 import { brickFronts, detailed, flagstones, plaster, snowRange, terrain, dapple } from "../engine/surface";
 import { pagoda, tiles } from "../engine/pagoda";
 import { fitFont, canvasTexture, desk, monitor, chair, kitMats } from "../engine/kit";
@@ -561,14 +560,6 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
       flags.setMatrixAt(i, fm);
     });
     flags.instanceMatrix.needsUpdate = true;
-  }
-
-  // a few parked bicycles (the sleeping street dog is loaded in ch1.ts): one mesh each, coloured per vertex
-  const bikeMat = bikeMaterial();
-  for (const [x, z, c] of [[2.7, -8, 0x9a2f26], [2.75, -9.4, 0x23262b], [-2.7, -33, 0x2f5f9a]]) {
-    const b = new THREE.Mesh(bicycleGeometry(c), bikeMat);
-    b.castShadow = true; b.position.set(x, 0.01, z); b.rotation.y = 0.15; scene.add(b);
-    solidBox(x - 0.45, z - 1.05, x + 0.45, z + 1.05, 1.15); // you can't walk through a parked bike
   }
 
   // flowers by the café and the tea shop's steps (pots of marigolds and the like), on the sidewalk's outer edge

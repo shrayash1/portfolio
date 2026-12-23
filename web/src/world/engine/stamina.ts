@@ -1,8 +1,8 @@
-// Sprint stamina, on foot (pure, tested): running drains it (~6 s from full), walking or standing refills it (~4 s to
+// Sprint stamina, on foot (pure, tested): running drains it (~20 s from full), walking or standing refills it (~6 s to
 // full, after a short pause); empty, you're tired: no running until it's back over 30 %, a heavier, slower walk meanwhile.
 // drain: the chapter's altitude (1 at sea level; more up high).
 
-export const SPRINT_FOR = 6, REFILL_IN = 4, REFILL_DELAY = 0.8, RECOVER_AT = 0.3, TIRED_WALK = 0.8;
+export const SPRINT_FOR = 20, REFILL_IN = 6, REFILL_DELAY = 0.8, RECOVER_AT = 0.3, TIRED_WALK = 0.8;
 
 export class Stamina {
   v = 1; tired = false; private delay = 0;

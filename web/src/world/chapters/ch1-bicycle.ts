@@ -22,9 +22,9 @@ export function rideStep(c: CarState, ctl: DriveInput, dt: number, walls: THREE.
   return hit;
 }
 
-export function makeBicycle(scene: THREE.Scene, x: number, z: number, yaw: number) {
+export function makeBicycle(scene: THREE.Scene, x: number, z: number, yaw: number, paint = 0x1f5f58) {
   const c = newCar(x, z, yaw), root = new THREE.Group(), lean = new THREE.Group();
-  const mat = bikeMaterial(), bike = new THREE.Mesh(bicycleGeometry(0x1f5f58, false), mat), crank = new THREE.Mesh(cranks().translate(0, -CRANK.y, -CRANK.z), mat); bike.castShadow = crank.castShadow = true; crank.position.set(0, CRANK.y, CRANK.z);
+  const mat = bikeMaterial(), bike = new THREE.Mesh(bicycleGeometry(paint, false), mat), crank = new THREE.Mesh(cranks().translate(0, -CRANK.y, -CRANK.z), mat); bike.castShadow = crank.castShadow = true; crank.position.set(0, CRANK.y, CRANK.z);
   lean.add(bike, crank); root.add(lean); scene.add(root);
   const post: Post = { x, z, r: 0.6 }; // parked, you walk round it
   let riding = false, rider: THREE.Object3D | null = null, camYaw = yaw, hornCd = 0;
@@ -38,7 +38,8 @@ export function makeBicycle(scene: THREE.Scene, x: number, z: number, yaw: numbe
   const place = (y: number) => { root.position.set(c.x, y, c.z); root.rotation.y = c.yaw; post.x = c.x; post.z = c.z; };
   return {
     c, post, get riding() { return riding; },
-    setRider(o: THREE.Object3D) { rider = o; o.position.y = RIDER_Y; o.visible = riding; lean.add(o);
+    /** The one rider, moved to whichever bicycle you take. */
+    setRider(o: THREE.Object3D) { rider = o; legs.length = arms.length = 0; o.position.y = RIDER_Y; o.visible = riding; lean.add(o);
       const bone = (n: string) => o.getObjectByName(n)!, sides = ["Left", "Right"]; if (bone("LeftUpLeg")) sides.forEach((s) => { legs.push([bone(s + "UpLeg"), bone(s + "Leg"), bone(s + "Foot")]); arms.push([bone(s + "Arm"), bone(s + "ForeArm"), bone(s + "Hand")]); }); },
     pose,
     /** On: you sit (the game hides your body). Off: only when nearly stopped; you stand beside it. */

@@ -11,7 +11,7 @@ describe("chapter 1", () => {
     expect(chapter1.objectives.map((o) => { const { target, icon, ...rest } = o; void target; void icon; return rest; })).toEqual([
       { id: "walk-to-school", text: "Walk to school" },
       { id: "cyber-cafe", text: "Optional: the cyber café is open early today", optional: true },
-      { id: "scooter", text: "Optional: take the bicycle for a spin", optional: true },
+      { id: "scooter", text: "Optional: take any bicycle for a spin", optional: true },
     ]);
   });
 

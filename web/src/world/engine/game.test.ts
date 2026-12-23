@@ -846,7 +846,7 @@ describe("Game sound hooks", () => {
     await g.start(chapter);
     inp.move = { x: 0, y: 1 };
     for (let i = 0; i < 30; i++) g.step(0.016);
-    expect(upd.mock.calls.at(-1)![1].speed).toBeGreaterThan(2);
+    expect(upd.mock.calls.at(-1)![1].speed).toBeGreaterThan(1.8);
     inp.move = { x: 0, y: 0 };
     upd.mockRestore();
     g.dispose();

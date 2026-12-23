@@ -51,7 +51,7 @@ describe("Ch.1 the street", () => {
   beforeAll(async () => { await chapter1.build(new THREE.Scene()); });
   it("the houses, the school, the parked bikes and the tea counter are solid", () => allBoxesBlock(chapter1));
   it("the parked bikes, the poles, the lamps, the tea stools and the dog block the body", () => {
-    for (const [x, z] of [[2.7, -8], [2.75, -9.4], [-2.7, -33]]) expect(blocks(chapter1, x - 0.3, z - 0.8, x + 0.3, z + 0.8), `bike ${z}`).toBe(true);
+    for (const [x, z] of [[-1.8, 3.5], [2.7, -8], [2.75, -10], [-2.7, -33]]) expect(blocks(chapter1, x - 0.35, z - 0.35, x + 0.35, z + 0.35), `bike ${z}`).toBe(true);
     postBlocks(chapter1, -3.8, 2, 0.16); // a utility pole
     postBlocks(chapter1, 2.1, -18, 0.4); // the dog
     postBlocks(chapter1, -3.0, -13.9, 0.2); // a tea stool

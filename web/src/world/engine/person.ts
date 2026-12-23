@@ -15,7 +15,7 @@ class Body extends THREE.Object3D { // (not a Group: three never updates those)
   readonly isLOD = true; readonly autoUpdate = true; // three calls update() before it draws
   update(camera: THREE.Camera) {
     const [near, far] = this.children, e = this.matrixWorld.elements, c = camera.matrixWorld.elements, lens = (camera as THREE.PerspectiveCamera).projectionMatrix.elements[5]; if (!far) return;
-    const close = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]) / lens < (near.visible ? 4.2 : 3.8); near.visible = close; far.visible = !close;
+    const close = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]) / lens < (near.visible ? 4.2 : 3.8) * (qualityNow === "lite" ? 0.45 : 1); near.visible = close; far.visible = !close;
   }
 }
 

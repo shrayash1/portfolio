@@ -21,7 +21,7 @@ export interface AmbienceSpec {
   cues?: { at: number; sfx: SfxName; gain?: number }[]; // a sequence's one-shots, at its progress 0..1
 }
 
-/** Seconds between footsteps at a speed (m/s): ~2.8 steps/s walking (2.6 m/s), ~4.8 running (7 m/s). */
+/** Seconds between footsteps at a speed (m/s): ~2.5 steps/s walking (2 m/s), ~4 running (5.4 m/s). */
 export const stepInterval = (speed: number) => 1 / (1.6 + 0.45 * speed);
 export const STEP_MIN_SPEED = 0.6;
 const R = (a: number, b: number) => a + Math.random() * (b - a);

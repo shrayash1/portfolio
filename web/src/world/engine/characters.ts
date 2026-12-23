@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { tiredClips } from "./tired";
+import { human, RUN, WALK } from "./stride";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -35,7 +36,7 @@ const LOCO = new Set<string>(["walk", "jog", "tiredWalk"]);
 const ALL: Motion[] = [...NAMES, "tired", "tiredWalk", "listen", "greet", "arms"]; // the four loaded clips, the two made in code (engine/tired.ts), then the people's own
 /** Ground speed (m/s) a planted foot travels at timeScale 1 on a retargeted avatar (measured, see characters.test.ts), and the fastest
  *  cadence worth playing: the clip is sped up to the movement speed so the feet stay on the ground instead of skating. */
-export const STRIDE: Record<"walk" | "jog" | "tiredWalk", { nominal: number; max: number }> = { walk: { nominal: 1.19, max: 2 }, jog: { nominal: 4.2, max: 2 }, tiredWalk: { nominal: 0.8, max: 1 } };
+export const STRIDE: Record<"walk" | "jog" | "tiredWalk", { nominal: number; max: number }> = { walk: { nominal: 1.5, max: 2 }, jog: { nominal: 5.17, max: 2 }, tiredWalk: { nominal: 0.8, max: 1 } };
 export const strideScale = (m: keyof typeof STRIDE, speed: number) => Math.min(STRIDE[m].max, Math.max(0.5, speed / STRIDE[m].nominal));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // all models and clips are meshopt-compressed
 
@@ -43,22 +44,23 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // all models
 let clipsP: Promise<{ scene: THREE.Object3D; clips: THREE.AnimationClip[] }> | null = null;
 const loadClips = () =>
   (clipsP ??= Promise.all(NAMES.map((n) => loader.loadAsync(`journey/${n}.glb`)))
-    .then((g) => { const clips = g.map((x, i) => { const c = x.animations[0]; c.name = NAMES[i]; return c; }); /* named: retarget.ts keys its swing gains and lean on the name */ return { scene: g[0].scene, clips: [...clips, ...tiredClips(g[0].scene, clips[0], clips[1])] }; }) // + the two tired clips, keyframed on the same rig
+    .then((g) => { const clips = g.map((x, i) => { const c = x.animations[0]; c.name = NAMES[i]; return c; }); /* named: retarget.ts keys its swing gains and lean on the name */ const rig = g[0].scene; clips[1] = human(rig, clips[1], WALK); clips[2] = human(rig, clips[2], RUN); return { scene: rig, clips: [...clips, ...tiredClips(rig, clips[0], clips[1])] }; }) // + the two tired clips, keyframed on the same rig
     .catch((e) => { clipsP = null; throw e; }));
 
-// the game's people stand and walk their own way: a woman's and a man's clips, once each (planted: the ground speed of the walk's standing foot, measured)
-const WAYS = { f: { idle: "idle-subtle", walk: "walk-female", planted: 0.91 }, m: { idle: "", walk: "walk-relaxed", planted: 0.86 } };
+// the game's people stand and walk their own way: a woman's and a man's clips, once each (their legs are stride.ts's; planted: the ground speed of the standing foot, measured)
+const WAYS = { f: { idle: "idle-subtle", walk: "walk-female" }, m: { idle: "", walk: "walk-relaxed" } }, PLANTED = 1.37;
 const people = new Map<string, Promise<THREE.AnimationClip[]>>();
 function peopleClips(sex: "f" | "m"): Promise<THREE.AnimationClip[]> {
   let p = people.get(sex); if (p) return p;
   const w = WAYS[sex], url = (n: string) => `journey/clips/${n}.glb`;
   p = Promise.all([loadClips(), w.idle ? loadLoop(url(w.idle)) : null, loadLoop(url(w.walk)), ...["idle-listening", "greeting", "idle-foldarms"].map((n) => loadLoop(url(n)))])
-    .then(([{ scene, clips }, idle, walk, ...more]) => [idle ?? clips[0], walk!, ...clips.slice(2), ...(more as THREE.AnimationClip[])].map((c) => forPeople(scene, c)));
+    .then(([{ scene, clips }, idle, walk, ...more]) => [idle ?? clips[0], human(scene, walk!, WALK), ...clips.slice(2), ...(more as THREE.AnimationClip[])].map((c) => forPeople(scene, c)));
   p.catch(() => people.delete(sex)); people.set(sex, p); return p;
 }
 
+const SURFACE: [RegExp, number][] = [[/hair|lash/i, 0.78], [/head/i, 0.58], [/outfit/i, 0.88], [/cornea/i, 0.08], [/eyeball/i, 0.35], [/teeth/i, 0.4]]; // how rough each part of his own avatars is
 // a model plus its clips (indexed like ALL), cached by URL
-interface Prepared { model: THREE.Object3D; clips: THREE.AnimationClip[]; shared: boolean; planted?: number }
+interface Prepared { model: THREE.Object3D; clips: THREE.AnimationClip[]; shared: boolean; planted?: number; rest?: Map<string, [THREE.Vector3, THREE.Quaternion]> } // rest: how the bones were in the file
 const cache = new Map<string, Promise<Prepared>>();
 
 function prepare(url: string): Promise<Prepared> {
@@ -74,9 +76,13 @@ function prepare(url: string): Promise<Prepared> {
         const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m)) m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= 1. - .28 * diffuseColor.rgb;"); };
       });
       { let h: THREE.Object3D | undefined; model.traverse((o) => { if (!h && /(^head|Head)$/.test(o.name)) h = o; }); if (h) { model.updateMatrixWorld(true); model.userData.headRest = model.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(h.getWorldQuaternion(new THREE.Quaternion())).invert().toArray(); } } // which way the face points on the head bone
-      if (/(school|college|me)\.glb$/.test(url)) backpack(model);
-      if (person) { const sex = /female/.test(url) ? "f" : "m"; return { model, clips: await peopleClips(sex), shared, planted: WAYS[sex].planted }; }
-      return { model, clips: shared ? clips : retarget(model, scene, clips), shared };
+      if (/(school|college|me)\.glb$/.test(url)) {
+        model.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!m?.isMeshStandardMaterial) return; m.metalness = 0; m.roughness = SURFACE.find(([re]) => re.test(m.name))?.[1] ?? 0.6; if (/head|outfit/i.test(m.name)) m.color.setRGB(0.68, 0.625, 0.585); }); // (the file has every part half metal: skin and hair like plastic; as cloth and skin they'd be too pale in the sun)
+        backpack(model);
+      }
+      if (person) { const sex = /female/.test(url) ? "f" : "m"; return { model, clips: await peopleClips(sex), shared, planted: PLANTED }; }
+      const rest = new Map<string, [THREE.Vector3, THREE.Quaternion]>(); model.traverse((o) => { if ((o as THREE.Bone).isBone) rest.set(o.name, [o.position.clone(), o.quaternion.clone()]); });
+      return { model, clips: shared ? clips : retarget(model, scene, clips), shared, rest };
     })();
     p.catch(() => cache.delete(url));
     cache.set(url, p);
@@ -331,8 +337,9 @@ export async function loadNpc(url: string, tint?: Record<string, number>, clip?:
 /** The player's own avatar as a cutscene actor (a second copy, not the player), looping a clip retargeted from the
  *  Mesh2Motion rig (e.g. sitting-writing); setMotion() moves it on to walking. */
 export async function loadAvatarActor(era: Era, clipUrl: string, bag = !/sitting/.test(clipUrl)): Promise<Character> { // (off your back on a chair)
-  const [{ model }, { scene, clips }, loop] = await Promise.all([prepare(`journey/${era}.glb`), loadClips(), loadLoop(clipUrl)]);
-  const copy = cloneSkinned(model); copy.rotation.set(0, 0, 0); copy.position.set(0, 0, 0); // at rest, as prepare() retargeted it
+  const [{ model, rest }, { scene, clips }, loop] = await Promise.all([prepare(`journey/${era}.glb`), loadClips(), loadLoop(clipUrl)]);
+  const copy = cloneSkinned(model); copy.rotation.set(0, 0, 0); copy.position.set(0, 0, 0);
+  copy.traverse((o) => { const r = rest?.get(o.name); if (r) { o.position.copy(r[0]); o.quaternion.copy(r[1]); } }); // back to rest: the model is the player himself, mid-step (a copy made from that stood bent over)
   wearBag(copy, bag);
   // every clip retargeted to the copy itself: retargeted tracks address bones by uuid, so the player's own clips would not
   // move the copy's bones (it would stay frozen in the last pose it had: seated)

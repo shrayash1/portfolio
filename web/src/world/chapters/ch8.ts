@@ -267,7 +267,7 @@ export const chapter8: ChapterScene = {
     const seats = DESK_X.flatMap((x) => DESK_Z.map((z) => [x, z + 0.75] as [number, number])).filter(([x, z]) => !(x === MY_SEAT[0] && z === MY_SEAT[1]));
     const ok = <T,>(p: Promise<T>) => p.catch((e) => { console.warn("ch8: a figure failed to load", e); return null; });
     await Promise.all([
-      ok(loadNpc(NPC("male-32"))).then((c) => { if (!c || mine !== visit) return; c.root.position.set(CX - 2.6, 0, CZ - CLASS.d / 2 + 1.1); c.root.rotation.y = Math.PI * 0.92; c.play("talk"); lecture.add(c.root); myPeople.push(c); set.prof = c; }), // the professor, at the board
+      ok(loadNpc(NPC("male-32"), outfit(2))).then((c) => { if (!c || mine !== visit) return; c.root.position.set(CX - 2.6, 0, CZ - CLASS.d / 2 + 1.1); c.root.rotation.y = Math.PI * 0.92; c.play("talk"); lecture.add(c.root); myPeople.push(c); set.prof = c; }), // the professor, at the board
       ...CAST.map(([n, clip], k) => ok(loadNpc(NPC(n), undefined, CLIP(clip))).then((c) => { if (!c || mine !== visit) return; const [x, z] = seats[[0, 2, 3, 5, 6, 7][k]]; c.root.position.set(x, 0, z); lecture.add(c.root); myPeople.push(c); })),
       ok(loadAvatarActor("college", CLIP("sitting-writing"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; wearBag(c.root, false); c.root.position.set(MY_SEAT[0], 0, MY_SEAT[1]); c.root.rotation.y = 0; scene.add(c.root); set.me = c; }), // you, in class
       ...["male-05", "female-08"].map((n, k) => ok(loadNpc(NPC(n), outfit(k + 2))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out

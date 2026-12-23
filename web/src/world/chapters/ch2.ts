@@ -17,6 +17,7 @@ import { buildPokhara, GRADS, FACULTY } from "./ch2-pokhara";
 import { roomBoxes } from "../engine/kit";
 import { AMB2 } from "./ambience";
 import { loadAvatarActor, loadNpc, type Character } from "../engine/characters";
+import { outfit } from "../engine/person";
 import { FIRST_DAY, IT_WORKS, POKHARA, RIDE, SEAT, TRIP, cast as riders, coder, hall, hills } from "./ch2-film";
 import { buildFalls } from "./ch2-falls";
 
@@ -149,7 +150,7 @@ export const chapter2: ChapterScene = {
     // the ride's valley, with him and two friends on their bikes; a rider that fails to load is left out
     const valley = (falls = buildFalls()), mat = bikeMaterial(); scene.add(valley.root);
     const mount = (c: Character, paint: number) => { const g = new THREE.Group(), bike = new THREE.Mesh(motorbikeGeometry(paint), mat); bike.castShadow = true; c.root.position.y = SEAT; g.add(bike, c.root); valley.root.add(g); return { g, bike, c }; };
-    const rides = ["male-10", "male-06"].map((name, k) => loadNpc(NPC(name), undefined, CLIP("driving")).then((c) => { if (me === visit) riders.friends[k] = mount(c, k ? 0x2f5f9a : 0xa83a2e); }) // (me !== visit: the player left, or came back, while this was loading)
+    const rides = ["male-10", "male-06"].map((name, k) => loadNpc(NPC(name), k ? outfit(1) : undefined, CLIP("driving")).then((c) => { if (me === visit) riders.friends[k] = mount(c, k ? 0x2f5f9a : 0xa83a2e); }) // (me !== visit: the player left, or came back, while this was loading)
       .catch((e) => console.warn("rider failed to load", e)));
     void loadAvatarActor("college", CLIP("driving")).then((c) => { if (me === visit) riders.me = mount(c, 0x23272d); }).catch((e) => console.warn("your own ride failed to load", e));
     // the convocation: young graduates (gowned) cheering and clapping, two adults on the stage; anyone missing is left out
@@ -162,7 +163,7 @@ export const chapter2: ChapterScene = {
     hall.me = undefined; hall.class.clear();
     void loadAvatarActor("college", CLIP("cheer-two-arms"), false).then((c) => { if (me !== visit) return; pk.add(c, { x: 40, z: 53, ry: Math.PI }, false, true); myCast.push(c); hall.me = c; }).catch((e) => console.warn("your own graduation failed to load", e));
     // the trip's people on MG Marg (loaded last)
-    const locals = TRIP_PEOPLE.map((p) => loadNpc(NPC(p.name), undefined, "clip" in p && p.clip ? CLIP(p.clip) : undefined)
+    const locals = TRIP_PEOPLE.map((p, k) => loadNpc(NPC(p.name), outfit(k + 2), "clip" in p && p.clip ? CLIP(p.clip) : undefined)
       .then((c) => { if (me !== visit) return; if (!("clip" in p && p.clip)) c.play(p.motion); tp.add(c, p); myTripChars[TRIP_PEOPLE.indexOf(p)] = c; })
       .catch((e) => console.warn("Gangtok local failed to load", e)));
     await Promise.all([...rides, ...cast, ...locals]);

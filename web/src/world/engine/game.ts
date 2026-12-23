@@ -483,7 +483,7 @@ export class Game {
     if (mono) { const f = this.player.rotation.y; to.set(me.x - Math.sin(f) * 2, me.y, me.z - Math.cos(f) * 2); }
     const mine = line.who === "You", want = mono ? "solo" : pick(k.n, k.total), kinds = [want, "over", "close"] as const;
     if (k.who && !this.npcs.find((n) => n.c === k.who)?.spec.clip) { k.who.play(mine ? "idle" : "talk"); if (mine) k.who.play("listen"); }
-    if (k.n === 0 && k.who && !line.shot && !this.met.has(k.who)) { this.met.add(k.who); const elder = /(male-32|female-31)/.test(this.npcs.find((n) => n.c === k.who)?.spec.url ?? "") && this.chapter.id !== 8; k.who.greet?.(elder ? "namaste" : "wave"); if (elder) this.pc.greet?.("namaste"); }
+    if (k.n === 0 && k.who && !line.shot && !this.met.has(k.who)) { this.met.add(k.who); const spec = this.npcs.find((n) => n.c === k.who)?.spec, elder = (spec?.elder || /(male-32|female-31)/.test(spec?.url ?? "")) && this.chapter.id !== 8; k.who.greet?.(elder ? "namaste" : "wave"); if (elder) this.pc.greet?.("namaste"); }
     if (mine) k.who?.nod?.(); else if (k.n > 0) this.pc.nod?.();
     k.set = null; k.eyes = null;
     if (line.shot) { const s = line.shot, v = (p: [number, number, number]) => new THREE.Vector3(...p); k.set = { pos: v(s.cam), look: v(s.look), fov: s.fov, blur: s.blur ?? 0.4 }; k.eyes = s.at ? v(s.at) : null; return; }

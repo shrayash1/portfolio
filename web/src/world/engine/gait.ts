@@ -2,7 +2,7 @@ import { angleDiff } from "./camera";
 
 // How a body moves (pure, tested): speed builds up and dies away, a turn takes longer the faster you go, the body banks
 // into it, and the walk melts into the run instead of switching.
-export const WALK_V = 2.6, SPRINT_V = 7.02;
+export const WALK_V = 2, SPRINT_V = 5.4; // (a brisk walk and a good run: at 2.6 and 7 the legs could only race or glide)
 const START = 9, STOP = 13, REVERSE = 20, AIR = 3; // m/s²
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
@@ -19,7 +19,7 @@ export const bank = (yawRate: number, speed: number) => clamp(yawRate * speed * 
 /** 0 walking .. 1 at a full sprint: the camera's pull-back. */
 export const sprintK = (speed: number) => { const k = clamp((speed - WALK_V - 0.4) / (SPRINT_V - WALK_V - 0.4), 0, 1); return k * k * (3 - 2 * k); };
 /** The share of the run in the walk/run blend. */
-export const runShare = (speed: number) => clamp((speed - 1.4) / 2.8, 0, 1);
+export const runShare = (speed: number) => clamp((speed - 2.2) / 1.5, 0, 1);
 /** Cycles per second so the planted foot keeps up with the ground: `walk` and `jog` are metres covered per cycle. */
 export const cadence = (speed: number, walk: number, jog: number) => speed / (walk + (jog - walk) * runShare(speed));
 

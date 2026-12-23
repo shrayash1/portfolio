@@ -195,7 +195,7 @@ export const chapterBreak: ChapterScene = {
     }
   },
   npcs: [
-    { url: NPC("female-31"), position: [-4.0, 0, 4.2], rotationY: -Math.PI / 2, motion: "talk", tint: { top: 0x7a2733, low: 0x4a3226 } }, // the teahouse didi
+    { url: NPC("female-08"), position: [-4.0, 0, 4.2], rotationY: -Math.PI / 2, motion: "talk", tint: { top: 0x7a2733, low: 0x4a3226 }, elder: true }, // the teahouse didi
     { url: NPC("male-32"), position: [3.4, 0, 1.0], rotationY: Math.PI / 2, motion: "idle" }, // a porter resting by the mani wall
     { url: NPC("female-09"), position: [1.7, terrain(1.7, -129), -129], rotationY: Math.PI * 0.85, motion: "idle", clip: CLIP("sitting-idle") }, // a trekker resting past the bridge
     { url: NPC("male-10"), position: [1.6, campY, CAMP.z + 3.8], rotationY: 0, motion: "idle", clip: CLIP("sitting-idle") }, // at camp, facing Api

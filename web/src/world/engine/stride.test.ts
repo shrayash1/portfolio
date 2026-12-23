@@ -5,11 +5,13 @@ import * as THREE from "three";
 import { readFileSync } from "node:fs";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { retarget, GAIN, LEAN_DEG } from "./retarget";
+import { retarget, LEAN_DEG } from "./retarget";
+import { human, RUN as RUNNING, WALK as WALKING } from "./stride";
+import { WALK_V } from "./gait";
 import { STRIDE, strideScale } from "./characters";
 import { SPRINT_FOR } from "./stamina";
 
-const WALK = 2.6, RUN = 2.6 * 2.7; // the game's walk speed and Shift-run speed (game.ts, stamina.ts)
+const WALK = WALK_V, RUN = WALK_V * 2.7; // the game's walk speed and Shift-run speed (game.ts, stamina.ts)
 const dt = 1 / 60;
 /** The avatar's textures can't decode in node: drop them from the .glb's JSON chunk (the skeleton and mesh are what matter). */
 function noTextures(buf: ArrayBuffer): ArrayBuffer {
@@ -27,12 +29,14 @@ async function load() {
   const read = (n: string) => { const b = (readFileSync as unknown as (p: string) => Uint8Array)(`public/journey/${n}.glb`); return new Promise<GLTF>((res, rej) => loader.parse(noTextures(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer), "", res, rej)); };
   const [walk, jog, idle, avatar] = await Promise.all(["walk", "jog", "idle", "school"].map(read));
   const clips = [walk, jog].map((g, i) => { const c = g.animations[0]; c.name = ["walk", "jog"][i]; return c; });
+  clips[0] = human(walk.scene, clips[0], WALKING); clips[1] = human(walk.scene, clips[1], RUNNING);
   const retargeted = retarget(avatar.scene, walk.scene, [...clips, idle.animations[0]]);
-  return { model: avatar.scene, walk: retargeted[0], jog: retargeted[1], raw: clips };
+  return { model: avatar.scene, walk: retargeted[0], jog: retargeted[1], raw: clips, rig: walk.scene };
 }
-/** Mean forward speed (m/s, negative = backwards) of the left foot relative to the hips over its fastest-backward 20 % of a cycle at timeScale 1,
+/** Mean forward speed (m/s, negative = backwards) of the left foot relative to the hips while that foot is flat on the ground, at timeScale 1,
  *  as a planted foot moves; the avatar faces +z here. Also the arm swing (range of the left upper arm's pitch) and mean torso lean. */
 function gait(model: THREE.Object3D, clip: THREE.AnimationClip) {
+  const [from, to] = clip.duration < 0.8 ? [0.03, 0.13] : [0.12, 0.26]; // the left foot flat on the ground: a run's, a walk's
   const foot = model.getObjectByName("LeftFoot")!, hips = model.getObjectByName("Hips")!, arm = model.getObjectByName("LeftArm")!, head = model.getObjectByName("Head")!, v = new THREE.Vector3(), h = new THREE.Vector3();
   const mixer = new THREE.AnimationMixer(model), act = mixer.clipAction(clip); act.play();
   const z: number[] = [], pitch: number[] = [], lean: number[] = [];
@@ -42,9 +46,10 @@ function gait(model: THREE.Object3D, clip: THREE.AnimationClip) {
     pitch.push(new THREE.Vector3(0, -1, 0).applyQuaternion(arm.getWorldQuaternion(new THREE.Quaternion())).z);
     lean.push(Math.atan2(v.setFromMatrixPosition(head.matrixWorld).z - h.z, v.y - h.y));
   }
-  const vel = z.slice(1).map((p, i) => (p - z[i]) / dt).sort((a, b) => a - b), back = vel.slice(0, Math.floor(vel.length * 0.2));
+  const vel = z.slice(1).map((p, i) => (p - z[i]) / dt);
   mixer.stopAllAction(); mixer.uncacheRoot(model);
-  return { planted: -back.reduce((a, b) => a + b, 0) / back.length, armSwing: Math.max(...pitch) - Math.min(...pitch), lean: lean.reduce((a, b) => a + b, 0) / lean.length };
+  const on = vel.slice(Math.ceil((clip.duration * from) / dt), Math.floor((clip.duration * to) / dt));
+  return { planted: -on.reduce((a, b) => a + b, 0) / on.length, armSwing: Math.max(...pitch) - Math.min(...pitch), lean: lean.reduce((a, b) => a + b, 0) / lean.length };
 }
 
 describe("walk and run on the avatar", () => {
@@ -63,9 +68,25 @@ describe("walk and run on the avatar", () => {
       expect(Math.abs(planted - speed) / speed).toBeLessThan(0.25);
     }
   });
-  it("the run swings the arms wider than the authored clip and leans the body forward; the walk stays near upright", async () => {
+  it("a person's legs: the knee nearly straightens on the ground and folds in the swing, the feet stay on the ground, the elbows pass the body both ways", async () => {
     const r = await load();
-    expect(GAIN.jog.upperarm_l).toBeGreaterThan(1);
+    for (const [clip, fold] of [[r.walk, [50, 75]], [r.jog, [90, 145]]] as const) {
+      const at = (n: string) => r.model.getObjectByName(n)!.getWorldPosition(new THREE.Vector3()), mixer = new THREE.AnimationMixer(r.model); mixer.clipAction(clip).play();
+      const knee: number[] = [], elbow: number[] = [], sole: number[] = [], apart: number[] = [];
+      for (let k = 0; k < 48; k++) {
+        mixer.setTime((clip.duration * k) / 48); r.model.updateMatrixWorld(true); const K = at("LeftLeg"), A = at("LeftArm"), E = at("LeftForeArm");
+        knee.push(180 - THREE.MathUtils.radToDeg(at("LeftUpLeg").sub(K).angleTo(at("LeftFoot").sub(K)))); elbow.push(THREE.MathUtils.radToDeg(Math.atan2(E.z - A.z, A.y - E.y)));
+        sole.push(Math.min(at("LeftToeBase").y, at("RightToeBase").y)); apart.push(at("LeftFoot").x - at("RightFoot").x);
+      }
+      console.log(clip.name, "knee", Math.min(...knee).toFixed(0), Math.max(...knee).toFixed(0), "elbow ahead", Math.min(...elbow).toFixed(0), Math.max(...elbow).toFixed(0), "toe", Math.min(...sole).toFixed(3), Math.max(...sole).toFixed(3), "feet apart", Math.min(...apart).toFixed(3));
+      expect(Math.min(...knee)).toBeLessThan(18); expect(Math.max(...knee)).toBeGreaterThan(fold[0]); expect(Math.max(...knee)).toBeLessThan(fold[1]);
+      expect(Math.min(...elbow)).toBeGreaterThan(-55); expect(Math.max(...elbow)).toBeGreaterThan(5); // (behind the back is where they used to stay)
+      expect(Math.min(...apart)).toBeGreaterThan(0.02); // the legs never cross
+      mixer.stopAllAction(); mixer.uncacheRoot(r.model);
+    }
+  });
+  it("the run leans the body forward and swings the arms; the walk stays near upright", async () => {
+    const r = await load();
     expect(LEAN_DEG.jog).toBeGreaterThanOrEqual(8);
     const run = gait(r.model, r.jog), walk = gait(r.model, r.walk);
     expect(run.lean).toBeGreaterThan(walk.lean + THREE.MathUtils.degToRad(6));
