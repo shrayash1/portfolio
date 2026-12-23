@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
-import { room, desk, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
+import { room, desk, monitor, chair, plant, poster, canvasTexture, kitMats, fitFont, type RoomSpec } from "../engine/kit";
 import { counterRun, furnish } from "../engine/kit-interior";
 import { brickFronts } from "../engine/surface";
 import { workplaces } from "./ch3-scene";
+import { liveScreens } from "./ch4-screens";
 import { broadleaf, heightfield, mountainRange, wave } from "../engine/nature";
 import { buildVillage, villageNow, PAINTS, type House, type VillageSet } from "../engine/kit-village";
 import { farCity } from "./ch1-street";
@@ -12,7 +13,7 @@ import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
 
 // ChimpVine (a Danson company), Gairidhara: the team room. Real windows in the north wall look out on a quiet residential lane (houses,
 // compound walls, trees) with the morning sun coming in; the long south wall is the poster wall, seven empty frames
-// that the ending pan fills. The interns sit under the windows, the team table runs down the middle, bean bags to
+// that the ending fills. The interns sit under the windows, the team table runs down the middle, bean bags to
 // the west, the kettle corner by the door (east).
 export const Y = 0.025;
 export const DOOR_Z = -1.7;
@@ -208,13 +209,14 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
     c("vc", BOX, 0xbab4a8, x, SILL - 0.05, IZ0 - T - 0.06, 0, 0, 0, w + 0.2, 0.06, 0.16); // outside sill
   }
   // the door: a solid wooden door with a steel handle, a mat
-  c("k-in", rbox(0.06, 2.18, 1.36, 0.01), 0x7a5232, IX1 + 0.12, 1.1, DOOR_Z);
-  c("k-in-metal", BOX, 0xb9bec6, IX1 + 0.06, 1.0, DOOR_Z + 0.5, 0, 0, 0, 0.05, 0.03, 0.14);
+  const leaf = new THREE.Group(); leaf.position.set(IX1 + 0.12, 0, DOOR_Z - 0.68); leaf.name = "door"; scene.add(leaf); // on its hinges: it swings out in the opening
+  const leafGeo = mergeGeometries([tint(rbox(0.06, 2.18, 1.36, 0.01).translate(0, 1.1, 0.68), 0x7a5232), tint(new THREE.BoxGeometry(0.05, 0.03, 0.14).translate(-0.06, 1, 1.18), 0xb9bec6), tint(new THREE.BoxGeometry(0.05, 0.03, 0.14).translate(0.06, 1, 1.18), 0xb9bec6)].map((g) => { const n = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(n.attributes)) if (!["position", "normal", "color"].includes(k)) n.deleteAttribute(k); return n; }))!;
   c("k-in", BOX, 0x4a4f57, IX1 - 0.6, 0.024, DOOR_Z, 0, 0, 0, 1.0, 0.006, 1.4);
 
   // the interns' desks under the windows; a frog figurine, flash cards, a phone on a stand
   const work = workplaces("img/frog-jump.jpg"), station = work.at; // the team's own game, open in the editor
-  INTERN_X.forEach((x, k) => { desk(x, DESK_Z); station(x, DESK_Z, 0, k !== 1); chair(x, INTERN_Z); });
+  INTERN_X.forEach((x) => { desk(x, DESK_Z); monitor(x, DESK_Z, 0, false, true); chair(x, INTERN_Z); }); // (the left screen of each is live)
+  const live = liveScreens(INTERN_X, DESK_Z); scene.add(live.mesh);
   c("k-in", new THREE.IcosahedronGeometry(0.06, 1), 0x4cbf3a, INTERN_X[0] - 0.5, 0.8, DESK_Z + 0.05, 0, 0, 0, 1.2, 0.8, 1);
   for (const s of [-1, 1]) c("k-in", new THREE.SphereGeometry(0.018, 8, 6), 0xffffff, INTERN_X[0] - 0.5 + s * 0.03, 0.84, DESK_Z + 0.08);
   for (let k = 0; k < 5; k++) c("k-in", BOX, k % 2 ? 0xfff4c8 : 0xffffff, INTERN_X[1] - 0.48, 0.77 + k * 0.006, DESK_Z + 0.1, 0.15 * k, 0, 0, 0.12, 0.005, 0.08);
@@ -292,21 +294,28 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
     for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
     return g.rotateY(Math.PI).translate(x, 1.72, WALL_Z);
   }))!;
-  posterGeo.setDrawRange(0, 0); // empty until the pan fills them
+  posterGeo.setDrawRange(0, 0); // empty until the ending fills them
   const posters = new THREE.Mesh(posterGeo, new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.45, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.12, envMapIntensity: 0.35 }));
   posters.name = "posters"; posters.receiveShadow = true; scene.add(posters);
+  // each picture light's pool on the brick and the poster: it multiplies what is behind it, so the brick stays brick
+  const PN = 48, pd = new Uint8Array(PN * PN * 4);
+  for (let i = 0; i < PN * PN; i++) { const u = ((i % PN) + 0.5) / PN * 2 - 1, v = (Math.floor(i / PN) + 0.5) / PN, w = 0.42 + (1 - v) * 0.5, k = THREE.MathUtils.clamp(1 - (Math.abs(u) / w) ** 2.4, 0, 1) * THREE.MathUtils.smoothstep(v, 0, 0.45) * (0.55 + 0.45 * v) * THREE.MathUtils.smoothstep(1 - v, 0, 0.06); pd.set([255 * k, 226 * k, 176 * k, 255], i * 4); }
+  const poolTex = new THREE.DataTexture(pd, PN, PN); poolTex.magFilter = poolTex.minFilter = THREE.LinearFilter; poolTex.needsUpdate = true;
+  const poolGeo = mergeGeometries(FRAME_X.map((x) => new THREE.PlaneGeometry(1.78, 2.5).toNonIndexed().rotateY(Math.PI).translate(x, 1.44, WALL_Z - 0.015)))!; poolGeo.setDrawRange(0, 0);
+  const pools = new THREE.Mesh(poolGeo, new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, toneMapped: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor }));
+  pools.name = "pools"; pools.renderOrder = 5; scene.add(pools);
 
   poster(scene, IX0 + 0.02, 2.95, MATES.beanbag[1], Math.PI / 2, 2.6, 0.65, canvasTexture(640, 160, chimpvine), 0.3, true);
 
   // the interns' ? bubbles (sprites: not in the shadow or AO passes)
-  const bubbleTex = canvasTexture(128, 128, bubble);
+  const bubbleTex = canvasTexture(128, 128, bubble), solved = new Set<number>();
   const bubbles = INTERN_X.map((x) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTex, depthWrite: false }));
     s.position.set(x, 1.72, INTERN_Z); s.scale.setScalar(0.34); scene.add(s); return s;
   });
 
   // morning room light: a little warm under the panels (the sun comes in through the windows)
-  for (const x of [-3.6, 3.6]) { const l = new THREE.PointLight(0xffe9cc, 15, 13, 1.6); l.position.set(x, 2.75, 1.5); scene.add(l); } // (two: every surface pays for each)
+  const lamps = [-3.6, 3.6].map((x) => { const l = new THREE.PointLight(0xffe9cc, 15, 13, 1.6); l.position.set(x, 2.75, 1.5); scene.add(l); return l; }); // (two: every surface pays for each)
 
   // ---------- Gairidhara outside the windows ----------
   const YARD = IZ0 - T - 3.0, LANE0 = YARD - 0.4, LANE1 = LANE0 - 3.8, FRONT = LANE1 - 3.2; // our yard wall, the lane, the houses' fronts (z)
@@ -316,6 +325,11 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   c("flat", BOX, 0x5e5d5c, 0, 0.012, (LANE0 + LANE1) / 2, 0, 0, 0, 90, 0.024, LANE0 - LANE1); // the lane
   for (let i = 0; i < 12; i++) c("flat", new THREE.CircleGeometry(0.4 + rnd() * 0.9, 10), 0x4a4a4a, -40 + rnd() * 80, 0.026, LANE1 + 0.6 + rnd() * 2.6, 0, -Math.PI / 2, 0, 1.6, 1, 1);
   for (const z of [LANE0 - 0.15, LANE1 + 0.15]) c("flat", BOX, 0x8a8478, 0, 0.04, z, 0, 0, 0, 90, 0.08, 0.3); // drain edges
+  // what the open door shows: a paved step, the side wall of the compound with pots along it, a tree over it
+  c("flat", BOX, 0xa7a096, IX1 + 1.7, 0.012, DOOR_Z, 0, 0, 0, 2.9, 0.024, 3.2);
+  c("vc", BOX, 0xe2d6bf, IX1 + 3.5, 1.05, -0.6, 0, 0, 0, 0.22, 2.1, 9.4); c("vc", BOX, 0x9a4632, IX1 + 3.5, 2.13, -0.6, 0, 0, 0, 0.32, 0.08, 9.5); c("vc", BOX, 0x9a4632, IX1 + 3.38, 0.22, -0.6, 0, 0, 0, 0.04, 0.44, 9.4);
+  for (const [z, s, g] of [[-3.1, 1, 0x4d7d3b], [-2.35, 0.8, 0x5b8a40], [-0.7, 1.1, 0x3f6b34], [0.1, 0.85, 0x4d7d3b]] as const) { c("vc", new THREE.CylinderGeometry(0.17 * s, 0.12 * s, 0.3 * s, 10), 0x9a4e34, IX1 + 3.1, 0.15 * s, z); for (let k = 0; k < 4; k++) c("vc", new THREE.IcosahedronGeometry(0.2 * s, 1), g, IX1 + 3.1 + Math.sin(k * 1.9) * 0.1, (0.42 + k * 0.13) * s, z + Math.cos(k * 1.9) * 0.1); }
+  broadleaf("vc", IX1 + 5.2, 0, -3.2, 1.05, seeded(8)); broadleaf("vc", IX1 + 5.6, 0, 1.6, 0.9, seeded(9));
   // our yard wall: low brick with a cream cap and a steel railing, a gate by the path
   for (const [a, b] of [[-15, IX1 + 0.7], [IX1 + 2.3, 15]]) {
     c("vc", BOX, 0x9a4632, (a + b) / 2, 0.55, YARD, 0, 0, 0, b - a, 1.1, 0.25);
@@ -410,11 +424,21 @@ export function buildRoom(scene: THREE.Scene, village: VillageSet | null = villa
   brickFronts(merged.brick, false, [0.98, 0.76, 0.68], 1.6); merged.brick.castShadow = merged.game.castShadow = false;
   for (const [k, order] of [["vc", 2], ["vc-metal", 2], ["bike", 2], ["flat", 3], ["far", 4]] as const) if (merged[k]) merged[k].renderOrder = order; // the room first, then the lane behind its walls, the land last
 
+  { const m = new THREE.Mesh(leafGeo, merged["k-in"].material); m.receiveShadow = true; leaf.add(m); }
+
   return {
-    update(t: number) { bubbles.forEach((b, k) => { b.position.y = 1.72 + Math.sin(t * 2.2 + k * 1.7) * 0.03; }); },
-    /** Shows the first n posters (in wall order), one draw call for all of them. */
-    setPosters(n: number) { posterGeo.setDrawRange(0, THREE.MathUtils.clamp(Math.floor(n), 0, POSTERS.length) * 6); },
+    /** The door: 0 shut, 1 open (out to the path). */
+    door(k: number) { leaf.rotation.y = 1.4 * k; },
+    /** For a scene, one of the room's two lamps goes where the picture lights are (null: back in its place). */
+    lamp(at: [number, number, number] | null, power = 15) { const [a, b] = lamps; if (at) b.position.set(...at); else b.position.set(3.6, 2.75, 1.5); b.intensity = at ? power : 15; a.intensity = at ? 6 : 15; },
+    /** Intern k's screen starts working, `after` seconds from now. */
+    fix(k: number, after = 0) { live.fix(k, after); },
+    /** The interns' question marks, off while a scene plays. */
+    marks(on: boolean) { bubbles.forEach((b, k) => { b.visible = on && !solved.has(k); }); },
+    update(t: number) { live.update(t); bubbles.forEach((b, k) => { b.position.y = 1.72 + Math.sin(t * 2.2 + k * 1.7) * 0.03; }); },
+    /** Shows the first n posters (in wall order) under their lights, one draw call for all of them and one for the lights. */
+    setPosters(n: number) { const k = THREE.MathUtils.clamp(Math.floor(n), 0, POSTERS.length) * 6; posterGeo.setDrawRange(0, k); poolGeo.setDrawRange(0, k); },
     /** Intern k has been helped: their ? goes. */
-    helped(k: number) { if (bubbles[k]) bubbles[k].visible = false; },
+    helped(k: number) { live.fix(k); solved.add(k); if (bubbles[k]) bubbles[k].visible = false; },
   };
 }

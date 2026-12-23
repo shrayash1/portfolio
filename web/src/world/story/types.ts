@@ -13,6 +13,7 @@ export interface ChapterInfo {
 export interface DialogueLine {
   who: string;
   text: string;
+  shot?: { cam: [number, number, number]; look: [number, number, number]; fov: number; blur?: number; at?: [number, number, number]; on?(): void }; // this line's own set-up, in place of the usual shoulders; at: what the two of them look at (a screen) instead of each other; on: once, as the line comes up
 }
 
 export interface Objective {

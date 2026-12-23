@@ -5,11 +5,13 @@ import { GAMES } from "../../portfolio/data";
 import { natureNow, placeNature } from "../engine/kit-nature";
 import { kitPotsOn, kitPotsTake } from "../engine/kit";
 import { kitTreesOn, kitTreesFlush } from "../engine/nature";
-import type { ChapterScene, SequenceSpec, Moment } from "./types";
+import type { ChapterScene, Moment } from "./types";
 import { AMB4 } from "./ambience";
 import type { DialogueLine } from "../story/types";
 import { loadVillage } from "../engine/kit-village";
-import { buildRoom, OFFICE, DOOR_BOX, OFFICE_FURNITURE, INTERN_X, INTERN_Z, FRAME_X, WALL_Z, MATES, Y } from "./ch4-scene";
+import { buildRoom, OFFICE, DOOR_BOX, OFFICE_FURNITURE, INTERN_X, INTERN_Z, DESK_Z, MATES, Y } from "./ch4-scene";
+import { loadNpc, type Character } from "../engine/characters";
+import { cast, FIRST_DAY, START, TEAM, WALL } from "./ch4-film";
 import { roomBoxes } from "../engine/kit";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
@@ -17,38 +19,18 @@ const CLIP = (name: string) => `journey/clips/${name}.glb`;
 const IX0 = OFFICE.x - OFFICE.w / 2, IX1 = OFFICE.x + OFFICE.w / 2, IZ0 = OFFICE.z - OFFICE.d / 2, IZ1 = OFFICE.z + OFFICE.d / 2;
 
 const INTERNS: Record<string, number> = { intern1: 0, intern2: 1, intern3: 2 }; // interactable (and objective) -> intern index
+/** An intern's question from the window side, the two of them over the desk; your answer from behind, the screen between you: it starts to work as you say it. */
+const deskShot = (x: number, n: number, solve: () => void): DialogueLine["shot"] => n === 0
+  ? { cam: [x + 1.02, 1.36, DESK_Z - 0.72], look: [x + 0.2, 1.3, INTERN_Z + 0.2], fov: 36, blur: 0.45 }
+  : { cam: [x - 0.86, 1.5, INTERN_Z + 1], look: [x - 0.12, 1.14, DESK_Z - 0.2], fov: 37, blur: 0.3, at: [x - 0.325, 1.04, DESK_Z - 0.26], on: solve };
 const NOT_YET: DialogueLine[] = [{ who: "You", text: "Seven empty frames. First, get everyone unstuck." }];
-const THOUGHT = "Leading isn't knowing everything. It's helping everyone get unstuck.";
 export const WALL_MOMENT: Moment = { title: "Seven games, one team", sub: "Arithmetica · Wack-a-Rat · Spell-Splatter · Frog Jump · Vidhya's Adventure · Rhythm Game · Multi-Brawl", kind: "wall" };
-const SPAWN = new THREE.Vector3(2.4, Y, -1.7); // in from the door, looking down the room: windows on the right, the brick poster wall on the left
+const SPAWN = new THREE.Vector3(START.x, Y, START.z); // in from the door, looking down the room: windows on the right, the brick poster wall on the left
 
-// the pan: along the poster wall at eye height, then back and up for the whole wall, filled
-const ALONG = [6.3, 4.5, 2.7, 0.9, -0.9, -2.7, -4.5, -6.3]; // left to right as you face the wall (+z): from +x to -x
-export const PAN: SequenceSpec = {
-  duration: 9,
-  points: [...ALONG.map((x) => [x, 1.65, 1.3] as [number, number, number]), [-3.2, 1.8, -0.6], [-0.4, 1.9, -2.3], [0, 1.9, -2.6]],
-  look: [...ALONG.map((x) => [x - 0.3, 1.72, WALL_Z] as [number, number, number]), [-1.5, 1.75, WALL_Z], [-0.5, 1.75, WALL_Z], [-0.4, 1.75, WALL_Z]],
-  hidePlayer: true, // the avatar would stand between the camera and the posters
-  onFrame(t01) { room?.setPosters(revealed(t01)); }, // a skip lands on t01 = 1: every frame filled
-};
-// when each frame fills: as the camera comes up to it (sampled once from the rail)
-const FILL_T = (() => {
-  const curve = new THREE.CatmullRomCurve3(PAN.points.map((p) => new THREE.Vector3(...p)));
-  return FRAME_X.map((fx) => { for (let i = 0; i <= 400; i++) if (curve.getPoint(i / 400).x <= fx + 0.4) return i / 400; return 1; });
-})();
-/** How many frames are filled at this point of the pan (0..7, in order; all 7 at the end). */
-export const revealed = (t01: number) => (t01 >= 1 ? FILL_T.length : FILL_T.filter((t) => t <= t01).length);
-// the still on the full wall while the thought is read: the player never gets control before the card
-const last = <T,>(a: T[]) => a[a.length - 1];
-// wide screens (~16:9 and wider): from the back of the room the whole wall fits; the gaze drifts gently across it. Anything
-// narrower (16:10, 4:3, square, portrait phones) can't fit 14 m of wall, so the gaze travels along it and every poster passes.
-const AT = last(PAN.points), WIDE: SequenceSpec = { duration: 3.5, hidePlayer: true, points: [AT, AT], look: [[-0.4, 1.75, WALL_Z], [0.4, 1.75, WALL_Z]] };
-const NARROW: SequenceSpec = { duration: 5, hidePlayer: true, points: [AT, AT], look: [[FRAME_X[0], 1.72, WALL_Z], [FRAME_X[6], 1.72, WALL_Z]] };
-export const holdFor = (aspect: number) => (aspect >= 1.7 || !Number.isFinite(aspect) ? WIDE : NARROW); // the held shot only fits ~16:9 and wider
-export const HOLD = WIDE;
-
+export { FIRST_DAY, WALL };
 let room: ReturnType<typeof buildRoom> | null = null;
-let helped = new Set<string>(), asking = new Set<string>(), panning = false, visit = 0; // visit: which build() is current
+let team: Character[] = [];
+let helped = new Set<string>(), asking = new Set<string>(), showing = false, visit = 0; // visit: which build() is current
 
 const CAB4: [number, number, number] = [2.0, -4.55, 0], TT: [number, number] = [4.3, -3.0]; // the cabinet by the north wall; the table-tennis table
 
@@ -67,12 +49,17 @@ export const chapter4: ChapterScene = {
   colliders: [...roomBoxes(OFFICE), DOOR_BOX, ...OFFICE_FURNITURE, arcadeBox(...CAB4), tableBox(...TT)],
   async build(scene) {
     MEM.build(scene);
-    visit++;
-    helped = new Set(); asking = new Set(); panning = false;
+    const me = ++visit, mine: Character[] = [];
+    helped = new Set(); asking = new Set(); showing = false; team = mine; cast.team = [];
     const ns = natureNow(); if (ns) kitPotsOn(); kitTreesOn(ns); const village = await loadVillage(); room = buildRoom(scene, village); kitTreesFlush(scene); if (ns) placeNature(scene, ns, kitPotsTake().map((p) => ({ ...p, c: 0x5d7a45 })), false, true); // the CC0 nature kit's trees and potted bushes, if in
+    cast.room = room;
     { const g = GAMES.find((g) => g.n === "Frog Jump")!; arcade(scene, ...CAB4, g.n, g.c, Y); } pingTable(scene, ...TT, Y); // a cabinet with one of yours; the table-tennis table
+    await Promise.all(TEAM.map((p, k) => loadNpc(NPC(p.name), undefined, CLIP(p.clip)).then((c) => { // the team on their feet, for the ending
+      if (me !== visit) return; // left (or came back) while this was loading
+      c.root.visible = false; scene.add(c.root); mine.push(c); cast.team[k] = c;
+    }).catch((e) => console.warn("a teammate failed to load", e))));
   },
-  update(t) { MEM.update(t); room?.update(t); },
+  update(t, dt) { MEM.update(t); room?.update(t); for (const c of team) if (c.root.visible) c.update(dt); },
   spawn: SPAWN, spawnYaw: Math.PI / 2,
   bounds: { minX: IX0 + 0.4, maxX: IX1 - 0.4, minZ: IZ0 + 0.85, maxZ: IZ1 - 0.4 }, // minZ: the camera never slips past the window glass (M3)
   objectives: [
@@ -101,29 +88,26 @@ export const chapter4: ChapterScene = {
     { id: "t-spawn", label: "", position: [SPAWN.x, Y, SPAWN.z], radius: 3, auto: true, thought: "Gairidhara. My first time leading a team. No pressure." },
   ],
   onInteract(id, api) {
+    if (id === "t-spawn") { void api.sequence(FIRST_DAY); return true; } // the chapter opens on its own scene
     if (MEM.handle(id, api)) return true;
     if (id === "play-frog") { void api.miniGame("frog"); return true; } // until you quit
     if (id === "pingpong") { void api.miniGame("pingpong"); return true; }
     const me = visit;
     if (id in INTERNS) { // the intern's question and your answer; then their ? goes and the counter ticks
       if (asking.has(id) || helped.has(id)) return true; // each intern once (a stale prompt can't reopen it)
-      asking.add(id);
-      void api.dialogue(chapter4.interactables.find((i) => i.id === id)!.dialogue!).then(() => {
+      asking.add(id); const k = INTERNS[id], X = INTERN_X[k]; room?.marks(false); api.placePlayer(X + 0.64, INTERN_Z + 0.64, 0.25); // beside the chair: a cut, hidden by the first shot
+      void api.dialogue(chapter4.interactables.find((i) => i.id === id)!.dialogue!.map((l, n) => ({ ...l, shot: deskShot(X, n, () => room?.fix(k, 1.4)) }))).then(() => {
         if (me !== visit) return; // a dialogue from an earlier visit
-        helped.add(id); room?.helped(INTERNS[id]); api.complete(id);
+        helped.add(id); room?.helped(k); room?.marks(true); api.sfx("chime", 0.5); api.complete(id);
       });
       return true;
     }
     if (id !== "wall") return;
-    if (panning) return true;
+    if (showing) return true;
     if (helped.size < 3) { void api.dialogue(NOT_YET); return true; }
-    panning = true;
+    showing = true;
     void (async () => {
-      await api.sequence(PAN);
-      if (me !== visit) return;
-      room?.setPosters(7); // and they stay
-      api.thought(THOUGHT);
-      await api.sequence(holdFor(typeof innerWidth === "number" ? innerWidth / innerHeight : NaN));
+      await api.sequence(WALL); // brings its own evening
       if (me !== visit) return;
       await api.moment(WALL_MOMENT);
       if (me !== visit) return;

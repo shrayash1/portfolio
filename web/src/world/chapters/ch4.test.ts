@@ -5,32 +5,35 @@ import * as THREE from "three";
 const room = vi.hoisted(() => ({ posters: [] as number[], helped: [] as number[] }));
 vi.mock("./ch4-scene", async (orig) => ({
   ...(await orig<typeof import("./ch4-scene")>()),
-  buildRoom: () => ({ update() {}, setPosters: (n: number) => room.posters.push(n), helped: (k: number) => room.helped.push(k) }),
+  buildRoom: () => ({ update() {}, fix() {}, door() {}, lamp() {}, marks() {}, setPosters: (n: number) => room.posters.push(n), helped: (k: number) => room.helped.push(k) }),
+}));
+vi.mock("../engine/characters", async (orig) => ({ // the team on their feet: their models need a browser too
+  ...(await orig<typeof import("../engine/characters")>()),
+  loadNpc: async () => ({ root: new THREE.Group(), setMotion() {}, play() {}, update() {} }),
 }));
 
-import { chapter4, PAN, HOLD, WALL_MOMENT, revealed, holdFor } from "./ch4";
-import { OFFICE, POSTERS, FRAME_X, WALL_Z, INTERN_X, INTERN_Z, OFFICE_FURNITURE, DOOR_Z } from "./ch4-scene";
+import { chapter4, FIRST_DAY, WALL, WALL_MOMENT } from "./ch4";
+import { OFFICE, POSTERS, FRAME_X, INTERN_X, INTERN_Z, OFFICE_FURNITURE, DOOR_Z } from "./ch4-scene";
 import { followCamera, pullInDistance, pushOut, BODY_R } from "../engine/camera";
 import { Objectives } from "../story/objectives";
 import type { ChapterApi, SequenceSpec } from "./types";
 
 const it_ = (id: string) => chapter4.interactables.find((i) => i.id === id)!;
-const fakeApi = (frames = false) => {
+const fakeApi = () => {
   const log: string[] = [];
   const api = {
     complete: vi.fn((id: string) => { log.push(`complete:${id}`); }),
     moment: vi.fn(async (m: { title: string }) => { log.push(`moment:${m.title}`); }),
-    sequence: vi.fn(async (s: SequenceSpec) => { log.push(s === HOLD ? "hold" : "pan"); if (frames) for (const t of [0.1, 0.5, 1]) s.onFrame?.(t); }),
+    sequence: vi.fn(async (s: SequenceSpec) => { log.push(s === WALL ? "wall" : s === FIRST_DAY ? "first day" : "?"); }),
     thought: vi.fn((t: string) => { log.push(`thought:${t}`); }),
     dialogue: vi.fn(async (lines: { text: string }[]) => { log.push(`dialogue:${lines[0].text}`); }),
     setTime: vi.fn(),
-    miniGame: vi.fn(async () => true),
+    miniGame: vi.fn(async () => true), placePlayer: vi.fn(), sfx: vi.fn(),
   };
   return { api: api as unknown as ChapterApi & typeof api, log };
 };
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 const help = async (api: ChapterApi, ids = ["intern1", "intern2", "intern3"]) => { for (const id of ids) { chapter4.onInteract?.(id, api); await flush(); } };
-const THOUGHT = "Leading isn't knowing everything. It's helping everyone get unstuck.";
 
 describe("chapter 4", () => {
   beforeEach(async () => { room.posters.length = 0; room.helped.length = 0; await chapter4.build(new THREE.Scene()); });
@@ -78,7 +81,7 @@ describe("chapter 4", () => {
     const { api, log } = fakeApi();
     expect(chapter4.onInteract?.("intern2", api)).toBe(true);
     await flush();
-    expect(api.dialogue).toHaveBeenCalledWith(it_("intern2").dialogue);
+    expect(api.dialogue.mock.calls[0][0].map((l) => ({ who: (l as { who?: string }).who, text: l.text }))).toEqual(it_("intern2").dialogue); // the written lines, each with its own shot
     expect(log).toEqual(["dialogue:The spelling words come out in the same order every time.", "complete:intern2"]);
     expect(room.helped).toEqual([1]);
   });
@@ -104,62 +107,33 @@ describe("chapter 4", () => {
     expect(api.sequence).not.toHaveBeenCalled();
   });
 
-  it("the wall after 3/3: the pan fills the frames, then the thought over a held shot, the moment, complete; no gaps", async () => {
-    const { api, log } = fakeApi(true);
+  it("opens on its own scene, once you are in the room", () => {
+    const { api, log } = fakeApi();
+    expect(chapter4.onInteract?.("t-spawn", api)).toBe(true); expect(log).toEqual(["first day"]);
+  });
+
+  it("the wall after 3/3: the scene, the moment, complete; no gaps", async () => {
+    const { api, log } = fakeApi();
     await help(api, ["intern3", "intern1", "intern2"]);
     log.length = 0;
     expect(chapter4.onInteract?.("wall", api)).toBe(true);
     chapter4.onInteract?.("wall", api); // pressing E again does nothing
     await flush(); // no timers: the player never gets control between the pan and the card
-    expect(log).toEqual(["pan", `thought:${THOUGHT}`, "hold", "moment:Seven games, one team", "complete:wall"]);
+    expect(log).toEqual(["wall", "moment:Seven games, one team", "complete:wall"]);
     expect(api.moment).toHaveBeenCalledWith({
       title: "Seven games, one team",
       sub: "Arithmetica · Wack-a-Rat · Spell-Splatter · Frog Jump · Vidhya's Adventure · Rhythm Game · Multi-Brawl",
       kind: "wall",
     });
     expect(api.moment).toHaveBeenCalledWith(WALL_MOMENT);
-    expect(room.posters.at(-1)).toBe(7); // all filled, and they stay
-    for (let i = 1; i < room.posters.length; i++) expect(room.posters[i]).toBeGreaterThanOrEqual(room.posters[i - 1]);
-  });
-
-  it("the pan is ~8 s along the poster wall, filling the frames one by one as it passes", () => {
-    expect(PAN.duration).toBeGreaterThanOrEqual(7.5);
-    expect(PAN.duration).toBeLessThanOrEqual(10);
-    expect(revealed(0)).toBe(0);
-    expect(revealed(1)).toBe(7);
-    let last = 0;
-    for (let t = 0; t <= 1.0001; t += 0.01) { const n = revealed(t); expect(n - last).toBeLessThanOrEqual(1); expect(n).toBeGreaterThanOrEqual(last); last = n; }
-    // each frame fills as the camera comes up to it
-    for (let k = 0; k < 7; k++) {
-      const t = (() => { for (let s = 0; s <= 1; s += 0.001) if (revealed(s) > k) return s; return 2; })();
-      const camX = new THREE.CatmullRomCurve3(PAN.points.map((p) => new THREE.Vector3(...p))).getPoint(t).x;
-      expect(Math.abs(camX - FRAME_X[k]), `frame ${k}`).toBeLessThan(1.2);
-    }
-    expect(PAN.look.slice(0, 7).every((l) => Math.abs(l[2] - WALL_Z) < 0.01)).toBe(true); // looking at the wall
-    const end = PAN.points[PAN.points.length - 1];
-    expect(HOLD.points.every((p) => p.every((v, i) => v === end[i]))).toBe(true);
-    expect(HOLD.duration).toBeGreaterThanOrEqual(3);
-    expect(PAN.hidePlayer && HOLD.hidePlayer).toBe(true); // the avatar never stands between the camera and the posters (V8)
   });
 
   it("the wall reads left to right in the moment's order (M1): looking at it (+z), screen-left is +x", () => {
     for (let k = 1; k < 7; k++) expect(FRAME_X[k]).toBeLessThan(FRAME_X[k - 1]);
-    expect(PAN.points[0][0]).toBeGreaterThan(PAN.points[6][0]); // the pan runs the same way
   });
 
   it("the player can't stand close enough to the windows for the camera to slip past the glass (M3)", () => {
     expect(chapter4.bounds.minZ).toBeGreaterThanOrEqual(OFFICE.z - OFFICE.d / 2 + 0.85);
-  });
-
-  it("Esc during the pan still fills every frame and goes straight on to the thought and the card", async () => {
-    const { api, log } = fakeApi();
-    api.sequence.mockImplementation(async (s: SequenceSpec) => { log.push(s === HOLD ? "hold" : "pan"); s.onFrame?.(1); });
-    await help(api);
-    log.length = 0;
-    chapter4.onInteract?.("wall", api);
-    await flush();
-    expect(room.posters.at(-1)).toBe(7);
-    expect(log).toEqual(["pan", `thought:${THOUGHT}`, "hold", "moment:Seven games, one team", "complete:wall"]);
   });
 
   it("seven posters in the brief's order, two from the game images, five drawn", () => {
@@ -184,12 +158,12 @@ describe("chapter 4", () => {
     chapter4.onInteract?.("wall", api); await flush();
     expect(api.sequence).not.toHaveBeenCalled(); // the stale intern1 did not count
     await help(api, ["intern1"]);
-    let pan!: () => void;
-    api.sequence.mockImplementationOnce(() => new Promise<void>((r) => { pan = r; }));
+    let scene!: () => void;
+    api.sequence.mockImplementationOnce(() => new Promise<void>((r) => { scene = r; }));
     api.complete.mockClear();
     chapter4.onInteract?.("wall", api); await flush();
     await chapter4.build(new THREE.Scene());
-    pan(); await flush();
+    scene(); await flush();
     expect(api.moment).not.toHaveBeenCalled();
     expect(api.complete).not.toHaveBeenCalled();
   });
@@ -281,31 +255,5 @@ describe("chapter 4", () => {
     expect(chapter4.sky?.morning?.dens).toBeLessThan(0.0019);
     expect(chapter4.sky?.morning?.hemi).toBeLessThan(0.75);
     expect(chapter4.sky?.golden?.hemi).toBeLessThan(0.6);
-  });
-});
-
-describe("the closing hold frames the finished wall (all 7 posters)", () => {
-  const inView = (aspect: number, spec: SequenceSpec, t01: number) => {
-    const pos = new THREE.CatmullRomCurve3(spec.points.map((p) => new THREE.Vector3(...p))).getPoint(t01);
-    const look = new THREE.CatmullRomCurve3(spec.look.map((p) => new THREE.Vector3(...p))).getPoint(t01);
-    const cam = new THREE.PerspectiveCamera(58, aspect, 0.1, 1200); cam.position.copy(pos); cam.lookAt(look); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-    const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    return FRAME_X.map((x) => [-0.55, 0.55].every((dx) => fr.containsPoint(new THREE.Vector3(x + dx, 1.72, WALL_Z))));
-  };
-  it("on a wide screen every poster is in frame for the whole hold, looking at the wall (+z)", () => {
-    const h = holdFor(16 / 9);
-    expect(h.hidePlayer).toBe(true);
-    expect(h.duration).toBeGreaterThanOrEqual(3);
-    for (const t of [0, 0.25, 0.5, 0.75, 1]) expect(inView(16 / 9, h, t).every(Boolean), `t ${t}`).toBe(true);
-    expect(h.look[0][2]).toBeGreaterThan(h.points[0][2]); // facing the poster wall, not the windows
-  });
-  it("on a portrait phone, and on 16:10, 4:3 and square screens, the hold travels along the wall so every poster comes into frame", () => {
-    for (const aspect of [9 / 19.5, 1.6, 1.33, 1.0]) {
-      const h = holdFor(aspect), seen = new Array(7).fill(false);
-      for (let t = 0; t <= 1.0001; t += 0.02) inView(aspect, h, t).forEach((v, k) => { if (v) seen[k] = true; });
-      expect(seen.every(Boolean), `aspect ${aspect}`).toBe(true);
-    }
-    expect(holdFor(1.6)).not.toBe(holdFor(16 / 9)); // the held wide shot only where it fits
-    expect(holdFor(1.7)).toBe(holdFor(16 / 9));
   });
 });

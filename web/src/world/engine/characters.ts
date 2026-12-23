@@ -57,6 +57,9 @@ function prepare(url: string): Promise<Prepared> {
       model.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       // Mesh2Motion models share the clips' rig, so they play them as they are
       const shared = !!model.getObjectByName("pelvis");
+      if (shared) model.traverse((o) => { // their clothes are painted in pure white, brighter than any cloth: in sunlight a shirt burned out. The brightest come down a quarter, dark ones and skin hardly change
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && !Array.isArray(m)) m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb *= 1. - .28 * diffuseColor.rgb;"); };
+      });
       { let h: THREE.Object3D | undefined; model.traverse((o) => { if (!h && /(^head|Head)$/.test(o.name)) h = o; }); if (h) { model.updateMatrixWorld(true); model.userData.headRest = model.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(h.getWorldQuaternion(new THREE.Quaternion())).invert().toArray(); } } // which way the face points on the head bone
       if (/(school|college|me)\.glb$/.test(url)) backpack(model);
       return { model, clips: shared ? clips : retarget(model, scene, clips), shared };

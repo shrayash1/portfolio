@@ -18,7 +18,7 @@ const build = () => {
 it("the team room and Gairidhara build into a few merged meshes (draw-call budget)", () => {
   const { meshes, r } = build();
   for (const m of meshes) expect(m.geometry?.getAttribute("position")?.count, "every bucket merged").toBeGreaterThan(0);
-  expect(meshes.length).toBeLessThanOrEqual(20);
+  expect(meshes.length).toBeLessThanOrEqual(22); // (with the door that opens, the pools of light on the wall and the interns' live screens)
   expect(meshes.filter((m) => m.castShadow).length).toBeLessThanOrEqual(6);
   expect(() => r.update(1.2)).not.toThrow();
 });

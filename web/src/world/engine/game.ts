@@ -75,7 +75,7 @@ export class Game {
   private seq: { spec: SequenceSpec; t: number; done: () => void; shot?: number } | null = null;
   // the player as an actor in a film made of shots, and the camera of a conversation
   private heroY: number | null = null; private heroV = 0; private heroTalk = false; private veil: HTMLElement | null = null; private cutNext = false; private packed = false; // packed: a scene ended in this frame
-  private talk: { who: Character | null; at: THREE.Vector3; side: 1 | -1; n: number; total: number; set: Setup | null; t: number } | null = null;
+  private talk: { who: Character | null; at: THREE.Vector3; side: 1 | -1; n: number; total: number; set: Setup | null; t: number; eyes?: THREE.Vector3 | null } | null = null;
   private readonly hero: Hero = {
     pos: new THREE.Vector3(),
     head: () => this.pc.headAt?.(new THREE.Vector3()) ?? this.player.position.clone().setY(this.player.position.y + 1.6),
@@ -471,13 +471,14 @@ export class Game {
   private direct(line: DialogueLine | null) {
     const k = this.talk; if (!line) { this.endTalk(); return; }
     this.pc.face?.say(line.who === "You" ? line.text : null); this.heroTalk = line.who === "You";
-    if (!k || this.ride || this.chapter.shot?.(this.player.position)) return;
+    line.shot?.on?.(); if (!k || this.ride || this.chapter.shot?.(this.player.position)) return;
     k.n++; k.t = 0;
     const me = this.hero.head(), mono = k.at.lengthSq() === 0 && !k.who, to = k.who?.headAt?.(new THREE.Vector3()) ?? k.at.clone();
     if (mono) { const f = this.player.rotation.y; to.set(me.x - Math.sin(f) * 2, me.y, me.z - Math.cos(f) * 2); }
     const mine = line.who === "You", want = mono ? "solo" : pick(k.n, k.total), kinds = [want, "over", "close"] as const;
-    if (k.who) k.who.play(mine ? "idle" : "talk"); if (mine) k.who?.nod?.(); else if (k.n > 0) this.pc.nod?.();
-    k.set = null;
+    if (k.who && !this.npcs.find((n) => n.c === k.who)?.spec.clip) k.who.play(mine ? "idle" : "talk"); if (mine) k.who?.nod?.(); else if (k.n > 0) this.pc.nod?.();
+    k.set = null; k.eyes = null;
+    if (line.shot) { const s = line.shot, v = (p: [number, number, number]) => new THREE.Vector3(...p); k.set = { pos: v(s.cam), look: v(s.look), fov: s.fov, blur: s.blur ?? 0.4 }; k.eyes = s.at ? v(s.at) : null; return; }
     for (const kind of kinds) for (const s of k.n === 0 ? [1, -1] as const : [k.side]) {
       if (k.set) break;
       const side = (mine ? s : -s) as 1 | -1, c = coverage(kind, mine ? me : to, mine ? to : me, side, mine), g = this.chapter.groundY?.(c.pos.x, c.pos.z);
@@ -628,7 +629,7 @@ export class Game {
     }
     if (this.dialogue && this.talk) { // the two of them look at each other, and turn to each other
       const k = this.talk, to = k.who?.headAt?.(this.head) ?? (k.at.lengthSq() ? this.head.copy(k.at) : null);
-      if (to) { this.hero.face(Math.atan2(p.x - to.x, p.z - to.z), dt); this.pc.gaze?.(to); k.who?.gaze?.(this.hero.head()); }
+      if (to) { this.hero.face(Math.atan2(p.x - to.x, p.z - to.z), dt); this.pc.gaze?.(k.eyes ?? to); k.who?.gaze?.(k.eyes ?? this.hero.head()); }
     }
     const v = acting ? this.heroV : speed; if (this.heroTalk && v < 0.25 && !this.stamina.tired) this.pc.play("talk"); else this.pc.setMotion(v);
     this.pc.update(dt);

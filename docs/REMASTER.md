@@ -84,7 +84,8 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 ### 4 · Team lead (ChimpVine)
 - Story: he helps three interns; the wall of posters fills.
 - New: he walks the wall with the interns behind him, posters filling as he passes → he turns, sees them looking → holds.
-- [ ] wall · [ ] intern conversations · [ ] tested
+- [x] opening (new: he comes in through the door on his first day) · [x] wall · [x] intern conversations (each has its own shots; the bug is live on the screen and starts working as he answers) · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 49 draw calls and 382k triangles)
+- [ ] sound pass
 
 ### 5 · The break (Api Base Camp)
 - Story: six months, one test, one big decision; the walk to base camp; sunrise.
