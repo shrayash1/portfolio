@@ -136,7 +136,9 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [x] Chapter 8: each application has its own shot, turned to the street with the shop behind him (it showed his back); speed signs no longer glow at night; hedges and the green trees calmer; the houses' model is no longer loaded there for nothing
 - [x] Chapter 8's moon has a real face: seas, craters, rays and a shaded edge (`engine/moon.ts`)
 - [x] The real vlog in the corner shows the same moment as the scene (start times picked by eye in `story/vlogs.ts`); graduation day has no video, so his own photo is there; no captions, no black box while it loads
-- [x] Riders hold the grips and stand on the pegs, the stand is folded away; Pokhara's chairs have legs; graduation caps are fitted to each head, his included; Kanchenjunga is a broad range, not two needles
+- [x] Riders lean in and close their hands round the grips, palms down, elbows bent (2 to 3 cm from the bar all through the ride; `engine/bikes.test.ts`), and stand on the pegs, the stand is folded away; the friend waves beside his head; Pokhara's chairs have legs; graduation caps are fitted to each head, his included; Kanchenjunga is a broad range, not two needles
+- [x] Chapter 1: the street dog sits, watches you and wags (`engine/dog.ts`; its pack has no sitting clip, so the pose is code-made); go near and you can kneel and pet it. No trees in the street any more, by the owner's wish; the potted plants stay
+- [x] The website's five pictures of the game are from the current game
 - [x] Near trees no longer have a jagged dark edge on high quality (the shadow pass drew leaf cards as solid squares)
 - [ ] Small things left in chapter 8: cars reflect a fixed sky, not the street; some kit lorries are over the phone triangle aim (the chapter as a whole is under its limit)
 - [~] There are eight people for the whole game, so faces come back in other chapters, in other clothes where they are someone else

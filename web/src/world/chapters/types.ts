@@ -50,6 +50,7 @@ export interface Hero {
   mood(m: import("../engine/face").Mood): void;
   nod(): void;
   wave?(k: number, kind?: "namaste"): void; // an arm up, waving, 0..1 (or palms together)
+  pet?(k: number, at: THREE.Vector3): void; // down on one knee, a hand on that spot, 0..1
   wear?(c: Character): void; // the same person in other clothes (loaded beforehand), from here on
   talk(on: boolean): void; // the talking gestures
   clip?(c: Clip): void; // from here on, this piece of the real video in the corner

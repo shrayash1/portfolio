@@ -177,7 +177,7 @@ export const chapter2: ChapterScene = {
   update(t, dt, player) {
     if (player) { me2.copy(player); if (stage) lightRoom(stage, player.x, player.z); }
     campus?.update(t);
-    if (falls?.root.visible) { falls.update(t); riders.time = t; for (const r of [...riders.friends, riders.me]) if (r) { r.c.update(dt); if (r.bike.visible) holdOn(r.g, r.c.root, r.free); } } // only animate what is on screen
+    if (falls?.root.visible) { falls.update(t); riders.time = t; for (const r of [...riders.friends, riders.me]) if (r) { r.c.update(dt); if (r.bike.visible) holdOn(r.g, r.c.root, r.free, t); } } // only animate what is on screen
     if (pokhara?.root.visible) { for (const c of castChars) c.update(dt); pokhara.update(t); }
     if (trip?.roots.gangtok.visible || trip?.roots.tiger.visible) for (const c of hills.folk) c?.update(dt);
     if (coder.me?.root.visible) { coder.me.update(dt); if (Math.floor(t * 24) !== coder.frame) { coder.frame = Math.floor(t * 24); campus?.playScreen(t); } }

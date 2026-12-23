@@ -76,7 +76,7 @@ export class Game {
   private dlgDone: (() => void) | null = null;
   private seq: { spec: SequenceSpec; t: number; done: () => void; shot?: number } | null = null;
   // the player as an actor in a film made of shots, and the camera of a conversation
-  private heroY: number | null = null; private heroV = 0; private heroTalk = false; private heroWave = 0; private heroHello: "namaste" | undefined; private veil: HTMLElement | null = null; private cutNext = false; private packed = false; // packed: a scene ended in this frame
+  private heroY: number | null = null; private heroV = 0; private heroTalk = false; private heroWave = 0; private heroHello: "namaste" | undefined; private heroPet: { blend: number; at: THREE.Vector3 } | undefined; private veil: HTMLElement | null = null; private cutNext = false; private packed = false; // packed: a scene ended in this frame
   private talk: { who: Character | null; at: THREE.Vector3; side: 1 | -1; n: number; total: number; set: Setup | null; t: number; eyes?: THREE.Vector3 | null } | null = null;
   private readonly hero: Hero = {
     pos: new THREE.Vector3(),
@@ -90,7 +90,7 @@ export class Game {
     },
     face: (yaw, dt) => { this.yaw = this.player.rotation.y += angleDiff(yaw, this.player.rotation.y) * (1 - Math.exp(-dt * 6)); },
     gaze: (g) => this.pc.gaze?.(g ? (Array.isArray(g) ? new THREE.Vector3(...g) : g) : null),
-    mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), clip: (c) => store.set({ clip: (this.seqClip = c) }), talk: (on) => { this.heroTalk = on; }, wave: (k, kind) => { this.heroWave = k; this.heroHello = kind; },
+    mood: (m) => this.pc.face?.mood(m), nod: () => this.pc.nod?.(), npc: (i) => this.npcs.find((n) => n.spec === this.chapter.npcs[i])?.c, sfx: (n, g) => this.cue(n, g), clip: (c) => store.set({ clip: (this.seqClip = c) }), talk: (on) => { this.heroTalk = on; }, wave: (k, kind) => { this.heroWave = k; this.heroHello = kind; }, pet: (blend, at) => { this.heroPet = blend > 0 ? { blend, at } : undefined; },
     wear: (c) => { const o = this.pc; if (o === c) return; c.root.position.copy(o.root.position); c.root.rotation.copy(o.root.rotation); c.root.visible = o.root.visible; this.scene.add(c.root); o.root.removeFromParent(); this.pc = c; },
     light: (name, over) => this.api.setTime(name, over),
     follow: () => { const f = followCamera(this.player.position, this.yaw, this.pitch, this.dist); return { pos: f.pos.toArray(), look: f.look.toArray() }; },
@@ -438,7 +438,7 @@ export class Game {
     if (!q) return;
     this.seqEndT = this.t; this.packed = true;
     if (q.spec.shots) { // the lens, the focus and the actor go back to how play has them
-      q.spec.finish?.(this.hero); this.heroV = 0; this.heroTalk = false; this.heroWave = 0; this.pc?.gaze?.(null); this.pc?.face?.mood("calm"); this.pc?.face?.say(null);
+      q.spec.finish?.(this.hero); this.heroV = 0; this.heroTalk = false; this.heroWave = 0; this.heroPet = undefined; this.pc?.gaze?.(null); this.pc?.face?.mood("calm"); this.pc?.face?.say(null);
       this.r?.setLens?.(3, 0); this.camera.fov = 58; this.camera.updateProjectionMatrix(); this.cutNext = true; // straight to the walking camera (a film that ends on it: no cut to see)
     }
     q.done();
@@ -623,7 +623,7 @@ export class Game {
     if (this.puncher.step(dt)) this.punch(p);
     this.fightStep(dt, p, talking || !!ride);
     this.hurtT -= dt;
-    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jumpK, hurt: this.hurtT > 0 || fell ? 1 : 0, crouch: this.landing.step(dt) * 7, look: this.glance(talking || !!ride), wave: this.heroWave > 0 ? { blend: this.heroWave, t: this.t, kind: this.heroHello } : undefined });
+    this.pc.pose?.({ punch: this.puncher.pose(), jump: this.jumpK, hurt: this.hurtT > 0 || fell ? 1 : 0, crouch: this.landing.step(dt) * 7, look: this.glance(talking || !!ride), pet: this.heroPet, wave: this.heroWave > 0 ? { blend: this.heroWave, t: this.t, kind: this.heroHello } : undefined });
     this.jumpK += (Math.min(1, this.jump.y / 0.5) - this.jumpK) * (1 - Math.exp(-dt * 30)); // tucked at the top, feet down in time to land
     const speed = this.vel.length();
     let yawRate = 0;

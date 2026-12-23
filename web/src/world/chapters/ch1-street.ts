@@ -70,8 +70,7 @@ const stripes = () => canvasTexture(64, 512, (c) => { for (let i = 0; i < 16; i+
 export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null, village: VillageSet | null = villageNow()) {
   const FLOOR_H = 3.0; // the café's ceiling lamps hang from just under its first floor
   const kitHouses: House[] = []; // the painted houses: Quaternius's village kit (stone and plaster modules, dark-wood windows, shutters, doors), in Kathmandu colours
-  const shades: [number, number, number][] = []; // [side, z0, z1] of every awning: no street tree stands under one
-  const plants: Plant[] = []; // the CC0 nature kit's trees and bushes (when it loaded), placed instanced at the end
+  const plants: Plant[] = []; // the CC0 nature kit's bushes and flowers (when it loaded), placed instanced at the end
   let live = true; // the houses past the end of the street still draw their rnd() numbers (so nearer ones stay as approved) but are not built
   let cafeAt: { cz: number; wk: number; nm: number; floors: number } | null = null; // the café house, once it is a kit house with a glass front
   let skip = false; // a kit house: its walls, windows and door come from the village kit, so the code-made ones are skipped (their random draws still run)
@@ -83,7 +82,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   const drnd = seeded(101);
   const dpick = <T,>(a: T[]) => a[Math.floor(drnd() * a.length)];
   const v = (geo: THREE.BufferGeometry, color: number, ...a: number[]) => put("vc", tint(geo, color), ...(a as [number, number, number])); // vertex-coloured: many colours, one draw call
-  const houses: THREE.Box3[] = [], doors: [number, number, number][] = [], trees: [number, number][] = [];
+  const houses: THREE.Box3[] = [], doors: [number, number, number][] = [];
   let painted = 0;
   const polesXZ: [number, number][] = [], polesAt = [2, -9, -20, -31, -42, -53, -64]; // (the poles' z, both sides)
 
@@ -104,7 +103,6 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   const DRAPE = new THREE.BoxGeometry(0.03, 1, 1, 1, 1, 8); { const p = DRAPE.getAttribute("position"); for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + Math.cos(p.getZ(i) * Math.PI * 4) * 0.028); DRAPE.computeVertexNormals(); } // hanging cloth: two soft folds
   /** A shop awning (code-made: no kit has a striped one): one striped cloth from the wall over the front beam into its scalloped edge, so every stripe runs on; under it a timber frame that carries it: wall plate, rafters, front beam, on braces from the wall or (posts) on two posts to the ground. */
   const canopy = (side: number, zc: number, L: number, yw: number, posts = false) => {
-    if (live) shades.push([side, zc - L / 2, zc + L / 2]);
     const D = 1.42, drop = 0.48, out = (k: number) => side * (WALK - k), top = (d: number) => yw - drop * (d / D), pos: number[] = [], uv: number[] = [];
     const tri = (...p: [number, number, number, number][]) => { for (const [d, y, z, i] of p) { pos.push(out(d), y, zc - L / 2 + z * L); uv.push(d / D, (i + 0.5) / 16); } }; // (i: its stripe, for the whole length of the cloth)
     const quad = (i: number, a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number]) => tri([...a, i], [...b, i], [...c, i], [...a, i], [...c, i], [...d, i]);
@@ -400,23 +398,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
     solidPost(x, zz, 0.08);
   }
 
-  // trees
-  // (out of the house rows: before the first house, and behind the rows where they rise over the roofs)
-  for (const [x, z, s] of [[-7.5, 9.6, 1], [17.5, -22, 1.7], [-17.5, -52, 1.7], [-9, -78, 1], [16, -80, 1], [-16, -90, 1]]) {
-    if (!nature) put("bark", new THREE.CylinderGeometry(0.16, 0.24, 3.2, 8), x, 1.6 * s, z, 0, 0, 0, s, s, s);
-    for (let k = 0; k < 5; k++) { const r = 1.3 + rnd() * 0.7, ox = (rnd() - 0.5) * 1.8 * s, oy = (3.6 + rnd() * 1.6) * s, oz = (rnd() - 0.5) * 1.8 * s; if (!nature) put("leaf", new THREE.IcosahedronGeometry(r, 1), x + ox, oy, z + oz, 0, 0, 0, s, s, s); } // (the same draws either way: the layout keeps its numbers)
-    if (nature) { plants.push({ kind: "tree", x, y: 0, z, s: 0.62 * s, ry: x * 1.7 + z }); for (const a of [0.6, 2.9]) plants.push({ kind: "bush", x: x + Math.cos(a) * 1.4 * s, y: 0, z: z + Math.sin(a) * 1.4 * s, s: 0.45 + 0.1 * s, ry: a * 3 }); }
-    trees.push([x, z]); solidPost(x, z, 0.24 * s);
-  }
-
-  if (nature) { // street trees in stone planters, wherever a side has 3 m free of doors, shops, poles and stalls: their crowns dapple the stones
-    const clear = (s: number, z: number) => !doors.some(([f, dz]) => Math.sign(f) === s && Math.abs(dz - z) < 1.5) && !polesAt.some((p) => Math.abs(p - z) < 0.9) && Math.abs(z - TEA_Z) > 4 && Math.abs(z - CAFE_Z) > 4.5 && !shades.some(([b, a, e]) => b === s && z > a - 0.6 && z < e + 0.6);
-    let last = 99; for (let z = 1.2, n = 0; z > GATE_Z + 5 && n < 7; z -= 0.4) for (const s of [1, -1]) {
-      if (last - z < 6 || !clear(s, z)) continue; last = z; n++; const x = s * (WALK - 0.72);
-      put("sidewalk", rbox(0.78, 0.42, 0.78, 0.05), x, 0.37, z); put("trim", BOX, x, 0.585, z, 0, 0, 0, 0.6, 0.02, 0.6); solidBox(x - 0.4, z - 0.4, x + 0.4, z + 0.4, 0.9);
-      plants.push({ kind: "tree", x, y: 0.5, z, s: 0.42 + 0.05 * (n % 3), ry: z * 1.9 });
-    }
-  }
+  for (let i = 0; i < 120; i++) rnd(); // (the trees that stood here are gone, by the owner's wish; their draws still run, so the rest of the street keeps its place)
 
   pagoda(5, -101, 0, 1.45); // the old temple beyond the school, over its roof
   // big terracotta pots by the doors, against the walls, clear of the walkers: the kit's bush in a thrown pot
@@ -566,5 +548,5 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   if (nature) for (const zc of [CAFE_Z, TEA_Z]) for (const s of [-1, 1]) for (const dz of [-1.4, 1.4]) plants.push({ kind: "flowers", x: s * (WALK - 0.5), y: 0.16, z: zc + dz, s: 0.32, ry: zc + dz });
   if (nature) placeNature(scene, nature, plants);
   if (nature) dapple(scene, Array.from({ length: 9 }, (_, i) => [[-1.6, 0.9, -0.4][i % 3], 7 - i * 7.4]), 160, 37); // (the golden preset's sun)
-  return { glass: mats.glass, bulb: mats.bulb, updateFlags, colliders, houses, doors, trees, poles: polesXZ, painted };
+  return { glass: mats.glass, bulb: mats.bulb, updateFlags, colliders, houses, doors, poles: polesXZ, painted };
 }

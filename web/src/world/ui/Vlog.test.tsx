@@ -34,7 +34,7 @@ describe("the registry (story/vlogs.ts)", () => {
     expect(thumbUrl("LQ-QJ7D0bXA")).toBe("https://i.ytimg.com/vi/LQ-QJ7D0bXA/hqdefault.jpg");
     expect(CLIPS.ride).toEqual({ id: "LQ-QJ7D0bXA", start: 256 });
     expect(CLIPS.falls).toEqual({ id: "LQ-QJ7D0bXA", start: 740 });
-    expect(clipUrl(CLIPS.ride)).toBe("https://www.youtube-nocookie.com/embed/LQ-QJ7D0bXA?autoplay=1&mute=1&controls=0&start=256&playsinline=1&rel=0&enablejsapi=1");
+    expect(clipUrl(CLIPS.ride)).toBe("https://www.youtube-nocookie.com/embed/LQ-QJ7D0bXA?autoplay=1&mute=1&controls=0&start=253&playsinline=1&rel=0&enablejsapi=1");
   });
 });
 
@@ -106,7 +106,7 @@ describe("the in-sequence clip (picture-in-picture)", () => {
     await mount(<ClipPip clip={CLIPS.ride} />);
     const f = document.querySelector("iframe")!;
     expect(f.src).toBe(clipUrl(CLIPS.ride));
-    expect(f.src).toContain("mute=1"); expect(f.src).toContain("start=256"); expect(f.src).not.toContain("loop"); // (a loop goes back to 0:00)
+    expect(f.src).toContain("mute=1"); expect(f.src).toContain("start=253"); expect(f.src).not.toContain("loop"); // (a loop goes back to 0:00)
     expect(f.closest(".clippip")!.getAttribute("aria-hidden")).toBe("true");
     act(() => root?.unmount());
     await mount(<ClipPip clip={CLIPS.graduation} />); // no video of that day: the photo

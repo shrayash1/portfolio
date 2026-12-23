@@ -1,3 +1,5 @@
+import * as THREE from "three";
+import type { Dog } from "../engine/dog";
 import { film } from "../engine/sequence";
 import type { Hero, V3 } from "./types";
 import { GATE_Z } from "./ch1-street";
@@ -25,6 +27,18 @@ export const MORNING = film([
   lines: [{ at: 8.4, for: 4.4, who: "You", text: "Golden light on the bricks again. Another school day in Kathmandu." }],
   opening: true, finish: (h) => h.at(X, SPAWN_Z, 0),
 });
+
+/** Petting the street dog: down on one knee, a hand on its head, and it leans in. */
+export const petting = (dog: Dog) => {
+  const o = dog.root.position, yaw = dog.root.rotation.y, f = [Math.sin(yaw), Math.cos(yaw)], r = [f[1], -f[0]], by = (fwd: number, y: number, side: number): V3 => [o.x + f[0] * fwd + r[0] * side, o.y + y, o.z + f[1] * fwd + r[1] * side]; // from the dog: ahead of it, up, to its left
+  let t = 0; const S = THREE.MathUtils.smoothstep, stand = 0.84, side = -0.14, hold = (h: Hero, k: number, dt: number) => { t += dt; h.pet?.(k, dog.crown(0.35 + 0.35 * Math.sin(t * 2.6))); dog.pet = S(k, 0.7, 1); };
+  const there = by(stand, 0, side), back = by(stand + 0.7, 0, side);
+  return film([
+    { dur: 3, cam: [by(0.7, 0.95, -2.6), by(0.62, 0.85, -2.3)], look: by(0.45, 0.72, 0), fov: 36, blur: 0.5, start: (h) => { t = 0; h.at(back[0], back[2], yaw); h.mood("warm"); h.gaze(dog.crown()); h.sfx("cloth", 0.6); }, play: (u, dt, h) => { h.walk(there[0], there[2], 0.9, dt); h.face(yaw, dt); hold(h, S(u, 0.35, 0.95), dt); } },
+    { dur: 3.6, cam: [by(0.75, 0.62, -1.3), by(0.6, 0.66, -1.2)], look: by(0.2, 0.62, 0), fov: 30, blur: 0.8, start: (h) => { h.at(there[0], there[2], yaw); h.sfx("cloth", 0.5); }, play: (_u, dt, h) => hold(h, 1, dt) },
+    { dur: 3.4, cam: [by(-0.75, 1.12, 0.55), by(-0.8, 1.2, 0.6)], look: by(0.75, 0.98, side), fov: 34, blur: 0.6, start: (h) => h.mood("happy"), play: (u, dt, h) => { if (u > 0.55) dog.root.updateMatrixWorld(true); hold(h, 1 - S(u, 0.6, 0.98), dt); } },
+  ], { lines: [{ at: 3.6, for: 2.6, who: "You", text: "Good dog." }], finish: (h) => { dog.pet = 0; h.pet?.(0, dog.crown()); h.at(there[0], there[2], yaw); } });
+};
 
 /** After the friend's last word; `said` is the line he thinks as they walk in. */
 export const atTheGate = (said: string) => film([

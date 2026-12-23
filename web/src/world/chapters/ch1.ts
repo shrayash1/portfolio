@@ -4,17 +4,18 @@ import { loadNature } from "../engine/kit-nature";
 import { loadVillage } from "../engine/kit-village";
 import type { ChapterScene, DriveView } from "./types";
 import { AMB1 } from "./ambience";
-import { MORNING, atTheGate } from "./ch1-film";
+import { MORNING, petting, atTheGate } from "./ch1-film";
 import { buildStreet, ROAD, WALK, CAFE_Z, TEA_Z, GATE_Z } from "./ch1-street";
+import type { Dog } from "../engine/dog";
 import { loadCreature, loadAvatarActor, type Character } from "../engine/characters";
 import { makeBicycle } from "./ch1-bicycle";
 import { takeSolids, pushOutPosts, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
 
 const NPC = (name: string) => `journey/npcs/${name}.glb`;
-const DOG: [number, number, number] = [2.1, 0.01, -18]; // asleep at the edge of the road
+const DOG: [number, number, number] = [2.1, 0.01, -18]; // sitting at the edge of the road
 let street: ReturnType<typeof buildStreet> | null = null;
-let dog: { update(dt: number): void } | null = null;
+let dog: Dog | null = null;
 let visit = 0; // which build() is current
 let posts: Post[] = []; // the street's poles, lamps, trees, stools and the dog: solid for the body only
 type Bicycle = ReturnType<typeof makeBicycle>;
@@ -45,8 +46,8 @@ export const chapter1: ChapterScene = {
     dog = null; bicycles = []; bicycle = null; rider = null;
     const me = ++visit; entering = false;
     // the dog is scenery: if it fails to load, the street still plays (its load starts now, alongside the nature kit's)
-    const dogLoad = loadCreature("journey/animals/dog.glb", "journey/animals/dog-sleep.glb", 0.55)
-      .then((d) => { if (me !== visit) return; /* left and came back while it loaded */ d.root.position.set(...DOG); d.root.rotation.y = 2.2; scene.add(d.root); dog = d; })
+    const dogLoad = loadCreature("journey/animals/dog.glb")
+      .then((d) => { if (me !== visit) return; /* left and came back while it loaded */ d.root.position.set(...DOG); d.root.rotation.y = -0.53; /* facing you as you come up the street */ scene.add(d.root); dog = d; })
       .catch((e) => console.warn("street dog failed to load", e));
     const [nature, village] = await Promise.all([loadNature(), loadVillage()]); // the CC0 kits: nature's trees, the village's houses (the street's own if they fail)
     if (me !== visit) return;
@@ -68,7 +69,7 @@ export const chapter1: ChapterScene = {
     street.bulb.emissiveIntensity = level * 4;
   },
   update(t, dt) { MEM.update(t);
-    street?.updateFlags(t); dog?.update(dt); if (bicycle?.riding) { rider?.update(dt); bicycle.pose(); }
+    street?.updateFlags(t); dog?.update(dt, you); if (bicycle?.riding) { rider?.update(dt); bicycle.pose(); }
     if (!bicycle?.riding) bicycle = nearest();
     const it = chapter1.interactables.find((i) => i.id === "scooter")!, sp = bicycleSpot(); // the prompt follows the bicycle
     it.position[0] = sp.x; it.position[2] = sp.z; it.label = bicycle?.riding ? "Hop off the bicycle" : "Ride the bicycle";
@@ -81,6 +82,7 @@ export const chapter1: ChapterScene = {
   onInteract(id, api) {
     if (MEM.handle(id, api)) return true;
     if (id === "t-spawn") { void api.sequence(MORNING); return true; } // the chapter opens on its own film
+    if (id === "dog") { if (dog) void api.sequence(petting(dog)); return true; }
     if (id === "school-gate") { // the friend, the bell, and in they go
       if (entering) return true;
       entering = true; const me = visit;
@@ -135,6 +137,7 @@ export const chapter1: ChapterScene = {
     { id: "t-flags", label: "", position: [0, 0.01, -2], radius: 3, auto: true, thought: "The flags are snapping in the wind today. They say every flutter carries a prayer up the valley." },
     { id: "t-bikes", label: "", position: [2.7, 0.16, -8.5], radius: 3, auto: true, thought: "One day I'll ride one of these all the way to the hills." },
     { id: "t-dog", label: "", position: [DOG[0], DOG[1], DOG[2]], radius: 3, auto: true, thought: "Even the street dog is in less of a hurry than me." },
+    { id: "dog", label: "Pet the dog", position: [DOG[0], DOG[1], DOG[2]], radius: 1.7 },
     { id: "t-stupa", label: "", position: [-2, 0.01, -30], radius: 5, auto: true, thought: "The stupa's eyes watch over the whole street. Feels like they're watching me too." },
   ],
   npcs: [

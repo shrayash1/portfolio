@@ -18,7 +18,7 @@ export const SEAT = 0.4; // lifts a "driving" rider (pelvis 0.54 m up in the cli
 export const cast: { friends: (Rider | undefined)[]; me?: Rider; time: number } = { friends: [], time: 0 };
 const LEN = ROAD.getLength(), SPEED = 9.5; // m/s
 const onRoad = (u: number, side: number) => { const p = ROAD.getPointAt(THREE.MathUtils.clamp(u, 0, 1)), t = ROAD.getTangentAt(THREE.MathUtils.clamp(u, 0, 1)); return { x: p.x + t.z * side, z: p.z - t.x * side, yaw: Math.atan2(-t.x, -t.z), t }; };
-const ride = (r: Rider | undefined, u: number, side: number) => { if (!r) return; const q = onRoad(u, side); r.g.position.set(q.x, 0.05, q.z); r.g.rotation.y = q.yaw; r.c.root.position.set(0, SEAT, 0); r.c.root.rotation.y = 0; r.c.play("loop"); };
+const ride = (r: Rider | undefined, u: number, side: number) => { if (!r) return; const q = onRoad(u, side); r.g.position.set(q.x, 0.05, q.z); r.g.rotation.y = q.yaw; r.c.root.position.setX(0).setY(SEAT); /* (how far forward they sit is holdOn's) */ r.c.root.rotation.y = 0; r.c.play("loop"); };
 /** Where the three are along the road: him at `u`, the friends a little ahead or behind. */
 let at = 0; const pack = (u: number, a: number, b: number) => { at = u; ride(cast.me, u, 0.75); ride(cast.friends[0], u + a / LEN, -0.7); ride(cast.friends[1], u + b / LEN, 0.55); };
 const by = (dx: number, y: number, dz: number, side = 0.75): V3 => { const q = onRoad(at, side); return [q.x + q.t.x * dz + q.t.z * dx, 0.05 + y, q.z + q.t.z * dz - q.t.x * dx]; }; // from the bike: right (−) or left (+), up, forward
@@ -42,10 +42,10 @@ export const RIDE = film([
     dur: 3.4, cam: () => by(0, 1.62, 0.5), look: () => by(-0.4, 1.35, 7), fov: 44, ease: "none", shake: 0.8,
     start: () => { cast.me?.c.face?.say(null); cast.me?.c.gaze?.(null); cast.friends[0]?.c.face?.mood("happy"); cast.friends[0]?.c.face?.say("Wave for the camera!"); pack(0.42, 6.5, 10); }, play: (u, dt) => { pack(at + go(dt), 6.5, 10); const f = cast.friends[0]?.c, w = THREE.MathUtils.smoothstep(u, 0.12, 0.3) * (1 - THREE.MathUtils.smoothstep(u, 0.82, 1)); f?.gaze?.(w > 0.3 ? new THREE.Vector3(...by(0, 1.6, 0.4)) : null); if (cast.friends[0]) cast.friends[0].free = w; f?.pose?.({ wave: { blend: w, t: cast.time, kind: "raise" } }); },
   },
-  { dur: 3, cam: () => by(3.2, 0.85, 1.9), look: () => by(-0.6, 1.05, 0.8), fov: 42, ease: "none", shake: 0.35, start: () => { cast.friends[0]?.c.gaze?.(null); cast.friends[0]?.c.pose?.({}); pack(0.6, 3.4, -4); }, play: (_u, dt) => pack(at + go(dt), 3.4, -4) },
+  { dur: 3, cam: () => by(3.2, 0.85, 1.9), look: () => by(-0.6, 1.05, 0.8), fov: 42, ease: "none", shake: 0.35, start: (h) => { h.clip?.(CLIPS.falls); cast.friends[0]?.c.gaze?.(null); cast.friends[0]?.c.pose?.({}); pack(0.6, 3.4, -4); }, play: (_u, dt) => pack(at + go(dt), 3.4, -4) },
   {
     dur: 5.6, cam: [[F + 0.9, 1.15, W + 26.4], [F + 0.6, 1.5, W + 25]], look: [[F, 1.5, W + 18], [F, 9.5, W + 1], [F, 10.6, W]], fov: [38, 56],
-    start: (h) => { arrive(); h.clip?.(CLIPS.falls); h.at(F + 0.1, W + 21.8, 0, 0.05); h.mood("awe"); h.gaze([F, 24, W]); }, play: (_u, dt, h) => void h.walk(F + 0.05, W + 18.6, 0.95, dt),
+    start: (h) => { arrive(); h.at(F + 0.1, W + 21.8, 0, 0.05); h.mood("awe"); h.gaze([F, 24, W]); }, play: (_u, dt, h) => void h.walk(F + 0.05, W + 18.6, 0.95, dt),
   },
   {
     dur: 4.4, cam: (_u, h) => [h.pos.x - 0.62, 1.52, h.pos.z - 1.42], look: (_u, h) => [h.pos.x, 1.56, h.pos.z], fov: 25, blur: 0.75, shake: 0.2, fade: [0, 0.9],

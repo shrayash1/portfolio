@@ -15,8 +15,8 @@ describe("chapter 1", () => {
     ]);
   });
 
-  it("has the three talk spots and the auto thoughts", () => {
-    expect(chapter1.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["tea-shop", "cyber-cafe", "school-gate", "scooter"]);
+  it("has the three talk spots, the dog to pet, the scooter and the auto thoughts", () => {
+    expect(chapter1.interactables.filter((i) => !i.auto).map((i) => i.id)).toEqual(["tea-shop", "cyber-cafe", "school-gate", "scooter", "dog"]);
     expect(chapter1.interactables.filter((i) => i.auto).every((i) => i.thought)).toBe(true);
     expect(chapter1.interactables.find((i) => i.id === "t-spawn")?.thought).toContain("Golden light");
     const gate = chapter1.interactables.find((i) => i.id === "school-gate")!;

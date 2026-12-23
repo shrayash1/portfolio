@@ -53,13 +53,13 @@ export function motorbikeGeometry(paint: number, parked = true): THREE.BufferGeo
     const panel = new THREE.Shape(); panel.moveTo(0.04, 0.8); panel.quadraticCurveTo(0.2, 0.82, 0.4, 0.8); panel.quadraticCurveTo(0.34, 0.66, 0.26, 0.6); panel.quadraticCurveTo(0.14, 0.56, 0.08, 0.62); panel.closePath();
     add(new THREE.ExtrudeGeometry(panel, { depth: 0.012, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3, curveSegments: 6 }).rotateY(-Math.PI / 2).translate(s * 0.105 + 0.006, 0, 0), paint);
     bar([s * 0.1, 0.4, 0.12], [s * 0.2, 0.36, 0.1], 0.014, black); bar([s * 0.11, 0.42, 0.34], [s * 0.19, 0.42, 0.34], 0.012, black); // footpegs
-    bar([s * 0.27, 1.065, -0.405], [s * 0.38, 1.05, -0.345], 0.0185, black, 10); bar([s * 0.24, 1.07, -0.45], [s * 0.37, 1.055, -0.4], 0.0055, steel, 5); // grips and levers
+    bar([s * 0.255, 1.088, -0.355], [s * 0.375, 1.068, -0.28], 0.0185, black, 10); bar([s * 0.225, 1.09, -0.41], [s * 0.365, 1.072, -0.335], 0.0055, steel, 5); // grips (swept back to the rider) and levers
     pipe([[s * 0.22, 1.08, -0.43], [s * 0.25, 1.17, -0.44], [s * 0.3, 1.24, -0.42]], 0.006, black, 6, 5); add(new THREE.SphereGeometry(1, 14, 8).scale(0.068, 0.042, 0.02).translate(s * 0.31, 1.27, -0.42), black); add(new THREE.SphereGeometry(1, 14, 8).scale(0.058, 0.034, 0.006).translate(s * 0.31, 1.27, -0.402), 0x9db2c4); // mirrors
     for (const [y, z, x] of [[0.83, -0.56, 0.16], [0.82, 0.8, 0.14]]) { bar([s * 0.05, y, z], [s * x, y, z], 0.007, black, 5); add(new THREE.SphereGeometry(0.024, 10, 6).scale(1.2, 0.9, 0.9).translate(s * x, y, z), 0xe0771a); } // indicators
     pipe([[s * 0.11, 0.86, 0.42], [s * 0.135, 0.93, 0.56], [s * 0.115, 0.965, 0.78], [0, 0.97, 0.83]], 0.0105, steel, 12, 6); // grab rail
   }
   for (const y of [0.95, 0.79]) add(rbox(0.22, 0.028, 0.06, 0.012).translate(0, y, -0.47 - (0.95 - y) * 0.334), plastic); // fork clamps
-  pipe([[-0.36, 1.055, -0.355], [-0.21, 1.08, -0.435], [-0.09, 1.0, -0.475], [0.09, 1.0, -0.475], [0.21, 1.08, -0.435], [0.36, 1.055, -0.355]], 0.0115, plastic, 24, 7); // handlebar
+  pipe([[-0.36, 1.07, -0.289], [-0.255, 1.088, -0.355], [-0.19, 1.085, -0.41], [-0.09, 1.0, -0.475], [0.09, 1.0, -0.475], [0.19, 1.085, -0.41], [0.255, 1.088, -0.355], [0.36, 1.07, -0.289]], 0.0115, plastic, 24, 7); // handlebar
   add(loft([[-0.66, 0.875, 0.082, 0.082], [-0.62, 0.875, 0.086, 0.086], [-0.55, 0.88, 0.07, 0.07], [-0.5, 0.89, 0.045, 0.045]], 2, 20), plastic); add(new THREE.TorusGeometry(0.081, 0.008, 6, 26).translate(0, 0.875, -0.662), steel); add(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.077, 0.022, 0.077).rotateX(-Math.PI / 2).translate(0, 0.875, -0.662), 0xf6ecd2); // headlamp
   for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(0.04, 0.036, 0.04, 16).rotateX(0.65).translate(s * 0.047, 1.0, -0.53), black); add(new THREE.CylinderGeometry(0.033, 0.033, 0.003, 16).rotateX(0.65).translate(s * 0.047, 1.017, -0.518), 0xd9dcde); } // the two clocks
   add(loft([[-0.43, 0.85, 0.055, 0.05], [-0.39, 0.872, 0.105, 0.085], [-0.28, 0.888, 0.15, 0.112], [-0.14, 0.882, 0.145, 0.106], [-0.02, 0.862, 0.108, 0.08], [0.07, 0.842, 0.078, 0.045]], 2.5, 22), paint); add(new THREE.CylinderGeometry(0.032, 0.034, 0.014, 16).rotateX(-0.06).translate(0, 1.0, -0.23), steel); // tank and its cap
@@ -125,12 +125,14 @@ export function cranks(a = 0): THREE.BufferGeometry {
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g).deleteAttribute("uv")))!;
 }
 
-const v = () => new THREE.Vector3(), A = v(), B = v(), C = v(), T = v(), K = v(), Q = new THREE.Quaternion(), W = new THREE.Quaternion();
+const v = () => new THREE.Vector3(), A = v(), B = v(), C = v(), T = v(), K = v(), AXIS = v(), Q = new THREE.Quaternion(), W = new THREE.Quaternion();
 /** Turn a bone so its child at `from` points to `to` (both world). */
-function aim(bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) {
+export function aim(bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) {
   const at = bone.getWorldPosition(v()); Q.setFromUnitVectors(from.clone().sub(at).normalize(), to.clone().sub(at).normalize());
-  bone.getWorldQuaternion(W).premultiply(Q); bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(W)); bone.updateMatrixWorld(true);
+  turn(bone);
 }
+/** Turn a bone by Q (world). */
+function turn(bone: THREE.Object3D) { bone.getWorldQuaternion(W).premultiply(Q); bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(W)); bone.updateMatrixWorld(true); }
 /** Two bones (thigh and shin, or arm and forearm) so the end reaches a point, the middle joint bent toward `bend` (world). */
 export function reach(top: THREE.Object3D, mid: THREE.Object3D, end: THREE.Object3D, to: THREE.Vector3, bend: THREE.Vector3) {
   top.getWorldPosition(A); mid.getWorldPosition(B); end.getWorldPosition(C); const a = A.distanceTo(B), b = B.distanceTo(C), dir = T.copy(to).sub(A), d = Math.min(dir.length(), (a + b) * 0.999); dir.normalize();
@@ -139,21 +141,39 @@ export function reach(top: THREE.Object3D, mid: THREE.Object3D, end: THREE.Objec
   aim(top, B, knee); aim(mid, end.getWorldPosition(v()), foot);
 }
 
-type Limb = [THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D | undefined];
-const held = new WeakMap<THREE.Object3D, { arms: Limb[]; legs: Limb[] }>(), GRIP = v(), BEND = v(), TIP = v();
-/** After the clip has moved a rider on motorbikeGeometry: both hands closed on the grips, both feet on the pegs. The rider sits in the
- *  bike's own group `g`. `free` (0..1) lets the right hand go, for a wave. */
-export function holdOn(g: THREE.Object3D, rider: THREE.Object3D, free = 0) {
+/** Turn a hand about its own length until its knuckles, first finger to last, lie along `to` (world); a forearm given takes half the turn. */
+export function palm(hand: THREE.Object3D, mid: THREE.Object3D, index: THREE.Object3D, pinky: THREE.Object3D, to: THREE.Vector3, k = 1, fore?: THREE.Object3D) {
+  const spin = (b: THREE.Object3D, from: THREE.Object3D, tip: THREE.Object3D, share: number) => {
+    const n = tip.getWorldPosition(v()).sub(from.getWorldPosition(A)).normalize(), across = pinky.getWorldPosition(v()).sub(index.getWorldPosition(A)).projectOnPlane(n), goal = to.clone().projectOnPlane(n);
+    Q.setFromAxisAngle(n, Math.atan2(n.dot(A.crossVectors(across, goal)), across.dot(goal)) * share); turn(b);
+  };
+  if (fore) spin(fore, fore, hand, k * 0.5); spin(hand, hand, mid, k);
+}
+type Limb = [THREE.Object3D, THREE.Object3D, THREE.Object3D, THREE.Object3D | undefined, THREE.Object3D?, THREE.Object3D?]; // (an arm has its first and last knuckle too)
+const held = new WeakMap<THREE.Object3D, { arms: Limb[]; legs: Limb[]; hips?: THREE.Object3D; spine?: THREE.Object3D; neck?: THREE.Object3D; z: number; lean: number }>(), GRIP = v(), BEND = v(), TIP = v();
+const WRIST: [number, number, number] = [0.276, 1.106, -0.238], KNUCKLES: [number, number, number] = [0.324, 1.1, -0.314]; // the right hand on its grip
+/** After the clip has moved a rider on motorbikeGeometry: up against the tank, leaning as far as the arms need, both hands closed on the
+ *  grips, both feet on the pegs, the head left where it looked. The rider sits in the bike's own group `g`. `free` (0..1) takes the right hand off, up beside the head, waving (at time t) to someone behind. */
+export function holdOn(g: THREE.Object3D, rider: THREE.Object3D, free = 0, t = 0) {
   g.updateMatrixWorld(true); let h = held.get(rider);
   if (!h) { // (Mixamo or Mesh2Motion names; the figure's left is −x here: it faces −z)
     const find = (l: string, m: string) => rider.getObjectByName(m) ?? rider.getObjectByName(l), limb = (m: string[], u: string[]) => m.map((n, i) => find(u[i], n)) as unknown as Limb;
-    h = { arms: [["Left", "l"], ["Right", "r"]].map(([M, u]) => limb([M + "Arm", M + "ForeArm", M + "Hand", M + "HandMiddle1"], ["upperarm_" + u, "lowerarm_" + u, "hand_" + u, "middle_01_" + u])), legs: [["Left", "l"], ["Right", "r"]].map(([M, u]) => limb([M + "UpLeg", M + "Leg", M + "Foot", M + "ToeBase"], ["thigh_" + u, "calf_" + u, "foot_" + u, "ball_" + u])) };
+    h = { arms: [["Left", "l"], ["Right", "r"]].map(([M, u]) => limb([M + "Arm", M + "ForeArm", M + "Hand", M + "HandMiddle1", M + "HandIndex1", M + "HandPinky1"], ["upperarm_" + u, "lowerarm_" + u, "hand_" + u, "middle_01_" + u, "index_01_" + u, "pinky_01_" + u])), legs: [["Left", "l"], ["Right", "r"]].map(([M, u]) => limb([M + "UpLeg", M + "Leg", M + "Foot", M + "ToeBase"], ["thigh_" + u, "calf_" + u, "foot_" + u, "ball_" + u])), hips: find("pelvis", "Hips"), spine: find("spine_01", "Spine"), neck: find("neck_01", "Neck"), z: 0, lean: 0 };
+    if (h.hips) h.z = rider.position.z + 0.17 - g.worldToLocal(h.hips.getWorldPosition(v())).z;
     held.set(rider, h);
   }
-  const put = (b: Limb, to: [number, number, number], bend: [number, number, number], tip: [number, number, number], k = 1) => {
-    if (!b[0] || !b[1] || !b[2] || k <= 0) return; GRIP.set(...to).applyMatrix4(g.matrixWorld); BEND.set(...bend).transformDirection(g.matrixWorld);
-    if (k < 1) GRIP.lerp(b[2].getWorldPosition(TIP), 1 - k); reach(b[0], b[1], b[2], GRIP, BEND); if (b[3] && k === 1) aim(b[2], b[3].getWorldPosition(v()), TIP.set(...tip).applyMatrix4(g.matrixWorld));
+  rider.position.z = h.z; rider.updateMatrixWorld(true);
+  const tilt = (b: THREE.Object3D | undefined, a: number) => { if (b) { Q.setFromAxisAngle(AXIS.set(1, 0, 0).transformDirection(g.matrixWorld), a); turn(b); } };
+  const short = () => h!.arms.some((b, i) => { if (!b[0] || !b[1] || !b[2]) return false; b.slice(0, 3).forEach((o, k) => o!.getWorldPosition([A, B, C][k])); GRIP.set((i ? 1 : -1) * WRIST[0], WRIST[1], WRIST[2]).applyMatrix4(g.matrixWorld); return A.distanceTo(GRIP) > (A.distanceTo(B) + B.distanceTo(C)) * 0.88; }); // (elbows bent)
+  if (h.lean) tilt(h.spine, -h.lean); else while (h.spine && h.lean < 0.6 && short()) { h.lean += 0.02; tilt(h.spine, -0.02); }
+  tilt(h.neck, h.lean);
+  const put = (b: Limb, to: [number, number, number], bend: [number, number, number], tip: [number, number, number]) => {
+    if (!b[0] || !b[1] || !b[2]) return; GRIP.set(...to).applyMatrix4(g.matrixWorld); BEND.set(...bend).transformDirection(g.matrixWorld);
+    reach(b[0], b[1], b[2], GRIP, BEND); if (b[3]) aim(b[2], b[3].getWorldPosition(v()), TIP.set(...tip).applyMatrix4(g.matrixWorld));
   };
-  h.arms.forEach((b, i) => { const s = i ? 1 : -1; put(b, [s * 0.335, 1.092, -0.285], [s * 0.8, -0.55, 0.3], [s * 0.325, 1.088, -0.39], i ? 1 - free : 1); });
+  const roll = (b: Limb, s: number, k: number) => { if (b[3] && b[4] && b[5]) palm(b[2], b[3], b[4], b[5], v().set(s * 0.846, -0.14, 0.53).transformDirection(g.matrixWorld), k); }; // palm down, the knuckles along the grip
+  h.arms.forEach((b, i) => { const s = i ? 1 : -1; const u = i ? free : 0, sw = Math.sin(t * 8), m = THREE.MathUtils.lerp;
+    put(b, [m(s * WRIST[0], 0.47 + sw * 0.03, u), m(WRIST[1], 1.74, u), m(WRIST[2], 0, u)], [s * 0.8, -0.55, 0.3], [m(s * KNUCKLES[0], 0.49 + sw * 0.07, u), m(KNUCKLES[1], 1.83, u), m(KNUCKLES[2], 0.01, u)]);
+    roll(b, s, 1 - u); }); // (waving, the hand stays in line with the forearm: a turn at the wrist alone pinched the cuff)
   h.legs.forEach((b, i) => { const s = i ? 1 : -1; put(b, [s * 0.165, 0.455, 0.185], [s * 0.35, 0.35, -1], [s * 0.17, 0.4, 0.06]); });
 }

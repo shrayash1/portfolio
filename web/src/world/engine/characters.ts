@@ -11,9 +11,11 @@ import { backpack, wearBag } from "./bag";
 import type { PunchPose } from "./punch";
 import { cadence, runShare } from "./gait";
 import { makeFace, type Face } from "./face";
+import { sittingDog, type Dog } from "./dog";
+import { palm, reach } from "./bikes";
 import { dress, forPeople, isPerson, wear } from "./person";
 
-export interface PoseWant { look?: { yaw: number; pitch: number }; crouch?: number; punch?: PunchPose; jump?: number; hurt?: number; chin?: number; wave?: { blend: number; t: number; kind?: "raise" | "cheer" | "namaste" } }
+export interface PoseWant { look?: { yaw: number; pitch: number }; crouch?: number; punch?: PunchPose; jump?: number; hurt?: number; chin?: number; pet?: { blend: number; at: THREE.Vector3 }; /* down on one knee, the right hand on `at` */ wave?: { blend: number; t: number; kind?: "raise" | "cheer" | "namaste" } }
 export type Motion = "idle" | "walk" | "jog" | "talk" | "tired" | "tiredWalk" | "listen" | "greet" | "arms"; // the last three: the game's people only (elsewhere they are ignored)
 export interface Character {
   root: THREE.Group;
@@ -202,8 +204,10 @@ function build(model: THREE.Object3D, clips: THREE.AnimationClip[], loop?: THREE
       alive(dt); watch(dt); face?.update(dt);
       if (want.punch || want.jump || want.hurt || wave || want.chin) applyPose(model, bones, { ...want, wave });
       model.position.y = want.crouch ? -crouch(model, bones, want.crouch) : 0;
+      if (want.pet) kneel(model, bones, want.pet.blend, want.pet.at);
       const loose = want.punch ? 0 : 0.62 * Math.max(0, 1 - (weight.loop ?? 0) - (weight.jog ?? 0)); // standing, walking, talking: the hands hang loosely open (the clips hold fists)
       if (loose > 0.01) fingers.forEach((f, i) => f.quaternion.slerp(open[i], /thumb/i.test(f.name) ? loose * 0.4 : loose));
+      if (want.pet) for (const f of fingersR) f.quaternion.slerp(open[fingers.indexOf(f)], want.pet.blend * 0.85); // stroking: the fingers long, a little bent
       if (wave) for (const f of wave.kind === "namaste" ? fingers : fingersR) f.quaternion.slerp(open[fingers.indexOf(f)], wave.blend); // an open hand: the fingers straight, not curled like the idle fist
     },
   };
@@ -271,6 +275,17 @@ function namaste(model: THREE.Object3D, bones: Bones, w: number) {
 function crouch(model: THREE.Object3D, bones: Bones, a: number) {
   for (const s of ["L", "R"]) { turnBone(model, bones[`thigh${s}`], [1, 0, 0], -a); turnBone(model, bones[`calf${s}`], [1, 0, 0], 2 * a); turnBone(model, bones[`foot${s}`], [1, 0, 0], -a); }
   return 0.86 * (1 - Math.cos(a));
+}
+/** Down on the left knee, leaning in, the right hand resting on a point (world); `w` 0..1 of the way there. */
+function kneel(model: THREE.Object3D, bones: Bones, w: number, to: THREE.Vector3) {
+  const X: [number, number, number] = [1, 0, 0], y = (b?: THREE.Object3D) => b ? b.getWorldPosition(new THREE.Vector3()).y : 0; model.updateWorldMatrix(true, true); const floor = Math.min(y(bones.footL), y(bones.footR));
+  turnBone(model, bones.thighR, X, -1.62 * w); turnBone(model, bones.calfR, X, 1.6 * w); turnBone(model, bones.thighL, X, -0.1 * w); turnBone(model, bones.calfL, X, 1.55 * w); turnBone(model, bones.footL, X, 0.35 * w);
+  turnBone(model, bones.spine, X, 0.72 * w); turnBone(model, bones.head, X, -0.38 * w); model.updateWorldMatrix(true, true);
+  model.position.y -= (Math.min(y(bones.footR), y(bones.footL), y(bones.calfL) + 0.02) - floor) / (model.parent?.getWorldScale(new THREE.Vector3()).y ?? 1); model.updateWorldMatrix(true, true); // whatever is lowest stays on the ground
+  if (!bones.armR || !bones.foreR || !bones.handR) return; const q = model.getWorldQuaternion(new THREE.Quaternion()), hand = bones.handR.getWorldPosition(new THREE.Vector3());
+  reach(bones.armR, bones.foreR, bones.handR, hand.lerp(to.clone().add(new THREE.Vector3(0, 0.05, -0.04).applyQuaternion(q)), w), new THREE.Vector3(-0.8, -0.5, -0.2).applyQuaternion(q).normalize());
+  aim(model, bones.handR, bones.handR.children[0], D(0.05, -0.3, 1), w); // the hand along its head, palm down
+  const f = (r: RegExp) => { let b: THREE.Object3D | undefined; bones.handR!.traverse((o) => { if (!b && r.test(o.name)) b = o; }); return b; }, mid = f(/middle/i), index = f(/index/i), pinky = f(/pinky/i); if (mid && index && pinky) palm(bones.handR, mid, index, pinky, D(-1, 0, 0).applyQuaternion(q), w, bones.foreR);
 }
 function applyPose(model: THREE.Object3D, bones: Bones, k: PoseWant) {
   const j = k.jump ?? 0, h = k.hurt ?? 0, X: [number, number, number] = [1, 0, 0];
@@ -347,15 +362,11 @@ export async function loadAvatarActor(era: Era, clipUrl: string, bag = !/sitting
   return build(copy, all.slice(0, -1), all[all.length - 1]); // (the loop is the last one: ALL also names moves only the game's people have)
 }
 
-// an animal (or any model) looping one clip made for its own rig, e.g. the Mesh2Motion dog asleep
-export async function loadCreature(url: string, clipUrl: string, scale = 1): Promise<{ root: THREE.Object3D; update(dt: number): void }> {
-  const [gltf, anim] = await Promise.all([loader.loadAsync(url), loader.loadAsync(clipUrl)]);
-  const root = gltf.scene;
-  root.scale.setScalar(scale);
-  root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-  const mixer = new THREE.AnimationMixer(root);
-  mixer.clipAction(anim.animations[0]).play();
-  return { root, update: (dt) => mixer.update(dt) };
+/** The street dog, sitting (engine/dog.ts). */
+export async function loadCreature(url: string): Promise<Dog> {
+  const root = (await loader.loadAsync(url)).scene;
+  root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.frustumCulled = false; (m.material as THREE.MeshStandardMaterial).color.setRGB(0.57, 0.71, 0.95); } }); // (its orange down to a street dog's tan)
+  return sittingDog(root);
 }
 
 // ---------- the simple figure shown while (or instead of) the avatar ----------

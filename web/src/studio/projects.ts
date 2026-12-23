@@ -18,7 +18,7 @@ export const PROJECTS: Project[] = [
     role: "Creator: story, direction and development, built with AI coding tools",
     did: ["Wrote the story from my own life and chose its eight chapters.", "Directed the look, the places and the characters, and supplied the photos and videos inside it.", "Developed it in TypeScript with AI coding tools, testing and correcting it round after round."],
     tech: ["TypeScript", "React", "three.js", "WebGL", "Vite", "Vitest"], links: [["Play it", "world.html"]],
-    img: "img/work-journey-street.webp", alt: "The Journey: a schoolboy walks down a Kathmandu street under prayer flags, past a sleeping dog",
+    img: "img/work-journey-street.webp", alt: "The Journey: a schoolboy walks down a Kathmandu street under prayer flags, past a street dog",
     shots: [["img/work-journey-title.webp", "The title card of chapter one, School Days"], ["img/work-journey-trail.webp", "Chapter five: the trail towards Api Base Camp"], ["img/work-journey-class.webp", "Chapter eight: a Software Design and Management class"]],
     study: {
       problem: "A résumé lists places and dates. It can't show what any of it felt like, or prove that I can build a world. I wanted visitors to walk through the story instead of reading it.",
@@ -76,9 +76,9 @@ export const PROJECTS: Project[] = [
       approach: ["One page in one narrow column, made for a phone.", "The AI sits behind one small layer, so Claude, ChatGPT, Gemini or another compatible service can be used.", "The person's own AI key stays on the phone and goes only to the service they pick."],
       hard: [
         ["A new AI answer could undo a number you had corrected.", "Numbers fixed by hand are kept, unless your next message changes them."],
-        ["An update had to install over the old app without losing the log.", "Every build is signed with the same saved key and gets a higher version number."],
+        ["An update had to install over the old app without losing the log.", "The build is set up to sign every version with one saved key and to raise the version number each time."],
       ],
-      results: ["Android build ready to download, made automatically from the source.", "An iPhone version in SwiftUI is written and still to be tested."],
+      results: ["Android build ready to download, made automatically from the source.", "An iPhone version in SwiftUI is written but not built yet."],
     },
   },
   {
