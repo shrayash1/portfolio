@@ -36,6 +36,18 @@ export function saveProgress(p: Progress): void {
   }
 }
 
+const SEEN = "journey-seen";
+const seenScenes = (): string[] => { try { const s = JSON.parse(localStorage.getItem(SEEN) ?? "[]"); return Array.isArray(s) ? s : []; } catch { return []; } };
+/** A cutscene's name in the save: its words and its length, so a scene that is rebuilt counts as new. */
+export const sceneKey = (s: { title?: string; group?: string; duration: number; lines?: { text: string }[] }): string => `${s.lines?.[0]?.text ?? s.title ?? s.group ?? "scene"}:${Math.round(s.duration)}`;
+/** Remembers that this cutscene has been watched to its end. */
+export function saveSeen(chapter: number, key: string): void {
+  const all = seenScenes(), k = `${chapter}/${key}`;
+  if (!all.includes(k)) try { localStorage.setItem(SEEN, JSON.stringify([...all, k])); } catch { /* storage unavailable */ }
+}
+/** Owner's rule: a cutscene can be skipped only once it has been watched and the next chapter is unlocked (the last chapter has no next). */
+export const canSkip = (chapter: number, key: string, last: boolean): boolean => seenScenes().includes(`${chapter}/${key}`) && (last || loadProgress().done.includes(chapter));
+
 /** The chapter after `id`, only if it is built (registered) and available; else null. */
 export const nextChapter = (id: number, scenes: Record<number, unknown>, chapters: { id: number; available: boolean }[]): number | null =>
   scenes[id + 1] && chapters.find((c) => c.id === id + 1)?.available ? id + 1 : null;

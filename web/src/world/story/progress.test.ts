@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { loadProgress, nextChapter, pickChapter, saveProgress } from "./progress";
+import { canSkip, loadProgress, nextChapter, pickChapter, saveProgress, saveSeen, sceneKey } from "./progress";
 import { CHAPTERS } from "./chapters";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -56,4 +56,16 @@ it("M4: finishing a chapter saves the next one as where to carry on (or this one
   const { completed } = await import("./progress");
   expect(completed(3, 4)).toEqual({ lastChapter: 4, done: [3] });
   expect(completed(6, null)).toEqual({ lastChapter: 6, done: [6] });
+});
+
+it("a cutscene can be skipped only once it was watched and the next chapter is unlocked", () => {
+  const m = new Map<string, string>(); vi.stubGlobal("localStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => m.set(k, v) });
+  const scene = { duration: 20.3, lines: [{ text: "My first real desk." }] }, k = sceneKey(scene);
+  expect(canSkip(3, k, false)).toBe(false); // never seen
+  saveSeen(3, k); expect(canSkip(3, k, false)).toBe(false); // seen, but the chapter isn't finished
+  saveProgress({ lastChapter: 4, done: [3] }); expect(canSkip(3, k, false)).toBe(true);
+  expect(canSkip(3, sceneKey({ ...scene, duration: 26 }), false)).toBe(false); // a scene made anew is a new scene
+  expect(canSkip(4, k, false)).toBe(false); // another chapter's
+  saveSeen(8, k); expect(canSkip(8, k, true)).toBe(true); // the last chapter has no next one to unlock
+  m.set("journey-seen", "{broken"); expect(canSkip(3, k, false)).toBe(false); expect(() => saveSeen(3, k)).not.toThrow();
 });

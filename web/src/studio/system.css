@@ -2,7 +2,7 @@
 
 /* base */
 *, ::before, ::after { box-sizing: border-box; }
-html { background: var(--bg); color-scheme: dark; scroll-padding-top: calc(var(--nav-h) + var(--s-4)); -webkit-text-size-adjust: 100%; }
+html { background: var(--bg); color-scheme: dark; scroll-padding-top: calc(var(--nav-h) + var(--s-4)); -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 #root { overflow-x: clip; } /* .bleed is 100vw, which includes the scrollbar */
 html:not(.still) { scroll-behavior: smooth; }
 body { margin: 0; color: var(--text); font: var(--w-text) var(--t-body)/1.55 var(--font); font-optical-sizing: auto; }

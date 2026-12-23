@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { CHAPTERS } from "../story/chapters";
-import { memoryCount } from "../story/memories";
+import { allMemories, memoryCount } from "../story/memories";
+import { PIC } from "./Backdrop";
 import { motionOff } from "../../shared/still";
 
 const mq = (q: string) => typeof matchMedia === "function" && matchMedia(q).matches;
@@ -19,7 +20,7 @@ export function arrowTarget(key: string, from: number, enabled: boolean[]): numb
 }
 
 // `ready`: the chapters that have a scene built; an available chapter without one still shows "Coming soon"
-export function ChapterSelect({ done, ready, onPick, onBack }: { done: number[]; ready?: number[]; onPick: (id: number) => void; onBack: () => void }) {
+export function ChapterSelect({ done, ready, now, onPick, onBack }: { done: number[]; ready?: number[]; now?: number; /* where Continue would start: lit until another card is */ onPick: (id: number) => void; onBack: () => void }) {
   const [calm] = useState(motionOff);
   const ul = useRef<HTMLUListElement>(null);
 
@@ -63,26 +64,34 @@ export function ChapterSelect({ done, ready, onPick, onBack }: { done: number[];
     btns[to].focus();
   };
 
+  useEffect(() => { const k = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") onBack(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onBack]);
+  const mem = allMemories();
   return (
     <main className="screen select">
-      <h1 className="big small">Chapter select</h1>
+      <header className="masthead">
+        <p className="tag">The Journey · Memory archive</p>
+        <h1 className="big small">Chapter select</h1>
+        <p className="sub">Select a chapter to replay or explore memories · {done.length}/{CHAPTERS.length} completed · {mem.found}/{mem.total} memories found</p>
+      </header>
       <ul ref={ul} className={"tiles flip" + (calm ? " calm" : "")} onKeyDown={onKey}>
         {CHAPTERS.map((c, i) => {
-          const playable = c.available && (!ready || ready.includes(c.id));
+          const playable = c.available && (!ready || ready.includes(c.id)), m = memoryCount(c.id);
           return (
-            <li key={c.id} className={"ch" + c.id} style={{ "--i": i, "--r": `${(i % 2 ? 1 : -1) * (0.6 + (i % 3) * 0.5)}deg` } as React.CSSProperties}>
+            <li key={c.id} className={`ch${c.id}${c.id === now ? " now" : ""}`} style={{ "--i": i } as React.CSSProperties}>
               <button type="button" className="tile" disabled={!playable} onClick={() => onPick(c.id)}>
                 <span className="label">Chapter {c.id}</span>
                 <b>{c.en}</b>
                 <span className="dv" lang="ne">{c.dv} · {c.place}</span>
-                <span className="yrs">{!playable ? "Coming soon" : done.includes(c.id) ? "Completed" : c.years}</span>
-                {playable && memoryCount(c.id).total > 0 && <span className="mem">Memories {memoryCount(c.id).found}/{memoryCount(c.id).total}</span>}
+                <span className="pic"><img src={PIC("c" + c.id)} alt="" width="640" height="360" /></span>
+                <span className="yrs"><em>{!playable ? "Coming soon" : done.includes(c.id) ? "★ Completed" : c.years}</em>{playable && m.total > 0 && <><i className="sep"> · </i><span className="mem">Memories {m.found}/{m.total}</span></>}</span>
+                {playable && <span className="go"><i>▶ Play chapter</i></span>}
               </button>
             </li>
           );
         })}
       </ul>
-      <button type="button" className="btn" onClick={onBack}>← Back</button>
+      <button type="button" className="btn" onClick={onBack}>◂ Back to main menu</button>
+      <p className="keys"><kbd>←↑↓→</kbd>Navigate<kbd>↵</kbd>Play<kbd>Esc</kbd>Back</p>
     </main>
   );
 }

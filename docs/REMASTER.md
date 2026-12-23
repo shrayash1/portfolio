@@ -50,6 +50,12 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - [ ] More acting clips: greeting, nod, listening, turning, sitting down, namaste (needs a download: waiting for the owner's yes)
 - [ ] Sound for the cutscenes: cloth, breath, room tone, music that enters late
 
+### Menus and the skip rule
+- [x] start, chapter select, loading, pause, settings, end card, memories archive: one look, from the owner's three pictures (looked at in 1920x1080, 1366x768, 1280x720, 820x1180, 768x1024, 390x844 and 844x390)
+- [x] a cutscene can be skipped once it was watched to its end and its chapter is finished; before that Esc and the pause button pause it (played on desktop and phone)
+- [x] no square flash when a button is tapped
+- [ ] the moment card, the quiz and Chapter 8's big map still have the older finish
+
 ## 4. Chapter by chapter
 
 ### 1 · School days (Gyaneshwor, Kathmandu)

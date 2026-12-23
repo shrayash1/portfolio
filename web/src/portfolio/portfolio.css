@@ -478,7 +478,7 @@ html.still .hcorner, body.hc-on .hcorner { opacity: 1; visibility: visible; tran
 }
 
 /* Phones: no grey flash on tap; buttons at least 44px tall. */
-a, button { -webkit-tap-highlight-color: transparent; }
+html { -webkit-tap-highlight-color: transparent; } /* (inherited by everything you can press) */
 .resume-btn { min-height: 44px; display: inline-flex; align-items: center; }
 
 /* Touch targets: every tap area is at least 44px on touch screens. Padding with a matching negative margin keeps the layout where it was. */

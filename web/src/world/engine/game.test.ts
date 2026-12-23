@@ -600,6 +600,18 @@ describe("Game", () => {
       inp.move = { x: 0, y: 0 };
       expect(gg.player.position.x).not.toBe(x0);
     });
+    it("a cutscene that may not be skipped yet: Esc pauses, a tap and a held Esc do nothing; watched to its end it is remembered", async () => {
+      const onPause = vi.fn(), onSeen = vi.fn();
+      const { gg, api } = await boot({}, { onPause, canSkip: () => false, onSeen });
+      let done = false; const spec = seq({ group: "trip" });
+      void api.sequence(spec).then(() => { done = true; });
+      gg.step(0.1); expect(store.get().seqLocked).toBe(true);
+      inp.pause = true; gg.step(0.016); inp.pause = false; expect(onPause).toHaveBeenCalledTimes(1);
+      gg.skip(); gg.skipGroup(); inp.held = true; for (let i = 0; i < 10; i++) gg.step(0.1); inp.held = false;
+      await Promise.resolve(); expect(done).toBe(false); expect(onSeen).not.toHaveBeenCalled();
+      for (let t = 0; t < spec.duration + 0.5; t += 0.1) gg.step(0.1);
+      await Promise.resolve(); expect(done).toBe(true); expect(onSeen).toHaveBeenCalledWith(spec);
+    });
     it("tap skip() ends it too, and the camera glides back (no jump)", async () => {
       const { gg, api } = await boot();
       let done = false;

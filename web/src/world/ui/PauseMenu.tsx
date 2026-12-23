@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ChapterInfo } from "../story/types";
 import { isHigh, lookFor, type Quality } from "../engine/renderer";
 import { isCapable } from "../engine/capable";
 import type { TimeName } from "../engine/sky";
@@ -23,7 +24,7 @@ function Seg<T extends string | boolean>({ label, value, options, onChange }: { 
   );
 }
 
-export function PauseMenu({ settings, onSettings, onResume, onSelect }: { settings: Settings; onSettings: (s: Settings) => void; onResume: () => void; onSelect: () => void }) {
+export function PauseMenu({ chapter, objective, settings, onSettings, onResume, onSelect }: { chapter?: ChapterInfo; objective?: string | null; settings: Settings; onSettings: (s: Settings) => void; onResume: () => void; onSelect?: () => void /* none: the settings alone, over the start menu */ }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.repeat) onResume(); };
     addEventListener("keydown", k);
@@ -43,13 +44,22 @@ export function PauseMenu({ settings, onSettings, onResume, onSelect }: { settin
     apply(q); setLoading(false);
   };
   return (
-    <div className="scrim">
-      <div className="panel pause" role="dialog" aria-modal="true" aria-label="Paused">
-        <h2 className="big small">Paused</h2>
-        <button type="button" className="btn primary" onClick={onResume} autoFocus>Resume</button>
-        <button type="button" className="btn" onClick={onSelect}>Chapter select</button>
-        <a className="btn" href="portfolio.html#work">See the games →</a>
-        <a className="btn" href="/">Back to the website</a>
+    <div className={onSelect ? "scrim pausing" : "scrim"} role="dialog" aria-modal="true" aria-label={onSelect ? "Paused" : "Settings"}>
+      {onSelect && (
+        <div className="pausemenu">
+          {chapter && <p className="tag">Chapter {chapter.id} · {chapter.en}</p>}
+          <h2 className="big small">Paused</h2>
+          {objective && <p className="sub">{objective}</p>}
+          <nav className="menu" aria-label="Pause menu">
+            <button type="button" className="btn row slim primary" onClick={onResume} autoFocus><b>Resume</b></button>
+            <button type="button" className="btn row slim" onClick={onSelect}><b>Chapter select</b></button>
+            <a className="btn row slim" href="portfolio.html#work"><b>See the games →</b></a>
+            <a className="btn row slim" href="/"><b>Back to the website</b></a>
+          </nav>
+        </div>
+      )}
+      <div className="panel pause">
+        <h3>Settings</h3>
         <Seg label="Quality" value={settings.quality} onChange={pick} options={[["lite", "Lite"], ["standard", "Standard"], ["high", "High"], ["ultra", "Ultra"]]} />
         {loading && <p className="sub" role="status">Loading Ultra…</p>}
         {ask && (
@@ -74,6 +84,7 @@ export function PauseMenu({ settings, onSettings, onResume, onSelect }: { settin
           <span className="label">Volume</span>
           <input type="range" className="volume" min={0} max={100} step={5} value={Math.round(settings.volume * 100)} disabled={!settings.sound} aria-label="Volume" onChange={(e) => set({ volume: Number(e.currentTarget.value) / 100 })} />
         </label>
+        {!onSelect && <button type="button" className="btn primary" onClick={onResume} autoFocus>Done</button>}
       </div>
     </div>
   );

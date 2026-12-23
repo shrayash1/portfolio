@@ -12,7 +12,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: var(--w-text) var(--t-small)/1.5 var(--font); -webkit-font-smoothing: antialiased; }
 h1, h2, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
-button { font: inherit; color: inherit; } a { color: inherit; } a, button { -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; } a { color: inherit; } html { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
 .skip { position: absolute; left: 1rem; top: -5rem; z-index: 40; } .skip:focus { top: 1rem; }
 

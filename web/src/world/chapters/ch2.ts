@@ -8,6 +8,7 @@ import type { ChapterApi, ChapterScene, SequenceSpec, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import { buildCampus, CAMPUS_GREEN, MORNING, LAB, LAB_FURNITURE, COLLEGE_SOLID, ROOMS, SEATS, PODIUM, HALL, lightRoom, DESK_X, ROW_A, ROW_B, HERO_X, GATE_Z, ROAD, FALLS, Y, WALL_S, CAMPUS_FURNITURE, SCREEN, MY_STALL, HOOP_X, NOTICE, FINDS } from "./ch2-scene";
 import { loadFinds, addFind } from "../story/finds";
+import { MEMORY_LISTS } from "../story/memories";
 import { takeSolids, pushOutPosts, solidPost, type Post } from "../engine/build";
 import { BODY_R } from "../engine/camera";
 import { motorbikeGeometry, bikeMaterial } from "../engine/bikes";
@@ -57,6 +58,7 @@ const FIND_INFO: Record<keyof typeof FINDS, { name: string; thought: string }> =
   key: { name: "Bike key", thought: "A bike key with a little Everest keyring. Somebody is walking home today." },
 };
 const FIND_IDS = Object.keys(FINDS) as (keyof typeof FINDS)[];
+MEMORY_LISTS[2] = FIND_IDS.map((id) => ({ id, ...FIND_INFO[id] }));
 
 // the convocation in Pokhara (Pokhara University, which NCIT is affiliated to): its set is drawn only during this shot
 let pokhara: ReturnType<typeof buildPokhara> | null = null;

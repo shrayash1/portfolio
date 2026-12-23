@@ -51,8 +51,10 @@ it("time of day: Auto keeps the chapter's own (Ch.2 morning); a picked time over
   expect(g.setTime).toHaveBeenLastCalledWith("morning");
 });
 
+const saved = new Map<string, string>(); vi.stubGlobal("localStorage", { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v), removeItem: (k: string) => saved.delete(k) }); // (jsdom has none here)
 const until = async (f: () => boolean) => { for (let i = 0; i < 100 && !f(); i++) await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); }; // lazy chunks: poll, don't guess a delay
-const finishChapter = async () => {
+const finishChapter = async (seen = true) => {
+  localStorage.setItem("journey-seen", JSON.stringify(seen ? ["8/film", "8/closing"] : ["8/film"]));
   const el = document.createElement("div"); document.body.append(el); root = createRoot(el);
   await act(async () => { root!.render(<WorldApp />); });
   await click("Chapter select"); await click("Chapter 8"); // (still has its drawn films)
@@ -78,4 +80,14 @@ it("chapter end on a capable device: the closing film plays first, skipping hand
   await act(async () => { dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
   expect(document.querySelector(".film")).toBeNull();
   expect(document.querySelector(".endcard")).not.toBeNull();
+});
+
+it("a film not watched before can't be skipped: no button, no hint, Esc and a tap do nothing", async () => {
+  cap.on = true;
+  const ctx = new Proxy({}, { get: (_, k: string) => (k === "createLinearGradient" || k === "createRadialGradient" ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
+  HTMLCanvasElement.prototype.getContext = (() => ctx) as never;
+  await finishChapter(false);
+  const film = document.querySelector(".film.outro")!; expect(film.querySelector("button, .skiphint")).toBeNull();
+  await act(async () => { dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); film.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+  expect(document.querySelector(".film.outro")).not.toBeNull();
 });

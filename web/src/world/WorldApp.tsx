@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import "./world.css";
 import { Game } from "./engine/game";
 import { initialQuality, lookFor, saveQuality } from "./engine/renderer";
@@ -14,10 +14,13 @@ import { chapter7 } from "./chapters/ch7";
 import { chapter8 } from "./chapters/ch8";
 import type { ChapterScene } from "./chapters/types";
 import { CHAPTERS } from "./story/chapters";
-import { completed, loadProgress, nextChapter, pickChapter, saveProgress } from "./story/progress";
+import { memoryCount } from "./story/memories";
+import { canSkip, completed, loadProgress, saveSeen, sceneKey, nextChapter, pickChapter, saveProgress } from "./story/progress";
 import { store } from "./store";
 import { StartScreen } from "./ui/StartScreen";
 import { ChapterSelect } from "./ui/ChapterSelect";
+import { Memories } from "./ui/Memories";
+import { Backdrop, PIC } from "./ui/Backdrop";
 import { Hud } from "./ui/Hud";
 import { Moment } from "./ui/Moment";
 import { vlogHooksFor } from "./ui/VlogPlayer";
@@ -31,7 +34,7 @@ import type { FilmSpec } from "./ui/film/types";
 
 const FilmIntro = lazy(() => import("./ui/FilmIntro")); // only fetched when a film actually plays
 
-type Screen = "start" | "select" | "play";
+type Screen = "start" | "select" | "memories" | "play";
 const SCENES: Record<number, ChapterScene> = { 1: chapter1, 2: chapter2, 3: chapter3, 4: chapter4, 5: chapterBreak, 6: chapter6, 7: chapter7, 8: chapter8 };
 
 export function WorldApp() {
@@ -40,6 +43,7 @@ export function WorldApp() {
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false); pausedRef.current = paused;
   const [failed, setFailed] = useState(false);
+  const [tuning, setTuning] = useState(false); // the settings panel, open over the start menu
   const [settings, setSettings] = useState<Settings>(() => { const quality = initialQuality(); return { quality, look: lookFor(quality), time: "auto", subtitles: true, ...loadSoundPrefs(), film: loadFilmPref() }; });
   const [film, setFilm] = useState<FilmSpec | null>(null); // the film playing now (the game starts when it ends)
   const filmGate = useRef<(() => void) | null>(null); const filmWanted = useRef(false);
@@ -63,6 +67,7 @@ export function WorldApp() {
       host: el,
       onPause: pause,
       onComplete: () => saveProgress(completed(chapterId, nextChapter(chapterId, SCENES, CHAPTERS))),
+      canSkip: (s) => canSkip(chapterId, sceneKey(s), !nextChapter(chapterId, SCENES, CHAPTERS)), onSeen: (s) => saveSeen(chapterId, sceneKey(s)),
     });
     game.current = g;
     setFailed(false);
@@ -111,12 +116,24 @@ export function WorldApp() {
     setSettings(s);
   };
 
+  const resumeAt = pickChapter(loadProgress().lastChapter, SCENES);
   return (
     <>
       <div ref={host} className="gamehost" />
-      {screen === "start" && <StartScreen onPlay={() => play(pickChapter(loadProgress().lastChapter, SCENES))} onSelect={() => setScreen("select")} />}
-      {screen === "select" && <ChapterSelect done={loadProgress().done} ready={Object.keys(SCENES).map(Number)} onPick={play} onBack={() => setScreen("start")} />}
-      {screen === "play" && ui.loading && <div className="screen loading" role="status">Loading chapter…</div>}
+      {screen === "memories" && <Memories onPick={play} onBack={() => setScreen("start")} />}
+      {screen !== "play" && <Backdrop at={screen === "start" ? "start" : "select"} />}
+      {screen === "start" && <StartScreen chapter={resumeAt} done={loadProgress().done} settings={settings} onSettings={change} onOpenSettings={() => setTuning(true)} onPlay={() => play(resumeAt)} onSelect={() => setScreen("select")} onMemories={() => setScreen("memories")} onSandbox={() => play(8)} />}
+      {screen === "start" && tuning && <PauseMenu settings={settings} onSettings={change} onResume={() => setTuning(false)} />}
+      {screen === "select" && <ChapterSelect done={loadProgress().done} ready={Object.keys(SCENES).map(Number)} now={resumeAt} onPick={play} onBack={() => setScreen("start")} />}
+      {screen === "play" && ui.loading && (
+        <div className="screen loading" role="status" style={{ "--b": `url(${PIC("b" + chapterId)})`, "--c": `url(${PIC("c" + chapterId)})` } as CSSProperties}>
+          <p className="strip"><b>✦ Chapter {chapterId} · {CHAPTERS[chapterId - 1].en}</b><span><i>★</i> Memories {memoryCount(chapterId).found}/{memoryCount(chapterId).total}</span></p>
+          <p className="place">{CHAPTERS[chapterId - 1].place}</p>
+          <p className="big small">{CHAPTERS[chapterId - 1].en}</p>
+          <p className="sub"><span className="dv" lang="ne">{CHAPTERS[chapterId - 1].dv}</span> · {CHAPTERS[chapterId - 1].line}</p>
+          <p className="wait">Loading chapter…</p><i className="run-line" />
+        </div>
+      )}
       {screen === "play" && failed && (
         <main className="screen" role="alert">
           <p>{ui.note ?? "This browser can't show the 3D world."}</p>
@@ -128,16 +145,17 @@ export function WorldApp() {
       )}
       {screen === "play" && !failed && !ui.loading && ui.map && game.current && <WorldMap view={game.current.mapView()} onClose={() => game.current?.closeMap()} />}
       {screen === "play" && !failed && !ui.loading && <Cinema onSkip={() => game.current?.skip()} onSkipGroup={() => game.current?.skipGroup()} />}
-      {screen === "play" && film && closing !== "play" && <Suspense fallback={null}><FilmIntro spec={film} onDone={() => filmGate.current?.()} /></Suspense>}
-      {screen === "play" && film && closing === "play" && <Suspense fallback={null}><FilmIntro spec={film} closing={chapterId} onDone={() => { setFilm(null); setClosing("done"); }} /></Suspense>}
+      {screen === "play" && film && closing !== "play" && <Suspense fallback={null}><FilmIntro spec={film} locked={!canSkip(chapterId, "film", !next)} onSeen={() => saveSeen(chapterId, "film")} onDone={() => filmGate.current?.()} /></Suspense>}
+      {screen === "play" && film && closing === "play" && <Suspense fallback={null}><FilmIntro spec={film} closing={chapterId} locked={!canSkip(chapterId, "closing", !next)} onSeen={() => saveSeen(chapterId, "closing")} onDone={() => { setFilm(null); setClosing("done"); }} /></Suspense>}
       {screen === "play" && !failed && !ui.loading && <ClipPip clip={ui.clip} hidden={paused} />}
       {screen === "play" && !failed && !ui.loading && <Moment onContinue={() => game.current?.continueMoment()} vlogHooks={vlogHooks} />}
       {screen === "play" && !failed && !ui.loading && ui.miniGame && <MiniGame kind={ui.miniKind} paused={paused} onWin={() => game.current?.miniGameWon()} onQuit={() => game.current?.endMiniGame()} />}
       {screen === "play" && ui.complete && !paused && (!wantsOutro || closing === "done") && (
         <main className="screen endcard" role="dialog" aria-label="Chapter complete">
-          <p className="label">Chapter {chapterId}</p>
+          <p className="tag">{CHAPTERS[chapterId - 1].en}</p>
           <h2 className="big small">Chapter {chapterId} complete</h2>
-          {next ? <p className="sub">Next: {CHAPTERS[next - 1].en}.</p> : <p className="sub">The next chapter is coming soon.</p>}
+          <p className="sub">Memories {memoryCount(chapterId).found}/{memoryCount(chapterId).total} found</p>
+          {next ? <div className="upnext"><img src={PIC("c" + next)} alt="" width="640" height="360" /><p className="sub">Next: {CHAPTERS[next - 1].en}.</p></div> : <p className="sub">The next chapter is coming soon.</p>}
           <nav className="menu">
             {next && <button type="button" className="btn primary" autoFocus onClick={() => play(next)}>Continue to Chapter {next}</button>}
             <a className={"btn" + (next ? "" : " primary")} href="portfolio.html#work" autoFocus={!next}>See the games →</a>
@@ -146,7 +164,7 @@ export function WorldApp() {
         </main>
       )}
       {screen === "play" && paused && (
-        <PauseMenu settings={settings} onSettings={change} onResume={resume} onSelect={() => setScreen("select")} />
+        <PauseMenu chapter={CHAPTERS[chapterId - 1]} objective={ui.objective} settings={settings} onSettings={change} onResume={resume} onSelect={() => setScreen("select")} />
       )}
     </>
   );

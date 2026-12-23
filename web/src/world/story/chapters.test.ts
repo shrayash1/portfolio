@@ -6,7 +6,7 @@ it("has 8 chapters in order (ids 1-8), all available", () => {
   expect(CHAPTERS.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   expect(CHAPTERS[0]).toEqual({
     id: 1, en: "School days", dv: "बाल्यकाल", place: "Gyaneshwor, Kathmandu", years: "Childhood",
-    era: "school", available: true,
+    era: "school", available: true, line: "Another school day in Gyaneshwor, Kathmandu.",
   });
   expect(CHAPTERS.map((c) => c.available)).toEqual([true, true, true, true, true, true, true, true]);
 });

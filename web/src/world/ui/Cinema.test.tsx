@@ -16,3 +16,10 @@ it("the group-skip button and hint use the group's own label; 'Skip' when it has
   expect(shown(null, null)).toContain("Esc or tap to skip");
   store.set({ cinema: false, seqGroup: null, seqSkip: null });
 });
+
+it("a scene that can't be skipped yet shows only the picture", () => {
+  store.set({ cinema: true, seqGroup: "trip", seqSkip: "Skip trip", seqLocked: true });
+  const h = renderToStaticMarkup(<Cinema onSkip={() => {}} onSkipGroup={() => {}} />);
+  expect(h).toContain("cinema locked"); expect(h).not.toMatch(/skip/i);
+  store.set({ cinema: false, seqGroup: null, seqSkip: null, seqLocked: false });
+});

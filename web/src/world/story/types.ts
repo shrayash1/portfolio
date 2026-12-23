@@ -7,7 +7,7 @@ export interface ChapterInfo {
   place: string;
   years: string;
   era: Era;
-  available: boolean;
+  available: boolean; line: string; /* one sentence for the loading screen */
 }
 
 export interface DialogueLine {

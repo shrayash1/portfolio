@@ -8,6 +8,8 @@ import { loadFinds, addFind } from "./finds";
 // and counted on chapter select. The tallies live here so chapter select needs no chapter code.
 
 export const MEMORY_TOTALS: Record<number, number> = { 1: 4, 2: 5, 3: 3, 4: 3, 5: 4, 6: 3, 7: 3, 8: 4 };
+/** Every chapter's hidden memories together: how many are found, and how many there are. */
+export const allMemories = () => Object.keys(MEMORY_TOTALS).map((c) => memoryCount(+c)).reduce((a, m) => ({ found: a.found + m.found, total: a.total + m.total }), { found: 0, total: 0 });
 /** How many of a chapter's memories are found (and how many there are). */
 export const memoryCount = (chapter: number) => ({ found: Math.min(loadFinds(chapter).length, MEMORY_TOTALS[chapter] ?? 0), total: MEMORY_TOTALS[chapter] ?? 0 });
 
@@ -17,9 +19,13 @@ const BLOB = () => { // a soft white dot (a texture made in code: no canvas need
   const t = new THREE.DataTexture(d, n, n); t.needsUpdate = true; return t;
 };
 
+/** What each chapter's memories are called and say, for the archive: every chapter's file puts its own here as it loads. */
+export const MEMORY_LISTS: Record<number, { id: string; name: string; thought: string }[]> = {};
+
 export interface Memory { id: string; at: [number, number, number]; name: string; thought: string }
 
 export function memories(chapter: number, list: Memory[]) {
+  MEMORY_LISTS[chapter] = list;
   let found = new Set<string>(), mesh: THREE.InstancedMesh | null = null, glint: THREE.Points | null = null;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
   const place = (t: number) => {

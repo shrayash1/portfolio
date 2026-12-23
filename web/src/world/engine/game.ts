@@ -122,7 +122,7 @@ export class Game {
   }
   private onWheel = (e: WheelEvent) => { this.dist = THREE.MathUtils.clamp(this.dist + e.deltaY * 0.004, 2.6, 9); };
 
-  constructor(private opts: { host: HTMLElement; onPause?: () => void; onComplete?: () => void }) {}
+  constructor(private opts: { host: HTMLElement; onPause?: () => void; onComplete?: () => void; canSkip?: (s: SequenceSpec) => boolean; onSeen?: (s: SequenceSpec) => void }) {} // canSkip/onSeen: which cutscenes may be skipped, and which were watched to the end
 
   get player() { return this.pc.root; }
 
@@ -399,7 +399,7 @@ export class Game {
 
   private playSequence(spec: SequenceSpec): Promise<void> {
     if (this.disposed || (!spec.points.length && !spec.shots?.length) || spec.duration <= 0) return Promise.resolve();
-    if (spec.group && spec.group === this.skippedGroup) { spec.onFrame?.(1); spec.finish?.(this.hero); return Promise.resolve(); } // the rest of a skipped trip
+    if (spec.group && spec.group === this.skippedGroup && this.may(spec)) { spec.onFrame?.(1); spec.finish?.(this.hero); return Promise.resolve(); } // the rest of a skipped trip
     this.skippedGroup = null;
     this.endSeq();
     if (this.seqEndT !== this.t) this.cue("whoosh"); // not between chained shots
@@ -407,16 +407,17 @@ export class Game {
       this.seq = { spec, t: 0, done: res };
       if (this.pc) { if (unseen(spec)) this.pc.root.visible = false; else if (spec.shots) this.pc.root.visible = true; }
       if (spec.hideWorld) this.showWorld(false);
-      store.set({ clip: spec.clip ?? null, cinema: true, opening: !!spec.opening, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, seqSkip: spec.group ? spec.groupLabel ?? "Skip" : null, subtitle: null, prompt: null });
+      store.set({ clip: spec.clip ?? null, cinema: true, opening: !!spec.opening, rec: spec.rec ? { title: spec.title ?? "" } : null, seqTitle: spec.rec ? null : spec.title ?? null, seqGroup: spec.group ?? null, seqSkip: spec.group ? spec.groupLabel ?? "Skip" : null, seqLocked: !this.may(spec), subtitle: null, prompt: null });
     });
   }
 
   /** Resolves the open moment card (the Continue button / Enter). */
   continueMoment() { this.endMoment(); }
-  /** Ends a running sequence early (Esc or a tap on the overlay). */
-  skip() { if (this.seq) { this.seq.spec.onFrame?.(1); this.endSeq(); } }
+  private may(s: SequenceSpec) { return this.opts.canSkip?.(s) ?? true; }
+  /** Ends a running sequence early (Esc or a tap on the overlay), if it may be skipped. */
+  skip() { if (this.seq && this.may(this.seq.spec)) { this.seq.spec.onFrame?.(1); this.endSeq(); } }
   /** "Skip trip": ends this shot and every later shot of its group (a plain skip if it has none). */
-  skipGroup() { const g = this.seq?.spec.group; if (g) this.skippedGroup = g; this.skip(); }
+  skipGroup() { const g = this.seq?.spec.group; if (g && this.may(this.seq!.spec)) this.skippedGroup = g; this.skip(); }
 
   private endMoment() {
     const d = this.momentDone; this.momentDone = null;
@@ -547,7 +548,7 @@ export class Game {
     if (this.lookIdle > 1.5) { const k = Math.exp(-dt * 3); this.orbit *= k; this.orbitPitch *= k; }
     this.input.consumeLook();
     const busy = !!this.seq || !!this.momentDone || !!this.miniDone; // a sequence, moment card or mini game owns the screen: no walking, no talking
-    if (inp.pause && this.seq) { this.escHeld = 0; this.skip(); return; } // this frame keeps the rail shot: a chained cutscene starts before the next one
+    if (inp.pause && this.seq && this.may(this.seq.spec)) { this.escHeld = 0; this.skip(); return; } // this frame keeps the rail shot: a chained cutscene starts before the next one
     if (this.seq?.spec.group && inp.held) { if ((this.escHeld += dt) >= 0.7) { this.escHeld = 0; this.skipGroup(); return; } } else this.escHeld = 0; // holding Esc: the whole trip
     if (inp.pause) { if (this.miniDone) this.endMiniGame(); else if (!this.momentDone) this.opts.onPause?.(); } // a moment card ignores Esc (the menu would open behind it)
     if (inp.interact && !busy) this.interact();
@@ -703,7 +704,7 @@ export class Game {
       this.camera.position.copy(f.pos); this.camLook.copy(f.look); this.camera.lookAt(f.look);
       q.spec.onFrame?.(f.t01);
       if (f.line?.text !== store.get().subtitle?.text) store.set({ subtitle: f.line });
-      if (f.t01 >= 1) this.endSeq();
+      if (f.t01 >= 1) { if (this.seq) this.opts.onSeen?.(this.seq.spec); this.endSeq(); }
       this.sky.followShadow(f.look); // shadows where the rail camera looks (a sequence may be far from the player)
       this.wp?.hide(); this.map?.hide();
       return;
