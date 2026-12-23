@@ -1,0 +1,105 @@
+# The Journey: cinematic remaster
+
+The one list of what is planned, built and tested. A line is only ticked when it is in the game **and** has been played or
+photographed and passes the tests. Story, dialogue meaning, chapter order and ending stay as they are.
+
+Status marks: `[ ]` not started · `[~]` built, not fully tested · `[x]` built and tested
+
+## 1. Audit (22 Dec 2026)
+
+Engine: three.js 0.160 in the browser (WebGL2), React HUD, Vite. Phones run "Lite" (150 draw calls, 600k triangles, no post effects).
+
+What was weak, with the evidence:
+
+| Finding | Where |
+|---|---|
+| Almost every cutscene hides the main character (`hidePlayer`) | ch-break, 2, 4, 6, 7, 8 |
+| A cutscene is one slow camera glide: no cuts, no change of lens, no focus | `engine/sequence.ts` |
+| Chapter 1 has no cutscene in the engine at all | `ch1.ts` |
+| Conversations use the walking camera; people stand still | every chapter |
+| No face in the game moves. His original avatar files hold the full set of facial shapes; the old converter deleted them | `journey/*.glb` |
+| The other people are about 750 points each, one texture, no facial shapes | `journey/npcs` |
+| Eleven acting clips in all; no greeting, nod, listening, turning, sitting down | `journey/clips` |
+| The films before each chapter are flat drawings that show none of the 3D world | `ui/film` |
+| No recorded voices: dialogue is text, so "lip sync" can only follow the text's timing | all |
+
+Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
+
+## 2. The film language
+
+- He is on screen. The camera belongs to him: at his height, near him, and it only leaves him to show what he is looking at.
+- Lenses: wide (about 24 mm) for a place, normal (35–50 mm) for people, long (85 mm) for a face or a memory.
+- Move only for a reason: he moves, he realises something, or the place opens up. Otherwise hold still with a little breath.
+- Cut on a look: he looks, then we see it.
+- Focus carries attention in close shots. Handheld only on the bike, the trail and the police stop.
+- Silence before the line that matters. Music comes in after it, not under it.
+- Each chapter has its own light: 1 gold morning · 2 clear day · 3 blue dusk · 4 warm office · 5 thin mountain air · 6 grey to colour · 7 night airport to dawn · 8 autumn, then a lit night.
+
+## 3. Shared work (every chapter needs it)
+
+- [ ] Shot lists: cuts, lenses, easing, focus, handheld; wider framing on portrait phones; old scenes keep working
+- [ ] Depth of field in cutscenes (not on Lite)
+- [ ] His face: blinks, eye movement, smile, brows, a mouth that moves with the words
+- [ ] Directed conversations: over the shoulder, reverse and close shots, chosen by who is speaking
+- [ ] Actors: him on screen in every cutscene, able to walk, stop, look and turn on cue
+- [ ] Breathing and small weight shifts for everyone who stands still
+- [ ] Listeners react: they look at the speaker, nod, look away
+- [ ] Better people for the close shots (needs a download: waiting for the owner's yes)
+- [ ] More acting clips: greeting, nod, listening, turning, sitting down, namaste (needs a download: waiting for the owner's yes)
+- [ ] Sound for the cutscenes: cloth, breath, room tone, music that enters late
+
+## 4. Chapter by chapter
+
+### 1 · School days (Gyaneshwor, Kathmandu)
+- Story: a school morning. The tea-shop owner teases him, he reaches the school gate. Feeling: small boy, big warm street.
+- Now: the game simply starts; the gate ends it with a card.
+- New opening: prayer flags against the sun, crane down the street → a low shot along the bricks as his shoes step in → his face looking up the road → over his shoulder, and you are playing.
+- New ending: the bell; he stops at the gate and looks back at the street; a long silhouette walking in.
+- Light and sound: low gold sun, dust, temple bell, shutters, a kettle.
+- [ ] opening · [ ] tea-shop conversation · [ ] gate ending · [ ] tested
+
+### 2 · Engineer in training (NCIT)
+- Story: his first game in the lab, the ride to Simba Falls, graduation in Pokhara, the class trip.
+- Now: four camera glides past an empty road and views; he is hidden in all of them.
+- New: the screen's light on his face as the square jumps → the ride from beside the bike, wind and handheld → graduation as a slow walk into the group photo → the trip as four short memories, each with him in it.
+- [ ] lab · [ ] ride · [ ] Pokhara · [ ] trip · [ ] tested
+
+### 3 · First studio (Neo Digital)
+- Story: his first shipped work goes up on a billboard.
+- Now: the camera floats up to the billboard; he is absent.
+- New: he steps out at dusk, tired, phone in hand → he stops; close on his face as light changes on it → what he sees → small figure under the big sign, people walking past not knowing.
+- [ ] billboard · [ ] conversations · [ ] tested
+
+### 4 · Team lead (ChimpVine)
+- Story: he helps three interns; the wall of posters fills.
+- New: he walks the wall with the interns behind him, posters filling as he passes → he turns, sees them looking → holds.
+- [ ] wall · [ ] intern conversations · [ ] tested
+
+### 5 · The break (Api Base Camp)
+- Story: six months, one test, one big decision; the walk to base camp; sunrise.
+- New: hands and papers on the desk by window light → the door → at camp: black ridge, his breath, first light on his face before we see the mountain, then the mountain. Base camp keeps its fog.
+- [ ] getting ready · [ ] sunrise · [ ] tested
+
+### 6 · The yeti (DarkMatter)
+- Story: a yeti steps out of the screen; he finds the shapes; the game launches and colour returns.
+- New: grey room, he is alone with the monitor's glow → a hand of light on the glass → the yeti ducks under the frame; he steps back → at the launch, colour starts from his face outwards.
+- [ ] arrival · [ ] launch · [ ] tested
+
+### 7 · Take-off
+- Story: the visa interview, goodbyes, the airport, the flight, dawn in America.
+- Now: the interview has one over-the-shoulder camera; the flight is seven glides.
+- New: interview in three sizes that close in as the questions go on; the pause before "approved" is the scene → goodbyes seen from the taxi → his face in the plane window, city lights sliding across it → dawn on the same face.
+- [ ] interview · [ ] goodbyes · [ ] flight · [ ] touchdown · [ ] tested
+
+### 8 · Now (Maryland)
+- Story: class, then a town to figure out: jobs, a car, a life.
+- [x] detailed city: cars, shopfronts, houses, street furniture, hills
+- [x] moving day: sunset, lit night, morning, noon
+- [ ] lecture and walk-out as directed scenes · [ ] an ending beat after the last application · [ ] police stop
+- [ ] leftovers: police light bar height on the new car · solid price-board post · arcade cabinet looks like a slab from the side · Lite counts at night · frame timing at two spots and at sunset
+
+## 5. Also still open
+- [ ] Menu, chapter select and loading screens with his pictures
+- [ ] Phewa lake reflection (chapter 2)
+- [ ] Final pass on all five screen sizes: 1920×1080, 1366×768, tablet, phone upright, phone sideways
+- [ ] Save, skip, pause and replay tested through every new cutscene
