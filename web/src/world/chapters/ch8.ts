@@ -5,7 +5,7 @@ import type { DialogueLine, Interactable, Objective } from "../story/types";
 import type { AmbienceSpec, Here } from "../engine/ambience";
 import {
   buildTown, groundY, SIGNALS, type Town, BOUNDS, CAR_BOUNDS, COLLIDERS, LIT, LOOPS, AI_START, PARKED, PLAYER_CAR, SPAWN, SLAB, ROADS, RH, EDGE,
-  APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
+  SUN8, APPLY, CABINETS, BUS_STOP, WUST_DOOR, CLASS, DESK_X, DESK_Z, MY_SEAT, BOARD, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
 } from "./ch8-scene";
 import { HOUSES, houseFront } from "./ch8-districts";
 import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
@@ -87,12 +87,12 @@ export const LECTURE: SequenceSpec = {
   ],
   onFrame(t01) { if (t01 < 1) seatActor(); },
 };
-const WALK_FROM: [number, number] = [WUST_DOOR[0], WUST_DOOR[1] - 0.3], WALK_TO: [number, number] = [SPAWN[0], SPAWN[1] - 0.8];
-/** Class is out: you walk out of WUST, down the steps, into the street. */
+const WALK_FROM: [number, number] = [WUST_DOOR[0], WUST_DOOR[1] + 5.4], WALK_TO: [number, number] = [SPAWN[0], SPAWN[1] - 0.8];
+/** Class is out: from the hall down the path between the maples, out to the street. */
 export const WALK_OUT: SequenceSpec = {
-  duration: 6.5, hidePlayer: true, group: "intro", groupLabel: "Skip intro",
-  points: [[7, 2.2, -21], [5, 2.0, -22.5], [3, 1.9, -24.5]],
-  look: [[0, 6, -33], [0, 2.5, -31], [WALK_TO[0], 1.4, WALK_TO[1]]],
+  duration: 8.5, hidePlayer: true, group: "intro", groupLabel: "Skip intro",
+  points: [[1.1, 1.5, -24.4], [0.8, 1.6, -24.8], [1.6, 1.75, -24.6]],
+  look: [[-0.2, 7.4, -46], [-0.1, 6, -44], [WALK_TO[0], 1.7, WALK_TO[1] - 3]],
   lines: [{ at: 0.45, who: "You", text: "Class done. Now: a job, a car, and this whole town to figure out." }],
   onFrame(t01) { walkActor(t01); },
 };
@@ -195,7 +195,7 @@ function walkActor(t01: number) {
   if (!walking) { walking = true; actor.setMotion(1.15); wearBag(actor.root, true); }
   const k = Math.min(1, t01 / 0.85);
   actor.root.visible = true;
-  actor.root.position.set(WALK_FROM[0] + (WALK_TO[0] - WALK_FROM[0]) * k, k < 0.3 ? 0.45 : SLAB, WALK_FROM[1] + (WALK_TO[1] - WALK_FROM[1]) * k); // the portico floor, then the sidewalk
+  actor.root.position.set(WALK_FROM[0] + (WALK_TO[0] - WALK_FROM[0]) * k, SLAB, WALK_FROM[1] + (WALK_TO[1] - WALK_FROM[1]) * k); // down the path
   actor.root.rotation.y = Math.PI; // facing the street (+z)
   if (k >= 1) actor.setMotion(0);
 }
@@ -251,8 +251,8 @@ function exitCar(api: ChapterApi) {
 const MEM = memories(8, [
   { id: "map", at: [-12, SLAB, -28.6], name: "A campus map", thought: "The first week, this map lived in my pocket." },
   { id: "ticket", at: [5.6, SLAB, -27.2], name: "A bus ticket", thought: "My first bus here. Wrong direction, twice." }, // by the bus shelter, just west of it
-  { id: "sleeve", at: [-4.5, SLAB, -33.9], name: "A coffee sleeve", thought: "The coffee here is enormous. Still not used to it." },
-  { id: "postcard", at: [3, SLAB, -33.9], name: "A postcard home", thought: "Wrote it, never sent it. Some things you say in person." },
+  { id: "sleeve", at: [-3.4, SLAB, -33.2], name: "A coffee sleeve", thought: "The coffee here is enormous. Still not used to it." },
+  { id: "postcard", at: [3.1, 0.45, -42.9], name: "A postcard home", thought: "Wrote it, never sent it. Some things you say in person." },
 ]); // the hidden memories (story/memories)
 
 export const chapter8: ChapterScene = {
@@ -262,7 +262,7 @@ export const chapter8: ChapterScene = {
   ao: false, // a big sunlit town: no AO pass (it would draw every mesh twice)
   ambience: AMB8,
   // a warm, clear autumn light over a small downtown (the town is small: less haze than the shared presets)
-  sky: { golden: { dens: 0.0014, exp: 0.7, hemi: 0.62, clouds: 0.7 }, morning: { dens: 0.0012, clouds: 0.6 }, dusk: { dens: 0.0018, exp: 1.15 } },
+  sky: { golden: { ...SUN8, sun: 0xffc790, si: 4.3, fog: 0xe2ccb2, dens: 0.0016, exp: 0.6, hemi: 0.75, clouds: 0.7 }, morning: { dens: 0.0012, clouds: 0.6 }, dusk: { dens: 0.0018, exp: 1.15 } },
   colliders: COLS,
   async build(scene) {
     MEM.build(scene);
@@ -456,7 +456,7 @@ export const chapter8: ChapterScene = {
       ...LINES.map((l) => (l.axis === "x" ? { x0: l.from - RH, z0: l.at - RH, x1: l.to + RH, z1: l.at + RH, w: 0 } : { x0: l.at - RH, z0: l.from - RH, x1: l.at + RH, z1: l.to + RH, w: 0 }))],
     blocks: [{ ...block(1, 1), color: "#4f6b34" }, { ...block(1, 0), color: "#7a3a2c" }, { ...PARK_PLOT, color: "#4f6b34" }, { x0: LAKE.x - LAKE.rx, x1: LAKE.x + LAKE.rx, z0: LAKE.z - LAKE.rz, z1: LAKE.z + LAKE.rz, color: "#3f6f8a" }],
     landmarks: [
-      { x: 0, z: -41.5, label: "WUST" }, { x: TENT.x, z: TENT.z - 6, label: "Career fair" }, { x: LAKE.x, z: LAKE.z, label: "Lake" },
+      { x: 0, z: -46, label: "WUST" }, { x: TENT.x, z: TENT.z - 6, label: "Career fair" }, { x: LAKE.x, z: LAKE.z, label: "Lake" },
       { x: -84, z: -42, label: "Police" }, { x: -84, z: 0, label: "Gas" }, { x: 82, z: -82, label: "Homes" }, { x: -34, z: 40, label: "Library" }, { x: TAXI_STAND[0], z: TAXI_STAND[1], label: "Taxi stand" },
     ],
     legend: [{ label: "Job to apply for", color: "#ffb347", icon: "job" }, { label: "Arcade side quest", color: "#c084fc", icon: "arcade" }, { label: "Hideout (lie low)", color: "#5eead4", icon: "hideout" }, { label: "Police", color: "#ff3b3b", icon: "police" }, { label: "Pickup (fare, order, breakdown)", color: "#ffd166", icon: "person" }, { label: "Drop-off", color: "#4ade80", icon: "flag" }, { label: "Gas station", color: "#60a5fa", icon: "fuel" }, { label: "Taxi stand", color: "#fbbf24", icon: "car" },{ label: "Odd jobs (café, garage)", color: "#f97316", icon: "cup" }, { label: "Park, hoops, stunt ramp", color: "#f472b6", icon: "ball" }, { label: "Street race", color: "#5eead4", icon: "chequered" }],

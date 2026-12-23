@@ -136,3 +136,12 @@ it("arcade cabinets without a game are switched off, not blank white", () => {
   expect(tinted).toHaveLength(2); // bodies and screens
   for (const m of tinted) for (let k = n; k < CABINETS.length; k++) { m.getColorAt(k, c); expect(Math.max(c.r, c.g, c.b)).toBeLessThan(0.1); }
 });
+
+it("the campus path is clear from the street up to the porch, which stands a step higher", async () => {
+  const { CAMPUS_TREES, CAMPUS_BENCHES, WUST_DOOR } = await import("./ch8-campus");
+  for (let z = SPAWN[1]; z > WUST_DOOR[1] + 0.5; z -= 0.25) for (const x of [-0.7, 0, 0.7]) { // (2.3 m between the middle columns)
+    expect(COLLIDERS.some((b) => x > b.min.x - 0.35 && x < b.max.x + 0.35 && z > b.min.z - 0.35 && z < b.max.z + 0.35), `wall at ${x},${z}`).toBe(false);
+    expect([...CAMPUS_TREES, ...CAMPUS_BENCHES].some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 1.2), `tree or bench at ${x},${z}`).toBe(false);
+  }
+  expect(groundY(0, -43)).toBeCloseTo(0.45); expect(groundY(0, -40.5)).toBeCloseTo(0.3); expect(groundY(0, -35)).toBe(SLAB);
+});

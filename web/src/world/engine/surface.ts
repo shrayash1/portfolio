@@ -69,12 +69,12 @@ const LAND = (step: number) => `vec3 c0 = diffuseColor.rgb; vec2 q = vAt.xz; flo
   c0 *= 1. - .42 * slope * (1. - smoothstep(.12, .3 + fw, fract(lv))) * (1. - smoothstep(.4, 1., fw)); c0 = mix(c0, c0 * vec3(1.25, 1.02, .72), slope * step(.55, h2(vec2(floor(lv), floor(q.x / 38.)))) * .7);` : ""}
   diffuseColor.rgb = c0 * (.72 + .3 * mid + .3 * fine);`;
 
-export const BRICK = [0x9a4632, 0x9a3b2b]; // painted in exactly these, a "paint" wall is laid in bricks
+export const BRICK = [0x9a4632, 0x9a3b2b, 0x74352a]; // painted in exactly these, a "paint" wall is laid in bricks
 const glsl = (hex: number) => { const c = new THREE.Color(hex); return `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c.b.toFixed(5)})`; };
 const PAINT = `bool brick = ${BRICK.map((h) => `distance(diffuseColor.rgb, ${glsl(h)}) < .002`).join(" || ")};
   vec2 q = vFace.x > max(vFace.y, vFace.z) ? vAt.zy : vFace.y > vFace.z ? vAt.xz : vAt.xy; float px = length(fwidth(q)), up = step(max(vFace.x, vFace.z), vFace.y);
   diffuseColor.rgb *= (.88 + .17 * vn(q * .7) + .07 * mix(.5, vn(q * 19.), 1. - smoothstep(.25, .7, px * 19.))) * (1. - .13 * (1. - up) * smoothstep(.55, .9, vn(vec2(q.x * 2.4, q.y * .2))));
-  if (brick && up < .5) {
+  if (brick) { // (laid flat too: a path's edging)
     float row = floor(q.y / .075); vec2 b = vec2(q.x / .23 + .5 * mod(row, 2.), q.y / .075), f = fract(b); float keep = 1. - smoothstep(.015, .06, px), gap = min(min(f.x, 1. - f.x) * .23, min(f.y, 1. - f.y) * .075);
     diffuseColor.rgb *= mix(1., mix(.68, 1.3, h2(floor(b))), .35 + .65 * keep) * mix(.8, 1.15, vn(q * 1.3)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .36, .3), .75 * keep * (1. - smoothstep(.003, .006 + px, gap)));
   }`;
@@ -169,6 +169,11 @@ void main() {`).replace("#include <map_fragment>", `vec3 fw = abs(vNw); vec2 wp 
   m.customProgramCacheKey = () => `flag${wide}-${deep}${flat}${pavers}`; return m;
 }
 
+/** Leaves half the size and four times as many, for the same cards (the picture repeats, so its texture must wrap). */
+export function fineLeaves(g: THREE.BufferGeometry) {
+  const uv = g.getAttribute("uv"); for (let i = 0; i < uv.count; i++) if (Math.abs(uv.getX(i) - 0.41) > 1e-3) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 2); // (not the dark core: its one spot stays inside a leaf)
+  return g;
+}
 /** A tree crown (radius 1) of `cards` leaf cards from the nature kit's picture around a dark core (left out of small or distant ones), shaded as one round mass. */
 export function leafCrown(cards: number, core = true) {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3();
