@@ -71,7 +71,9 @@ Not in this story, so not added: deaths, betrayals, combat drama, family scenes.
 - Story: his first shipped work goes up on a billboard.
 - Now: the camera floats up to the billboard; he is absent.
 - New: he steps out at dusk, tired, phone in hand → he stops; close on his face as light changes on it → what he sees → small figure under the big sign, people walking past not knowing.
-- [ ] billboard · [ ] conversations · [ ] tested
+- [x] opening (new) · [x] billboard, now "the sign goes on" · [x] talk with the lead · [x] tested (played start to end in the browser, watched and skipped; tests; phone quality at most 56 draw calls and 513k triangles)
+- [x] street at dusk: lit rooms and studio, light on the pavement, a door that opens, people and a motorbike
+- [ ] on an upright phone the last wide shot shows the street and the sign but not him · [ ] sound pass
 
 ### 4 · Team lead (ChimpVine)
 - Story: he helps three interns; the wall of posters fills.

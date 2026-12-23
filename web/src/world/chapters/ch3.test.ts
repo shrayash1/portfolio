@@ -3,15 +3,16 @@ import * as THREE from "three";
 
 // the scenery needs a browser (canvas signs, the billboard image); the chapter logic does not
 const lamps = vi.fn();
-vi.mock("./ch3-scene", async (orig) => ({ ...(await orig<typeof import("./ch3-scene")>()), buildStudio: () => ({ update() {}, setLamps: lamps }) }));
+vi.mock("./ch3-scene", async (orig) => ({ ...(await orig<typeof import("./ch3-scene")>()), buildStudio: () => ({ update() {}, setLamps: lamps, door() {}, sign() {}, key() {} }) }));
 vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new Error("404"))) }));
 
-import { chapter3, OUTSIDE, SHIPPED, HOLD } from "./ch3";
+import { chapter3, FIRST_DESK, SIGN_ON, SHIPPED } from "./ch3";
+import { PEOPLE, empty } from "./ch3-film";
 import { OFFICE, DESK_X, ROW_A, ROW_B, HERO_X, DOOR_Z, BILLBOARD, BILLBOARD_IMG, OFFICE_FURNITURE } from "./ch3-scene";
 import { followCamera, pullInDistance, pushOut, BODY_R } from "../engine/camera";
 import { Objectives } from "../story/objectives";
 import { loadNpc, type Character } from "../engine/characters";
-import type { ChapterApi, SequenceSpec } from "./types";
+import type { ChapterApi, Hero, SequenceSpec } from "./types";
 
 const it_ = (id: string) => chapter3.interactables.find((i) => i.id === id)!;
 const STATIONS = { whiteboard: "design", unity: "build", phones: "test", rack: "deploy" } as const;
@@ -93,50 +94,24 @@ describe("chapter 3", () => {
     expect(api.setTime).not.toHaveBeenCalled();
   });
 
-  it("door after the four: dusk, the rise to the billboard, the thought, Shipped, then the chapter completes", async () => {
+  it("door after the four: the evening scene, Shipped, then the chapter completes; no control in between", async () => {
     const { api, log } = fakeApi();
     await doStations(api, ["rack", "phones", "unity", "whiteboard"]); // any order
     log.length = 0;
     expect(chapter3.onInteract?.("door", api)).toBe(true);
-    await flush();
-    expect(api.setTime).toHaveBeenCalledWith("dusk");
-    expect(api.sequence).toHaveBeenCalledWith(OUTSIDE);
     chapter3.onInteract?.("door", api); // pressing E again mid-way does not restart it
-    await flush(); // no timers: nothing waits with the player in control
-    expect(log).toEqual([
-      "time:dusk",
-      "sequence",
-      "thought:Super World Saga. My game, lit up over Maitidevi.",
-      "sequence", // the still on the billboard while the thought is read
-      "moment:Shipped",
-      "complete:outside",
-    ]);
-    expect(api.sequence).toHaveBeenLastCalledWith(HOLD);
+    await flush(); // no timers: nothing waits with the player in control (also when the scene is skipped)
+    expect(log).toEqual(["sequence", "moment:Shipped", "complete:outside"]);
+    expect(api.sequence).toHaveBeenCalledWith(SIGN_ON);
+    expect(SIGN_ON.lines!.map((l) => [l.who, l.text])).toEqual([["You", "Super World Saga. My game, lit up over Maitidevi."]]);
     expect(api.moment).toHaveBeenCalledWith({ title: "Shipped", sub: "Super World Saga · 2 Player Football · Nimble Noggins · Ludo Super", image: "img/super-world-saga.jpg", kind: "billboard" });
   });
 
-  it("the thought plays over the billboard during the rise, once", async () => {
-    const { api, log } = fakeApi(true);
-    await doStations(api);
-    log.length = 0;
-    chapter3.onInteract?.("door", api);
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(log).toEqual(["time:dusk", "sequence", "thought:Super World Saga. My game, lit up over Maitidevi.", "moment:Shipped", "complete:outside"]);
-    expect(api.thought).toHaveBeenCalledTimes(1);
-  });
-
-  it("Esc during the rise (R1): the thought and Shipped follow at once, in a held shot on the billboard, never handing back control", async () => {
-    const { api, log } = fakeApi();
-    api.sequence.mockImplementation(async (s: SequenceSpec) => { log.push("sequence"); s.onFrame?.(1); }); // skipped straight away
-    await doStations(api);
-    log.length = 0;
-    chapter3.onInteract?.("door", api);
-    await flush(); // no timers advanced
-    expect(log).toEqual(["time:dusk", "sequence", "thought:Super World Saga. My game, lit up over Maitidevi.", "sequence", "moment:Shipped", "complete:outside"]);
-    const end = OUTSIDE.points[OUTSIDE.points.length - 1], look = OUTSIDE.look[OUTSIDE.look.length - 1];
-    expect(HOLD.points.every((p) => p.every((v, i) => v === end[i]))).toBe(true); // the camera stays on the billboard
-    expect(HOLD.look.every((p) => p.every((v, i) => v === look[i]))).toBe(true);
-    expect(HOLD.duration).toBeGreaterThanOrEqual(2.5);
+  it("the chapter opens on its own scene, with the thought it always had", () => {
+    const { api } = fakeApi();
+    expect(chapter3.onInteract?.("t-spawn", api)).toBe(true);
+    expect(api.sequence).toHaveBeenCalledWith(FIRST_DESK);
+    expect(FIRST_DESK.lines![0].text).toBe(it_("t-spawn").thought);
   });
 
   it("a station or the finale from an earlier visit never touches the new play-through (R2)", async () => {
@@ -168,19 +143,6 @@ describe("chapter 3", () => {
     await chapter3.build(new THREE.Scene());
     chapter3.onInteract?.("door", api); await flush();
     expect(api.sequence).not.toHaveBeenCalled();
-  });
-
-  it("the outside rise is about 8 s, from the office door up to the billboard", () => {
-    expect(OUTSIDE.duration).toBeGreaterThanOrEqual(7);
-    expect(OUTSIDE.duration).toBeLessThanOrEqual(9);
-    const [x0, y0, z0] = OUTSIDE.points[0], [x1, y1] = OUTSIDE.points[OUTSIDE.points.length - 1];
-    expect(Math.abs(x0 - (OFFICE.x + OFFICE.w / 2))).toBeLessThan(1.5); // just outside the street-side door
-    expect(Math.abs(z0 - DOOR_Z)).toBeLessThan(1);
-    expect(y0).toBeLessThan(2);
-    expect(y1).toBeGreaterThan(8); // risen
-    const end = OUTSIDE.look[OUTSIDE.look.length - 1];
-    expect(Math.hypot(end[0] - BILLBOARD.x, end[1] - BILLBOARD.y, end[2] - BILLBOARD.z)).toBeLessThan(1.5);
-    expect(x1).toBeLessThan(BILLBOARD.x);
   });
 
   it("the billboard and the Shipped card show Super World Saga", () => {
@@ -285,29 +247,28 @@ describe("chapter 3", () => {
     }
   });
 
-  it("two passers-by walk the street during the rise only; a stale load never joins a new visit (Review Focus 1)", async () => {
-    const pending: ((c: Character) => void)[] = [];
-    for (let i = 0; i < 4; i++) vi.mocked(loadNpc).mockImplementationOnce(() => new Promise((res) => { pending.push(res); }));
+  it("the street's people are seen only in the scenes; a stale load never joins a new visit (Review Focus 1)", async () => {
+    const n = PEOPLE.length + 1, pending: ((c: Character) => void)[] = []; // + the motorbike's rider
+    for (let i = 0; i < n * 2; i++) vi.mocked(loadNpc).mockImplementationOnce(() => new Promise((res) => { pending.push(res); }));
     const mk = (): Character => ({ root: new THREE.Group(), update: vi.fn(), play: vi.fn(), setMotion: vi.fn() });
-    const s1 = new THREE.Scene(), s2 = new THREE.Scene();
-    const b1 = chapter3.build(s1), b2 = chapter3.build(s2);
-    const old = [mk(), mk()], neu = [mk(), mk()];
-    pending[2](neu[0]); pending[3](neu[1]); pending[0](old[0]); pending[1](old[1]);
+    const s1 = new THREE.Scene(), s2 = new THREE.Scene(), b1 = chapter3.build(s1), b2 = chapter3.build(s2);
+    const old = Array.from({ length: n }, mk), neu = Array.from({ length: n }, mk);
+    neu.forEach((c, i) => pending[n + i](c)); old.forEach((c, i) => pending[i](c));
     await b1; await b2;
-    chapter3.update!(0, 0.1);
-    for (const c of old) expect(c.update).not.toHaveBeenCalled();
-    for (const c of neu) expect(c.update).toHaveBeenCalled();
-    const inScene = (s: THREE.Scene, c: Character) => { let f = false; s.traverse((o) => { if (o === c.root) f = true; }); return f; };
+    const inScene = (sc: THREE.Scene, c: Character) => { let f = false; sc.traverse((o) => { if (o === c.root) f = true; }); return f; };
+    const drawn = (c: Character) => { for (let o: THREE.Object3D | null = c.root; o; o = o.parent) if (!o.visible) return false; return true; };
     expect(old.some((c) => inScene(s1, c) || inScene(s2, c))).toBe(false);
     expect(neu.every((c) => inScene(s2, c))).toBe(true);
-    expect(neu.every((c) => !c.root.visible)).toBe(true);
-    const z0 = neu.map((c) => (OUTSIDE.onFrame!(0.1), c.root.position.z));
-    OUTSIDE.onFrame!(0.6);
-    expect(neu.every((c) => c.root.visible)).toBe(true);
-    expect(neu.some((c, k) => Math.abs(c.root.position.z - z0[k]) > 1)).toBe(true); // they walk
-    for (const c of neu) expect(c.root.position.x).toBeGreaterThan(OFFICE.x + OFFICE.w / 2); // out on the street
-    OUTSIDE.onFrame!(1);
-    expect(neu.every((c) => !c.root.visible)).toBe(true);
+    chapter3.update!(0, 0.1);
+    expect(neu.some(drawn)).toBe(false); // nobody out there while you work (and nobody animated)
+    for (const c of [...old, ...neu]) expect(c.update).not.toHaveBeenCalled();
+    const hero = new Proxy({ pos: new THREE.Vector3(), head: () => new THREE.Vector3(0, 1.6, 0) }, { get: (t, k) => (k in t ? t[k as "pos"] : () => undefined) }) as unknown as Hero;
+    const wide = SIGN_ON.shots![4]; wide.play!(0.1, 0.1, hero); const z0 = neu.map((c) => c.root.position.z);
+    wide.play!(0.6, 0.1, hero);
+    expect(neu.every(drawn)).toBe(true);
+    expect(neu.slice(0, -1).every((c, k) => Math.abs(c.root.position.z - z0[k]) > 1 && c.root.position.x > OFFICE.x + OFFICE.w / 2)).toBe(true); // they walk, out on the street
+    chapter3.update!(0, 0.1); for (const c of neu) expect(c.update).toHaveBeenCalled();
+    empty(); expect(neu.some(drawn)).toBe(false);
   });
 
   it("has its own golden hour and dusk that don't wash out", () => {

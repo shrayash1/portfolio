@@ -4,7 +4,7 @@ vi.mock("../engine/characters", () => ({ loadNpc: vi.fn(() => Promise.reject(new
 
 import { chapter1 } from "./ch1";
 import { chapter2, RIDE, POKHARA } from "./ch2";
-import { chapter3, OUTSIDE, HOLD } from "./ch3";
+import { chapter3, SIGN_ON } from "./ch3";
 import { chapter4 } from "./ch4";
 import { chapterBreak, SUNRISE } from "./ch-break";
 import { chapter6, LAUNCH } from "./ch6";
@@ -29,8 +29,7 @@ describe("every chapter has its sound", () => {
   });
 
   it("the set pieces bring their own soundscape", () => {
-    for (const s of [RIDE, POKHARA, OUTSIDE, HOLD, SUNRISE, LAUNCH]) expect(s.ambience?.beds?.length).toBeGreaterThan(0);
-    expect(HOLD.ambience).toBe(OUTSIDE.ambience); // the hold carries the dusk street on, no restart
+    for (const s of [RIDE, POKHARA, SIGN_ON, SUNRISE, LAUNCH]) expect(s.ambience?.beds?.length).toBeGreaterThan(0);
     expect(POKHARA.ambience?.cues?.some((c) => c.sfx === "cheer")).toBe(true);
     expect(SUNRISE.ambience?.cues?.some((c) => c.sfx === "swell")).toBe(true);
     expect(LAUNCH.ambience?.cues?.some((c) => c.sfx === "cascade")).toBe(true);

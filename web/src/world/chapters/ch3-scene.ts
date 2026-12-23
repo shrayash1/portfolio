@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { put, rbox, mergeBuckets, tint, seeded } from "../engine/build";
 import { room, carve, desk, monitor, heroScreen, chair, plant, poster, canvasTexture, kitMats, fitFont, TWIN, type RoomSpec } from "../engine/kit";
 import { counterRun, furnish, interiorNow } from "../engine/kit-interior";
@@ -135,6 +136,7 @@ function nameSign(bg: string, fg: string, sub: string) {
 // a TV-blue room with someone in it, a half-drawn blind, a dim lamp-lit room); bottom row: two shops and an office.
 const WIN_CELLS: [number, number, number, number][] = [[0, 0.5, 0.25, 1], [0.25, 0.5, 0.5, 1], [0.5, 0.5, 0.75, 1], [0.75, 0.5, 1, 1], [0, 0, 0.375, 0.5], [0.375, 0, 0.75, 0.5], [0.75, 0, 1, 0.5]];
 const SHOP_CELL = 4, OFFICE_CELL = 6;
+const WIN_IN = -0.1, WIN_Y = 1.62; // the kit window's glass: how far behind the wall's face, and its centre above the floor
 function windowAtlas(g: CanvasRenderingContext2D) {
   const glow = (x: number, y: number, w: number, h: number, inner: string, outer: string, cx = 0.5, cy = 0.25) => {
     const gr = g.createRadialGradient(x + w * cx, y + h * cy, 4, x + w * cx, y + h * cy, Math.max(w, h) * 0.85);
@@ -262,8 +264,11 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
     pane: new THREE.MeshStandardMaterial({ color: 0xa9c2d2, transparent: true, opacity: 0.14, roughness: 0.05, metalness: 0.1, depthWrite: false }), // window glass
     signs: new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.55, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.12 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xfff1c8, emissive: 0xffd28a, emissiveIntensity: 0 }),
+    rooms: new THREE.MeshStandardMaterial({ color: 0x0e0c0a, roughness: 0.6, emissive: 0xffbe78, emissiveIntensity: 0.1 }), // lit rooms behind the houses' barred windows (the same painted interiors)
+    flood: new THREE.MeshStandardMaterial({ color: 0xfff1c8, emissive: 0xffe2b0, emissiveIntensity: 0 }), // the billboard's own lamps
     bike: bikeMaterial(),
   };
+  (mats.rooms as THREE.MeshStandardMaterial).emissiveMap = (mats.win as THREE.MeshStandardMaterial).emissiveMap;
 
   // ---------- the office ----------
   // the street wall has real openings, glazed and framed, so you see Maitidevi outside (the colliders stay solid)
@@ -281,9 +286,12 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
     glaze(z, w, SILL, HEAD, 2);
     c("k-in", BOX, 0xf4f1ea, IX1 - 0.07, SILL - 0.02, z, 0, 0, 0, 0.18, 0.04, w + 0.12); // the inside sill
   }
-  glaze(DOOR_Z, 1.8, 0, 2.4, 2); // the glass double door
-  c("k-in-metal", BOX, 0x2b2f35, gx, 1.0, DOOR_Z, 0, 0, 0, 0.09, 0.12, 1.8); // kick rail
-  for (const dx of [-0.12, 0.12]) for (const dz of [-0.14, 0.14]) c("k-in-metal", BOX, 0x9ea4ac, gx + dx, 1.05, DOOR_Z + dz, 0, 0, 0, 0.03, 0.4, 0.03); // pull handles, both sides
+  glaze(DOOR_Z - 0.45, 0.9, 0, 2.4, 1); // the glass double door: this leaf stays shut, the other swings out to the street
+  const leaf = new THREE.Group(); leaf.position.set(gx, 0, DOOR_Z + 0.9); leaf.name = "door"; scene.add(leaf);
+  { const bar = (h: number, w: number, y: number, z: number, d = 0.06) => new THREE.BoxGeometry(d, h, w).translate(0, y, z), pane = new THREE.Mesh(new THREE.BoxGeometry(0.02, 2.36, 0.88).translate(0, 1.2, -0.45), mats.pane);
+    leaf.add(pane, new THREE.Mesh(mergeGeometries([bar(2.4, 0.06, 1.2, -0.03), bar(2.4, 0.06, 1.2, -0.87), bar(0.06, 0.9, 0.03, -0.45), bar(0.06, 0.9, 2.37, -0.45), bar(0.12, 0.9, 1, -0.45), bar(0.4, 0.03, 1.05, -0.76, 0.27)])!, new THREE.MeshStandardMaterial({ color: 0x2b2f35, roughness: 0.4, metalness: 0.6 }))); }
+  c("k-in-metal", BOX, 0x2b2f35, gx, 1.0, DOOR_Z - 0.45, 0, 0, 0, 0.09, 0.12, 0.9); // kick rail
+  for (const dx of [-0.12, 0.12]) for (const dz of [-0.14]) c("k-in-metal", BOX, 0x9ea4ac, gx + dx, 1.05, DOOR_Z + dz, 0, 0, 0, 0.03, 0.4, 0.03); // pull handles, both sides
   c("k-in", BOX, 0x4a4f57, IX1 - 0.7, 0.024, DOOR_Z, 0, 0, 0, 1.2, 0.006, 1.8); // door mat
 
   // the desks: two rows of three, your desk at the window end of row A
@@ -397,9 +405,10 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   // three lamps do both halves of the chapter (every surface pays for each light): two in the office and the daylight at its windows;
   // once you're outside at dusk they become the two street lamps across the road and the billboard's floodlight. [x, y, z, colour, power, reach]
   const DAY = [[OFFICE.x, 2.9, -3.4, 0xffeed8, 15, 13], [OFFICE.x, 2.9, 3.4, 0xffeed8, 15, 13], [IX1 - 0.5, 2.0, 1.8, 0xe4eeff, 7, 8]];
-  const DUSK = [[8.4, 6.5, -20, 0xffc27a, 14, 16], [8.4, 6.5, 12, 0xffc27a, 14, 16], [BILLBOARD.x - 3, BILLBOARD.y - 2, BILLBOARD.z, 0xfff0d8, 30, 20]];
+  const DUSK = [[OFFICE.x + 1.6, 2.6, -1.6, 0xffdcaa, 20, 14], [3.55, 6.4, -9, 0xffc27a, 26, 18], [BILLBOARD.x - 3, BILLBOARD.y - 2, BILLBOARD.z, 0xfff0d8, 30, 20]];
+  let signK = 1, lampLevel = 0; // the billboard: 0 dark … 1 lit (its scene switches it on)
   const lights = DAY.map(() => new THREE.PointLight(0xffffff, 0, 0, 1.6)); scene.add(...lights);
-  const light = (level: number) => lights.forEach((l, i) => { const out = level > 0.5, [x, y, z, col, power, reach] = (out ? DUSK : DAY)[i]; l.position.set(x, y, z); l.color.set(col); l.intensity = power * (out ? level : 1); l.distance = reach; });
+  const light = (level: number) => lights.forEach((l, i) => { const out = level > 0.5, [x, y, z, col, power, reach] = (out ? DUSK : DAY)[i]; l.position.set(x, y, z); l.color.set(col); l.intensity = power * (out ? level * (i === 2 ? signK : 1) : 1); l.distance = reach; });
   light(0);
   // the sun through the street windows and the door, lying on the carpet: one flat glowing mesh, the frames' shadows in its picture (it needs no shadow map, so phones get it too)
   const pos: number[] = [], uv: number[] = [];
@@ -412,6 +421,11 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
     g.fillStyle = "#000"; g.fillRect(0, 0, 256, 256); g.filter = "blur(7px)"; g.fillStyle = "#fff"; g.fillRect(14, 14, 108, 228); g.fillRect(134, 14, 108, 228); g.filter = "none";
   }) });
   const sunlight = new THREE.Mesh(sunGeo, sunMat); sunlight.name = "sunlight"; sunlight.renderOrder = 2; scene.add(sunlight);
+  // and the other way round at dusk: the room's warm light lying on the pavement outside
+  const px = new Uint8Array(64 * 64 * 4); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) px.fill((1 - x / 63) ** 1.6 * THREE.MathUtils.smoothstep(1 - Math.abs(y / 63 - 0.5) * 2, 0, 0.45) * 95, (y * 64 + x) * 4, (y * 64 + x) * 4 + 4);
+  const warm = new THREE.DataTexture(px, 64, 64); warm.magFilter = THREE.LinearFilter; warm.needsUpdate = true;
+  const spill = new THREE.Mesh(mergeGeometries([...STREET_WINDOWS, { z: DOOR_Z, w: 1.8 }].map(({ z, w }) => new THREE.PlaneGeometry(2.5, w * 1.25).rotateX(-Math.PI / 2).translate(FRONT_W + 1.25, 0.158, z)))!, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffb768, map: warm }));
+  spill.name = "spill"; spill.visible = false; spill.renderOrder = 5; scene.add(spill);
 
   // ---------- the Neo Digital block (outside) ----------
   {
@@ -525,6 +539,9 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   row(-1, -50, bz0); row(-1, bz1 + 2.2, 50); // the side alley south of the office keeps its windows honest
   row(1, -50, BILLBOARD.z - 8); row(1, BILLBOARD.z + 8, 50);
   block(1, BILLBOARD.z - 8, BILLBOARD.z + 8, 4, 0xd8d2c4); // the billboard's block, across from the door
+  for (const h of kitHouses) for (let f = 1; f < h.floors; f++) for (let k = f % 2; k < h.w; k += 2) if ((k * 5 + f * 3 + h.floors + Math.round(h.x)) % 5 < 3) { // somebody is home: a lit room behind the kit's window (its layout: every other module)
+    const out = h.x < 6 ? 1 : -1; put("rooms", winPlane((k + f * 3 + h.w) % 4), h.x + out * (3 + WIN_IN), f * 3.12 + WIN_Y, h.z - out * (-(h.w - 1) + k * 2), h.ry, 0, 0, 1.02, 1.36, 1);
+  }
   if (village && kitHouses.length) for (const m of buildVillage(scene, village, kitHouses)) { m.renderOrder = 2; if (m.name === "village-stone") brickFronts(m); }
 
   // the billboard on its roof: a steel frame, a catwalk with flood lamps, the panel (lit at dusk)
@@ -541,7 +558,7 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
     for (let k = 0; k < 5; k++) {
       const lz = z - w / 2 + 1.4 + k * ((w - 2.8) / 4);
       c("vc-metal", BOX, 0x2b2f35, x - 0.75, y - h / 2 - 0.1, lz, 0, 0, 0.6, 0.06, 0.6, 0.06);
-      put("lamp", new THREE.SphereGeometry(0.16, 12, 8), x - 0.95, y - h / 2 + 0.12, lz, 0, 0, 0, 1, 0.7, 1.4);
+      put("flood", new THREE.SphereGeometry(0.16, 12, 8), x - 0.95, y - h / 2 + 0.12, lz, 0, 0, 0, 1, 0.7, 1.4);
     }
   }
   const art = canvasTexture(2048, 1024, (g) => billboardArt(g));
@@ -596,7 +613,7 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
   }
 
   const merged = mergeBuckets(scene, { ...kitMats(), game: SCREEN, ...mats });
-  merged.game.castShadow = false; // (screens)
+  for (const k of ["game", "rooms", "flood"]) if (merged[k]) merged[k].castShadow = false; // (screens, lit rooms, lamps)
   for (const [k, order] of [["vc", 2], ["vc-metal", 2], ["flat", 3], ["far", 4]] as const) if (merged[k]) merged[k].renderOrder = order; // the room first, then the street behind its walls, the land last
 
   return {
@@ -604,13 +621,22 @@ export function buildStudio(scene: THREE.Scene, village: VillageSet | null = vil
       ledInfo.forEach((l, i) => leds.setColorAt(i, Math.sin(t * l.speed + l.ph) > l.thr ? l.col : off));
       leds.instanceColor!.needsUpdate = true;
     },
+    /** The street door: 0 shut … 1 open. */
+    door(k: number) { leaf.rotation.y = -1.4 * k; },
+    /** The billboard's switch: 0 dark … 1 lit. */
+    sign(k: number) { signK = k; this.setLamps(lampLevel); },
+    /** Lends the street lamp's light to a shot (a face lit by the sign), or gives it back. */
+    key(p: [number, number, number] | null, k = 1, hex = 0xffd9a0) { light(lampLevel); if (p) { lights[1].position.set(...p); lights[1].color.set(hex); lights[1].intensity = k; lights[1].distance = 9; } },
     setLamps(level: number) {
+      (mats.rooms as THREE.MeshStandardMaterial).emissiveIntensity = 0.1 + level * 1.5;
+      lampLevel = level; spill.visible = level > 0.5;
       (mats.win as THREE.MeshStandardMaterial).emissiveIntensity = 0.12 + level * 0.73; // painted interiors, at most 0.85: lit rooms, not white
       light(level); sunlight.visible = level < 0.5;
       dome.visible = level > 0.5;
       (mats.signs as THREE.MeshStandardMaterial).emissiveIntensity = 0.12 + level * 0.8;
       (mats.lamp as THREE.MeshStandardMaterial).emissiveIntensity = level * 4;
-      (board.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.25 + level * 0.9;
+      (board.material as THREE.MeshStandardMaterial).emissiveIntensity = (0.25 + level * 0.9) * (0.03 + 0.97 * signK);
+      (mats.flood as THREE.MeshStandardMaterial).emissiveIntensity = level * 5 * signK;
       (neoOut.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.4 + level * 0.8;
     },
   };
