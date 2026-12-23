@@ -642,7 +642,7 @@ export class Game {
       if (!ride && !talking) this.yaw += recentre(this.yaw, this.player.rotation.y, speed, this.lookIdle, dt);
     }
     if (this.dialogue && this.talk) { // the two of them look at each other, and turn to each other
-      const k = this.talk, to = k.who?.headAt?.(this.head) ?? (k.at.lengthSq() ? this.head.copy(k.at) : null);
+      const k = this.talk, to = k.eyes ?? k.who?.headAt?.(this.head) ?? (k.at.lengthSq() ? this.head.copy(k.at) : null); // (a line that says where he looks wins over whoever stands nearest)
       if (to) { this.hero.face(Math.atan2(p.x - to.x, p.z - to.z), dt); this.pc.gaze?.(k.eyes ?? to); k.who?.gaze?.(k.eyes ?? this.hero.head()); }
     }
     const v = acting ? this.heroV : speed; if (this.heroTalk && v < 0.25 && !this.stamina.tired) this.pc.play("talk"); else this.pc.setMotion(v);

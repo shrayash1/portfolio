@@ -17,14 +17,14 @@ let all = true; // (before the first picture, and in films: everything counts as
 /** Whether something r metres round (x, y, z) was in the last picture. */
 export const inSight = (x: number, y: number, z: number, r: number) => all || frustum.intersectsSphere(ball.set(eye2.set(x, y, z), r));
 
-/** Settles who is in this camera's picture. film: a cutscene or a talk, whose cameras jump: everyone moves, every frame. */
+/** Settles who is in this camera's picture. film: a cutscene or a talk, whose cameras jump: whoever is about keeps moving, in the picture or not. */
 export function look(camera: THREE.Camera, film: boolean): void {
   camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); eye.setFromMatrixPosition(camera.matrixWorld); all = film;
   for (const s of people) {
     const d = ball.center.setFromMatrixPosition(s.root.matrixWorld).distanceTo(eye), drawn = shown(s.root); ball.center.y += 1;
     ball.radius = d < 25 ? 5 : 2; // near you: with room for a shadow that falls into the picture
-    const seen = film || (d < (qualityNow === "lite" ? 45 : 110) && frustum.intersectsSphere(ball)); // (farther off a person is a few dots)
-    s.every = film || !drawn ? 1 : !seen ? 0 : d < 22 ? 1 : d < 45 ? 2 : 3; // (hidden by its chapter: ready to move the moment it is shown)
+    const seen = (film || d < (qualityNow === "lite" ? 45 : 110)) && frustum.intersectsSphere(ball); // (farther off a person is a few dots)
+    s.every = !drawn ? 1 : film ? (seen ? 1 : d < 30 ? 3 : 0) : !seen ? 0 : d < 22 ? 1 : d < 45 ? 2 : 3; // (hidden by its chapter: ready to move the moment it is shown)
     s.model.visible = seen; if (seen && drawn) delete (s.model as Partial<THREE.Object3D>).updateMatrixWorld; else s.model.updateMatrixWorld = rest; // (three works out every bone of everyone each picture, hidden or not: matrixWorldAutoUpdate doesn't stop it under a parent that moves)
   }
 }

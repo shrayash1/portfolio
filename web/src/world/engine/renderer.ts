@@ -27,6 +27,7 @@ export function initialQuality(): Quality {
   return defaultQuality(typeof matchMedia === "function" && matchMedia("(hover: none)").matches);
 }
 /** How sharp this quality could be kept smooth last time (1: full). */
+const shownIn = (o: THREE.Object3D): boolean => { for (let p = o.parent; p; p = p.parent) if (!p.visible) return false; return true; };
 const recall = (q: Quality) => { try { const v = Number(localStorage.getItem(KEY + "." + q)); return v >= 0.6 && v < 1 ? v : 1; } catch { return 1; } };
 /** The quality the renderer runs at now (for materials picked at load: a car's clearcoat only on High/Ultra). */
 export let qualityNow: Quality = "standard";
@@ -58,15 +59,15 @@ void main(){
 /** Depth of field for close shots: what the lens is focused on stays sharp, the rest goes soft the further it is from it. A spiral of
  *  taps whose size follows each point's own blur, so a sharp face keeps a clean edge (after D. Gustafsson's one-pass method). */
 const LENS = {
-  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, tDepth: { value: null as THREE.Texture | null }, res: { value: new THREE.Vector2(1, 1) }, near: { value: 0.1 }, far: { value: 1200 }, focus: { value: 3 }, amount: { value: 0 } },
+  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, tDepth: { value: null as THREE.Texture | null }, res: { value: new THREE.Vector2(1, 1) }, near: { value: 0.1 }, far: { value: 1200 }, focus: { value: 3 }, amount: { value: 0 }, taps: { value: 36 } },
   vertexShader: "varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}",
-  fragmentShader: `precision highp float;varying vec2 vUv;uniform sampler2D tDiffuse,tDepth;uniform vec2 res;uniform float near,far,focus,amount;
+  fragmentShader: `precision highp float;varying vec2 vUv;uniform sampler2D tDiffuse,tDepth;uniform vec2 res;uniform float near,far,focus,amount,taps;
 float Z(vec2 u){float d=texture2D(tDepth,u).x;return near*far/(far-d*(far-near));}
 float size(float z){return clamp(abs(1.-focus/z)*amount*res.y*.03,0.,res.y*.0135);}
 void main(){
   float z=Z(vUv),s=size(z),R=res.y*.0135,n=fract(sin(dot(vUv*res,vec2(12.9898,78.233)))*43758.5453)*6.283;vec3 c=min(texture2D(tDiffuse,vUv).rgb,vec3(6.)),sum=c;float tot=1.;
   for(int i=1;i<=36;i++){
-    float r=sqrt(float(i)/36.)*R,a=float(i)*2.39996+n*.12;vec2 p=vUv+vec2(cos(a),sin(a))*r/res;float zi=Z(p),si=size(zi);if(zi>z)si=min(si,s*2.);
+    if(float(i)>taps)break; float r=sqrt(float(i)/taps)*R,a=float(i)*2.39996+n*.12;vec2 p=vUv+vec2(cos(a),sin(a))*r/res;float zi=Z(p),si=size(zi);if(zi>z)si=min(si,s*2.);
     sum+=mix(sum/tot,min(texture2D(tDiffuse,p).rgb,vec3(6.)),smoothstep(r-1.,r+1.,si));tot+=1.;
   }
   gl_FragColor=vec4(sum/tot,1.);
@@ -199,10 +200,14 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     setLens(focus: number, amount: number) { wantLens.focus = focus; wantLens.amount = amount; },
     /** Every shader made ready behind the loading screen, also those of what is hidden now: none is first met in the middle of a chase. */
     async prepare(scene, camera) {
+      scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat() as THREE.Material[]) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; }); // (three draws those twice and picks the shader anew both times)
       try {
         if (quality !== "lite") { if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera); r.setRenderTarget(composer.readBuffer); } // (as it will be drawn: into the effects' own picture)
         const ready = r.compileAsync(scene, camera); r.setRenderTarget(null);
         await Promise.race([ready, new Promise((ok) => setTimeout(ok, 8000))]);
+        const undo: (() => void)[] = [], on = <T extends object, K extends keyof T>(o: T, k: K, v: T[K]) => { if (o[k] !== v) { const was = o[k]; o[k] = v; undo.push(() => { o[k] = was; }); } };
+        scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) on(o, "frustumCulled", false); on(o, "visible", (o as THREE.Light).isLight ? o.visible && shownIn(o) : true); }); // one picture of everything there is, also what waits hidden: its pictures and shapes are on the graphics chip before a film cuts to it
+        try { this.render(scene, camera); } finally { for (const f of undo.reverse()) f(); }
         const gl = r.getContext(), dot = new Uint8Array(4); // then a few frames against the clock: a picture this computer can't draw 60 times a second is made softer here, not in play
 const fits = async () => { for (let k = 0; k < 16; k++) { await new Promise((ok) => setTimeout(ok)); const t = performance.now(); this.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); if (performance.now() - t < 15) return true; } return false; }; // (one quick one will do: the first few find the graphics chip still asleep)
         while (!(await fits()) && this.ease(-1));
@@ -220,7 +225,7 @@ const fits = async () => { for (let k = 0; k < 16; k++) { await new Promise((ok)
       if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera);
       if (bloom) bloom.threshold = 1 / r.toneMappingExposure; // (it works before the exposure) lamps, screens and the sun glow; a sunlit wall or a white shirt does not
       if (fxaa) { fxaa.enabled = !full(); const k = r.getPixelRatio(); fxaa.uniforms.resolution.value.set(1 / (innerWidth * k), 1 / (innerHeight * k)); }
-      if (lens) { const c = camera as THREE.PerspectiveCamera; lens.enabled = wantLens.amount > 0.01; lens.uniforms.focus.value = Math.max(0.3, wantLens.focus); lens.uniforms.amount.value = wantLens.amount; lens.uniforms.near.value = c.near; lens.uniforms.far.value = c.far; lens.uniforms.res.value.set(innerWidth, innerHeight); }
+      if (lens) { const c = camera as THREE.PerspectiveCamera; lens.enabled = wantLens.amount > 0.01; lens.uniforms.focus.value = Math.max(0.3, wantLens.focus); lens.uniforms.amount.value = wantLens.amount; lens.uniforms.taps.value = full() ? 36 : quality === "standard" || thrifty() ? 16 : 24; lens.uniforms.near.value = c.near; lens.uniforms.far.value = c.far; lens.uniforms.res.value.set(innerWidth, innerHeight); }
       if (filmic) {
         filmic.enabled = look > 0;
         filmic.uniforms.amt.value = look;
