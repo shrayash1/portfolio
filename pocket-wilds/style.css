@@ -1,4 +1,6 @@
 /* Layout: HD-2D meadow (pixel sprites in a 3D space) behind a third-person camera; battle-panel HUD in the corners; menus as cream plates over the scene. Single bright theme by choice. */
+/* The pixel font's joined "fi" looks like an A, so letters are never joined. */
+* { font-variant-ligatures: none; }
 :root {
   --night: #1b2233;
   --scrim: rgba(20, 26, 40, .74);

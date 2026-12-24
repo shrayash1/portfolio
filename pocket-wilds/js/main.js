@@ -3,7 +3,7 @@
 // =====================================================================
 const camPos = new THREE.Vector3(), target = new THREE.Vector3();
 let last = performance.now();
-let lastDraw = 0, fpsN = 0, fpsT = 0, cullN = 0;
+let lastDraw = 0, fpsN = 0, fpsT = 0, cullN = 0, radarAt = 0, hudAt = 0;
 function frame(now) {
   // Queue the next frame first: if anything below throws, the game keeps running and Restart still works.
   requestAnimationFrame(frame);
@@ -14,7 +14,7 @@ function frame(now) {
   // A frame's timestamp can be a touch older than a performance.now() taken in a click handler: never step backwards.
   const dt = clamp((now - last) / 1000, 0, .05);
   last = now;
-  if (state === 'play') { update(dt); if (state === 'play') updateRareUI(); if (state !== 'title') updateHud(); }
+  if (state === 'play') { update(dt); if (state === 'play') updateRareUI(); if (state !== 'title') { if (now - radarAt > 50) { radarAt = now; drawRadar(); } if (now - hudAt > 66) { hudAt = now; updateHud(); } } }
   else if (state === 'capture') tickCaptureAnim(dt);
   tickHerd(dt, state === 'title');
   if (state === 'title') {
@@ -51,6 +51,7 @@ function frame(now) {
     if (u.gx !== o.position.x || u.gz !== o.position.z) { u.gx = o.position.x; u.gz = o.position.z; u.gh = groundH(u.gx, u.gz); }
     u.y0 = o.position.y; o.position.y += u.gh; u.lift = true;
   }
+  drawBatch();
   renderer.render(scene, camera);
   for (const o of kids) if (o.userData.lift) { o.position.y = o.userData.y0; o.userData.lift = false; }
 }
@@ -65,11 +66,11 @@ async function boot() {
   for (const k in VFXDRAW) {
     const [n, w, h, fn, opts] = VFXDRAW[k];
     SRC.vfx[k] = Array.from({ length: n }, (_, i) => draw(w, h, x => fn(x, i), opts));
-    VFX[k] = { w, h, mats: SRC.vfx[k].map(c => smat(tex(c))) };
+    VFX[k] = { w, h, mats: SRC.vfx[k].map(c => smat(c)) };
   }
   for (const k in SMALL) { const [w, h, fn] = SMALL[k]; SRC.sm[k] = draw(w, h, fn); }
   for (const k of ['vineA', 'vineB', 'thornA']) SRC.sm[k + 'd'] = flipV(SRC.sm[k]);
-  for (const k in SRC.sm) SM[k] = smat(tex(SRC.sm[k]));
+  for (const k in SRC.sm) SM[k] = smat(SRC.sm[k]);
   SM.ember = [SM.ember0, SM.ember1];
   SM.fireball = [SM.fireball0, SM.fireball1];
   SRC.tex.vine = draw(...TEXDRAW.vine);

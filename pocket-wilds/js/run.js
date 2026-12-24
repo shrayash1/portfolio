@@ -39,7 +39,7 @@ function newRun(pid, opts = {}) {
     newUnlocks: [], lastSave: 0, ultWasReady: false,
     moves: { [a.move]: { l: 1, t: .5, a: 0 } }, traits: {},
     enemies: [], shots: [], gems: [], fx: [], anims: [], orbs: {}, whips: [], jets: [], cones: [], zones: [], falls: [], eshots: [], wave: null,
-    patches: [], bursts: [], blooms: [], rareK: rollRare(), rareT: rand(30, 120), py: groundH(0, 0), pv: 0, camY: groundH(0, 0), dashT: 0, dashCd: 0, mx: 0, mz: 1, art: artFor(a.style), ab: ABILITIES[a.ability],
+    patches: [], bursts: [], blooms: [], rareK: rollRare(D), rareT: rand(30, 120), py: groundH(0, 0), pv: 0, camY: groundH(0, 0), dashT: 0, dashCd: 0, mx: 0, mz: 1, art: artFor(a.style), ab: ABILITIES[a.ability],
     hurtBy: {}, lastHit: -9, shield: 0, lastSummon: -9, crateT: 0,
     spawnT: 0, bossN: 0, pendingLv: 0, boss: null, lastPop: 0,
     fog: (() => { const f = canvas(128), x = f.getContext('2d'); x.fillStyle = 'rgba(20,26,40,.86)'; x.fillRect(0, 0, 128, 128); return f; })(), seen: new Uint8Array(SEEN_N * SEEN_N), fogT: 0,

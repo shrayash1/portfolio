@@ -23,7 +23,6 @@ function finish(c, { dark = true, white = false, edge = [38, 26, 34] } = {}) {
   x.putImageData(d, 0, 0);
   return c;
 }
-function mirror(c) { const m = canvas(c.width, c.height), x = m.getContext('2d'); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(c, 0, 0); return m; }
 function draw(w, h, fn, opts) { const c = canvas(w, h); fn(c.getContext('2d'), w, h); return finish(c, opts); }
 
 // ---------- starters (front + back views) ----------

@@ -250,8 +250,8 @@ function artFor(id) {
   const T = STYLES[id], out = { sm: {}, vfx: {}, tex: {} };
   if (T) {
     const K = EL_ART[T.el], swap = T.swap || {};
-    for (const k of K.sm) out.sm[k] = swap[k] ? SM[swap[k]] : smat(tex(restyle(SRC.sm[k], T)));
-    for (const k of K.vfx) out.vfx[k] = { w: VFX[k].w, h: VFX[k].h, mats: SRC.vfx[k].map(c => smat(tex(restyle(c, T)))) };
+    for (const k of K.sm) out.sm[k] = swap[k] ? SM[swap[k]] : smat(restyle(SRC.sm[k], T));
+    for (const k of K.vfx) out.vfx[k] = { w: VFX[k].w, h: VFX[k].h, mats: SRC.vfx[k].map(c => smat(restyle(c, T))) };
     for (const k of K.tex || []) out.tex[k] = k === 'vine' ? vineTex(restyle(SRC.tex[k], T)) : tex(restyle(SRC.tex[k], T));
     if (out.tex.vine) out.vineMat = vineMat(out.tex.vine);
     if (out.sm.ember0) out.sm.ember = [out.sm.ember0, out.sm.ember1];

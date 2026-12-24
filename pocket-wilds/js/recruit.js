@@ -17,11 +17,11 @@ function checkUnlocks() {
 }
 // At most one rare per run: a random finished challenge, and it only turns up as often as its rarity allows.
 const RARE_CHANCE = { Common: .85, Uncommon: .65, Rare: .45, Legendary: .3 };
-function rollRare() {
+function rollRare(D) {
   const list = PROG.ready.filter(k => !isUnlocked(k));
   if (!list.length) return null;
   const k = list[Math.floor(Math.random() * list.length)];
-  return Math.random() < RARE_CHANCE[DEX[k].rarity] ? k : null;
+  return Math.random() < RARE_CHANCE[DEX[k].rarity] * D.rare ? k : null;
 }
 function spawnRare(k) {
   const en = spawn(k, pointInType(WILD[k].el, 45)); // rare pets roam their home region
@@ -54,7 +54,7 @@ function holdRare(en) {
   en.hp = Math.max(en.hp, 1);
   if (en.weak) return;
   const ci = capInfo(en.kind, S.type);
-  en.capNeed = ci.secs; en.weak = true; en.cap = 0; en.out = 0; en.flee = 0; en.burn = en.poison = en.seed = null;
+  en.capNeed = ci.secs * S.D.capture; en.weak = true; en.cap = 0; en.out = 0; en.flee = 0; en.burn = en.poison = en.seed = null;
   en.ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#f6c445', transparent: true, opacity: .95, depthWrite: false }));
   en.ring.scale.setScalar(CAP_R); scene.add(en.ring);
   banner(`${WILD[en.kind].name} is weakened!`, `${ci.label} catch for a ${S.type} partner: stay in its ring for ${ci.secs} seconds`);

@@ -306,8 +306,8 @@ function drawRadar() {
   c.strokeStyle = '#e8483a'; c.lineWidth = 5; c.beginPath(); c.arc(C0, C0, R + 2, 0, TAU); c.stroke();
   c.strokeStyle = '#1d2433'; c.lineWidth = 2; c.beginPath(); c.arc(C0, C0, R + 5, 0, TAU); c.stroke();
 }
+// Runs about 15 times a second, the radar about 20: nobody reads faster, and phones notice the difference.
 function updateHud() {
-  drawRadar();
   const p = Math.max(0, S.hp / S.maxHp);
   $('#hpfill').style.width = p * 100 + '%';
   $('#hpfill').style.background = p > .5 ? 'var(--hp-hi)' : p > .2 ? 'var(--hp-mid)' : 'var(--hp-lo)';
