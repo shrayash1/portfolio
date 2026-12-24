@@ -217,7 +217,7 @@ export const chapter2: ChapterScene = {
     { id: "hoops", label: "Shoot some hoops", position: [HOOP_X, Y, 34.2], radius: 1.6 },
     { id: "penalty", label: "Penalty shoot-out vs your classmates", position: [PEN_SPOT[0], Y, PEN_SPOT[1]], radius: 1.4 },
     { id: "boat", label: "Plan the Pokhara trip: row on Phewa Lake", position: [9.3, Y, 9.1], radius: 1.3 },
-    { id: "canteen", label: "Order at the canteen", position: [-11.7, Y, 7.4], radius: 1.5, dialogue: CANTEEN_LINES },
+    { id: "canteen", label: "Order at the canteen", position: [-11.7, Y, 7.4], radius: 1.5, faces: [-13.8, 7.4], dialogue: CANTEEN_LINES },
     { id: "notebook", label: "Open your old idea notebook", position: [-11.0, Y, 17.15], radius: 1.5 },
     { id: "class-seat", label: "Look around the classroom", position: [-11.85, Y, -12.6], radius: 1.5 },
     { id: "hall-mic", label: "Step up to the microphone", position: [PODIUM[0], Y, PODIUM[1] - 0.95], radius: 1.4, faces: SEATS.guest as [number, number], dialogue: MIC_LINES },
