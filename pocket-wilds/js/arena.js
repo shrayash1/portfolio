@@ -160,7 +160,7 @@ function arenaWon() {
   endRun(true);
 }
 // After a win you may stay for more waves. Nothing already earned can be lost.
-function keepFighting() { S.banked = 0; S.newUnlocks = []; state = 'play'; showScreen(null); last = performance.now(); lockMouse(); openReward(); }
+function keepFighting() { S.banked = 0; S.newUnlocks = []; S.newAch = []; state = 'play'; showScreen(null); last = performance.now(); lockMouse(); openReward(); }
 
 // ---------- reward after a wave ----------
 const REWARDS = {
@@ -169,7 +169,7 @@ const REWARDS = {
   scroll: () => ({ name: 'Move scroll', kind: 'Training', c: TYPE_COLOR[S.type], icon: 'it_scroll', desc: 'Learn a new move, or level one up.', go: () => usePickup({ kind: 'scroll', x: S.x, z: S.z }) }),
   train: () => ({ name: 'Hard training', kind: 'Training', c: '#4a9be8', icon: 'it_candy', desc: 'Gain a full level.', go: () => gainXp(S.need / (S.xpMul || 1) / S.D.xp) }),
   charge: () => ({ name: 'Second wind', kind: 'Recovery', c: '#f08030', icon: 'it_core', desc: `${ULTS[S.type].name} is ready at once, and you heal ${Math.round(15 * S.D.heal)} HP.`, go: () => { S.ult = S.ultNeed; heal(15); sfx('ultReady'); } }),
-  purse: () => ({ name: 'Coin purse', kind: 'Treasure', c: '#c8961e', icon: 'it_coin', desc: `${8 + S.arena.wave * 2} coins for your bank.`, go: () => { S.coins += 8 + S.arena.wave * 2; sfx('item'); } }),
+  purse: () => ({ name: 'Coin purse', kind: 'Treasure', c: '#c8961e', icon: 'it_coin', desc: `${BAL.arena.purse(S.arena.wave)} coins for your bank.`, go: () => { S.coins += BAL.arena.purse(S.arena.wave); sfx('item'); } }),
 };
 function openReward() {
   const low = S.hp < S.maxHp * .6, list = [REWARDS.item(), ...(low ? [REWARDS.rest()] : [])], pool = ['item', 'scroll', 'train', 'charge', 'purse', ...(low ? [] : ['rest'])].filter(k => k !== 'scroll' || Object.keys(MOVES).some(m => MOVES[m].el === S.type && (S.moves[m]?.l || 0) < MAX_MOVE));

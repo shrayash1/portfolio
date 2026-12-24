@@ -176,6 +176,6 @@ const BAL = {
     r: 21, waves: 10, xp: 2.2, waveXp: .6, rest: 2.6, gap: 1.2, wavesTime: 60, restHeal: .4,
     budget: w => 7 + w * 12, hp: w => .85 + w * .33 + (w / 5.4) ** 2, dmg: w => .76 + w * .29, alive: w => 11 + w * 3,
     boss: { hp: .62, dmg: .56, mini: 22 },
-    coins: w => 3 + w, clear: 60, firstWin: 60, first5: 40, streak: .1, streakMax: .5, // coins per wave; bonus for a win; +10% per win in a row up to +50%
+    coins: w => 2 + w * .4, purse: w => 4 + w, clear: 30, firstWin: 60, first5: 40, streak: .1, streakMax: .5, // coins per wave (a repeat win pays about what a survival win does); bonus for a win; +10% per win in a row up to +50%
   },
 };

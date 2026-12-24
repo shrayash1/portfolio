@@ -94,9 +94,9 @@ function update(dt) {
     }
     if (d > 50 && !en.boss && !en.rare) { [en.x, en.z] = packPoint(); en.ai.m = null; en.under = false; en.y = 0; continue; } // left behind: it comes at you from somewhere else
     if (en.seed) {
-      en.seed.t -= dt; en.seed.tick -= dt;
-      if (en.seed.tick <= 0) { en.seed.tick = .5; hitEnemy(en, en.seed.dmg, 'grass', 0, 0, false); const sap = Math.min(S.sap, en.seed.dmg * ST.seed.heal * field('seedHeal')); S.sap -= sap; heal(sap); if (Math.random() < .4) anim('sparkle', S.x + rand(-.6, .6), rand(.8, 2), S.z + rand(-.6, .6), .6, 10); }
-      if (en.seed.t <= 0) en.seed = null;
+      const Q = en.seed; Q.t -= dt; Q.tick -= dt; // held here: the hit may weaken a rare, which clears its seed
+      if (Q.tick <= 0) { Q.tick = .5; hitEnemy(en, Q.dmg, 'grass', 0, 0, false); const sap = Math.min(S.sap, Q.dmg * ST.seed.heal * field('seedHeal')); S.sap -= sap; heal(sap); if (Math.random() < .4) anim('sparkle', S.x + rand(-.6, .6), rand(.8, 2), S.z + rand(-.6, .6), .6, 10); }
+      if (Q.t <= 0) en.seed = null;
       if (en.dying > 0) continue;
     }
     const sp = tickStatus(en, dt);
