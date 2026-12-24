@@ -29,7 +29,7 @@ function newRun(pid, opts = {}) {
   clearRun();
   const a = PARTNERS[pid], type = a.type, diff = opts.diff || 'normal', D = { ...BAL.diff[diff] }, rule = RULES[opts.rule];
   rule?.d(D);
-  S = {
+  S = { sap: 0,
     pid, type, a, t: 0, kills: 0, level: 1, xp: 0, need: 10, ult: 0, ultNeed: a.ultNeed, stage: 0,
     D, diff, mode: opts.arena ? 'arena' : 'survival', daily: opts.rule || null, newAch: [], arena: null, path: null, crit: a.crit, ults: 0, hits: 0, elites: 0, bosses: [],
     base: { maxHp: a.hp, dmg: a.dmg, spd: a.spd, armor: a.armor, regen: a.regen, area: 1, cd: 1, crit: a.crit }, vx: 0, vz: 0, slowT: 0,
