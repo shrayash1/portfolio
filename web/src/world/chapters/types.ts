@@ -102,6 +102,7 @@ export interface ChapterScene {
   spawnYaw?: number; // which way you start facing (0 = -z, π/2 = -x)
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   interactables: Interactable[];
+  people?(): Character[]; // the chapter's own cast you can talk to (npcs are known anyway): he turns to them, they answer
   objectives: Objective[];
   npcs: NpcSpec[];
   fighters?(): Fighter[]; // opt in to fighting back (Ch.8 only): the people the punch can reach and who answer it

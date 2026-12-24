@@ -32,6 +32,7 @@ export interface Interactable {
   radius?: number; // defaults to 2.2 where used
   dialogue?: DialogueLine[];
   completes?: string; // objective id completed when triggered
+  faces?: [number, number]; // x, z of whoever (or whatever) you turn to there, when that isn't next to the spot
   auto?: boolean; // fires its `thought` once when the player first walks into range (no key press)
   thought?: string;
 }

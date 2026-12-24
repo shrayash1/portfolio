@@ -219,6 +219,7 @@ export const chapter7: ChapterScene = {
     if (k > 0) { chime(); wait.api.toast(`Now serving ${SERVING[k]}`); wait.api.thought(WAIT_THOUGHTS[k - 1]); Object.assign(it_("skip-wait"), { label: "Skip the wait", radius: 40 }); }
   },
   shot: () => (interviewing ? { ...HELD[sizeFor(asked)], cut: sizeFor(asked) } : seated ? { pos: WINDOW_VIEW.pos.clone(), look: WINDOW_VIEW.look.clone() } : null), // (the window seat: the apron)
+  people: () => (lounge?.group.visible ? crew : []), // the check-in agent and the others at the airport
   markerTarget: (id) => (id === "fly" && boarding ? [STEPS[step].at[0], LY, STEPS[step].at[1]] : undefined), // the sparks lead through the terminal
   drive(dt, _ctl, api) { // (not a vehicle: the frame hook with the api) your bag on the belt, you through the arch
     if (!lounge || !boarding) return null;

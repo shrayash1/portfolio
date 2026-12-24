@@ -78,6 +78,7 @@ export class Game {
   private seq: { spec: SequenceSpec; t: number; done: () => void; shot?: number } | null = null;
   // the player as an actor in a film made of shots, and the camera of a conversation
   private heroY: number | null = null; private heroV = 0; private heroTalk = false; private heroWave = 0; private heroHello: "namaste" | undefined; private heroPet: { blend: number; at: THREE.Vector3 } | undefined; private veil: HTMLElement | null = null; private cutNext = false; private packed = false; // packed: a scene ended in this frame
+  private turned: { c: Character; home: number } | null = null; // who has turned to you for a talk, and which way they stood
   private talk: { who: Character | null; at: THREE.Vector3; side: 1 | -1; n: number; total: number; set: Setup | null; t: number; eyes?: THREE.Vector3 | null } | null = null;
   private readonly hero: Hero = {
     pos: new THREE.Vector3(),
@@ -469,11 +470,13 @@ export class Game {
     walk(this.scene); this.rays.set(a, d); this.rays.near = 0.25; this.rays.far = len; this.rays.camera = this.camera;
     return this.rays.intersectObjects(solid, false).length === 0;
   }
-  /** A conversation opens: who is it with? The nearest person, else (a chapter's own character) where the talk was started. */
+  /** A conversation opens: who is it with? Whoever is nearest to its spot (or to where the spot says you turn to), else that place itself. */
   private meet(lines: DialogueLine[]) {
-    const p = this.player.position, both = lines.some((l) => l.who !== "You"); let who: Character | null = null, best = 3.4;
-    if (both) for (const n of this.npcs) { const d = Math.hypot(n.c.root.position.x - p.x, n.c.root.position.z - p.z); if (n.c.root.visible && !n.spec.patrol && d < best) { best = d; who = n.c; } }
-    const it = this.pending, at = new THREE.Vector3(); if (it) at.set(it.position[0], p.y + 1.5, it.position[2]);
+    const p = this.player.position, both = lines.some((l) => l.who !== "You"); let who: Character | null = null;
+    const it = this.pending, [ax, az] = it?.faces ?? (it ? [it.position[0], it.position[2]] : [p.x, p.z]); let best = it?.faces ? 1.5 : 3.4;
+    if (both) for (const n of this.npcs) { const d = Math.hypot(n.c.root.position.x - ax, n.c.root.position.z - az); if (n.c.root.visible && !n.spec.patrol && d < best) { best = d; who = n.c; } }
+    if (both) for (const c of this.chapter.people?.() ?? []) { const d = Math.hypot(c.root.position.x - ax, c.root.position.z - az); if (c.root.visible && d < best) { best = d; who = c; } }
+    const at = new THREE.Vector3(); if (it) at.set(ax, p.y + 1.5, az);
     this.talk = both && !who && !it && !lines.some((l) => l.shot) ? null : { who, at: both ? at : at.set(0, 0, 0), side: 1, n: -1, total: lines.length, set: null, t: 0 };
     if (!both && this.talk) this.talk.who = null;
   }
@@ -487,7 +490,7 @@ export class Game {
     if (mono) { const f = this.player.rotation.y; to.set(me.x - Math.sin(f) * 2, me.y, me.z - Math.cos(f) * 2); }
     const mine = line.who === "You", want = mono ? "solo" : pick(k.n, k.total), kinds = [want, "over", "close"] as const;
     if (k.who && !this.npcs.find((n) => n.c === k.who)?.spec.clip) { k.who.play(mine ? "idle" : "talk"); if (mine) k.who.play("listen"); }
-    if (k.n === 0 && k.who && !line.shot && !this.met.has(k.who)) { this.met.add(k.who); const spec = this.npcs.find((n) => n.c === k.who)?.spec, elder = (spec?.elder || /(male-32|female-31)/.test(spec?.url ?? "")) && this.chapter.id !== 8; k.who.greet?.(elder ? "namaste" : "wave"); if (elder) this.pc.greet?.("namaste"); }
+    if (k.n === 0 && k.who && !line.shot && !this.met.has(k.who)) { this.met.add(k.who); const spec = this.npcs.find((n) => n.c === k.who)?.spec, elder = /^namaste/i.test(line.text) || ((spec?.elder || /(male-32|female-31)/.test(spec?.url ?? "")) && this.chapter.id !== 8); k.who.greet?.(elder ? "namaste" : "wave"); if (elder) this.pc.greet?.("namaste"); }
     if (mine) k.who?.nod?.(); else if (k.n > 0) this.pc.nod?.();
     k.set = null; k.eyes = null;
     if (line.shot) { const s = line.shot, v = (p: [number, number, number]) => new THREE.Vector3(...p); k.set = { pos: v(s.cam), look: v(s.look), fov: s.fov, blur: s.blur ?? 0.4 }; k.eyes = s.at ? v(s.at) : null; return; }
@@ -502,7 +505,7 @@ export class Game {
   private endTalk() {
     const k = this.talk; this.talk = null; this.heroTalk = false; if (this.disposed) return;
     this.pc.face?.say(null); this.pc.gaze?.(null); this.r.setLens?.(3, 0);
-    if (k?.who) { k.who.face?.say(null); k.who.face?.mood("calm"); k.who.gaze?.(null); const n = this.npcs.find((x) => x.c === k.who); if (n && !n.spec.clip) k.who.play(n.spec.motion); }
+    if (k?.who) { k.who.face?.say(null); k.who.face?.mood("calm"); k.who.gaze?.(null); const n = this.npcs.find((x) => x.c === k.who); if (!n) k.who.play("idle"); else if (!n.spec.clip) k.who.play(n.spec.motion); }
     if (k?.set) { this.cutNext = true; this.camera.fov = 58; this.camera.updateProjectionMatrix(); }
   }
   private worldHidden = false; private npcWas: boolean[] = [];
@@ -644,6 +647,12 @@ export class Game {
     if (this.dialogue && this.talk) { // the two of them look at each other, and turn to each other
       const k = this.talk, to = k.eyes ?? k.who?.headAt?.(this.head) ?? (k.at.lengthSq() ? this.head.copy(k.at) : null); // (a line that says where he looks wins over whoever stands nearest)
       if (to) { this.hero.face(Math.atan2(p.x - to.x, p.z - to.z), dt); this.pc.gaze?.(k.eyes ?? to); k.who?.gaze?.(k.eyes ?? this.hero.head()); }
+      const c = k.who; if (c && !this.npcs.find((n) => n.c === c)?.spec.clip) { // on their feet: they turn to you as well (seated, only the head)
+        if (this.turned?.c !== c) { if (this.turned) this.turned.c.root.rotation.y = this.turned.home; this.turned = { c, home: c.root.rotation.y }; }
+        const r = c.root; r.rotation.y += angleDiff(Math.atan2(r.position.x - p.x, r.position.z - p.z), r.rotation.y) * (1 - Math.exp(-dt * 5));
+      }
+    } else if (this.turned) { // and back to what they were at (a film places people itself)
+      const { c, home } = this.turned, d = angleDiff(home, c.root.rotation.y); if (this.seq || Math.abs(d) < 0.01) this.turned = null; else c.root.rotation.y += d * (1 - Math.exp(-dt * 3));
     }
     const v = acting ? this.heroV : speed; if (this.heroTalk && v < 0.25 && !this.stamina.tired) this.pc.play("talk"); else this.pc.setMotion(v);
     this.pc.update(dt);

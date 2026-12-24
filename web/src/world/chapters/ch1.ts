@@ -124,7 +124,7 @@ export const chapter1: ChapterScene = {
       ],
     },
     {
-      id: "school-gate", label: "Go through the Galaxy Public School gate", position: [0, 0.01, GATE_Z + 1.5], radius: 3.2, completes: "walk-to-school",
+      id: "school-gate", label: "Go through the Galaxy Public School gate", position: [0, 0.01, GATE_Z + 1.5], radius: 3.2, completes: "walk-to-school", faces: [2.3, GATE_Z - 1.2],
       dialogue: [
         { who: "Friend", text: "There you are! Did you go to the café again?" },
         { who: "You", text: "Maybe. You have to see it. I'm going to make games one day." },
@@ -146,7 +146,7 @@ export const chapter1: ChapterScene = {
     { url: NPC("female-08"), position: [3.8, 0.16, -26], rotationY: -Math.PI / 2, motion: "walk", patrol: { axis: "z", range: 6 } },
     { url: NPC("male-06"), position: [-2.3, 0.01, -22], rotationY: Math.PI / 2, motion: "walk", patrol: { axis: "z", range: 5 } },
     { url: NPC("female-09"), position: [2.35, 0.01, -50], rotationY: -Math.PI / 2, motion: "walk", patrol: { axis: "z", range: 7 } },
-    { url: NPC("male-10"), position: [3.7, 0.16, -8.7], rotationY: -Math.PI / 2, motion: "idle" },
+    { url: NPC("male-10"), position: [3.95, 0.16, CAFE_Z - 0.75], rotationY: Math.PI / 2, motion: "idle" }, // the café owner, at his door
     { url: NPC("male-05"), position: [2.3, 0.16, GATE_Z - 1.2], rotationY: Math.PI, motion: "idle" }, // the school friend
     { url: NPC("female-31"), position: [-2.6, 0.16, GATE_Z - 0.8], rotationY: 0, motion: "idle" }, // a teacher at the gate, facing the street
   ],

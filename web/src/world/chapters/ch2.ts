@@ -220,7 +220,7 @@ export const chapter2: ChapterScene = {
     { id: "canteen", label: "Order at the canteen", position: [-11.7, Y, 7.4], radius: 1.5, dialogue: CANTEEN_LINES },
     { id: "notebook", label: "Open your old idea notebook", position: [-11.0, Y, 17.15], radius: 1.5 },
     { id: "class-seat", label: "Look around the classroom", position: [-11.85, Y, -12.6], radius: 1.5 },
-    { id: "hall-mic", label: "Step up to the microphone", position: [PODIUM[0], Y, PODIUM[1] - 0.95], radius: 1.4, dialogue: MIC_LINES },
+    { id: "hall-mic", label: "Step up to the microphone", position: [PODIUM[0], Y, PODIUM[1] - 0.95], radius: 1.4, faces: SEATS.guest as [number, number], dialogue: MIC_LINES },
     { id: "notices", label: "Read the notice board", position: [NOTICE.x - 0.9, Y, NOTICE.z], radius: 1.4 },
     { id: "t-expo", label: "", position: [SCREEN[0], Y, 19.6], radius: 2.2, auto: true, thought: "NEXT week. The whole college turns into one big demo day." },
     ...FIND_IDS.map((k) => ({ id: `find-${k}`, label: "", position: [FINDS[k][0], Y, FINDS[k][2]] as [number, number, number], radius: k === "cat" ? 1.7 : 1.3, auto: true })),
