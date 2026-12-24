@@ -23,23 +23,29 @@ function update(dt) {
   const vx = fwd.x * f + right.x * s, vz = fwd.z * f + right.z * s;
   if (S.moving) { const vl = Math.hypot(vx, vz); S.mx = vx / vl; S.mz = vz / vl; }
   S.dashCd -= dt;
-  const spd = S.spd * (wetFx().spd ?? 1);
+  S.slowT -= dt;
+  const spd = S.spd * (wetFx().spd ?? 1) * (S.slowT > 0 ? .5 : 1), px = S.x, pz = S.z;
   if (S.dashT > 0) {
     // Dash: a quick burst in the last direction you moved, untouchable while it lasts.
     S.dashT -= dt;
     S.x += S.mx * spd * 3.2 * dt; S.z += S.mz * spd * 3.2 * dt;
     if (Math.random() < .6) anim(S.ab.dig ? PV('dust') : 'dust', S.x, .1, S.z, S.ab.dig ? 1.6 : 1, 16);
     if (S.dashT <= 0) S.ab.dashEnd?.();
+  } else if (S.arena?.ice) {
+    // Ice: you speed up and stop slowly.
+    const k = Math.min(1, dt * S.arena.ice), w = S.slide ||= { x: 0, z: 0 };
+    w.x += (vx * spd - w.x) * k; w.z += (vz * spd - w.z) * k; S.x += w.x * dt; S.z += w.z * dt;
   } else { S.x += vx * spd * dt; S.z += vz * spd * dt; }
-  pushOut(S, .45);
+  if (!S.arena) pushOut(S, .45);
   // Height: gravity when above the ground (jumps and walking off ledges); a quick climb when stepping up.
   const gnd = groundH(S.x, S.z);
   if (S.py > gnd + .02 || S.pv > 0) {
     S.pv -= 26 * dt; S.py += S.pv * dt;
-    if (S.py <= gnd && S.pv <= 0) { if (S.pv < -7) { anim('dust', S.x, .1, S.z, 1.4, 16); sfx('land'); } S.py = gnd; S.pv = 0; }
+    if (S.py <= gnd && S.pv <= 0) { if (S.pv < -7) { anim('dust', S.x, .1, S.z, 1.4, 16); sfx('land'); } S.py = gnd; S.pv = 0; if (S.jumped) { S.jumped = false; each('land'); } }
   } else S.py = Math.min(gnd, S.py + 10 * dt);
-  const pd = Math.hypot(S.x, S.z);
-  if (pd > WORLD_R) { S.x *= WORLD_R / pd; S.z *= WORLD_R / pd; }
+  keepIn(S);
+  // Real speed over the ground: monsters that lead their shots aim with it.
+  if (dt) { S.vx += ((S.x - px) / dt - S.vx) * .2; S.vz += ((S.z - pz) / dt - S.vz) * .2; }
   tickWater(dt, S.py <= gnd + .05);
   if (S.moving) {
     if (Math.abs(f) > .2) S.faceBack = f > 0;
@@ -47,25 +53,25 @@ function update(dt) {
     S.view = Math.abs(f) >= Math.abs(s) ? (f > 0 ? 'back' : 'front') : 'side';
   }
 
-  // Everyone regenerates 1.5 HP/s after 3 s without taking damage, on top of Steady Breath and grass bonuses.
-  S.hp = Math.min(S.maxHp, S.hp + (S.regen + (S.t - S.lastHit > 3 ? 1.5 : 0)) * dt);
+  // Everyone recovers a little once they have gone a few seconds without a hit, on top of Steady Breath and grass bonuses.
+  heal((S.regen + (S.t - S.lastHit > BAL.restAfter ? BAL.restHeal : 0)) * dt);
   S.inv -= dt;
   S.shield -= dt;
   shieldMesh.visible = S.shield > 0;
   if (S.shield > 0) { shieldMesh.position.set(S.x, 1.2, S.z); shieldMesh.rotation.y += dt * 2; shieldMesh.material.opacity = S.shield < 1.5 && Math.floor(S.t * 8) % 2 ? .15 : .4; }
   shellMesh.visible = !!S.shell && S.shield <= 0;
   if (S.shell) { shellMesh.position.set(S.x, 1.1, S.z); shellMesh.rotation.y -= dt * 1.2; }
-  S.ab.tick?.(dt);
+  each('tick', dt);
   if (S.t > 20) $('#hint').hidden = true;
   if (S.t >= 300) setFlag('survived5');
   if (S.t - S.lastSave > 10) { S.lastSave = S.t; saveProg(); }
 
-  spawnTick(dt);
+  if (S.arena) tickArena(dt); else spawnTick(dt);
   tickMoves(dt);
   tickUlts(dt);
   tickExtras(dt);
-  tickAltars();
-  if ((S.fogT -= dt) <= 0) { S.fogT = .5; revealFog(); }
+  if (!S.arena) tickAltars();
+  if (!S.arena && (S.fogT -= dt) <= 0) { S.fogT = .5; revealFog(); }
 
   for (const en of S.enemies) {
     if (en.dying > 0) {
@@ -84,45 +90,42 @@ function update(dt) {
       if (d < en.r + .6) { if (en.solid) { const k = (en.r + .6 - d) / d; S.x += dx * k; S.z += dz * k; } else killEnemy(en); }
       continue;
     }
-    if (d > 50 && !en.boss && !en.rare) { [en.x, en.z] = spawnPoint(24, 30); continue; }
+    if (d > 50 && !en.boss && !en.rare) { [en.x, en.z] = packPoint(); en.ai.m = null; en.under = false; en.y = 0; continue; } // left behind: it comes at you from somewhere else
     if (en.seed) {
       en.seed.t -= dt; en.seed.tick -= dt;
-      if (en.seed.tick <= 0) { en.seed.tick = .5; hitEnemy(en, en.seed.dmg, 'grass', 0, 0, false); S.hp = Math.min(S.maxHp, S.hp + en.seed.dmg * .2 * (S.ab.seedHeal || 1)); if (Math.random() < .4) anim('sparkle', S.x + rand(-.6, .6), rand(.8, 2), S.z + rand(-.6, .6), .6, 10); }
+      if (en.seed.tick <= 0) { en.seed.tick = .5; hitEnemy(en, en.seed.dmg, 'grass', 0, 0, false); heal(en.seed.dmg * ST.seed.heal * field('seedHeal')); if (Math.random() < .4) anim('sparkle', S.x + rand(-.6, .6), rand(.8, 2), S.z + rand(-.6, .6), .6, 10); }
       if (en.seed.t <= 0) en.seed = null;
       if (en.dying > 0) continue;
     }
     const sp = tickStatus(en, dt);
     if (en.dying > 0) continue;
     if (en.rare) { tickCapture(en, d, dt); if (en.gone) continue; }
-    // Frozen or dazed monsters stand still; bosses stop their attack patterns too.
-    const hold = !sp || en.rare || (en.boss && bossBrain(en, dt, dx, dz, d));
-    if (en.rare && sp) rareMove(en, dx, dz, d, dt, sp);
-    if (!hold) {
-      const ux = en.conf > 0 ? Math.sin(en.cdir) : dx / d, uz = en.conf > 0 ? Math.cos(en.cdir) : dz / d;
-      en.x += ux * en.spd * sp * dt; en.z += uz * en.spd * sp * dt;
-    }
+    // Frozen or dazed monsters stand still, whatever they were doing.
+    if (sp) { if (en.rare) rareMove(en, dx, dz, d, dt, sp); else think(en, dt, d, sp); }
+    else if (en.y > 0) en.y = Math.max(0, en.y - 9 * dt);
+    if (en.dying > 0) continue;
     en.x += en.kx * dt; en.z += en.kz * dt;
     const damp = Math.pow(.004, dt);
     en.kx *= damp; en.kz *= damp;
-    const ed = Math.hypot(en.x, en.z);
-    if (ed > WORLD_R) { en.x *= WORLD_R / ed; en.z *= WORLD_R / ed; }
-    en.mesh.position.set(en.x, 0, en.z);
+    keepIn(en, S.arena ? en.r * .5 : 0);
+    en.mesh.position.set(en.x, en.y || 0, en.z);
+    en.mesh.visible = en.shadow.visible = !en.under;
     en.shadow.position.set(en.x, .03, en.z);
     // Sheet art faces right: use the normal frame when heading screen-right.
     // Frames stop while held in place; a status tints the sprite (hit flash wins).
     if (sp) en.fr = Math.floor(S.t * 7 + en.ph) % 4;
     const goingRight = ((en.rare ? en.ux : dx) * right.x + (en.rare ? en.uz : dz) * right.z) > 0, M = WILD_MATS[en.kind][en.fr || 0];
-    const tint = en.freeze > 0 ? 'freeze' : en.melt > 0 ? 'melt' : en.burn ? 'burn' : en.poison ? 'poison' : en.chill ? 'chill' : en.soak > 0 ? 'soak' : en.conf > 0 ? 'mist' : en.daze > 0 ? 'daze' : en.seed ? 'seed' : en.elite ? 'elite' : null;
+    const tint = en.freeze > 0 ? 'freeze' : en.melt > 0 ? 'melt' : en.burn ? 'burn' : en.poison ? 'poison' : en.chill ? 'chill' : en.soak > 0 ? 'soak' : en.conf > 0 ? 'mist' : en.daze > 0 ? 'daze' : en.seed ? 'seed' : en.elite ? 'elite' : en.guarded > S.t ? 'guard' : en.haste > S.t ? 'haste' : null;
     if (en.flash > 0) { en.flash -= dt; en.mesh.material = goingRight ? M.fn : M.fm; en.mesh.scale.set(en.size * 1.12, en.size * .88, 1); }
     else { en.mesh.material = tint ? M.tint[tint][goingRight ? 0 : 1] : goingRight ? M.n : M.m; en.mesh.scale.set(en.size, en.size, 1); }
     // The ice sits a little toward the camera so it draws in front of the monster.
     if (en.ice) { vA.subVectors(camera.position, en.mesh.position).setY(0).normalize(); en.ice.position.set(en.x + vA.x * .35, 0, en.z + vA.z * .35); }
-    if (!en.boss) pushOut(en, en.r * .6);
+    if (!en.boss && !S.arena) pushOut(en, en.r * .6);
     // High enough in a jump and you clear monsters on the ground.
-    if (d < en.r + .6 && !(en.freeze > 0) && !en.rare && S.py - groundH(en.x, en.z) < 1.1) { hurt(en.dmg); S.ab.touch?.(en); }
+    if (d < en.r + .6 && !(en.freeze > 0) && !en.rare && !en.under && en.dmg && !(en.y > 1.2) && S.py - groundH(en.x, en.z) < 1.1) { hurt(en.dmg, en.el); each('touch', en); }
   }
   // ponytail: O(n²) separation over ≤320 monsters; switch to a spatial grid if the cap rises.
-  const live = S.enemies.filter(en => en.dying <= 0 && (!en.obj || Math.abs(en.x - S.x) + Math.abs(en.z - S.z) < 60));
+  const live = S.enemies.filter(en => en.dying <= 0 && !en.under && !(en.y > 1) && (!en.obj || Math.abs(en.x - S.x) + Math.abs(en.z - S.z) < 60));
   for (let i = 0; i < live.length; i++) {
     const a = live[i];
     for (let j = i + 1; j < live.length; j++) {
@@ -137,7 +140,9 @@ function update(dt) {
     }
   }
   S.enemies = S.enemies.filter(en => !en.gone);
-  for (const b of S.blooms) { b.t -= dt; b.mesh.material.opacity = Math.min(.45, b.t); if (Math.hypot(S.x - b.x, S.z - b.z) < 2.6) S.hp = Math.min(S.maxHp, S.hp + 5 * dt); if (b.t <= 0) scene.remove(b.mesh); }
+  S.alive = 0; for (const en of S.enemies) if (!en.obj && en.dying <= 0) S.alive++;
+  tickDangers(dt);
+  for (const b of S.blooms) { b.t -= dt; b.mesh.material.opacity = Math.min(.45, b.t); if (Math.hypot(S.x - b.x, S.z - b.z) < 2.6) heal(AB.bloom.heal * dt); if (b.t <= 0) scene.remove(b.mesh); }
   S.blooms = S.blooms.filter(b => b.t > 0);
 
   for (const s of S.shots) {
@@ -167,7 +172,7 @@ function update(dt) {
     s.yy += s.vy * dt;
     if (s.yy < groundH(s.x, s.z) + .1) s.life = 0;
     s.mesh.position.set(s.x, s.yy, s.z);
-    if (Math.hypot(S.x - s.x, S.z - s.z) < .8 && Math.abs(s.yy - S.py - 1) < 1.5) { hurt(s.dmg); s.life = 0; }
+    if (Math.hypot(S.x - s.x, S.z - s.z) < .8 && Math.abs(s.yy - S.py - 1) < 1.5) { hurt(s.dmg, s.el); s.life = 0; }
     if (s.life <= 0) { scene.remove(s.mesh); s.gone = true; }
   }
   S.eshots = S.eshots.filter(s => !s.gone);
@@ -199,46 +204,9 @@ function update(dt) {
   S.fx = S.fx.filter(fx => !fx.gone);
 
   if (SET.autoUlt && S.ult >= S.ultNeed && nearest(1, 14).length) useUlt();
-  if (S.t >= S.runLen) return endRun(true);
+  if (state !== 'play') return;
+  if (!S.arena && S.t >= S.runLen) return endRun(true);
   if (S.pendingLv > 0 && state === 'play') openLevelUp();
-}
-// Boss attacks: telegraphed ground slam, a tracked charge, or a radial volley.
-function bossBrain(en, dt, dx, dz, d) {
-  const A = en.atk ||= { cd: 2.5, mode: null, t: 0 };
-  if (!A.mode) {
-    if ((A.cd -= dt) > 0) return false;
-    A.mode = d < 10 ? (Math.random() < .55 ? 'slam' : 'volley') : (Math.random() < .55 ? 'charge' : 'volley');
-    A.t = 0;
-    if (A.mode === 'slam') {
-      A.tele = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ color: '#ff3b2f', transparent: true, opacity: .25, depthWrite: false }));
-      scene.add(A.tele);
-    }
-    sfx('warn');
-  }
-  A.t += dt;
-  const done = () => { A.mode = null; A.cd = rand(2.4, 3.8); };
-  if (A.mode === 'slam') {
-    const R = 7, k = Math.min(1, A.t / 1.1);
-    A.tele.scale.set(R * k, 1, R * k); A.tele.position.set(en.x, .08, en.z); A.tele.material.opacity = (.35 + .35 * k) * (Math.floor(A.t * 10) % 2 ? .75 : 1);
-    if (A.t >= 1.1) {
-      scene.remove(A.tele); A.tele.material.dispose(); A.tele = null;
-      if (Math.hypot(S.x - en.x, S.z - en.z) < R + .4) hurt(en.dmg * 1.1);
-      for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; anim('dust', en.x + Math.cos(a) * R * .8, .1, en.z + Math.sin(a) * R * .8, 2.6, 13); }
-      addShake(.5); sfx('stomp'); done();
-    }
-    return true;
-  }
-  if (A.mode === 'charge') {
-    if (A.t < .75) { en.flash = .1; A.ang = Math.atan2(dx, dz); return true; }
-    if (A.t < 1.55) { en.x += Math.sin(A.ang) * 18 * dt; en.z += Math.cos(A.ang) * 18 * dt; if (Math.random() < .35) anim('dust', en.x, .1, en.z, 2.6, 14); return true; }
-    done(); return false;
-  }
-  if (A.mode === 'volley' && A.t >= .5) {
-    const n = 10 + 2 * Math.min(5, S.bossN), off = rand(0, TAU);
-    for (let i = 0; i < n; i++) eshoot(en, off + i / n * TAU);
-    sfx('ember'); done();
-  }
-  return false;
 }
 function tickAnims(dt) {
   for (const a of S.anims) {
@@ -253,6 +221,7 @@ function tickAnims(dt) {
 // Starters have front/back art; sheet monsters are side-on and face right.
 function partnerMat(faceBack, faceRight, t, moving) {
   const a = S.a;
+  if (S.path) { const A = pathArt(S.pid, S.path.id), F = A.frames ? A.frames[moving ? Math.floor(t * 8) % 4 : 0] : faceBack ? A.back : A.front; return !faceRight === !!A.frames ? F.m : F.n; }
   if (a.art === 'starter') { const set = STARTER_MATS[a.type][S.stage][faceBack ? 'back' : 'front']; return faceRight ? set.m : set.n; }
   const M = EVO_MATS[a.kind][S.stage][moving ? Math.floor(t * 8) % 4 : 0];
   return faceRight ? M.n : M.m;

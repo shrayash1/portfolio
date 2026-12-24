@@ -19,7 +19,7 @@ function tex(c, repeat) {
 }
 function smat(t, color = '#ffffff') { return new THREE.SpriteMaterial({ map: t, alphaTest: .5, color, fog: true }); }
 // n / m = normal / mirrored, fn / fm = hit-flash tints of each. Wild monsters also get a [normal, mirrored] pair per status tint.
-const TINTS = { burn: '#ffa070', chill: '#80c4ff', freeze: '#a8dcff', poison: '#cc8cff', daze: '#ffe070', elite: '#ffc860', soak: '#8fb0ff', melt: '#ff7050', mist: '#d0d0e0', seed: '#c0f070' };
+const TINTS = { burn: '#ffa070', chill: '#80c4ff', freeze: '#a8dcff', poison: '#cc8cff', daze: '#ffe070', elite: '#ffc860', soak: '#8fb0ff', melt: '#ff7050', mist: '#d0d0e0', seed: '#c0f070', guard: '#b8d0f0', haste: '#ffb0d8' };
 function matSet(c, tinted) {
   const a = tex(c), b = tex(mirror(c)), o = { n: smat(a), m: smat(b), fn: smat(a, '#ff8a8a'), fm: smat(b, '#ff8a8a') };
   if (tinted) o.tint = Object.fromEntries(Object.entries(TINTS).map(([k, col]) => [k, [smat(a, col), smat(b, col)]]));

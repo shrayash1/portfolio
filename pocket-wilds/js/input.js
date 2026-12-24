@@ -20,10 +20,10 @@ addEventListener('keydown', e => {
   if (waitKey) { e.preventDefault(); if (e.code !== 'Escape') { SET.keys[waitKey] = e.code; saveSet(); } waitKey = null; renderSettings(); return; }
   keys.add(e.code);
   const K = SET.keys, is = a => e.code === K[a] || (a === 'dash' && K.dash === 'ShiftLeft' && e.code === 'ShiftRight');
-  if (state === 'levelup' && /^Digit[123]$/.test(e.code)) $('#choices').children[+e.code.slice(5) - 1]?.click();
+  if (state === 'levelup' && /^Digit[1-4]$/.test(e.code)) $(screen === 'evolve' ? '#paths' : '#choices').children[+e.code.slice(5) - 1]?.click();
   if (screen === 'shop' && /^Digit[123]$/.test(e.code)) $('#shopcards').children[+e.code.slice(5) - 1]?.click();
-  if (state === 'levelup' && is('reroll')) $('#rerollbtn').click();
-  if (state === 'levelup' && is('skip')) $('#skipbtn').click();
+  if (screen === 'levelup' && is('reroll')) $('#rerollbtn').click();
+  if (screen === 'levelup' && is('skip')) $('#skipbtn').click();
   if (is('map') && (state === 'play' || screen === 'pause' || screen === 'bigmap')) { e.preventDefault(); toggleMap(); }
   if (is('ult') && state === 'play') { e.preventDefault(); useUlt(); }
   if (is('interact') && state === 'play' && !e.repeat) interact();

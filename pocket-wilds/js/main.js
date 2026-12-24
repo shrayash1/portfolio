@@ -77,9 +77,11 @@ async function boot() {
   TEX.vine = vineTex(SRC.tex.vine);
   TEX.vortex = tex(SRC.tex.vortex);
   VINE_MAT = vineMat(TEX.vine);
+  WILD_MATS.pod = Array(4).fill(matSet(draw(26, 26, x => { e(x, 13, 22, 9, 3, '#5a8a3a'); e(x, 13, 14, 8, 9, '#3f9a4a'); e(x, 12, 12, 6, 6, '#7fd05a'); e(x, 11, 10, 3, 3, '#d6ff9a'); r(x, 12, 2, 2, 5, '#3f7a3a'); e(x, 9, 4, 3, 2, '#7fd05a'); e(x, 17, 4, 3, 2, '#7fd05a'); }), true));
   // Recruits: stage 0 is the wild sprite, stages 1 and 2 the drawn evolutions. The Wild Dex shows frame 0 of each.
   for (const k in RECRUIT_NEED) {
     const evo = [1, 2].map(st => evoFrames(k, st));
+    EVO_CV[k] = evo[1];
     EVO_MATS[k] = [WILD_MATS[k], ...evo.map(fr => fr.map(c => matSet(c)))];
     DEX_IMG[k] = [WILD_ART[k][0], evo[0][0], evo[1][0]].map(c => ({ src: c.toDataURL(), px: c.width }));
   }

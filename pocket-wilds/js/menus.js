@@ -1,7 +1,7 @@
 // =====================================================================
 // Screens & menus
 // =====================================================================
-const SCREENS = ['title', 'select', 'help', 'settings', 'credits', 'dex', 'pause', 'bigmap', 'shop', 'levelup', 'over'];
+const SCREENS = ['title', 'select', 'help', 'settings', 'credits', 'dex', 'pause', 'bigmap', 'shop', 'levelup', 'evolve', 'over'];
 function showScreen(id) {
   screen = id;
   for (const s of SCREENS) $('#' + s).hidden = s !== id;
@@ -44,7 +44,11 @@ const PREP = {
 };
 let shopOffers = [], shopCart = new Set();
 const cartCost = () => [...shopCart].reduce((a, k) => a + PREP[k].price, 0);
-function bankCoins() { if (!S?.coins) return; S.banked = (S.banked || 0) + S.coins; PROG.bank += S.coins; S.coins = 0; saveProg(); }
+function bankCoins() { if (!S?.coins) return; const n = Math.round(S.coins * S.D.bank); S.banked = (S.banked || 0) + n; PROG.bank += n; S.coins = 0; saveProg(); }
+// What the next run will be. Remembered between visits.
+const RUN = Object.assign({ mode: 'survival', diff: 'normal', arena: 'verdant' }, readJSON('pocketwilds-run'));
+if (!BAL.diff[RUN.diff]) RUN.diff = 'normal';
+const runOpts = () => ({ diff: RUN.diff });
 function startGame() {
   if (SET.autoFs) goFullscreen();
   newRun(chosen); // this banks any coins from the run being left
@@ -78,7 +82,7 @@ function renderShop() {
 }
 function beginRun() {
   const bought = [...shopCart];
-  newRun(chosen);
+  newRun(chosen, runOpts());
   // Coins are only taken here, so leaving the shop costs nothing.
   PROG.bank -= bought.reduce((a, k) => a + PREP[k].price, 0);
   if (bought.length) saveProg();

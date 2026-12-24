@@ -1,35 +1,63 @@
 // =====================================================================
 // Levelling
 // =====================================================================
-const MAX_LEVEL = 50;
-const EVOLVE_AT = [12, 27]; // levels for the first and second evolution
+const MAX_LEVEL = BAL.maxLevel, EVOLVE_AT = BAL.evolve.at;
 function gainXp(v) {
-  S.xp += v * (S.xpMul || 1);
+  S.xp += v * (S.xpMul || 1) * S.D.xp;
   // About 1.7x the old curve: levels came too fast.
   while (S.xp >= S.need && S.level < MAX_LEVEL) { S.xp -= S.need; S.level++; S.need = Math.floor(10 + S.level * 4.6 + S.level * S.level * .26); S.pendingLv++; }
   if (S.level >= MAX_LEVEL) S.xp = S.need; // capped: keep the bar full
 }
+// The partner's current look: its evolution stage, or its chosen final path.
+const formImg = () => S.path ? pathArt(S.pid, S.path.id).img : DEX_IMG[S.pid][S.stage];
+const formName = () => S.a.names[S.stage];
 function setPortrait() {
-  const im = DEX_IMG[S.pid]?.[S.stage], nx = DEX_IMG[S.pid]?.[S.stage + 1];
-  if (im) $('#pimg').src = im.src;
+  const nx = DEX_IMG[S.pid]?.[S.stage + 1];
+  if (DEX_IMG[S.pid]) $('#pimg').src = formImg().src;
   $('#avatar').style.setProperty('--c', TYPE_COLOR[S.type]);
   $('#abil').style.setProperty('--c', TYPE_COLOR[S.type]);
   $('#abtext').src = SRC.sm[{ fire: 'ember0', water: 'droplet', grass: 'leaf', ground: 'rock' }[S.type]].toDataURL();
   // Next evolution as a silhouette with the level it happens at.
   $('#pnext').hidden = !nx; if (nx) $('#pnext').src = nx.src;
-  $('#pnextlv').textContent = nx ? `Lv. ${EVOLVE_AT[S.stage]}` : 'Final form';
+  $('#pnextlv').textContent = nx ? `Lv. ${EVOLVE_AT[S.stage]}` : S.path ? S.path.name : 'Final form';
 }
-function evolveCheck() {
-  const st = S.level >= EVOLVE_AT[1] ? 2 : S.level >= EVOLVE_AT[0] ? 1 : 0;
-  if (st <= S.stage) return;
-  const from = S.a.names[S.stage];
-  S.stage = st;
-  S.maxHp += 30; S.hp = S.maxHp; S.dmg *= 1.2; S.spd *= 1.05;
-  banner(`${from} evolved into ${S.a.names[st]}!`, '+30 HP, +20% damage, fully healed');
-  sfx('evolve');
-  setPortrait();
+// ---------- evolution ----------
+// g is a row of BAL.evolve. It raises the partner and its base (what the pause screen compares against) together.
+function grow(g) {
+  for (const o of [S, S.base]) for (const k in g) { const f = k === 'hp' ? 'maxHp' : k; if (['dmg', 'spd', 'area', 'cd'].includes(k)) o[f] *= g[k]; else o[f] += g[k]; }
+  S.hp = S.maxHp;
+}
+const growText = g => Object.entries(g).map(([k, v]) => ({ hp: `+${v} HP`, dmg: `+${pc(v - 1)} damage`, spd: `+${pc(v - 1)} speed`, armor: `+${v} armor`, regen: `+${v} HP a second`, area: `+${pc(v - 1)} area`, cd: `moves recharge ${pc(1 - v)} faster`, crit: `+${pc(v)} critical hits` })[k]).join(', ');
+function evolveShow(sub) {
+  banner(`${S.a.names[S.stage - 1]} evolved into ${formName()}!`, sub);
+  sfx('evolve'); setPortrait();
   for (let i = 0; i < 16; i++) anim('sparkle', S.x + rand(-2, 2), rand(.3, 3.5), S.z + rand(-2, 2), 1, 8);
   ring(6, '#ffffff', .9);
+}
+// Returns true while you still have to pick a final path.
+function evolveCheck() {
+  if (S.stage === 0 && S.level - S.pendingLv >= EVOLVE_AT[0]) { S.stage = 1; const g = BAL.evolve.first[S.type]; grow(g); evolveShow(`${growText(g)}, fully healed`); }
+  if (S.stage === 1 && S.level - S.pendingLv >= EVOLVE_AT[1]) { openPaths(); return true; }
+}
+function openPaths() {
+  state = 'levelup';
+  const box = $('#paths'); box.innerHTML = '';
+  Object.keys(PATHS[S.type]).forEach((id, i) => {
+    const P = PATHS[S.type][id], im = pathArt(S.pid, id).img, b = document.createElement('button');
+    b.className = 'choice plate path'; b.style.setProperty('--c', P.c);
+    b.innerHTML = `<div class="head"><span class="kind">${P.role}</span></div><img class="px pathimg" alt="" src="${im.src}"><h3>${P.name}</h3><p>${P.desc}</p>
+      <ul>${P.points.map(t => `<li>${t}</li>`).join('')}</ul><div class="nums"><span>${growText(BAL.evolve.path[id])}</span></div><span class="key">[${i + 1}]</span>`;
+    b.onclick = () => choosePath(id);
+    box.appendChild(b);
+  });
+  $('#pathtitle').textContent = `${formName()} is ready for its final form`;
+  showScreen('evolve'); unlockMouse(); sfx('levelup'); box.firstChild.focus();
+}
+function choosePath(id) {
+  S.path = { ...PATHS[S.type][id], id }; S.stage = 2;
+  grow(BAL.evolve.path[id]); S.path.init?.(); PROG.paths[S.pid + ':' + id] = 1;
+  evolveShow(`${S.path.name}: ${growText(BAL.evolve.path[id])}, fully healed`);
+  afterPicks();
 }
 function options() {
   const opts = [];
@@ -49,7 +77,7 @@ function options() {
   }
   for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
   const picks = [];
-  for (const o of opts) if (picks.length < 3 && !picks.some(p => p.id === o.id)) picks.push(o);
+  for (const o of opts) if (picks.length < S.D.picks && !picks.some(p => p.id === o.id)) picks.push(o);
   if (!picks.length) picks.push({ kind: 'snack', id: 'snack', name: 'Heal Berry', desc: 'Heal 40 HP.', label: 'Snack' });
   return picks;
 }
@@ -91,10 +119,13 @@ function choose(o) {
   if (o.kind === 'new') S.moves[o.id] = { l: 1, t: .2, a: 0 };
   else if (o.kind === 'm') S.moves[o.id].l++;
   else if (o.kind === 't') { S.traits[o.id] = (S.traits[o.id] || 0) + 1; TRAITS[o.id].apply(); }
-  else if (o.kind === 'snack') S.hp = Math.min(S.maxHp, S.hp + 40);
+  else if (o.kind === 'snack') heal(40);
   S.pendingLv--;
-  evolveCheck();
   renderKit();
+  if (!evolveCheck()) afterPicks();
+}
+// Next level-up card, or back to the run.
+function afterPicks() {
   if (S.pendingLv > 0) openLevelUp();
   else if (S.level >= MAX_LEVEL) endRun(false, true);
   else { showScreen(null); state = 'play'; last = performance.now(); lockMouse(); }
