@@ -33,14 +33,14 @@ All numbers come from a test player that plays whole ten-minute runs in a real b
 
 ## 2. After: the same test on the new version
 
-384 full runs across three difficulties and two skill levels, 128 boss fights, and about 200 arena runs while tuning. The last two small changes (bosses resist a little less, Gloomhog's burrow hits harder) came after the survival tables and were checked on their own.
+384 full runs across three difficulties and two skill levels, 128 boss fights, and about 500 arena runs while tuning. The last two small changes (bosses resist a little less, Gloomhog's burrow hits harder) came after the survival tables and were checked on their own.
 
 | Category | Before | After | Reason |
 |---|---|---|---|
 | **Fire** | 53 % survived, 1692 defeats, 648 damage/s | 90 %, 1658, 443 | Kept the best burst, crits and burning; can now recover between fights. Still the thinnest armor, and Water still beats it |
 | **Water** | 96 %, 3127, 1683 | 91 %, 1608, 492 | The endless Tidal Wave and the endless freeze are gone; its everyday moves got more reach, so it controls crowds instead of deleting them |
 | **Grass** | 100 %, 2821, 1317 | 91 %, 1633, 459 | Seeds heal at most 2 % of max HP a second, however many are planted. Best at large crowds, slowest against bosses |
-| **Rock/Ground** | 89 %, 3084, 1616, lost 2 HP a minute | 75 %, 1515, 442, lost 16.5 | It no longer holds a target still 83 % of the time (now 14 % at most). Most HP and armor, slowest feet |
+| **Rock/Ground** | 89 %, 3084, 1616, lost 2 HP a minute | 75 %, 1515, 442, lost 16.5 | It no longer holds a target still 83 % of the time (now 14 % in the same bench). Most HP and armor, slowest feet |
 | Best type against worst, damage per second | 2.6 times | 1.1 times | |
 | Share of damage from the ultimate | 31–72 % | 10–17 % | Defeats made by an ultimate barely charge the next one |
 | Boss fight at level 12 | 29–87 s | 36–50 s | Every type has a way to hurt a boss; no boss cuts a move below 80 % |
@@ -64,12 +64,12 @@ Runs per pet: 2 on Easy, 8 on Medium and Hard casual, 3 skilled. The skilled col
 
 | Pet | Medium: Verdant, Ember, Frost, Stone, Chaos | Hard |
 |---|---|---|
-| Embkit | 3, 3, 1 (see below), 3, 3 | 2, 1, 0, 3, 2 |
+| Embkit | 3, 3, 2 of 6, 3, 3 | 2, 1, 0, 3, 2 |
 | Ripplet | 3, 3, 3, 3, 3 | 3, 3, 3, 3, 3 |
 | Sproutle | 3, 3, 3, 3, 3 | 1, 2, 3, 3, 2 |
 | Pebblion | 3, 3, 3, 3, 3 | 3, 3, 2, 3, 2 |
 
-Fire in the Frost Arena is the hardest matchup in the game: 10 of 18 wins for a casual player, 10 of 10 for a skilled one. The setup screen says so ("Tough for Embkit").
+Fire in the Frost Arena is the hardest matchup in the game: across three Fire pets a casual player won 10 of 18, a skilled one 10 of 10. The setup screen says so ("Tough for Embkit").
 
 ## 3. How stopping monsters works now
 
