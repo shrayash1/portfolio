@@ -111,7 +111,7 @@ function update(dt) {
     en.kx *= damp; en.kz *= damp;
     keepIn(en, S.arena ? en.r * .5 : 0);
     en.mesh.position.set(en.x, en.y || 0, en.z);
-    en.mesh.visible = en.shadow.visible = !en.under;
+    en.mesh.visible = en.shadow.visible = !en.under && state !== 'capture'; // a capture that starts in this loop has just hidden the crowd
     en.shadow.position.set(en.x, .03, en.z);
     // Sheet art faces right: use the normal frame when heading screen-right.
     // Frames stop while held in place; a status tints the sprite (hit flash wins).

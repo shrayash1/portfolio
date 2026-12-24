@@ -429,6 +429,7 @@ label.btn.file { cursor: pointer; display: inline-block; }
 #rotate small { display: block; margin-top: 8px; font-family: var(--ui); font-size: 1rem; color: var(--panel); }
 @media (pointer: coarse) and (orientation: portrait) { #rotate { display: grid; } }
 @media (pointer: coarse) and (max-height: 500px) {
+  #banner { top: 30%; } #banner div { font-size: 1.05rem; padding: 6px 14px; } #banner small { font-size: .8rem; }
   #me { width: min(240px, 34vw); padding: 5px 9px 7px; gap: 2px; }
   .namerow b { font-size: 1rem; }
   #kit { display: none; }
