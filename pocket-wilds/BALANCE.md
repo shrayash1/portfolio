@@ -122,6 +122,16 @@ The Store opens from the title menu, the shop panel and the pause menu. Balls an
 
 A type ball works like a Pet Ball on other types. Every ball that breaks open makes the next try at that pet hold 10 % better. Before, catching was free and never failed.
 
+Things that are only for show, so a big bank always has something to buy without making anyone stronger:
+
+| For show | Price | All together |
+|---|---|---|
+| A colour for one pet, all its forms (5 to 7 colours each) | 120, Violet 150, Snow and Midnight 200 | 15,130 for all 16 pets |
+| Camp items on the title screen (10) | 40 to 240, the golden statue 400 | 1,570 |
+| Trails (7 for sale) | 120 to 250 | 1,440 |
+
+One Medium win (about 140 coins) buys a colour or most camp items. Prices are in `BAL.coats` and `BAL.camp`.
+
 Help items cost 15–60. You may use three in a run, two on Hard and in the daily challenge, so a big bank can't buy a win: with two healing or shield items in every run a careless player survived 14 of 40 Hard runs, against 12 of 40 without. Three upgrades before a run help far more (24 of 40), which is why those cost 2.5 times as much on Hard.
 
 On Hard a survival win banks about 410 and a repeat arena win about 185. Before this correction a repeat arena win paid 181 on Medium in under five minutes, which made survival pointless. Upgrades before a run cost 20–60 each on Easy, Medium and in the daily challenge, and 2.5 times that on Hard, so a big bank can't buy three for every Hard run; all paid trails together 1,440. The 22 achievements pay 1,810 in total, once.

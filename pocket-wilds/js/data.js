@@ -280,7 +280,7 @@ const HIT_FX = { fire: 'flame', water: 'splash', grass: 'leafburst', ground: 'du
 const MAX_MOVE = BAL.maxMove, MAX_TRAIT = BAL.maxTrait;
 
 // Built at boot.
-const ART = { starter: {} }, STARTER_MATS = {}, WILD_MATS = {}, VFX = {}, SM = {}, ICONS = {};
-// SRC keeps the source canvases so partner styles can recolour them; EVO_MATS[kind][stage] = recruit frames per evolution.
-const SRC = { sm: {}, vfx: {}, tex: {} }, TEX = {}, ART_CACHE = {}, WILD_ART = {}, EVO_MATS = {}, EVO_CV = {}, DEX_IMG = {};
+const WILD_MATS = {}, VFX = {}, SM = {}, ICONS = {};
+// SRC keeps the source canvases so partner styles can recolour them; BODY[pet][stage] = a pet's drawn canvases, read through petLook (coats.js).
+const SRC = { sm: {}, vfx: {}, tex: {} }, TEX = {}, ART_CACHE = {}, WILD_ART = {}, BODY = {};
 let player, playerShadow, buddy, buddyShadow, shieldMesh, shellMesh, VINE_MAT, LOCK_ICON;

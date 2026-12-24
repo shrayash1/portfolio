@@ -4,8 +4,8 @@
 // All of it lives in new keys of PROG (localStorage 'pocketwilds-progress'), so older saves keep everything they had.
 //   rec     best run per mode and difficulty   ach     finished achievements        mastery  points per pet
 //   arena   best wave and wins per arena       streak  arena wins in a row          daily    { day, n } last daily done
-//   looks   owned trails, look = the worn one
-for (const [k, v] of Object.entries({ rec: {}, ach: {}, mastery: {}, arena: {}, streak: { now: 0, best: 0 }, daily: { day: '', n: 0 }, looks: {}, won3: {}, wonEl: {} })) PROG[k] ||= v;
+//   looks   owned trails, look = the worn one   coats, coat  see coats.js   camp  see camp.js
+for (const [k, v] of Object.entries({ rec: {}, ach: {}, mastery: {}, arena: {}, streak: { now: 0, best: 0 }, daily: { day: '', n: 0 }, looks: {}, coats: {}, coat: {}, camp: {}, won3: {}, wonEl: {} })) PROG[k] ||= v;
 
 // ---------- achievements ----------
 // [group, name, what to do, coins, how far you are, how far you need to get]
@@ -113,7 +113,7 @@ function toSetup() {
 const optBtn = (group, id, on, c, body, locked) => `<button class="opt plate ${on ? 'on' : ''} ${locked ? 'locked' : ''}" data-g="${group}" data-v="${id}" aria-pressed="${on}" ${locked ? 'aria-disabled="true"' : ''} style="--c:${c}">${body}</button>`;
 function renderSetup() {
   const P = PARTNERS[chosen], rule = RULES[dailyRule()], rec = (m, d) => PROG.rec[`${m}:${d}`];
-  const face = DEX_IMG[chosen][0];
+  const face = petImg(chosen, 0);
   $('#setupwho').innerHTML = `<img class="px" alt="" src="${face.src}"><div><b>${P.names[0]}</b> <span class="type" style="background:${TYPE_COLOR[P.type]}">${P.type}</span><p>${TYPE_NOTE[P.type]}</p></div>`;
   $('#setupmode').innerHTML = [
     ['survival', '#4fa84a', 'Survival', 'Ten minutes in the open meadow. Explore, recruit, call bosses.', ''],
@@ -153,7 +153,7 @@ function renderProgress() {
   } else if (progTab === 'mastery') {
     box.innerHTML = `<p class="dexblurb">Playing a pet earns mastery: about a point a minute, more for bosses and wins. Each level pays coins, and level 5 gives you its type's trail. It never makes a pet stronger.</p><div class="achs">${Object.keys(PARTNERS).filter(isUnlocked).map(k => {
       const l = masteryLv(k), p = PROG.mastery[k] || 0, next = MASTERY[l], from = MASTERY[l - 1] || 0;
-      return `<div class="ach mast"><img class="px" alt="" src="${DEX_IMG[k][0].src}"><b>${PARTNERS[k].names[0]}</b><span class="pay">Level ${l}</span><div class="bar"><i style="width:${next ? (p - from) / (next - from) * 100 : 100}%;background:${TYPE_COLOR[PARTNERS[k].type]}"></i></div><small>${next ? `${p} / ${next}` : 'Mastered'}</small></div>`;
+      return `<div class="ach mast"><img class="px" alt="" src="${petImg(k, 0).src}"><b>${PARTNERS[k].names[0]}</b><span class="pay">Level ${l}</span><div class="bar"><i style="width:${next ? (p - from) / (next - from) * 100 : 100}%;background:${TYPE_COLOR[PARTNERS[k].type]}"></i></div><small>${next ? `${p} / ${next}` : 'Mastered'}</small></div>`;
     }).join('')}</div>`;
   } else if (progTab === 'rec') {
     const row = (l, r, arena) => `<tr><td>${l}</td><td>${r ? (arena ? 'Wave ' + r.wave : fmt(r.t)) : '–'}</td><td>${r ? r.kills : '–'}</td><td>${r?.pid ? PARTNERS[r.pid].names[0] : '–'}</td></tr>`;
@@ -166,15 +166,22 @@ function renderProgress() {
     renderLooks(box.lastElementChild, renderProgress);
   }
 }
-// The trail buttons, in Progress and in the Store. again: redraws the screen they are on.
-function renderLooks(box, again) {
-  box.innerHTML = Object.entries(LOOKS).map(([k, [n, , , price, how]]) => {
-    const own = lookOpen(k), on = PROG.look === k;
-    return `<button class="ach look ${on ? 'done' : ''}" data-look="${k}" aria-pressed="${on}"><b>${n}</b><span class="pay">${on ? 'Worn' : own ? 'Wear' : price ? `${price} coins` : 'Earned'}</span><small>${own ? 'Yours' : how || 'Buy with coins'}</small></button>`;
+// One shelf for everything that is only for show: trails, pet colours, camp items. A press buys the thing and uses it at once;
+// after that a press uses it or puts it away. again: redraws the screen it is on.
+// item: { id, name, price (none = it can't be bought), own, on, words: [in use, not in use], img, note, get(), set(on) }
+function renderShelf(box, kind, items, again) {
+  box.innerHTML = items.map(o => {
+    const short = o.own || !o.price ? 0 : o.price - PROG.bank;
+    return `<button class="ach look ${o.on ? 'done' : ''} ${o.img ? 'pic' : ''} ${short > 0 ? 'off' : ''}" data-${kind}="${o.id}" aria-pressed="${!!o.on}" ${short > 0 ? 'aria-disabled="true"' : ''}>${o.img ? `<img class="px" alt="" src="${o.img}">` : ''}<b>${o.name}</b><span class="pay">${o.on ? o.words[0] : o.own ? o.words[1] : o.price ? `${o.price} coins` : 'Earned'}</span><small>${o.own ? 'Yours' : short > 0 ? `${short} more coins` : o.note || 'Buy with coins'}</small></button>`;
   }).join('');
-  box.querySelectorAll('[data-look]').forEach(b => b.onclick = () => {
-    const k = b.dataset.look, price = LOOKS[k][3];
-    if (!lookOpen(k)) { if (!price || PROG.bank < price) { sfx('weak'); return; } PROG.bank -= price; PROG.looks[k] = 1; sfx('item'); }
-    PROG.look = PROG.look === k ? null : k; saveProg(); again(); $(`#${screen} [data-look="${k}"]`).focus();
+  box.querySelectorAll('button').forEach((b, i) => b.onclick = () => {
+    const o = items[i];
+    if (!o.own) { if (!o.price || PROG.bank < o.price) { sfx('weak'); return; } PROG.bank -= o.price; o.get(); }
+    sfx(o.own ? 'click' : 'item'); o.set(!o.on); saveProg(); again(); $(`#${screen} [data-${kind}="${o.id}"]`).focus({ preventScroll: true });
   });
+}
+function renderLooks(box, again) {
+  renderShelf(box, 'look', Object.entries(LOOKS).map(([k, [name, , , price, note]]) => ({
+    id: k, name, price, note, own: lookOpen(k), on: PROG.look === k, words: ['Worn', 'Wear'], get: () => { PROG.looks[k] = 1; }, set: on => { PROG.look = on ? k : null; },
+  })), again);
 }

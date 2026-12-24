@@ -9,11 +9,12 @@ function gainXp(v) {
   if (S.level >= MAX_LEVEL) S.xp = S.need; // capped: keep the bar full
 }
 // The partner's current look: its evolution stage, or its chosen final path.
-const formImg = () => S.path ? pathArt(S.pid, S.path.id).img : DEX_IMG[S.pid][S.stage];
+const formImg = () => petImg(S.pid, S.path ? S.path.id : S.stage);
 const formName = () => S.a.names[S.stage];
 function setPortrait() {
-  const nx = DEX_IMG[S.pid]?.[S.stage + 1];
-  if (DEX_IMG[S.pid]) $('#pimg').src = formImg().src;
+  const nx = S.stage < 2 && petImg(S.pid, S.stage + 1);
+  for (const f of [0, 1, 2]) petLook(S.pid, f).mats; // on the sprite sheet now, so evolving does not stutter
+  $('#pimg').src = formImg().src;
   $('#avatar').style.setProperty('--c', TYPE_COLOR[S.type]);
   $('#abil').style.setProperty('--c', TYPE_COLOR[S.type]);
   $('#abtext').src = SRC.sm[{ fire: 'ember0', water: 'droplet', grass: 'leaf', ground: 'rock' }[S.type]].toDataURL();
@@ -43,7 +44,7 @@ function openPaths() {
   state = 'levelup';
   const box = $('#paths'); box.innerHTML = '';
   Object.keys(PATHS[S.type]).forEach((id, i) => {
-    const P = PATHS[S.type][id], im = pathArt(S.pid, id).img, b = document.createElement('button');
+    const P = PATHS[S.type][id], L = petLook(S.pid, id), im = L.mats && L.img, b = document.createElement('button');
     b.className = 'choice plate path'; b.style.setProperty('--c', P.c);
     b.innerHTML = `<div class="head"><span class="kind">${P.role}</span></div><img class="px pathimg" alt="" src="${im.src}"><h3>${P.name}</h3><p>${P.desc}</p>
       <ul>${P.points.map(t => `<li>${t}</li>`).join('')}</ul><div class="nums"><span>${growText(BAL.evolve.path[id])}</span></div><span class="key">[${i + 1}]</span>`;

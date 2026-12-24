@@ -71,20 +71,3 @@ const PATHS = {
     },
   },
 };
-const pathOf = (pid, id) => PATHS[PARTNERS[pid].type][id];
-// The final form's art on a path: the usual sprites, hue-shifted, with a crest and a coloured rim. Built when first needed.
-const PATH_ART = {};
-function pathCanvas(src, P) {
-  const c = restyle(src, { base: 0, h: P.look.h, k: 1, s: P.look.s, l: P.look.l }), x = c.getContext('2d'), A = silhouette(c), k = c.width / 40, L = rgb2hsl(...hexRgb(P.c));
-  const C = [hsl2rgb(L[0], L[1], L[2] * .45), hexRgb(P.c), hsl2rgb(L[0], L[1], Math.min(.95, L[2] * 1.35))].map(rgbHex);
-  for (const [at, shape, s] of P.look.crest) { const [X, Y] = A[at]; if (X >= 0) SHAPES[shape](x, X, Math.max(Y, s * k * (shape === 'flame' ? 1.5 : 1.3) + 1), s * k, C); }
-  finish(c, { edge: [30, 22, 30] });
-  const d = x.getImageData(0, 0, c.width, c.height); outline(d.data, c.width, c.height, hexRgb(P.c)); x.putImageData(d, 0, 0);
-  return c;
-}
-function pathArt(pid, id) {
-  const key = pid + id; if (PATH_ART[key]) return PATH_ART[key];
-  const P = pathOf(pid, id), a = PARTNERS[pid], im = c => ({ src: c.toDataURL(), px: c.width });
-  if (a.art === 'starter') { const f = pathCanvas(ART.starter[a.type][2].front, P), b = pathCanvas(ART.starter[a.type][2].back, P); return PATH_ART[key] = { front: matSet(f), back: matSet(b), img: im(f) }; }
-  const fr = EVO_CV[pid].map(c => pathCanvas(c, P)); return PATH_ART[key] = { frames: fr.map(c => matSet(c)), img: im(fr[0]) };
-}

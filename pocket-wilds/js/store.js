@@ -1,5 +1,5 @@
 // =====================================================================
-// The Store: pet balls and help items. Bought with banked coins, kept in PROG.bag until used. Prices and strength: BAL.
+// The Store: pet balls and help items (kept in PROG.bag until used), plus the shelves of things only for show. Prices and strength: BAL.
 // =====================================================================
 const typeBall = (type, name, c) => ({ name, c, type, desc: `Made for ${type} pets. On any other type it works like a Pet Ball.` });
 const BALLS = {
@@ -82,6 +82,6 @@ function renderStore() {
   $('#storeballs').innerHTML = Object.entries(BALLS).map(([k, X]) => card(k, X, ballPrice(k), ballIcon(k), X.desc,
     k === 'crown' ? '' : `<div class="nums">${Object.entries(ballStat(k, X.type).hold).map(([r, v]) => `<span>${r} <b>${pct(v)}</b></span>`).join('')}</div>`)).join('');
   $('#storehelp').innerHTML = Object.entries(HELP).map(([k, X]) => card(k, X, BAL.help[k].price, SRC.sm[X.icon].toDataURL(), X.desc())).join('');
-  renderLooks($('#storelooks'), renderStore);
+  renderCoatShop(); renderCampShelf($('#storecamp'), renderStore); renderLooks($('#storelooks'), renderStore);
   $('#store').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(b.dataset.buy));
 }

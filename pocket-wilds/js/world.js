@@ -158,7 +158,7 @@ function buildWorld() {
   const anyPick = l => l[Math.floor(Math.random() * l.length)];
   for (let i = 0; i < 1900; i++) {
     const R = Math.sqrt(Math.random()) * (WORLD_R - 3), t = rand(0, TAU), x = Math.cos(t) * R, z = Math.sin(t) * R, b = biomeAt(x, z);
-    if (R < 5 || (R < 14 && z < 2) || treesAt(x, z).some(q => q.pond && Math.hypot(q.x - x, q.z - z) < q.r + 1.5)) continue;
+    if (R < 5 || (R < 14 && z < 2) || treesAt(x, z).some(q => q.pond && Math.hypot(q.x - x, q.z - z) < q.r + 1.5) || CAMP_SPOTS.some(([a, c, s]) => Math.hypot(a - x, c - z) < 1.6 * s)) continue;
     const isTree = R > 13 && Math.random() < b.tp, k = anyPick(isTree ? b.trees : b.props), [w, h, cy] = DECOR_SIZE[k], sc = isTree ? rand(.9, 1.3) : rand(.85, 1.15);
     sprite(D[k], w * sc, h * sc, cy).position.set(x, 0, z);
     if (isTree) { shadow(2 * sc).position.set(x, .02, z); addTree({ x, z, r: (k === 'deadtree' ? .35 : k === 'oak' || k === 'blossom' ? .7 : .55) * sc }); mx.fillStyle = 'rgba(16,48,28,.75)'; mx.fillRect(mapPx(x) - 1, mapPx(z) - 1, 2, 2); }

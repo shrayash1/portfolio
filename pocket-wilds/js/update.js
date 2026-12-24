@@ -222,11 +222,8 @@ function tickAnims(dt) {
 }
 // Starters have front/back art; sheet monsters are side-on and face right.
 function partnerMat(faceBack, faceRight, t, moving) {
-  const a = S.a;
-  if (S.path) { const A = pathArt(S.pid, S.path.id), F = A.frames ? A.frames[moving ? Math.floor(t * 8) % 4 : 0] : faceBack ? A.back : A.front; return !faceRight === !!A.frames ? F.m : F.n; }
-  if (a.art === 'starter') { const set = STARTER_MATS[a.type][S.stage][faceBack ? 'back' : 'front']; return faceRight ? set.m : set.n; }
-  const M = EVO_MATS[a.kind][S.stage][moving ? Math.floor(t * 8) % 4 : 0];
-  return faceRight ? M.n : M.m;
+  const starter = S.a.art === 'starter', M = petLook(S.pid, S.path ? S.path.id : S.stage).mats[starter ? +faceBack : moving ? Math.floor(t * 8) % 4 : 0];
+  return faceRight === starter ? M.m : M.n;
 }
 // Partners stay close to the size of wild monsters; evolving only grows them a little. Starter art already grows inside its canvas.
 // Evolved recruit frames are 36 px instead of 28 px around the same 24 px creature, hence the 36 / 28.
@@ -353,27 +350,32 @@ function updateHud() {
   if (S.boss) { $('#bossfill').style.width = Math.max(0, S.boss.hp / S.boss.maxHp * 100) + '%'; $('#bossbar').classList.toggle('open', S.boss.open > 0); $('#bosstag').textContent = S.boss.open > 0 ? 'Winded: hit it now!' : S.boss.shell ? 'Shielded' : ''; }
 }
 
-// Title-screen herd: wild monsters wandering around the partner.
+// Title-screen herd around the partner: your other pets in the colours they wear, then wild monsters until there are nine.
+// Between the partner and the back of the camp, never right in front of the camera.
+function herdSpot() { let x, z; do { x = rand(-9, 4); z = rand(-2, 8); } while (Math.hypot(x, z) < 2.4); return [x, z]; }
 function makeHerd() {
-  const kinds = ['kindlit', 'sprigcub', 'puplash', 'cinderpaw', 'mossaur', 'rippig', 'pebblion', 'blazemane', 'gloomhog', 'kindlit', 'puplash', 'sprigcub'];
-  kinds.forEach((kind, i) => {
-    const a = i / kinds.length * TAU, R = rand(3.5, 7), def = WILD[kind];
-    herd.push({ kind, def, x: Math.cos(a) * R, z: Math.sin(a) * R, tx: 0, tz: 0, wait: rand(0, 2), ph: rand(0, 4), mesh: sprite(WILD_MATS[kind][0].n, def.size, def.size, .07), shadow: shadow(def.r * 1.2) });
+  for (const h of herd.splice(0)) { scene.remove(h.mesh); scene.remove(h.shadow); }
+  const pets = Object.keys(PARTNERS).filter(isUnlocked), wild = ['kindlit', 'sprigcub', 'puplash', 'cinderpaw', 'mossaur', 'rippig', 'pebblion', 'blazemane', 'gloomhog', 'kindlit', 'puplash', 'sprigcub'].filter(k => !isUnlocked(k)).slice(0, Math.max(0, 10 - pets.length));
+  const all = [...pets.map(pid => ({ pid })), ...wild.map(kind => ({ kind }))];
+  all.forEach(h => {
+    const [x, z] = herdSpot(), def = WILD[h.pid || h.kind], size = !def ? 2.6 : def.boss ? 2.8 : h.pid ? 2.2 : def.size;
+    herd.push({ ...h, spd: def?.spd ?? 4.6, x, z, tx: x, tz: z, wait: rand(0, 2), ph: rand(0, 4), mesh: sprite((h.pid ? petLook(h.pid, 0).mats : WILD_MATS[h.kind])[0].n, size, size, .07), shadow: shadow(size * .3) });
   });
 }
 function tickHerd(dt, show) {
   for (const h of herd) {
-    h.mesh.visible = h.shadow.visible = show;
-    if (!show) continue;
+    h.mesh.visible = h.shadow.visible = show && h.pid !== chosen;
+    if (!h.mesh.visible) continue;
     h.wait -= dt;
-    if (h.wait <= 0) { const a = rand(0, TAU), R = rand(3.5, 7.5); h.tx = Math.cos(a) * R; h.tz = Math.sin(a) * R; h.wait = rand(2.5, 5); }
+    if (h.wait <= 0) { [h.tx, h.tz] = herdSpot(); h.wait = rand(2.5, 5); }
     const dx = h.tx - h.x, dz = h.tz - h.z, d = Math.hypot(dx, dz);
     const moving = d > .2;
-    if (moving) { const v = Math.min(d, h.def.spd * .45 * dt); h.x += dx / d * v; h.z += dz / d * v; }
+    if (moving) { const v = Math.min(d, h.spd * .45 * dt); h.x += dx / d * v; h.z += dz / d * v; }
     const camRight = (dx * Math.cos(camera.rotation.y) - dz * Math.sin(camera.rotation.y)) > 0;
-    const M = WILD_MATS[h.kind][moving ? Math.floor(menuT * 7 + h.ph) % 4 : 0];
-    h.mesh.material = camRight ? M.n : M.m;
-    h.mesh.position.set(h.x, 0, h.z);
+    // A starter is one drawing that faces left and hops; the others have four walking frames that face right.
+    const starter = !!STARTERS[h.pid], M = (h.pid ? petLook(h.pid, 0).mats : WILD_MATS[h.kind])[moving && !starter ? Math.floor(menuT * 7 + h.ph) % 4 : 0];
+    h.mesh.material = camRight === starter ? M.m : M.n;
+    h.mesh.position.set(h.x, moving && starter ? Math.abs(Math.sin(menuT * 9 + h.ph)) * .25 : 0, h.z);
     h.shadow.position.set(h.x, .03, h.z);
   }
 }

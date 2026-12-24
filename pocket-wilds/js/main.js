@@ -16,7 +16,7 @@ function frame(now) {
   last = now;
   if (state === 'play') { update(dt); if (state === 'play') updateRareUI(); if (state !== 'title') { if (now - radarAt > 50) { radarAt = now; drawRadar(); } if (now - hudAt > 66) { hudAt = now; updateHud(); } } }
   else if (state === 'capture') tickCaptureAnim(dt);
-  tickHerd(dt, state === 'title');
+  tickHerd(dt, state === 'title'); tickCamp(state === 'title');
   if (state === 'title') {
     menuT += dt;
     S.faceBack = false; S.faceRight = Math.sin(menuT * .7) > 0; S.moving = screen === 'select';
@@ -26,7 +26,8 @@ function frame(now) {
     const a = Math.PI + Math.sin(menuT * .12) * (sel ? .9 : .28), d = sel ? (narrow ? 8 : 6.5) : 9;
     camera.position.set(Math.sin(a) * d, gh0 + (sel ? 1.9 : 2), Math.cos(a) * d);
     const off = sel || narrow ? 0 : 3.2;
-    camera.lookAt(-Math.cos(a) * off, gh0 + (sel ? (narrow ? -.6 : .1) : 1.1), Math.sin(a) * off);
+    if (screen === 'camp') { const b = Math.sin(menuT * .12) * .14; camera.position.set(-2.8 - Math.sin(b) * 13, gh0 + 4.4, 4 - Math.cos(b) * 13); camera.lookAt(-2.8, gh0 + 1.1, 4); }
+    else camera.lookAt(-Math.cos(a) * off, gh0 + (sel ? (narrow ? -.6 : .1) : 1.1), Math.sin(a) * off);
   } else if (S) {
     drawPlayer(S.t);
     const d = SET.camDist * (1 + S.stage * .08);
@@ -58,10 +59,7 @@ function frame(now) {
 
 async function boot() {
   SHEET = await loadImage('mons24.png');
-  for (const t in STARTERS) {
-    ART.starter[t] = [0, 1, 2].map(st => ({ front: drawStarter(t, st, false), back: drawStarter(t, st, true) }));
-    STARTER_MATS[t] = ART.starter[t].map(a => ({ front: matSet(a.front), back: matSet(a.back) }));
-  }
+  for (const t in STARTERS) BODY[t] = [0, 1, 2].map(st => [drawStarter(t, st, false), drawStarter(t, st, true)]);
   for (const k in WILD) { const fr = monFrames(WILD[k].id, WILD[k].tint); WILD_ART[k] = fr; ICONS[k] = fr[0].toDataURL(); WILD_MATS[k] = fr.map(c => matSet(c, true)); }
   for (const k in VFXDRAW) {
     const [n, w, h, fn, opts] = VFXDRAW[k];
@@ -79,20 +77,16 @@ async function boot() {
   TEX.vortex = tex(SRC.tex.vortex);
   VINE_MAT = vineMat(TEX.vine);
   WILD_MATS.pod = Array(4).fill(matSet(draw(26, 26, x => { e(x, 13, 22, 9, 3, '#5a8a3a'); e(x, 13, 14, 8, 9, '#3f9a4a'); e(x, 12, 12, 6, 6, '#7fd05a'); e(x, 11, 10, 3, 3, '#d6ff9a'); r(x, 12, 2, 2, 5, '#3f7a3a'); e(x, 9, 4, 3, 2, '#7fd05a'); e(x, 17, 4, 3, 2, '#7fd05a'); }), true));
-  // Recruits: stage 0 is the wild sprite, stages 1 and 2 the drawn evolutions. The Wild Dex shows frame 0 of each.
-  for (const k in RECRUIT_NEED) {
-    const evo = [1, 2].map(st => evoFrames(k, st));
-    EVO_CV[k] = evo[1];
-    EVO_MATS[k] = [WILD_MATS[k], ...evo.map(fr => fr.map(c => matSet(c)))];
-    DEX_IMG[k] = [WILD_ART[k][0], evo[0][0], evo[1][0]].map(c => ({ src: c.toDataURL(), px: c.width }));
-  }
-  for (const t in STARTERS) DEX_IMG[t] = ART.starter[t].map(a => ({ src: a.front.toDataURL(), px: 48 }));
+  // Recruits: stage 0 is the wild sprite, stages 1 and 2 the drawn evolutions.
+  for (const k in RECRUIT_NEED) BODY[k] = [WILD_ART[k], evoFrames(k, 1), evoFrames(k, 2)];
+  // Every form is on the sprite sheet before the first run, so evolving never has to wait for it.
+  for (const k in PARTNERS) for (const st of [0, 1, 2]) petLook(k, st, '').mats;
   LOCK_ICON = draw(10, 12, x => { x.strokeStyle = '#5d6680'; x.lineWidth = 2; x.beginPath(); x.arc(5, 5, 2.6, Math.PI, 0); x.stroke(); r(x, 1, 5, 8, 6, '#f6c445'); r(x, 4, 7, 2, 2, '#1d2433'); }).toDataURL();
   buildWorld();
-  player = sprite(STARTER_MATS.fire[0].front.n, 3, 3, .06);
+  player = sprite(petLook('fire', 0).mats[0].n, 3, 3, .06);
   player.userData.flat = true; // drawn at S.py, which has its own gravity
   playerShadow = shadow(.9);
-  buddy = sprite(STARTER_MATS.fire[0].front.n, 2.4, 2.4, .06);
+  buddy = sprite(petLook('fire', 0).mats[0].n, 2.4, 2.4, .06);
   buddyShadow = shadow(.7);
   shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), new THREE.MeshBasicMaterial({ color: '#9fc4ff', transparent: true, opacity: .4, wireframe: true }));
   shieldMesh.visible = false;
@@ -104,7 +98,6 @@ async function boot() {
   $('#dexsearch').oninput = e => { dexQuery = e.target.value; renderDexList(); };
   radarCtx = $('#radar').getContext('2d');
   $('#coinimg').src = SRC.sm.wcoin.toDataURL();
-  makeHerd();
   initSettings();
   try { const saved = localStorage.getItem('pocketwilds-partner'); if (saved && PARTNERS[saved] && isUnlocked(saved)) chosen = saved; } catch {}
   if (matchMedia('(pointer: coarse)').matches) $('#hint').textContent = 'Left thumb moves (the camera follows) · right thumb looks around · Jump and Dash buttons · circle = ultimate · E at chests and altars';

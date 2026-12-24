@@ -64,6 +64,7 @@
     <div class="menu">
       <button class="btn" id="playbtn">Play</button>
       <button class="btn ghost" data-open="store">Store</button>
+      <button class="btn ghost" data-open="camp">Your camp</button>
       <button class="btn ghost" data-open="progress">Progress and looks</button>
       <button class="btn ghost" data-open="dex">Wild Dex</button>
       <button class="btn ghost" data-open="help">How to play</button>
@@ -140,7 +141,8 @@
       <p><b>Reading the ground.</b> A red shape shows where an attack will land and fills up as a countdown. Rings that roll outward have to be jumped or dashed through.</p>
       <p><b>Abilities and status effects.</b> Every partner has its own ability, like Full Blaze for the fire starter. Moves can also leave a status on monsters: fire <b>burns</b>, water <b>chills</b> (keep chilling a monster and it <b>freezes</b> solid for a moment, then resists for a while), grass <b>poisons</b> and ground <b>dazes</b>. Open the <b>Wild Dex</b> to read every partner's ability, stats and moves.</p>
       <p><b>Recruits.</b> Each monster has a challenge (see the Wild Dex), such as defeating 150 of them, freezing 80 monsters or breaking 40 stones. Progress is kept between runs. Finish it and, in a later run, the monster may roam the map (one per run, more often the commoner it is), with an arrow pointing to it. It only fights if you get close, then runs. Bring it below a quarter of its HP and stay in its ring: 12 seconds normally, longer if your type is strong against it (water on fire), shorter if weak (fire on water). Leave for 5 seconds and it resets. A full ring throws a <b>pet ball</b>, so bring some from the Store. A ball can break open: then it is gone, but the next try at that pet holds 10% better. A Crown Ball catches at once, without a fight. Bosses are Legendary: their challenges are harder, and capturing one adds a Legendary power-up to every partner's level-up picks.</p>
-      <p><b>The Store.</b> Spend banked coins on pet balls, help items and trails, from the title menu, before a run or while paused. Balls and items stay yours until you use them. Keys 1 to 5 use a help item, three in a run (two on Hard and in the daily challenge). <kbd>B</kbd>, or a tap on the pet's name plate, changes the ball.</p>
+      <p><b>The Store.</b> Spend banked coins on pet balls, help items, pet colours, camp items and trails, from the title menu, before a run or while paused. Balls and items stay yours until you use them. Keys 1 to 5 use a help item, three in a run (two on Hard and in the daily challenge). <kbd>B</kbd>, or a tap on the pet's name plate, changes the ball.</p>
+      <p><b>Colours and your camp.</b> A pet colour changes every form of one pet. Camp items stand on the title-screen meadow, where the pets you own walk around; open <b>Your camp</b> from the title menu to buy them, put them out or put them away. Both are only for show.</p>
       <p><b>The world.</b> Seven regions, each with its own look and its own monsters: fire in the badlands, water in the snow and marsh, grass in the woods, rock in the highlands. Regions change your damage too: fire is strong in the Ember Badlands and weak in Frost Hollow, water the other way round, and so on. Until level 10 the wilds stay calm: no region penalties or region monsters, and no elites, hordes or rare pets. The number beside the region name shows it, and the Wild Dex lists it per partner. Trees, ponds and stones block the way; stones break when you hit them. Hordes close in from time to time, and glowing elites hit harder but drop coins.</p>
       <h3>Type matchups</h3>
       <div class="chart"><table>
@@ -208,9 +210,21 @@
     <h3 class="sect">Help items</h3>
     <p class="small" style="margin:0">Use them during a run with keys 1 to 5, or tap them. Three in a run, two on Hard and in the daily challenge.</p>
     <div class="stock" id="storehelp"></div>
+    <h3 class="sect">Pet colours</h3>
+    <p class="small" style="margin:0">Pick a pet, then a colour. It colours every form of that pet and is only for show.</p>
+    <div class="coatrow"><div class="coatpets" id="coatpets" role="group" aria-label="Your pets"></div><div class="coatforms" id="coatforms"></div></div>
+    <div class="achs" id="storecoats"></div>
+    <h3 class="sect">Your camp</h3>
+    <p class="small" style="margin:0">Things for the meadow on the title screen, where your pets walk around.</p>
+    <div class="achs" id="storecamp"></div>
     <h3 class="sect">Trails</h3>
     <div class="achs" id="storelooks"></div>
   </div>
+</div>
+
+<div class="screen" id="camp" hidden>
+  <div class="storetop"><h2>Your camp</h2><div class="row shopbank"><img id="campimg" class="px" alt="Wild coins"><b id="campcoins">0</b><span class="small">coins in the bank</span></div><button class="btn ghost" data-close>Back</button></div>
+  <div class="campitems" id="campitems"></div>
 </div>
 
 <div class="screen" id="shop" hidden>
@@ -307,6 +321,7 @@
 <script src="js/balance.js"></script>
 <script src="js/data.js"></script>
 <script src="js/paths.js"></script>
+<script src="js/coats.js"></script>
 <script src="js/run.js"></script>
 <script src="js/spawn.js"></script>
 <script src="js/items.js"></script>
@@ -317,6 +332,7 @@
 <script src="js/arena.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/store.js"></script>
+<script src="js/camp.js"></script>
 <script src="js/menus.js"></script>
 <script src="js/dex.js"></script>
 <script src="js/input.js"></script>
