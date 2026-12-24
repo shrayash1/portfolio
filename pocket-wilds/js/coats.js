@@ -6,13 +6,13 @@
 // look is a restyle(): every hue lands close to h and pale stone gets some colour too (sa), so a colour looks the same on any pet.
 // skip = types or pets that already have about this colour.
 const COATS = {
-  rose: { name: 'Rose', c: '#f07aa8', look: { h: .93, s: .5, sa: .3, l: 1.1, la: .03 } },
-  honey: { name: 'Honey', c: '#f0bc34', look: { h: .125, s: .5, sa: .38, l: 1.08, la: .02 }, skip: ['fire'] },
-  mint: { name: 'Mint', c: '#58d0a4', look: { h: .45, s: .4, sa: .22, l: 1.12, la: .04 }, skip: ['tidehorn'] },
-  sky: { name: 'Sky', c: '#5cb4f0', look: { h: .56, s: .5, sa: .32, l: 1.1, la: .04 }, skip: ['water'] },
-  violet: { name: 'Violet', c: '#a070e0', look: { h: .74, s: .45, sa: .24, l: 1.05, la: .03 }, skip: ['gloomhog'] },
-  snow: { name: 'Snow', c: '#e4eaf4', look: { h: .6, s: .1, sa: .1, l: .75, la: .3 } },
-  midnight: { name: 'Midnight', c: '#3c4874', look: { h: .64, s: .3, sa: .16, l: .55, la: .04 } },
+  rose: { name: 'Rose', look: { h: .93, s: .5, sa: .3, l: 1.1, la: .03 } },
+  honey: { name: 'Honey', look: { h: .125, s: .5, sa: .38, l: 1.08, la: .02 }, skip: ['fire'] },
+  mint: { name: 'Mint', look: { h: .45, s: .4, sa: .22, l: 1.12, la: .04 }, skip: ['tidehorn'] },
+  sky: { name: 'Sky', look: { h: .56, s: .5, sa: .32, l: 1.1, la: .04 }, skip: ['water'] },
+  violet: { name: 'Violet', look: { h: .74, s: .45, sa: .24, l: 1.05, la: .03 }, skip: ['gloomhog'] },
+  snow: { name: 'Snow', look: { h: .6, s: .1, sa: .1, l: .75, la: .3 } },
+  midnight: { name: 'Midnight', look: { h: .64, s: .3, sa: .16, l: .55, la: .04 } },
 };
 for (const k in COATS) Object.assign(COATS[k].look, { base: COATS[k].look.h, k: .06 });
 const coatsFor = pid => Object.keys(COATS).filter(k => !COATS[k].skip?.some(t => t === pid || t === PARTNERS[pid].type));

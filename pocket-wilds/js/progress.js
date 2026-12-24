@@ -168,11 +168,11 @@ function renderProgress() {
 }
 // One shelf for everything that is only for show: trails, pet colours, camp items. A press buys the thing and uses it at once;
 // after that a press uses it or puts it away. again: redraws the screen it is on.
-// item: { id, name, price (none = it can't be bought), own, on, words: [in use, not in use], img, note, get(), set(on) }
+// item: { id, name, price (none = it can't be bought), own, on, words: [in use, not in use], img, note, how (another way to get it), get(), set(on) }
 function renderShelf(box, kind, items, again) {
   box.innerHTML = items.map(o => {
     const short = o.own || !o.price ? 0 : o.price - PROG.bank;
-    return `<button class="ach look ${o.on ? 'done' : ''} ${o.img ? 'pic' : ''} ${short > 0 ? 'off' : ''}" data-${kind}="${o.id}" aria-pressed="${!!o.on}" ${short > 0 ? 'aria-disabled="true"' : ''}>${o.img ? `<img class="px" alt="" src="${o.img}">` : ''}<b>${o.name}</b><span class="pay">${o.on ? o.words[0] : o.own ? o.words[1] : o.price ? `${o.price} coins` : 'Earned'}</span><small>${o.own ? 'Yours' : short > 0 ? `${short} more coins` : o.note || 'Buy with coins'}</small></button>`;
+    return `<button class="ach look ${o.on ? 'done' : ''} ${o.img ? 'pic' : ''} ${short > 0 ? 'off' : ''}" data-${kind}="${o.id}" aria-pressed="${!!o.on}" ${short > 0 ? 'aria-disabled="true"' : ''}>${o.img ? `<img class="px" alt="" src="${o.img}">` : ''}<b>${o.name}</b><span class="pay">${o.on ? o.words[0] : o.own ? o.words[1] : o.price ? `${o.price} coins` : 'Earned'}</span><small>${o.own ? 'Yours' : short > 0 ? `${short} more coins${o.how ? `, ${o.how}` : ''}` : o.how || o.note || 'Buy with coins'}</small></button>`;
   }).join('');
   box.querySelectorAll('button').forEach((b, i) => b.onclick = () => {
     const o = items[i];
@@ -181,7 +181,7 @@ function renderShelf(box, kind, items, again) {
   });
 }
 function renderLooks(box, again) {
-  renderShelf(box, 'look', Object.entries(LOOKS).map(([k, [name, , , price, note]]) => ({
-    id: k, name, price, note, own: lookOpen(k), on: PROG.look === k, words: ['Worn', 'Wear'], get: () => { PROG.looks[k] = 1; }, set: on => { PROG.look = on ? k : null; },
+  renderShelf(box, 'look', Object.entries(LOOKS).map(([k, [name, , , price, how]]) => ({
+    id: k, name, price, how, own: lookOpen(k), on: PROG.look === k, words: ['Worn', 'Wear'], get: () => { PROG.looks[k] = 1; }, set: on => { PROG.look = on ? k : null; },
   })), again);
 }
