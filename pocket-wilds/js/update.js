@@ -4,7 +4,7 @@
 const fwd = new THREE.Vector3(), right = new THREE.Vector3();
 function update(dt) {
   S.t += dt;
-  S.biome = biomeAt(S.x, S.z);
+  S.biome = S.arena ? S.arena.biome : biomeAt(S.x, S.z);
   fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
   right.set(-Math.cos(yaw), 0, Math.sin(yaw));
   let f = 0, s = 0;
@@ -62,6 +62,7 @@ function update(dt) {
   shellMesh.visible = !!S.shell && S.shield <= 0;
   if (S.shell) { shellMesh.position.set(S.x, 1.1, S.z); shellMesh.rotation.y -= dt * 1.2; }
   each('tick', dt);
+  tickLook(dt);
   if (S.t > 20) $('#hint').hidden = true;
   if (S.t >= 300) setFlag('survived5');
   if (S.t - S.lastSave > 10) { S.lastSave = S.t; saveProg(); }
@@ -266,7 +267,8 @@ function drawRadar() {
   c.save();
   c.beginPath(); c.arc(C0, C0, R, 0, TAU); c.fillStyle = '#1d2433'; c.fill(); c.clip();
   const P = (x, z) => { const dx = x - S.x, dz = z - S.z; return [C0 + (dx * right.x + dz * right.z) * s, C0 - (dx * fwd.x + dz * fwd.z) * s]; };
-  c.save(); c.globalAlpha = .75; c.imageSmoothingEnabled = false; c.translate(...P(0, 0)); c.transform(right.x, -fwd.x, right.z, -fwd.z, 0, 0); c.drawImage(MAP_BG, -span / 2 * s, -span / 2 * s, span * s, span * s); c.restore();
+  c.save(); c.globalAlpha = .75; c.imageSmoothingEnabled = false; c.translate(...P(0, 0)); c.transform(right.x, -fwd.x, right.z, -fwd.z, 0, 0); if (!S.arena) c.drawImage(MAP_BG, -span / 2 * s, -span / 2 * s, span * s, span * s); c.restore();
+  if (S.arena) { const A = S.arena, [ax, ay] = P(A.x, A.z); c.beginPath(); c.arc(ax, ay, A.r * s, 0, TAU); c.fillStyle = A.def.c; c.fill(); c.strokeStyle = A.def.rim; c.lineWidth = 3; c.stroke(); for (const Z of S.dangers) if (Z.shape !== 'line' && Z.shape !== 'wave') { const [zx, zy] = P(Z.x, Z.z); c.beginPath(); c.arc(zx, zy, Z.r * s, 0, TAU); c.fillStyle = 'rgba(232,72,58,.55)'; c.fill(); } }
   c.fillStyle = 'rgba(20,26,40,.25)'; c.fillRect(0, 0, W, W);
   for (const en of S.enemies) {
     if (en.dying > 0 || en.boss || en.rare) continue;
@@ -317,11 +319,12 @@ function updateHud() {
   abl.style.setProperty('--m', (am ? am.v * 100 : 100) + '%');
   abl.classList.toggle('hot', !!am?.hot);
   if (abl.dataset.t !== (am?.text || '')) { abl.dataset.t = am?.text || ''; abl.title = abl.ariaLabel = `${S.ab.name}${am ? ': ' + am.text : ''}`; }
-  $('#clock').textContent = fmt(S.t);
-  $('#kills').textContent = `${S.kills} defeated · ${fmt(Math.max(0, S.runLen - S.t))} to go`;
+  const A = S.arena;
+  $('#clock').textContent = A ? `Wave ${Math.max(1, A.wave)}` : fmt(S.t);
+  $('#kills').textContent = !A ? `${S.kills} defeated · ${fmt(Math.max(0, S.runLen - S.t))} to go` : A.state === 'rest' ? `Starts in ${Math.ceil(A.t)}` : A.state === 'clear' ? 'Cleared!' : A.left > 0 ? `${S.alive} here, more coming` : `${S.alive} left`;
   $('#coins').textContent = S.coins >= COIN_FULL ? `${S.coins} · full` : S.coins;
   const reg = S.biome.name + (wildsAwake() ? '+' : '');
-  if (wildsAwake() && !S.awake) { S.awake = true; banner('The wilds are stirring', 'Regions take full effect. Hordes, elites and rare pets can appear'); sfx('warn'); }
+  if (!S.arena && wildsAwake() && !S.awake) { S.awake = true; banner('The wilds are stirring', 'Regions take full effect. Hordes, elites and rare pets can appear'); sfx('warn'); }
   if (reg !== S.regionName) {
     const at = affText(S.biome, S.type), v = affOf(S.biome, S.type);
     if (S.regionName && S.regionName.replace('+', '') !== S.biome.name.replace('+', '')) banner(S.biome.name, at || 'Your moves work as normal here');
@@ -346,7 +349,7 @@ function updateHud() {
   $('#prompt').hidden = !na && !wait;
   if (wait) $('#prompt').textContent = wait.readyAt ? `Altar recharging: ${Math.ceil(wait.readyAt - S.t)} s` : `${WILD[wait.boss].name} is still out there`;
   if (na) $('#prompt').innerHTML = `<kbd>${keyLabel(SET.keys.interact)}</kbd>${na.kind === 'boss' ? `Call ${WILD[na.boss].name}` : na.kind === 'free' ? 'Open the free chest' : `Open chest · ${chestPrice()} coins${S.coins < chestPrice() ? ' (not enough)' : ''}`}`;
-  if (S.boss) $('#bossfill').style.width = Math.max(0, S.boss.hp / S.boss.maxHp * 100) + '%';
+  if (S.boss) { $('#bossfill').style.width = Math.max(0, S.boss.hp / S.boss.maxHp * 100) + '%'; $('#bossbar').classList.toggle('open', S.boss.open > 0); $('#bosstag').textContent = S.boss.open > 0 ? 'Winded: hit it now!' : S.boss.shell ? 'Shielded' : ''; }
 }
 
 // Title-screen herd: wild monsters wandering around the partner.

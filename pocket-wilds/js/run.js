@@ -21,15 +21,17 @@ function clearRun() {
   for (const k in S.orbs) S.orbs[k].forEach(m => scene.remove(m));
   for (const o of [...S.zones, ...S.falls, ...S.eshots]) scene.remove(o.mesh);
   for (const Z of [...S.dangers]) dropDanger(Z);
+  if (S.arena) dropArena();
   if (S.wave) S.wave.parts.forEach(p => scene.remove(p));
 }
-// opts: diff (BAL.diff key), arena (ARENAS key), rule (a daily challenge's changes to the difficulty). All of it is fixed for the whole run.
+// opts: diff (BAL.diff key), arena (ARENAS key), rule (RULES key: today's daily challenge). All of it is fixed for the whole run.
 function newRun(pid, opts = {}) {
   clearRun();
-  const a = PARTNERS[pid], type = a.type, diff = opts.diff || 'normal', D = { ...BAL.diff[diff], ...opts.rule };
+  const a = PARTNERS[pid], type = a.type, diff = opts.diff || 'normal', D = { ...BAL.diff[diff] }, rule = RULES[opts.rule];
+  rule?.d(D);
   S = {
     pid, type, a, t: 0, kills: 0, level: 1, xp: 0, need: 10, ult: 0, ultNeed: a.ultNeed, stage: 0,
-    D, diff, mode: opts.arena ? 'arena' : 'survival', daily: opts.daily || null, arena: null, path: null, crit: a.crit, ults: 0, hits: 0, elites: 0, bosses: [],
+    D, diff, mode: opts.arena ? 'arena' : 'survival', daily: opts.rule || null, newAch: [], arena: null, path: null, crit: a.crit, ults: 0, hits: 0, elites: 0, bosses: [],
     base: { maxHp: a.hp, dmg: a.dmg, spd: a.spd, armor: a.armor, regen: a.regen, area: 1, cd: 1, crit: a.crit }, vx: 0, vz: 0, slowT: 0,
     budget: 2, pack: null, alive: 0, hunts: 0, shotT: 0, dangers: [],
     hp: a.hp, maxHp: a.hp, spd: a.spd, armor: a.armor, dmg: a.dmg, cd: 1, area: 1, magnet: 3, regen: a.regen,
@@ -38,15 +40,19 @@ function newRun(pid, opts = {}) {
     moves: { [a.move]: { l: 1, t: .5, a: 0 } }, traits: {},
     enemies: [], shots: [], gems: [], fx: [], anims: [], orbs: {}, whips: [], jets: [], cones: [], zones: [], falls: [], eshots: [], wave: null,
     patches: [], bursts: [], blooms: [], rareK: rollRare(), rareT: rand(30, 120), py: groundH(0, 0), pv: 0, camY: groundH(0, 0), dashT: 0, dashCd: 0, mx: 0, mz: 1, art: artFor(a.style), ab: ABILITIES[a.ability],
-    lastHit: -9, shield: 0, lastSummon: -9, crateT: 0,
+    hurtBy: {}, lastHit: -9, shield: 0, lastSummon: -9, crateT: 0,
     spawnT: 0, bossN: 0, pendingLv: 0, boss: null, lastPop: 0,
     fog: (() => { const f = canvas(128), x = f.getContext('2d'); x.fillStyle = 'rgba(20,26,40,.86)'; x.fillRect(0, 0, 128, 128); return f; })(), seen: new Uint8Array(SEEN_N * SEEN_N), fogT: 0,
     runLen: RUN_LENGTH, biome: BIOMES[0], coins: 0, wetT: 0, opened: 0, nextHorde: 75, regionName: '', held: {}, dmgDone: 0, lastNum: 0, streak: 0, bestStreak: 0, lastKill: -9, rerolls: D.rerolls, skips: 2,
   };
+  if (opts.rule) S.runLen = 300;
+  if (opts.arena) setupArena(opts.arena);
   S.ab.init?.();
+  rule?.me?.();
   if (shieldMesh) shieldMesh.visible = shellMesh.visible = false;
   yaw = Math.PI; pitch = .36; shake = 0;
   clearTimeout(bannerTimer); $('#banner').classList.remove('show');
+  if (!S.arena) {
   for (let i = 0; i < 60; i++) spawnCrate();
   for (let i = 0; i < 90; i++) spawnStone();
   // Interactables (E): boss altars call that boss; chests give an item, for wild coins unless they are the rare free kind. Each works once.
@@ -54,12 +60,14 @@ function newRun(pid, opts = {}) {
   S.altars.forEach(a => a.mesh.position.set(a.x, 0, a.z));
   for (let i = 0; i < 22; i++) { const [x, z] = spawnPoint(10, WORLD_R * 1.7); addChest(x, z, 'chest'); }
   for (let i = 0; i < 3; i++) { const [x, z] = spawnPoint(25, WORLD_R * 1.7); addChest(x, z, 'free'); }
+  } else S.altars = [];
   $('#ultname').textContent = ULTS[type].name;
   $('#ptype').textContent = cap(type);
   $('#ptype').style.background = TYPE_COLOR[type];
   setPortrait();
   const sid = partnerStatus(a); $('#pstatus').textContent = STATUS[sid].name; $('#pstatus').style.background = STATUS[sid].color;
-  $('#bossbar').hidden = true;
+  $('#bossbar').hidden = true; $('#bosstag').textContent = '';
+  $('#diffchip').textContent = S.daily ? 'Daily' : D.tag; $('#diffchip').style.setProperty('--c', S.daily ? '#c9a0f0' : D.c);
   renderKit();
 }
 

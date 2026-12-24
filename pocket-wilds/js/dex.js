@@ -70,7 +70,7 @@ function renderDex() {
   $('#dexfilter').querySelectorAll('button').forEach(b => b.onclick = () => { dexType = b.dataset.ft; renderDex(); $(`[data-ft="${dexType}"]`).focus(); });
   $('#dexsearch').value = dexQuery;
   $('#fxlegend').innerHTML = '<h4>Status effects</h4>' + Object.keys(STATUS).map(id => `<p>${badgeS(id)} ${STATUS[id].desc}</p>`).join('')
-    + '<p class="note">Bosses shake off freeze and daze faster.</p>';
+    + '<p class="note">A monster that was just frozen or dazed cannot be stopped again for a moment, and each repeat is shorter. Bosses barely slow down.</p>';
   renderDexList();
   renderDexCard();
 }
@@ -110,11 +110,11 @@ function renderDexCard() {
     return;
   }
   const st = dexStage, ab = ABILITIES[p.ability], sid = partnerStatus(p), name = p.names[st];
-  // Each evolution adds 30 HP, 20% damage and 5% speed.
-  const hp = p.hp + 30 * st, pw = p.dmg * 1.2 ** st, sp = p.spd * 1.05 ** st, ar = p.armor + (ab.armor || 0);
+  // The first evolution's growth. The final one depends on the path, shown as its own card.
+  const G = st ? BAL.evolve.first[p.type] : {}, hp = p.hp + (G.hp || 0), pw = p.dmg * (G.dmg || 1), sp = p.spd * (G.spd || 1), ar = p.armor + (G.armor || 0), rg = p.regen + (G.regen || 0);
   const all = Object.values(PARTNERS), top = f => Math.max(...all.map(f));
   const rows = [['HP', hp, top(q => q.hp) + 60, num(hp), '#4ccf5c'], ['Speed', sp, top(q => q.spd) * 1.1025, num(sp), '#4a9be8'],
-    ['Power', pw, top(q => q.dmg) * 1.44, `×${num(pw)}`, '#e8483a'], ['Armor', ar, 4, num(ar), '#9a96a0'], ['Regen', p.regen, 1, `${num(p.regen)}/s`, '#78c850']];
+    ['Power', pw, top(q => q.dmg) * 1.24, `×${num(pw)}`, '#e8483a'], ['Armor', ar, 7, num(ar), '#9a96a0'], ['Regen', rg, 1, `${num(rg)}/s`, '#78c850']];
   const moves = [p.move, ...Object.keys(MOVES).filter(m => MOVES[m].el === p.type && m !== p.move)];
   const ch = CHART[p.type], strong = Object.keys(ch).filter(t => ch[t] > 1), weak = Object.keys(ch).filter(t => ch[t] < 1);
   const best = readJSON('pocketwilds-best')[k];
@@ -141,6 +141,8 @@ function renderDexCard() {
         <div class="abil"><b>${STATUS[sid].name}${sid === 'chill' ? ' and Freeze' : ''}</b><p>Its ${p.type} moves can cause it. ${STATUS[sid].desc}${sid === 'chill' ? ' ' + STATUS.freeze.desc : ''}</p></div>
         <h4>Stats ${st ? `<small>as ${name}</small>` : ''}</h4>
         <div class="sbars">${rows.map(([l, v, mx, t, c]) => `<span>${l}</span><div class="bar"><i style="width:${Math.max(4, Math.min(100, v / mx * 100))}%;background:${c}"></i></div><b>${t}</b>`).join('')}</div>
+        <h4>Final forms <small>pick one at Lv ${EVOLVE_AT[1]}</small></h4>
+        ${Object.entries(PATHS[p.type]).map(([id, F]) => `<div class="mv pathrow" style="--c:${F.c}"><img class="px" alt="" src="${pathArt(k, id).img.src}"><div><h5>${F.name}<span class="tagl">${F.role}</span></h5><p>${F.desc}</p><div class="nums"><span>${growText(BAL.evolve.path[id])}</span></div></div></div>`).join('')}
         <h4>Regions</h4>
         <p>${BIOMES.filter(b => baseAff(b, p.type) !== 1).map(b => { const v = Math.round((baseAff(b, p.type) - 1) * 100); return `<span class="tagl" style="color:${v > 0 ? '#1f8a3a' : '#b23a2e'}">${b.name} ${v > 0 ? '+' : '−'}${Math.abs(v)}%</span>`; }).join(' ')}</p>
         <h4>Matchups</h4>
@@ -153,7 +155,7 @@ function renderDexCard() {
         <h4>Moves <small>Lv 1 → Lv ${MAX_MOVE}</small></h4>
         ${moves.map((m, i) => `<div class="mv" style="--c:${TYPE_COLOR[MOVES[m].el]}"><h5>${MOVES[m].name}<span class="tagl ${i ? '' : 'on'}">${i ? 'Learnable' : 'Starts with'}</span></h5><p>${MOVES[m].blurb}</p><div class="nums">${moveNums(m).map(([a, b]) => `<span>${a} <b>${b}</b></span>`).join('')}</div></div>`).join('')}
         <h4>Ultimate</h4>
-        <div class="mv" style="--c:var(--gold)"><h5>${ULTS[p.type].name}<span class="tagl">Space</span></h5><p>${ULTS[p.type].desc}</p></div>
+        <div class="mv" style="--c:var(--gold)"><h5>${ULTS[p.type].name}<span class="tagl">${keyLabel(SET.keys.ult)}</span></h5><p>${ULTS[p.type].desc}</p></div>
       </div>
     </div>
     <div class="row">${act}</div>`;
@@ -161,7 +163,7 @@ function renderDexCard() {
   $('#dexplay')?.addEventListener('click', () => {
     chosen = k;
     try { localStorage.setItem('pocketwilds-partner', k); } catch {}
-    if (state === 'title') startGame(); else renderDexCard();
+    if (state === 'title') toSetup(); else renderDexCard();
   });
 }
 
@@ -237,5 +239,6 @@ function renderSettings() {
 }
 function initSettings() {
   renderSettings(); applySettings();
+  $('#chartrows').innerHTML = Object.entries(CHART).map(([t, row]) => `<tr><td>${badgeT(t)}</td>${['fire', 'water', 'grass', 'rock'].map(k => `<td class="${row[k] > 1 ? 'x2' : row[k] < 1 ? 'h' : ''}">×${num(row[k])}</td>`).join('')}</tr>`).join('');
   $('#movelist').innerHTML = Object.values(MOVES).map(m => `<li><span class="type" style="background:${TYPE_COLOR[m.el]}">${m.el}</span> <b>${m.name}.</b> ${m.blurb}</li>`).join('');
 }

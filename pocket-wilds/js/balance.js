@@ -30,6 +30,7 @@ const BAL = {
     grass:  { water: 1.75, rock: 1.25, grass: .5, fire: .5 },
     ground: { fire: 1.75, water: 1, rock: .75, grass: .5 },
   },
+  bossResist: .7, // a boss never cuts a move below this, so no fight is lost on the pet screen
   taken: { strong: 1.25, weak: .85 }, // what a monster's type does to the damage you take
 
   // ---------- moves: numbers at level l ----------
@@ -172,9 +173,9 @@ const BAL = {
 
   // ---------- arena ----------
   arena: {
-    r: 21, waves: 10, mini: 5, xp: 2.1, rest: 7, wavesTime: 60,
-    budget: w => 9 + w * 4.5, hp: w => .8 + w * .22 + (w / 9) ** 2, dmg: w => .7 + w * .09, alive: w => 14 + w * 2,
-    boss: { hp: .5, mini: 11 },
-    coins: w => 3 + w, clear: 60, streak: .1, streakMax: .5, // coins per wave; bonus for a win; +10% per win in a row up to +50%
+    r: 21, waves: 10, xp: 2.2, waveXp: .6, rest: 2.6, gap: 1.2, wavesTime: 60, restHeal: .4,
+    budget: w => 7 + w * 12, hp: w => .85 + w * .33 + (w / 5.4) ** 2, dmg: w => .76 + w * .29, alive: w => 11 + w * 3,
+    boss: { hp: 1.35, dmg: .58, mini: 22 },
+    coins: w => 3 + w, clear: 60, firstWin: 60, first5: 40, streak: .1, streakMax: .5, // coins per wave; bonus for a win; +10% per win in a row up to +50%
   },
 };

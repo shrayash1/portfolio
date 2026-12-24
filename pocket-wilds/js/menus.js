@@ -1,7 +1,7 @@
 // =====================================================================
 // Screens & menus
 // =====================================================================
-const SCREENS = ['title', 'select', 'help', 'settings', 'credits', 'dex', 'pause', 'bigmap', 'shop', 'levelup', 'evolve', 'over'];
+const SCREENS = ['title', 'select', 'help', 'settings', 'credits', 'dex', 'pause', 'bigmap', 'setup', 'progress', 'shop', 'levelup', 'reward', 'evolve', 'over'];
 function showScreen(id) {
   screen = id;
   for (const s of SCREENS) $('#' + s).hidden = s !== id;
@@ -10,7 +10,7 @@ function showScreen(id) {
   if (id === 'title') { $('#titlebank').textContent = PROG.bank; $('#titlecoinimg').src = SRC.sm.wcoin.toDataURL(); }
   $('#hud').hidden = inMenu;
 }
-function openSub(id) { returnTo = screen; if (id === 'settings') { waitKey = null; resetAsk = false; renderSettings(); } if (id === 'dex') { dexSel = chosen; dexStage = 0; renderDex(); } showScreen(id); $('#' + id).querySelector('button, input')?.focus(); }
+function openSub(id) { returnTo = screen; if (id === 'settings') { waitKey = null; resetAsk = false; renderSettings(); } if (id === 'progress') renderProgress(); if (id === 'dex') { dexSel = chosen; dexStage = 0; renderDex(); } showScreen(id); $('#' + id).querySelector('button, input')?.focus(); }
 function closeSub() { showScreen(returnTo); $('#' + returnTo)?.querySelector('button')?.focus(); }
 let bannerTimer;
 function banner(text, sub = '') {
@@ -48,7 +48,7 @@ function bankCoins() { if (!S?.coins) return; const n = Math.round(S.coins * S.D
 // What the next run will be. Remembered between visits.
 const RUN = Object.assign({ mode: 'survival', diff: 'normal', arena: 'verdant' }, readJSON('pocketwilds-run'));
 if (!BAL.diff[RUN.diff]) RUN.diff = 'normal';
-const runOpts = () => ({ diff: RUN.diff });
+const runOpts = () => RUN.mode === 'daily' ? { diff: 'normal', rule: dailyRule() } : { diff: RUN.diff, arena: RUN.mode === 'arena' && arenaOpen(RUN.arena) ? RUN.arena : null };
 function startGame() {
   if (SET.autoFs) goFullscreen();
   newRun(chosen); // this banks any coins from the run being left
@@ -94,7 +94,9 @@ function beginRun() {
   $('#hint').hidden = !SET.showHint;
   last = performance.now();
   lockMouse();
-  if (S.prep.length) banner('Ready for this run', S.prep.join(' · '));
+  if (S.daily) banner(`Daily challenge: ${RULES[S.daily].name}`, RULES[S.daily].desc);
+  else if (S.arena) banner(S.arena.def.name, S.arena.def.twist);
+  else if (S.prep.length) banner('Ready for this run', S.prep.join(' · '));
 }
 function setPause(on) {
   if (on && state === 'play') { state = 'pause'; renderPauseInfo(); showScreen('pause'); unlockMouse(); $('#resumebtn').focus(); }
@@ -104,15 +106,17 @@ function setPause(on) {
 const big = v => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? (v / 1e3).toFixed(1) + 'k' : String(Math.round(v));
 let pauseItem = null;
 function renderPauseInfo() {
-  const a = S.a, img = a.art === 'starter' ? DEX_IMG[S.pid][S.stage] : DEX_IMG[S.pid][S.stage];
+  const a = S.a, img = formImg();
+  $('#mapbtn').hidden = !!S.arena;
   $('#phead').style.setProperty('--c', TYPE_COLOR[S.type]);
   $('#phead').innerHTML = `<div class="portrait" style="--c:${TYPE_COLOR[S.type]}"><img class="px" alt="" src="${img.src}" style="width:${img.px * (img.px === 48 ? 1.6 : 2.2)}px"></div>
-    <div><span class="kick">Paused · Meadow · Lv ${S.level}${S.level >= MAX_LEVEL ? ' MAX' : ''}</span><h2>${a.names[S.stage]} ${badgeT(S.type)}${badgeS(partnerStatus(a))}</h2>
+    <div><span class="kick">Paused · ${S.arena ? S.arena.def.name : S.daily ? 'Daily challenge' : 'Meadow'} · ${S.D.tag} · Lv ${S.level}${S.level >= MAX_LEVEL ? ' MAX' : ''}</span><h2>${formName()} ${badgeT(S.type)}${badgeS(partnerStatus(a))}</h2>
       <div class="pbars"><span>HP</span><div class="bar"><i style="width:${S.hp / S.maxHp * 100}%"></i></div><b>${Math.ceil(S.hp)}/${S.maxHp}</b>
       <span>EXP</span><div class="bar"><i style="width:${S.xp / S.need * 100}%;background:var(--xp)"></i></div><b>${Math.floor(S.xp)}/${S.need}</b></div></div>
     <div class="ptiles">${[[fmt(S.t), 'Time'], [S.kills, 'KOs'], [big(S.dmgDone), 'Damage'], [big(S.dmgDone / Math.max(1, S.t)), 'Dmg/s'], [`×${S.bestStreak}`, 'Best streak'], [S.coins, 'Coins']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
   $('#pmovecount').textContent = `${Object.keys(S.moves).length} learned`;
   $('#pmoves').innerHTML = `<div class="abil"><span class="dexno">Ability</span><b>${S.ab.name}</b><p>${S.ab.desc}</p></div>`
+    + (S.path ? `<div class="abil"><span class="dexno">Final form</span><b>${S.path.name}</b><p>${S.path.points.join('. ')}.</p></div>` : '')
     + Object.entries(S.moves).map(([k, w]) => `<div class="mv" style="--c:${TYPE_COLOR[MOVES[k].el]}"><h5>${MOVES[k].name}<span class="tagl">Lv ${w.l}</span></h5><p>${MOVES[k].blurb}</p>${levelNums(k, w.l - 1).replace(/[\d.]+[^<]*→ /g, '')}</div>`).join('');
   const held = Object.entries(S.held);
   $('#pitemcount').textContent = `${held.reduce((n, [, c]) => n + c, 0)} in total`;
@@ -123,20 +127,21 @@ function renderPauseInfo() {
   if (S.prep?.length) $('#pitem').insertAdjacentHTML('beforeend', `<p class="note"><b>Prepared for this run:</b> ${S.prep.join(', ')}</p>`);
   $('#pitems').querySelectorAll('button').forEach(b => b.onclick = () => { pauseItem = b.dataset.it; renderPauseInfo(); $(`[data-it="${pauseItem}"]`).focus(); });
   // Stats against the partner's base (evolutions count as base).
-  const ev = 1.2 ** S.stage, row = (l, v, base, f, better = v > base + 1e-9) => `<span>${l}</span><b class="${better ? 'up' : ''}">${f(v)}</b>`;
+  const B = S.base, row = (l, v, base, f, better = v > base + 1e-9) => `<span>${l}</span><b class="${better ? 'up' : ''}">${f(v)}</b>`;
   const pct = v => Math.round(v * 100) + '%';
   $('#pstats').innerHTML = `<div class="pstat"><h4>Attack</h4>
-    ${row('Damage', S.dmg * (S.ab.power?.() ?? 1) / (a.dmg * ev), 1, pct)}
-    ${row('Recharge speed', 1 / S.cd, 1, pct)}
-    ${row('Area and reach', S.area, 1, pct)}
+    ${row('Damage', S.dmg * power() / B.dmg, 1, pct)}
+    ${row('Critical hits', S.crit, B.crit, pct)}
+    ${row('Recharge speed', 1 / S.cd, 1 / B.cd, pct)}
+    ${row('Area and reach', S.area, B.area, pct)}
     ${row('Status chance', S.stBonus || 1, 1, pct)}
     ${row('Status damage', S.dotMul || 1, 1, pct)}
     <h4>Defense</h4>
-    ${row('Max HP', S.maxHp, a.hp + 30 * S.stage, Math.round)}
-    ${row('Regen / s', S.regen, a.regen, v => num(v))}
-    ${row('Armor', S.armor, a.armor + (S.ab.armor || 0), v => num(v))}
+    ${row('Max HP', S.maxHp, B.maxHp, Math.round)}
+    ${row('Regen / s', S.regen, B.regen, v => num(v))}
+    ${row('Armor', S.armor, B.armor, v => num(v))}
     <h4>Utility</h4>
-    ${row('Move speed', S.spd, a.spd * 1.05 ** S.stage, v => num(v) + ' m/s')}
+    ${row('Move speed', S.spd, B.spd, v => num(v) + ' m/s')}
     ${row('Pickup range', S.magnet, 3, v => num(v) + ' m')}
     ${row('Experience', S.xpMul || 1, 1, pct)}
     ${row('Rerolls / skips', S.rerolls + S.skips, 99, () => `${S.rerolls} / ${S.skips}`, false)}</div>`;
@@ -233,29 +238,44 @@ addEventListener('resize', () => { if (screen === 'bigmap') drawBigMap(); });
 function toggleMap() {
   if (screen === 'bigmap') { setPause(false); return; }
   if (state === 'play') { setPause(true); }
-  if (state !== 'pause') return;
+  if (state !== 'pause' || S.arena) return; // an arena fits on the radar
   // Opens showing the whole world.
   MV.zoom = 1; MV.cx = MV.cz = 0;
   showScreen('bigmap'); revealFog(); drawBigMap(); $('#mapback').focus();
 }
+const TIPS = {
+  fire: 'Water and Ground beat Fire. Step out of the marked circles early: fire stays on the floor.', water: 'Grass beats Water. Jump over the rings that roll outward.',
+  grass: 'Fire beats Grass. Break healing pods first and keep out of purple clouds.', rock: 'Water and Grass beat Rock. Let a charging boss crash into a tree or stone, then hit back.',
+};
 function endRun(win, maxed = false) {
   state = 'over';
   bankCoins();
   unlockMouse();
   if (win) setFlag('won');
-  saveProg();
   sfx(win || maxed ? 'win' : 'gameover');
-  const best = readJSON('pocketwilds-best'), prev = best[S.pid] || 0, record = S.t > prev;
-  if (record) { best[S.pid] = S.t; writeJSON('pocketwilds-best', best); }
-  const nm = S.a.names[S.stage];
-  $('#overtitle').textContent = maxed ? 'Max level reached!' : win ? 'Meadow champion!' : `${nm} fainted`;
+  const A = S.arena, best = readJSON('pocketwilds-best'), prev = best[S.pid] || 0, plain = !A && !S.daily && S.diff !== 'easy';
+  if (plain && S.t > prev) { best[S.pid] = S.t; writeJSON('pocketwilds-best', best); }
+  const nm = formName() + (S.path ? `, ${S.path.name}` : ''), mins = Math.round(S.runLen / 60), notes = recordRun(win);
+  saveProg();
+  $('#overtitle').textContent = A ? win ? 'Arena champion!' : `Out on wave ${A.wave}` : maxed ? 'Max level reached!' : win ? S.daily ? 'Challenge complete!' : 'Meadow champion!' : `${formName()} fainted`;
+  $('#overwhere').innerHTML = `<span class="type" style="background:${S.D.c}">${S.daily ? 'Daily' : S.D.tag}</span> ${A ? A.def.name : S.daily ? RULES[S.daily].name : 'Survival'}`;
   $('#againbtn').textContent = win || maxed ? 'Play again' : 'Try again';
-  $('#oversub').textContent = (maxed ? `${nm} reached level ${MAX_LEVEL}, as strong as it gets. Start a new run to go again.` : win ? `${nm} held out for all ten minutes.` : 'The wild monsters were too many this time.') + (record && !win ? ' New best time with this partner.' : '')
-    + (S.newUnlocks.length ? ` Unlocked this run: ${S.newUnlocks.join(', ')}.` : '');
-  $('#overstats').innerHTML = [[fmt(S.t), 'Survived'], [S.kills, 'Defeated'], [Math.round(S.dmgDone), 'Damage'], [`×${S.bestStreak}`, 'Best streak'], [S.level, 'Level'], [fmt(Math.max(prev, S.t)), 'Best'], [`+${S.banked || 0}`, `Coins banked (${PROG.bank})`]]
+  $('#keepbtn').hidden = !(A && win);
+  const what = A ? win ? `${nm} beat all ten waves. That is ${PROG.streak.now} arena win${PROG.streak.now > 1 ? 's' : ''} in a row. You can stay and see how far you get: nothing you earned can be lost.` : A.won ? `${nm} kept going after winning and reached wave ${A.wave}.` : `${nm} cleared ${A.wave - 1} of ten waves.`
+    : maxed ? `${nm} reached level ${MAX_LEVEL}, as strong as it gets. Start a new run to go again.` : win ? `${nm} held out for all ${mins} minutes.` : 'The wild monsters were too many this time.';
+  $('#oversub').textContent = [what, plain && S.t > prev && prev && !win ? 'New best time with this partner.' : '', ...notes, S.newUnlocks.length ? `Unlocked: ${S.newUnlocks.join(', ')}.` : ''].filter(Boolean).join(' ');
+  const src = Object.entries(S.hurtBy || {}).sort((x, y) => y[1] - x[1])[0];
+  $('#overtip').textContent = !win && !maxed && src && TIPS[src[0]] ? `Most of the damage came from ${src[0]} monsters. ${TIPS[src[0]]}` : '';
+  $('#overstats').innerHTML = [[A ? A.wave : fmt(S.t), A ? 'Wave' : 'Survived'], [S.kills, 'Defeated'], [big(S.dmgDone), 'Damage'], [S.hits, 'Hits taken'], [`×${S.bestStreak}`, 'Best streak'], [S.level, 'Level'], [`+${S.banked || 0}`, `Coins banked (${PROG.bank})`]]
     .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
   showScreen('over');
   $('#againbtn').focus();
+}
+// Same scale for every pet, so the bars can be compared across cards.
+const strongOn = t => Object.keys(CHART[t]).filter(k => CHART[t][k] >= 1.5), weakTo = t => Object.keys(BAL.chart).filter(k => (BAL.chart[k][t === 'ground' ? 'rock' : t] || 0) >= 1.5);
+function petBars(k) {
+  const p = PARTNERS[k], all = Object.values(PARTNERS), row = (l, v, f, c) => { const lo = Math.min(...all.map(f)), hi = Math.max(...all.map(f)); return `<span>${l}</span><div class="bar"><i style="width:${25 + 75 * (f(p) - lo) / (hi - lo || 1)}%;background:${c}"></i></div><b>${v}</b>`; };
+  return `<div class="sbars">${row('HP', p.hp, q => q.hp, '#4ccf5c')}${row('Damage', `×${num(p.dmg)}`, q => q.dmg, '#e8483a')}${row('Speed', num(p.spd), q => q.spd, '#4a9be8')}${row('Armor', num(p.armor), q => q.armor, '#9a96a0')}</div>`;
 }
 function renderPicks() {
   const best = readJSON('pocketwilds-best');
@@ -265,8 +285,10 @@ function renderPicks() {
       <img class="px" alt="${a.names[0]}" src="${ART.starter[t][0].front.toDataURL()}">
       <h3>${a.names[0]} ${badge(t)}</h3>
       <p>${a.blurb}</p>
-      <p class="note">${MOVES[a.move].name} · ${ULTS[t].name} · ${ABILITIES[PARTNERS[t].ability].name}. Full details in the Wild Dex.</p>
-      <span class="evo">${a.names.map((n, i) => `<img class="px" alt="${n}" src="${ART.starter[t][i].front.toDataURL()}">`).join('<span>&rarr;</span>')}<span>Lv ${EVOLVE_AT[0]}, Lv ${EVOLVE_AT[1]}</span></span>
+      <p class="vs"><span>Strong on ${strongOn(t).map(badge).join(' ')}</span> <span>Weak to ${weakTo(t).map(badge).join(' ')}</span></p>
+      ${petBars(t)}
+      <p class="note">${MOVES[a.move].name} · ${ULTS[t].name} · ${ABILITIES[PARTNERS[t].ability].name}</p>
+      <span class="evo">${a.names.map((n, i) => `<img class="px" alt="${n}" src="${ART.starter[t][i].front.toDataURL()}">`).join('<span>&rarr;</span>')}<span>Lv ${EVOLVE_AT[0]}, then ${Object.values(PATHS[t]).map(p => p.name).join(' or ')} at Lv ${EVOLVE_AT[1]}</span></span>
     </button>`).join('');
   const ids = Object.keys(RECRUIT_NEED);
   $('#recruitcount').textContent = `${ids.filter(isUnlocked).length} of ${ids.length} unlocked`;
@@ -290,7 +312,7 @@ function renderPicks() {
       try { localStorage.setItem('pocketwilds-partner', chosen); } catch {}
       newRun(chosen); renderPicks(); document.querySelector(`[data-t="${chosen}"]`).focus();
     };
-    el.ondblclick = () => isUnlocked(el.dataset.t) && startGame();
+    el.ondblclick = () => isUnlocked(el.dataset.t) && toSetup();
   });
   document.querySelectorAll('[data-tr]').forEach(el => el.onclick = () => {
     const k = el.dataset.tr;

@@ -32,10 +32,10 @@
    <div id="kit" hidden></div>
   </div>
   <span id="fps" hidden></span>
-  <div id="top"><div id="zone"></div><div id="wet" hidden></div><div id="clock">0:00</div><div id="kills">0 defeated</div><div id="coinrow"><img id="coinimg" class="px" alt="Wild coins"><b id="coins">0</b></div></div>
+  <div id="top"><div id="diffchip"></div><div id="zone"></div><div id="wet" hidden></div><div id="clock">0:00</div><div id="kills">0 defeated</div><div id="coinrow"><img id="coinimg" class="px" alt="Wild coins"><b id="coins">0</b></div></div>
   <div class="hud-tr"><button class="icon-btn touch" id="bossbtn" aria-label="Interact">E</button><button class="icon-btn" id="pausebtn" aria-label="Pause">II</button></div>
   <canvas id="radar" width="180" height="180" aria-label="Minimap"></canvas>
-  <div id="bossbar" class="plate" hidden><b id="bossname">Boss</b><div class="bar"><i id="bossfill"></i></div></div>
+  <div id="bossbar" class="plate" hidden><div class="bossrow"><b id="bossname">Boss</b><small id="bosstag"></small></div><div class="bar"><i id="bossfill"></i></div></div>
   <div id="crosshair" hidden></div>
   <div id="pops"></div>
   <div id="streak" hidden><small>Streak</small><b id="streakn">×0</b></div>
@@ -58,10 +58,11 @@
 <div class="screen clear" id="title" hidden>
   <div class="box">
     <h1 class="title">Pocket Wilds</h1>
-    <p class="tag">A pixel monster meadow. Pick a fire, water or grass partner, learn moves, evolve twice and survive ten minutes of wild monsters.</p>
+    <p class="tag">A pixel monster meadow. Pick a fire, water, grass or ground partner, learn moves, evolve twice, survive the wild and take on the arenas.</p>
     <div class="row shopbank" id="titlecoins"><img id="titlecoinimg" class="px" alt="Wild coins"><b id="titlebank">0</b><span class="small">coins banked</span></div>
     <div class="menu">
       <button class="btn" id="playbtn">Play</button>
+      <button class="btn ghost" data-open="progress">Progress and looks</button>
       <button class="btn ghost" data-open="dex">Wild Dex</button>
       <button class="btn ghost" data-open="help">How to play</button>
       <button class="btn ghost" data-open="settings">Settings</button>
@@ -87,6 +88,26 @@
   </div>
 </div>
 
+<div class="screen" id="setup" hidden>
+  <div class="box">
+    <div class="dexhead"><h2>Set up your run</h2></div>
+    <div class="plate who" id="setupwho"></div>
+    <div><h3 class="sect">Mode</h3><div class="opts" id="setupmode"></div></div>
+    <div><h3 class="sect">Arena</h3><div class="opts five" id="setuparena"></div></div>
+    <div><h3 class="sect">Difficulty</h3><div class="opts" id="setupdiff"></div></div>
+    <div class="row"><button class="btn" id="setupgo">Continue</button><button class="btn ghost" id="setupback">Back</button></div>
+  </div>
+</div>
+
+<div class="screen" id="progress" hidden>
+  <div class="box dexbox">
+    <div class="dexhead"><h2>Progress</h2>
+      <div class="dexfilter" id="progtabs" role="group" aria-label="Progress section"><button data-pt="ach">Achievements</button><button data-pt="mastery">Pet mastery</button><button data-pt="rec">Records</button><button data-pt="looks">Trails</button></div>
+      <span class="small" id="progcount"></span><button class="btn ghost" data-close>Back</button></div>
+    <div class="plate dexitems" id="progbody"></div>
+  </div>
+</div>
+
 <div class="screen" id="help" hidden>
   <div class="box narrow">
     <div class="plate sheet">
@@ -102,7 +123,7 @@
         <kbd>Tab</kbd><span>Open the meadow map. In the level-up screen, F rerolls the picks and X skips them (twice per run each).</span>
         <kbd>Space</kbd><span>Jump. High enough and you clear ground monsters and low shots.</span>
         <kbd>Shift</kbd><span>Dash a short way in the direction you are moving. You can't be hit while dashing.</span>
-        <kbd>E</kbd><span>Interact. At a <b>boss altar</b> (red crystal) it calls that boss. The altar recharges 1 minute after the boss falls, and only the first win at each altar leaves a free chest. At a <b>chest</b> it opens it, once per run. Bosses slam, charge and fire volleys, so watch for the red circle.</span>
+        <kbd>E</kbd><span>Interact. At a <b>boss altar</b> (red crystal) it calls that boss. The altar recharges 1 minute after the boss falls, and only the first win at each altar leaves a free chest. At a <b>chest</b> it opens it, once per run. Every boss attack is marked on the ground before it lands. After its biggest attacks a boss is winded: hit it then.</span>
         <kbd>M</kbd><span>Turn sound on or off.</span>
         <kbd>Esc</kbd><span>Pause and open the menu. Press again to resume.</span>
         <kbd>Phone</kbd><span>The game goes full screen when a run starts (turn the phone sideways). Left thumb moves and the camera follows, right thumb looks around, the circle fires your ultimate, E calls a boss and &#x26F6; toggles full screen.</span>
@@ -111,18 +132,17 @@
       <p>Your moves fire on their own. Walk over the glowing orbs to gain experience and pick a new move or trait each level. Your partner only learns moves of its own type. You heal slowly when you avoid damage for a few seconds.</p>
       <p><b>Radar.</b> The circle at the top right shows monsters (coloured by type), bosses (big red dots), crates (brown) and items (gold). The gold ring is the fence at the edge of the meadow.</p>
       <p><b>Crates.</b> Break them by attacking or walking into them for coins, a Heal Berry, a Magnet (pulls in every orb), a Bomb (blasts everything nearby) or a Shield (6 seconds of safety).</p>
-      <p>Your partner evolves at level 12 and level 27, recruits included. Bosses only come when you call them at an altar.</p>
-      <p><b>Abilities and status effects.</b> Every partner has its own ability, like Full Blaze for the fire starter. Moves can also leave a status on monsters: fire <b>burns</b>, water <b>chills</b> (chill a monster three times and it <b>freezes</b> solid), grass <b>poisons</b> and ground <b>dazes</b>. Open the <b>Wild Dex</b> to read every partner's ability, stats and moves.</p>
+      <p>Your partner evolves at level 10, and again at level 22, when you choose one of two final forms. Bosses wait at their altars. On Medium one also comes looking for you, on Hard two do.</p>
+      <p><b>Difficulty.</b> Easy hits softer and heals more. Medium is the intended game. Hard brings smarter packs, more elites and less healing, and doubles the coins you bank.</p>
+      <p><b>Wild Arena.</b> Ten waves in a closed ring, with a reward to choose after each one. Every arena's floor does something: fire vents, ice, spore clouds or falling boulders. Clear wave 5 to open the next arena, and win several in a row for more coins.</p>
+      <p><b>Reading the ground.</b> A red shape shows where an attack will land and fills up as a countdown. Rings that roll outward have to be jumped or dashed through.</p>
+      <p><b>Abilities and status effects.</b> Every partner has its own ability, like Full Blaze for the fire starter. Moves can also leave a status on monsters: fire <b>burns</b>, water <b>chills</b> (keep chilling a monster and it <b>freezes</b> solid for a moment, then resists for a while), grass <b>poisons</b> and ground <b>dazes</b>. Open the <b>Wild Dex</b> to read every partner's ability, stats and moves.</p>
       <p><b>Recruits.</b> Each monster has a challenge (see the Wild Dex), such as defeating 150 of them, freezing 80 monsters or breaking 40 stones. Progress is kept between runs. Finish it and, in a later run, the monster may roam the map (one per run, more often the commoner it is), with an arrow pointing to it. It only fights if you get close, then runs. Bring it below a quarter of its HP and stay in its ring: 12 seconds normally, longer if your type is strong against it (water on fire), shorter if weak (fire on water). Leave for 5 seconds and it resets. Bosses are Legendary: their challenges are harder, and capturing one adds a Legendary power-up to every partner's level-up picks.</p>
       <p><b>The world.</b> Seven regions, each with its own look and its own monsters: fire in the badlands, water in the snow and marsh, grass in the woods, rock in the highlands. Regions change your damage too: fire is strong in the Ember Badlands and weak in Frost Hollow, water the other way round, and so on. Until level 10 the wilds stay calm: no region penalties or region monsters, and no elites, hordes or rare pets. The number beside the region name shows it, and the Wild Dex lists it per partner. Trees, ponds and stones block the way; stones break when you hit them. Hordes close in from time to time, and glowing elites hit harder but drop coins.</p>
       <h3>Type matchups</h3>
       <div class="chart"><table>
         <thead><tr><th>Move type</th><th>vs Fire</th><th>vs Water</th><th>vs Grass</th><th>vs Rock</th></tr></thead>
-        <tbody>
-          <tr><td><span class="type" style="background:var(--fire)">Fire</span></td><td class="h">½</td><td class="h">½</td><td class="x2">×2</td><td class="h">½</td></tr>
-          <tr><td><span class="type" style="background:var(--water)">Water</span></td><td class="x2">×2</td><td class="h">½</td><td class="h">½</td><td class="x2">×2</td></tr>
-          <tr><td><span class="type" style="background:var(--grass)">Grass</span></td><td class="h">½</td><td class="x2">×2</td><td class="h">½</td><td class="x2">×2</td></tr>
-          <tr><td><span class="type" style="background:var(--ground)">Ground</span></td><td class="x2">×2</td><td>1</td><td class="h">½</td><td class="x2">×2</td></tr>
+        <tbody id="chartrows">
         </tbody>
       </table></div>
       <h3>Moves</h3>
@@ -195,6 +215,14 @@
   </div>
 </div>
 
+<div class="screen" id="reward" hidden>
+  <div class="box center">
+    <h2 style="font-size:2.3rem;color:var(--gold)" id="rewardtitle">Wave cleared</h2>
+    <p class="small" style="margin:0" id="rewardsub"></p>
+    <div class="choices" id="rewards"></div>
+  </div>
+</div>
+
 <div class="screen" id="evolve" hidden>
   <div class="box center">
     <h2 style="font-size:2.3rem;color:var(--gold)" id="pathtitle">Final form</h2>
@@ -241,9 +269,11 @@
 <div class="screen" id="over" hidden>
   <div class="box center">
     <h2 id="overtitle" style="font-size:clamp(2.3rem,7vw,3.8rem);color:var(--gold)">Fainted</h2>
+    <p class="small" id="overwhere" style="margin:0"></p>
     <p class="tag" id="oversub" style="text-align:center"></p>
+    <p class="small" id="overtip" style="margin:0;max-width:60ch"></p>
     <div class="stats" id="overstats"></div>
-    <div class="row" style="justify-content:center"><button class="btn" id="againbtn">Try again</button><button class="btn ghost" id="changebtn">Change partner</button><button class="btn ghost" id="titlebtn">Title</button></div>
+    <div class="row" style="justify-content:center"><button class="btn" id="keepbtn" hidden>Keep fighting</button><button class="btn" id="againbtn">Try again</button><button class="btn ghost" id="modebtn">Mode and difficulty</button><button class="btn ghost" id="changebtn">Change partner</button><button class="btn ghost" id="titlebtn">Title</button></div>
   </div>
 </div>
 
@@ -265,6 +295,8 @@
 <script src="js/enemies.js"></script>
 <script src="js/recruit.js"></script>
 <script src="js/levels.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/progress.js"></script>
 <script src="js/menus.js"></script>
 <script src="js/dex.js"></script>
 <script src="js/input.js"></script>

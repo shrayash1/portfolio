@@ -14,7 +14,7 @@ function heal(v) { S.hp = Math.min(S.maxHp, S.hp + v * S.D.heal); }
 // st = chance to leave this element's status (see inflict).
 function hitEnemy(en, dmg, el, kx = 0, kz = 0, fx = true, st = 0) {
   if (en.dying > 0 || en.under) return;
-  const m = eff(el, en.el), crit = !en.obj && Math.random() < S.crit, dealt = dmg * m * takeMul(en, el) * (crit ? BAL.crit : 1);
+  const m = en.boss ? Math.max(BAL.bossResist, eff(el, en.el)) : eff(el, en.el), crit = !en.obj && Math.random() < S.crit, dealt = dmg * m * takeMul(en, el) * (crit ? BAL.crit : 1);
   scored(en, dealt);
   en.hp -= dealt;
   en.flash = .12;
@@ -76,11 +76,11 @@ function killEnemy(en) {
   }
 }
 // Healing Bloom (Mossaur): a flower patch that heals you while you stand by it.
-function plantBloom() {
+function plantBloom([x, z] = [S.x, S.z]) {
   const m = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({ color: '#8fe06a', transparent: true, opacity: .45, depthWrite: false }));
-  m.scale.setScalar(2.4); m.position.set(S.x, .07, S.z); scene.add(m);
-  S.blooms.push({ x: S.x, z: S.z, t: AB.bloom.life, mesh: m });
-  for (let i = 0; i < 6; i++) anim(PV('petalburst'), S.x + rand(-1.5, 1.5), .4, S.z + rand(-1.5, 1.5), 1.2, 8, { cy: .5 });
+  m.scale.setScalar(2.4); m.position.set(x, .07, z); scene.add(m);
+  S.blooms.push({ x, z, t: AB.bloom.life, mesh: m });
+  for (let i = 0; i < 6; i++) anim('petalburst', x + rand(-1.5, 1.5), .4, z + rand(-1.5, 1.5), 1.2, 8, { cy: .5 });
   sfx('heal');
 }
 function setFlag(f) {
@@ -123,7 +123,7 @@ function hurt(d, el) {
   if (d <= 0) return false; // blocked (Rock Shell)
   const m = takenMul(el);
   d = Math.max(1, d * m * armorCut(S.armor));
-  S.hp -= d; S.hits++; S.hurtBy = el;
+  S.hp -= d; S.hits++; (S.hurtBy ||= {})[el] = (S.hurtBy[el] || 0) + d;
   S.lastHit = S.t;
   if (d > S.maxHp * .08) popText(S.x + rand(-.4, .4), 2.4, S.z, '−' + Math.round(d), m > 1 ? '#ff5a4a' : '#ffb0a0', 'dmg big');
   sfx('hurt');

@@ -21,7 +21,7 @@ const growDmg = () => S.arena ? BAL.arena.dmg(S.arena.wave) : BAL.growth.dmg(S.t
 function spawn(kind, at) {
   const def = WILD[kind], [x, z] = at || spawnPoint(BAL.spawn.near, BAL.spawn.far), G = BAL.growth, D = S.D;
   const hp = def.hp * (def.boss ? G.boss(S.level, S.bossN) * D.bossHp * (S.arena ? BAL.arena.boss.hp : 1) : growHp() * D.hp);
-  const en = { kind, def, el: def.el, x, z, kx: 0, kz: 0, hp, maxHp: hp, spd: def.spd * rand(.9, 1.1) * G.spd(S.arena ? 0 : S.t) * D.spd, dmg: def.dmg * (def.boss && !S.arena ? G.bossDmg(S.t) : growDmg()) * D.dmg, xp: Math.round(def.xp * (S.arena ? BAL.arena.xp : G.xp(S.t))),
+  const en = { kind, def, el: def.el, x, z, kx: 0, kz: 0, hp, maxHp: hp, spd: def.spd * rand(.9, 1.1) * G.spd(S.arena ? 0 : S.t) * D.spd, dmg: def.dmg * (def.boss ? S.arena ? growDmg() * BAL.arena.boss.dmg : G.bossDmg(S.t) : growDmg()) * D.dmg, xp: Math.round(def.xp * (S.arena ? BAL.arena.xp : G.xp(S.t))),
     r: def.r, size: def.size * (def.boss ? .85 : 1), boss: def.boss, born: S.t, flash: 0, dying: 0, orbT: {}, ph: rand(0, 4), lead: Math.random(), holds: 0, ai: { m: null, t: rand(.6, 3) },
     mesh: sprite(WILD_MATS[kind][0].n, def.size, def.size, .07), shadow: shadow(def.r * 1.2) };
   en.mesh.position.set(x, 0, z); en.shadow.position.set(x, .03, z);

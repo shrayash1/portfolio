@@ -12,7 +12,7 @@ const PATHS = {
       burnMul: 1.5, kill: en => { if (en.burn) later(en, 'fire', 2.8, 8); },
     },
     berserker: {
-      name: 'Blazing Berserker', role: 'Close-range burst', c: '#e8323c', look: { h: -.07, s: 1.25, l: .88, crest: [['back', 'horn', 6], ['head', 'horn', 7]] },
+      name: 'Blazing Berserker', role: 'Close-range burst', c: '#e8323c', look: { h: -.06, s: 1.02, l: .86, crest: [['back', 'horn', 6], ['head', 'horn', 7]] },
       desc: 'Fights in the thick of it. The lower its HP, the harder it hits.',
       points: ['Up to 40% more damage as your HP drops', '20% more damage to monsters within 6 m', '10% more critical hits, and each heals 1 HP'],
       power: () => 1 + .4 * (1 - S.hp / S.maxHp), dmgTo: en => dist(en) < 6 ? 1.2 : 1,
@@ -77,7 +77,7 @@ const PATH_ART = {};
 function pathCanvas(src, P) {
   const c = restyle(src, { base: 0, h: P.look.h, k: 1, s: P.look.s, l: P.look.l }), x = c.getContext('2d'), A = silhouette(c), k = c.width / 40, L = rgb2hsl(...hexRgb(P.c));
   const C = [hsl2rgb(L[0], L[1], L[2] * .45), hexRgb(P.c), hsl2rgb(L[0], L[1], Math.min(.95, L[2] * 1.35))].map(rgbHex);
-  for (const [at, shape, s] of P.look.crest) { const [X, Y] = A[at]; if (X >= 0) SHAPES[shape](x, X, Y, s * k, C); }
+  for (const [at, shape, s] of P.look.crest) { const [X, Y] = A[at]; if (X >= 0) SHAPES[shape](x, X, Math.max(Y, s * k * (shape === 'flame' ? 1.5 : 1.3) + 1), s * k, C); }
   finish(c, { edge: [30, 22, 30] });
   const d = x.getImageData(0, 0, c.width, c.height); outline(d.data, c.width, c.height, hexRgb(P.c)); x.putImageData(d, 0, 0);
   return c;

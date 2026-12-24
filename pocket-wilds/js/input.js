@@ -20,7 +20,7 @@ addEventListener('keydown', e => {
   if (waitKey) { e.preventDefault(); if (e.code !== 'Escape') { SET.keys[waitKey] = e.code; saveSet(); } waitKey = null; renderSettings(); return; }
   keys.add(e.code);
   const K = SET.keys, is = a => e.code === K[a] || (a === 'dash' && K.dash === 'ShiftLeft' && e.code === 'ShiftRight');
-  if (state === 'levelup' && /^Digit[1-4]$/.test(e.code)) $(screen === 'evolve' ? '#paths' : '#choices').children[+e.code.slice(5) - 1]?.click();
+  if (state === 'levelup' && /^Digit[1-4]$/.test(e.code)) $({ evolve: '#paths', reward: '#rewards' }[screen] || '#choices').children[+e.code.slice(5) - 1]?.click();
   if (screen === 'shop' && /^Digit[123]$/.test(e.code)) $('#shopcards').children[+e.code.slice(5) - 1]?.click();
   if (screen === 'levelup' && is('reroll')) $('#rerollbtn').click();
   if (screen === 'levelup' && is('skip')) $('#skipbtn').click();
@@ -34,8 +34,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter' && screen === 'title' && document.activeElement === document.body) toSelect();
   if (e.code === 'Escape' || is('pause')) {
     if (performance.now() - lastUnlockPause < 300) return;
-    if (['help', 'settings', 'credits', 'dex'].includes(screen)) closeSub();
-    else if (screen === 'shop') toSelect();
+    if (['help', 'settings', 'credits', 'dex', 'progress'].includes(screen)) closeSub();
+    else if (screen === 'shop') toSetup();
+    else if (screen === 'setup') toSelect();
     else if (screen === 'bigmap') setPause(false);
     else if (state === 'play') setPause(true);
     else if (state === 'pause') setPause(false);
@@ -116,14 +117,18 @@ function goFullscreen() {
 }
 $('#resumebtn').onclick = () => setPause(false);
 $('#shopstart').onclick = beginRun;
-$('#shopback').onclick = toSelect;
+$('#shopback').onclick = toSetup;
+$('#setupgo').onclick = startGame;
+$('#setupback').onclick = toSelect;
+$('#keepbtn').onclick = keepFighting;
+$('#modebtn').onclick = toSetup;
 $('#mapbtn').onclick = toggleMap;
 $('#mapback').onclick = () => { showScreen('pause'); $('#resumebtn').focus(); };
 $('#restartbtn').onclick = startGame;
 $('#quitbtn').onclick = toTitle;
 $('#playbtn').onclick = toSelect;
 $('#selectback').onclick = toTitle;
-$('#startbtn').onclick = startGame;
+$('#startbtn').onclick = toSetup;
 $('#againbtn').onclick = startGame;
 $('#changebtn').onclick = toSelect;
 $('#titlebtn').onclick = toTitle;
