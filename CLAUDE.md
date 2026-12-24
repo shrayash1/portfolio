@@ -3,8 +3,17 @@
 The owner's portfolio site (web/, Vite 7 + React 19 + TS) and its 3D story game "The Journey" (world.html, three.js 0.160). Owner history and decisions: `PROJECT-MEMORY.md`. Art and asset rules: `.claude/design/cc0-src/ART-DIRECTION.md`. Read those before big changes, not the whole codebase.
 
 ## Branches and deploy
-- Work on `journey-m1` (worktree `.claude/worktrees/journey-m1`). Live site = `new_Design-site`, deployed by Cloudflare from `web/`.
-- After each finished, verified piece: commit, then `git push origin journey-m1` and `git push origin journey-m1:new_Design-site`. Never push half-done work. Subagents commit only; the main session pushes.
+Live site = `new_Design-site`, deployed by Cloudflare from `web/`. Three separate work branches, each with its own folder in `.claude/worktrees/`, and each changes only its own files:
+
+| Branch | Folder | Its files |
+|---|---|---|
+| `website-update` | `website` | everything not listed below (home page, portfolio, `web/src/shared`, `web/public/img`, build settings) |
+| `journey-update` | `journey-m1` | `web/src/world/`, `web/world.html`, `web/public/journey/`, `web/scripts/`, `docs/REMASTER.md` |
+| `pocket-wilds-update` | `pocket-wilds` | `pocket-wilds/` |
+
+- Check before asking: `git diff --name-only origin/new_Design-site...HEAD` lists only that branch's files. The Journey reads `web/src/shared` and `web/src/portfolio/data.ts`: a change there affects both, so tell the owner first.
+- Finished and tested: commit on its branch, show the owner, wait for a yes to that update. Only then merge that branch into `new_Design-site`, run the tests and the build on the merged result, push it, and check the live site. Then merge `origin/new_Design-site` into the other two.
+- Never push unapproved or half-done work to `new_Design-site`. Don't touch `main`. Subagents commit only; the main session pushes.
 
 ## Commands (run in web/)
 - Temp dir quirk: `C:\Users\Lenovo\AppData\Local\Temp` isn't writable for node. Always prefix: `TMPDIR=E:/shrayash-portfolio/.claude/tmp TEMP=E:/shrayash-portfolio/.claude/tmp TMP=E:/shrayash-portfolio/.claude/tmp`.

@@ -1,0 +1,5 @@
+export default async ({ ev, W, shot }) => {
+  await ev("SET.autoFs=false;lockMouse=()=>{};PROG.bank=640;PROG.bag={ball:2,fire:1,crown:1,basket:2,charm:1,boom:1,pull:3,whistle:1};PROG.unlocked=[];PROG.ready=['blazemane','tidehorn'];toTitle()"); await W(400); await shot("title");
+  await ev("openSub('store')"); await W(300); await shot("store"); await ev("$('#store').scrollTop=430"); await W(300); await shot("store2"); await ev("closeSub();openSub('dex')"); await W(300); await shot("dex"); await ev("dexSel='tidehorn';renderDexCard();document.querySelector('.steps')?.scrollIntoView()"); await W(300); await shot("dex2"); await ev("closeSub();openSub('progress')"); await W(300); await shot("progress"); await ev("closeSub()");
+  await ev("RUN.mode='survival';RUN.diff='normal';shopCart=new Set();beginRun();S.level=12;S.shield=99;S.t=60;S.lastKill=60;S.streak=57;spawnRare('blazemane');const e=S.enemies.find(e=>e.rare);S.x=e.x+2.5;S.z=e.z;hitEnemy(e,e.maxHp*2,'fire');S.lastKill=S.t+3"); await W(3300); await shot("run"); await ev("S.t+=0;setPause(true)"); await W(300); await shot("pause");
+};
