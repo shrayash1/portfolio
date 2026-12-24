@@ -482,7 +482,7 @@ label.btn.file { cursor: pointer; display: inline-block; }
   <div id="slots" aria-label="Moves"></div>
   <button id="dashbtn" class="touch" aria-label="Dash">Dash</button>
   <button id="jumpbtn" class="touch" aria-label="Jump">Jump</button>
-  <button id="ultbtn" disabled aria-label="Ultimate (R)"><span><b id="ultname">Inferno</b><span id="ultpct">0%</span><kbd class="ultkey">R</kbd></span></button>
+  <button id="ultbtn" disabled aria-label="Ultimate (R)"><span><b id="ultname">Wildfire</b><span id="ultpct">0%</span><kbd class="ultkey">R</kbd></span></button>
   <div id="prompt" hidden></div>
   <div id="rarept" hidden><i></i><img class="px" alt=""><small></small></div>
   <div id="capui" hidden><b></b><div class="bar"><i></i></div><small></small></div>
@@ -552,7 +552,7 @@ label.btn.file { cursor: pointer; display: inline-block; }
       <p><b>Radar.</b> The circle at the top right shows monsters (coloured by type), bosses (big red dots), crates (brown) and items (gold). The gold ring is the fence at the edge of the meadow.</p>
       <p><b>Crates.</b> Break them by attacking or walking into them for coins, a Heal Berry, a Magnet (pulls in every orb), a Bomb (blasts everything nearby) or a Shield (6 seconds of safety).</p>
       <p>Your partner evolves at level 12 and level 27, recruits included. Bosses only come when you call them at an altar.</p>
-      <p><b>Abilities and status effects.</b> Every partner has its own ability, like Overheat for the fire starter. Moves can also leave a status on monsters: fire <b>burns</b>, water <b>chills</b> (chill a monster three times and it <b>freezes</b> solid), grass <b>poisons</b> and ground <b>dazes</b>. Open the <b>Wild Dex</b> to read every partner's ability, stats and moves.</p>
+      <p><b>Abilities and status effects.</b> Every partner has its own ability, like Full Blaze for the fire starter. Moves can also leave a status on monsters: fire <b>burns</b>, water <b>chills</b> (chill a monster three times and it <b>freezes</b> solid), grass <b>poisons</b> and ground <b>dazes</b>. Open the <b>Wild Dex</b> to read every partner's ability, stats and moves.</p>
       <p><b>Recruits.</b> Each monster has a challenge (see the Wild Dex), such as defeating 150 of them, freezing 80 monsters or breaking 40 stones. Progress is kept between runs. Finish it and, in a later run, the monster may roam the map (one per run, more often the commoner it is), with an arrow pointing to it. It only fights if you get close, then runs. Bring it below a quarter of its HP and stay in its ring: 12 seconds normally, longer if your type is strong against it (water on fire), shorter if weak (fire on water). Leave for 5 seconds and it resets. Bosses are Legendary: their challenges are harder, and capturing one adds a Legendary power-up to every partner's level-up picks.</p>
       <p><b>The world.</b> Seven regions, each with its own look and its own monsters: fire in the badlands, water in the snow and marsh, grass in the woods, rock in the highlands. Regions change your damage too: fire is strong in the Ember Badlands and weak in Frost Hollow, water the other way round, and so on. Until level 10 the wilds stay calm: no region penalties or region monsters, and no elites, hordes or rare pets. The number beside the region name shows it, and the Wild Dex lists it per partner. Trees, ponds and stones block the way; stones break when you hit them. Hordes close in from time to time, and glowing elites hit harder but drop coins.</p>
       <h3>Type matchups</h3>
@@ -1130,7 +1130,7 @@ const SMALL = {
   droplet: [12, 12, x => { e(x, 6, 7, 3.5, 3.5, '#3f7fd8'); poly(x, '#3f7fd8', 3, 6, 6, 1, 9, 6); e(x, 5, 6, 1.5, 1.5, '#d6f0ff'); }],
   bubble: [16, 16, x => { e(x, 8, 8, 5.5, 5.5, '#4a8fe0'); e(x, 8, 8, 4.3, 4.3, '#bfe6ff'); r(x, 5, 5, 2, 2, '#ffffff'); }],
   leaf: [16, 16, x => { e(x, 8, 8, 6, 2.6, '#7cc05a', .7); x.strokeStyle = '#357a2e'; x.beginPath(); x.moveTo(4, 12); x.lineTo(12, 4); x.stroke(); }],
-  // Vine Whip: two leaf shapes and a thorn (flipped copies hang under the vine), plus a curled tendril for the tip.
+  // Tendril Lash: two leaf shapes and a thorn (flipped copies hang under the vine), plus a curled tendril for the tip.
   vineA: [14, 14, x => { e(x, 7.5, 6.5, 5.5, 2.6, '#5cae4a', -.8); e(x, 8, 6, 3.4, 1.3, '#a6e05a', -.8); r(x, 2, 11, 2, 2, '#357a2e'); }],
   vineB: [14, 14, x => { e(x, 7, 6.5, 4.6, 3.8, '#3f8a34', .5); e(x, 6.5, 6, 2.8, 2.1, '#6cbf4a', .5); r(x, 3, 11, 2, 2, '#357a2e'); r(x, 7, 5, 1, 3, '#2f6e28'); }],
   thornA: [14, 14, x => { poly(x, '#4a2a5a', 2, 13, 6, 12, 11, 2, 7, 8); poly(x, '#9a6ab8', 4, 12, 6, 11, 10, 4); }],
@@ -1193,7 +1193,7 @@ function fireball(x, o) {
   }
   e(x, 10, 10, 6.5, 6.5, '#e2321e'); e(x, 10, 10, 5, 5, '#ff8a2a'); e(x, 9, 9, 3.2, 3.2, '#ffe36e'); r(x, 7, 7, 2, 2, '#ffffff');
 }
-// Tiling textures for mesh effects. The vine is a stem strip with leaf nodes, repeated along the Vine Whip ribbon.
+// Tiling textures for mesh effects. The vine is a stem strip with leaf nodes, repeated along the Tendril Lash ribbon.
 const TEXDRAW = {
   vine: [32, 8, x => {
     r(x, 0, 2, 32, 4, '#357a2e'); r(x, 0, 2, 32, 1, '#6cbf4a'); r(x, 0, 5, 32, 1, '#245a22');
@@ -1434,7 +1434,7 @@ function cullDecor() {
 // =====================================================================
 const STARTERS = {
   fire: { names: ['Embkit', 'Pyrovix', 'Infernyx'], hp: 95, spd: 7.6, armor: 0, dmg: 1.12, regen: 0, move: 'ember',
-    ult: 'Inferno', ultDesc: 'Three rings of fire pillars erupt around you.', blurb: 'A quick kit whose tail burns hotter when it gets excited.' },
+    ult: 'Wildfire', ultDesc: 'Three rings of fire pillars erupt around you.', blurb: 'A quick kit whose tail burns hotter when it gets excited.' },
   water: { names: ['Ripplet', 'Torrotter', 'Tidalisk'], hp: 125, spd: 6.8, armor: 1, dmg: 1, regen: 0, move: 'watergun',
     ult: 'Tidal Wave', ultDesc: 'A wall of water rolls outward and sweeps monsters away.', blurb: 'A playful otter pup with tough, slippery fur.' },
   grass: { names: ['Sproutle', 'Thicketail', 'Verdrake'], hp: 110, spd: 7, armor: 0, dmg: 1, regen: .5, move: 'vinewhip',
@@ -1445,56 +1445,56 @@ const STARTERS = {
 // cd seconds between uses, every = seconds between hits, dur seconds, reach and r (radius) in metres, st = chance per hit to cause its type's status.
 const lv = l => Math.pow(.9, l - 1);
 const MOVES = {
-  ember: { name: 'Ember', el: 'fire', blurb: 'Spits a fireball at the nearest monster. It bursts into flame on impact.', up: 'Hotter, faster fireballs. One more fireball every second level.',
+  ember: { name: 'Cinder Spit', el: 'fire', blurb: 'Spits a fireball at the nearest monster. It bursts into flame on impact.', up: 'Hotter, faster fireballs. One more fireball every second level.',
     stat: l => ({ dmg: 12 + 6 * (l - 1), n: 1 + Math.floor((l - 1) / 2), cd: .85 * lv(l), reach: 24, pierce: l >= 4 ? 1 : 0, st: .2 }) },
-  flameburst: { name: 'Lava Plume', el: 'fire', blurb: 'Magma erupts in a ring of flame pillars around the nearest group of monsters.', up: 'Wider, hotter eruptions, more often.',
+  flameburst: { name: 'Magma Crown', el: 'fire', blurb: 'Magma erupts in a ring of flame pillars around the nearest group of monsters.', up: 'Wider, hotter eruptions, more often.',
     stat: l => ({ dmg: 20 + 10 * (l - 1), cd: 3 * lv(l), r: 2.6 + .35 * (l - 1), reach: 18, st: .35 }) },
-  firespin: { name: 'Fire Spin', el: 'fire', blurb: 'A spiral of flames circles you and scorches anything it touches.', up: 'One more flame, harder hits, wider spiral.',
+  firespin: { name: 'Flame Spiral', el: 'fire', blurb: 'A spiral of flames circles you and scorches anything it touches.', up: 'One more flame, harder hits, wider spiral.',
     stat: l => ({ dmg: 5 + 3 * (l - 1), n: 1 + l, every: .45, r: 2.4 + .15 * l, st: .15 }) },
-  flamethrower: { name: 'Flamethrower', el: 'fire', blurb: 'Breathes a cone of fire at the nearest monster and burns everything inside it.', up: 'A longer, hotter cone.',
+  flamethrower: { name: 'Furnace Breath', el: 'fire', blurb: 'Breathes a cone of fire at the nearest monster and burns everything inside it.', up: 'A longer, hotter cone.',
     stat: l => ({ dmg: 6 + 3 * (l - 1), every: .15, dur: .8 + .1 * l, cd: 2.4 * lv(l), reach: 6 + .5 * l, st: .08 }) },
-  fireblast: { name: 'Fire Blast', el: 'fire', blurb: 'Launches a big fireball that explodes into a star of fire.', up: 'A bigger, harder explosion, more often.',
+  fireblast: { name: 'Blazing Star', el: 'fire', blurb: 'Launches a big fireball that explodes into a star of fire.', up: 'A bigger, harder explosion, more often.',
     stat: l => ({ dmg: 30 + 14 * (l - 1), cd: 3.4 * lv(l), r: 3 + .35 * l, reach: 22, st: .5 }) },
-  shuriken: { name: 'Water Shuriken', el: 'water', blurb: 'Throws spinning water stars at several monsters at once.', up: 'More damage, and one more star every second level.',
+  shuriken: { name: 'Tide Stars', el: 'water', blurb: 'Throws spinning water stars at several monsters at once.', up: 'More damage, and one more star every second level.',
     stat: l => ({ dmg: 10 + 4 * (l - 1), n: 2 + Math.floor((l - 1) / 2), cd: 1.6 * lv(l), reach: 20, st: .25 }) },
-  whirlpool: { name: 'Whirlpool', el: 'water', blurb: 'A spinning vortex pulls monsters in and keeps hurting them.', up: 'A bigger vortex that lasts longer.',
+  whirlpool: { name: 'Undertow', el: 'water', blurb: 'A spinning vortex pulls monsters in and keeps hurting them.', up: 'A bigger vortex that lasts longer.',
     stat: l => ({ dmg: 6 + 3 * (l - 1), every: .3, dur: 2.4 + .3 * l, cd: 4.2 * lv(l), r: 2.6 + .3 * l, reach: 18, st: .1 }) },
-  aquaring: { name: 'Aqua Ring', el: 'water', blurb: 'A veil of water rings heals you every second.', up: 'Heals more each level.',
+  aquaring: { name: 'Spring Veil', el: 'water', blurb: 'A veil of water rings heals you every second.', up: 'Heals more each level.',
     stat: l => ({ heal: .8 + .5 * l }) },
-  leechseed: { name: 'Leech Seed', el: 'grass', blurb: 'Plants seeds on nearby monsters that drain their HP into yours.', up: 'More seeds that drain harder.',
+  leechseed: { name: 'Thirsty Seeds', el: 'grass', blurb: 'Plants seeds on nearby monsters that drain their HP into yours.', up: 'More seeds that drain harder.',
     stat: l => ({ dmg: 4 + 2 * l, n: 2 + Math.floor(l / 2), every: .5, dur: 4, cd: 2.4 * lv(l), reach: 16 }) },
-  magicleaf: { name: 'Magical Leaf', el: 'grass', blurb: 'Glowing leaves home in on monsters and never miss.', up: 'More leaves, more damage.',
+  magicleaf: { name: 'Seeker Leaves', el: 'grass', blurb: 'Glowing leaves home in on monsters and never miss.', up: 'More leaves, more damage.',
     stat: l => ({ dmg: 8 + 4 * (l - 1), n: 2 + l, cd: 1.4 * lv(l), reach: 22, st: .2 }) },
-  petals: { name: 'Petal Blizzard', el: 'grass', blurb: 'A storm of petals whirls around you and hits everything nearby.', up: 'A wider, harder storm, more often.',
+  petals: { name: 'Blossom Gale', el: 'grass', blurb: 'A storm of petals whirls around you and hits everything nearby.', up: 'A wider, harder storm, more often.',
     stat: l => ({ dmg: 12 + 7 * (l - 1), cd: 2.4 * lv(l), r: 4.5 + .5 * (l - 1), st: .25 }) },
-  rockthrow: { name: 'Rock Throw', el: 'ground', blurb: 'Tosses rocks in an arc at the nearest monsters.', up: 'More rocks that hit harder.',
+  rockthrow: { name: 'Pebble Toss', el: 'ground', blurb: 'Tosses rocks in an arc at the nearest monsters.', up: 'More rocks that hit harder.',
     stat: l => ({ dmg: 14 + 6 * (l - 1), n: 1 + Math.floor(l / 2), cd: 1.3 * lv(l), reach: 20, st: .25 }) },
-  rockslide: { name: 'Rock Slide', el: 'ground', blurb: 'Boulders crash down on the monsters around you.', up: 'More boulders, more often.',
+  rockslide: { name: 'Boulder Rain', el: 'ground', blurb: 'Boulders crash down on the monsters around you.', up: 'More boulders, more often.',
     stat: l => ({ dmg: 22 + 9 * (l - 1), n: 2 + l, cd: 3 * lv(l), r: 1.8, reach: 16, st: .35 }) },
-  ancientpower: { name: 'Ancient Power', el: 'ground', blurb: 'Glowing ancient stones orbit you and smash into monsters.', up: 'One more stone and harder hits.',
+  ancientpower: { name: 'Rune Stones', el: 'ground', blurb: 'Glowing ancient stones orbit you and smash into monsters.', up: 'One more stone and harder hits.',
     stat: l => ({ dmg: 5 + 3 * (l - 1), n: 1 + l, every: .45, r: 2.4 + .15 * l, st: .2 }) },
-  stoneedge: { name: 'Stone Edge', el: 'ground', blurb: 'Sharp stone spikes burst from the ground under the nearest monster.', up: 'More spikes, more damage.',
+  stoneedge: { name: 'Granite Spikes', el: 'ground', blurb: 'Sharp stone spikes burst from the ground under the nearest monster.', up: 'More spikes, more damage.',
     stat: l => ({ dmg: 26 + 10 * (l - 1), n: 2 + l, cd: 2 * lv(l), r: 2.2, reach: 18, st: .4 }) },
-  // Water Gun was far ahead of Ember (eleven droplets per jet, each piercing three monsters). Six softer droplets that pierce one
-  // now add up to about Ember's damage per second on a single target.
-  watergun: { name: 'Water Gun', el: 'water', blurb: 'Shoots a quick burst of water droplets that pierce through to the monster behind.', up: 'Harder droplets, more often. A second jet at level 4.',
+  // Splash Jet was far ahead of Cinder Spit (eleven droplets per jet, each piercing three monsters). Six softer droplets that pierce one
+  // now add up to about Cinder Spit's damage per second on a single target.
+  watergun: { name: 'Splash Jet', el: 'water', blurb: 'Shoots a quick burst of water droplets that pierce through to the monster behind.', up: 'Harder droplets, more often. A second jet at level 4.',
     stat: l => ({ dmg: 3.5 + 1.5 * (l - 1), hits: 6, n: l >= 4 ? 2 : 1, cd: 1.5 * lv(l), reach: 22, pierce: 1, st: .1 }) },
   bubbles: { name: 'Bubble Guard', el: 'water', blurb: 'Bubbles circle you and splash anything they touch.', up: 'One more bubble, harder hits, wider circle.',
     stat: l => ({ dmg: 5 + 3 * (l - 1), n: 1 + l, every: .45, r: 2.4 + .15 * l, st: .2 }) },
-  vinewhip: { name: 'Vine Whip', el: 'grass', blurb: 'Lashes a leafy vine at the nearest monster and hits everything along it.', up: 'Longer reach and a harder lash. A second vine at level 4.',
+  vinewhip: { name: 'Tendril Lash', el: 'grass', blurb: 'Lashes a leafy vine at the nearest monster and hits everything along it.', up: 'Longer reach and a harder lash. A second vine at level 4.',
     stat: l => ({ dmg: 18 + 8 * (l - 1), n: l >= 4 ? 2 : 1, cd: 1.2 * lv(l), reach: 10 + .8 * (l - 1), st: .3 }) },
-  leaves: { name: 'Razor Leaf', el: 'grass', blurb: 'Sharp leaves fly out from you in every direction.', up: 'Two more leaves, more damage, quicker volleys.',
+  leaves: { name: 'Leaf Scatter', el: 'grass', blurb: 'Sharp leaves fly out from you in every direction.', up: 'Two more leaves, more damage, quicker volleys.',
     stat: l => ({ dmg: 9 + 4 * (l - 1), n: 6 + 2 * (l - 1), cd: 1.5 * lv(l), reach: 7.8, pierce: 1, st: .12 }) },
   stomp: { name: 'Mud Stomp', el: 'ground', blurb: 'Shakes the ground around you and throws monsters back.', up: 'Bigger, harder and more frequent stomps.',
     stat: l => ({ dmg: 14 + 8 * (l - 1), cd: 2.6 * lv(l), r: 4 + .6 * (l - 1), st: .3 }) },
 };
 const TRAITS = {
-  hide: { name: 'Sturdy', desc: '+25 max HP and heal 25.', apply: () => { S.maxHp += 25; S.hp = Math.min(S.maxHp, S.hp + 25); } },
-  paws: { name: 'Quick Feet', desc: '+10% move speed.', apply: () => S.spd *= 1.1 },
+  hide: { name: 'Thick Skin', desc: '+25 max HP and heal 25.', apply: () => { S.maxHp += 25; S.hp = Math.min(S.maxHp, S.hp + 25); } },
+  paws: { name: 'Fleet Paws', desc: '+10% move speed.', apply: () => S.spd *= 1.1 },
   power: { name: 'Power Up', desc: '+15% damage.', apply: () => S.dmg *= 1.15 },
   focus: { name: 'Focus', desc: 'Moves recharge 8% faster.', apply: () => S.cd *= .92 },
-  magnet: { name: 'Pickup', desc: '+40% pickup range.', apply: () => S.magnet *= 1.4 },
-  regen: { name: 'Rest', desc: 'Recover 0.6 HP every second.', apply: () => S.regen += .6 },
+  magnet: { name: 'Treasure Pull', desc: '+40% pickup range.', apply: () => S.magnet *= 1.4 },
+  regen: { name: 'Steady Breath', desc: 'Recover 0.6 HP every second.', apply: () => S.regen += .6 },
   area: { name: 'Big Aura', desc: '+12% move area and reach.', apply: () => S.area *= 1.12 },
   // Legendary power-ups: offered to every partner once that legendary has been captured.
   wildgrowth: { name: 'Wild Growth', req: 'bramblegore', desc: 'Legendary: +15 max HP and +1 HP every second.', apply: () => { S.maxHp += 15; S.hp += 15; S.regen += 1; } },
@@ -1521,10 +1521,10 @@ const WILD = {
 };
 const BOSS_ORDER = ['bramblegore', 'boulderback', 'tidehorn', 'magmaw'];
 const ULTS = {
-  fire: { name: 'Inferno', desc: 'Three rings of fire pillars erupt around you and burn everything they hit.' },
+  fire: { name: 'Wildfire', desc: 'Three rings of fire pillars erupt around you and burn everything they hit.' },
   water: { name: 'Tidal Wave', desc: 'A wall of water rolls outward, sweeps monsters away and chills them.' },
   grass: { name: 'Overgrowth', desc: 'Poison thorns burst under every nearby monster and you heal half your HP.' },
-  ground: { name: 'Earthquake', desc: 'The ground splits in two huge rings and throws every monster back, dazed.' },
+  ground: { name: 'Ground Splitter', desc: 'The ground splits in two huge rings and throws every monster back, dazed.' },
 };
 const TYPE_MOVE = { fire: 'ember', water: 'watergun', grass: 'vinewhip', ground: 'stomp' };
 
@@ -1590,8 +1590,8 @@ const STATUS = {
   freeze: { name: 'Freeze', color: '#e0f6ff', desc: 'Frozen solid for 1.6 s: it cannot move or hurt you, and takes 25% more damage.' },
   poison: { name: 'Poison', color: '#c58af0', desc: 'Takes damage every half second for 4 s. Stacks up to three times.' },
   daze: { name: 'Daze', color: '#f6d45a', desc: 'Stunned in place for 1 s.' },
-  soak: { name: 'Soak', color: '#8fb8ff', desc: 'Drenched for 2.5 s: moves 25% slower and takes 15% more damage.' },
-  scald: { name: 'Scald', color: '#ff8f8f', desc: 'Boiling water: takes damage every half second for 3 s, like a burn.' },
+  soak: { name: 'Drench', color: '#8fb8ff', desc: 'Drenched for 2.5 s: moves 25% slower and takes 15% more damage.' },
+  scald: { name: 'Steamburn', color: '#ff8f8f', desc: 'Boiling water: takes damage every half second for 3 s, like a burn.' },
   mist: { name: 'Vapour', color: '#dcdcec', desc: 'Lost in steam for 1.6 s: it wanders off in a random direction.' },
   melt: { name: 'Melt', color: '#ff7a4a', desc: 'Molten rock eats its armour: takes 25% more damage for 3 s.' },
   seed: { name: 'Seeded', color: '#b8e070', desc: 'A seed drains it for 4 s, healing you a little, then withers.' },
@@ -1604,7 +1604,7 @@ const STATUS = {
 // Plain fields: armor, knock (water knockback), chillStep, burnMul, burnExtra, dazeMul, waveFreeze.
 const ABILITIES = {
   overheat: {
-    name: 'Overheat', desc: 'Fire hits build heat. At full heat it overheats for 5 s: moves recharge 40% faster and every fire hit burns. Then it cools down for 3 s, letting off steam, with slower moves.',
+    name: 'Full Blaze', desc: 'Fire hits build heat. At full heat it overheats for 5 s: moves recharge 40% faster and every fire hit burns. Then it cools down for 3 s, letting off steam, with slower moves.',
     init: () => Object.assign(S, { heat: 0, hot: 0, cool: 0, heatT: 0 }),
     hit: (en, el) => {
       if (el !== 'fire' || S.hot > 0 || S.cool > 0 || S.t - S.heatT < .25) return;
@@ -1623,17 +1623,17 @@ const ABILITIES = {
     meter: () => ({ v: S.cool > 0 ? 0 : S.heat / 100, text: S.hot > 0 ? 'Overheating!' : S.cool > 0 ? 'Cooling down' : 'Heat', hot: S.hot > 0 }),
   },
   torrent: {
-    name: 'Torrent', desc: 'Below 40% HP its water moves hit 40% harder and soak twice as often.',
+    name: 'Rising Flood', desc: 'Below 40% HP its water moves hit 40% harder and drench twice as often.',
     power: () => S.hp < S.maxHp * .4 ? 1.4 : 1, stMul: () => S.hp < S.maxHp * .4 ? 2 : 1,
-    meter: () => S.hp < S.maxHp * .4 ? { v: 1, text: 'Torrent', hot: true } : null,
+    meter: () => S.hp < S.maxHp * .4 ? { v: 1, text: 'Rising Flood', hot: true } : null,
   },
   greenheart: { name: 'Green Heart', desc: 'Its moves plant seeds that drain monsters for a short time, and every seed heals it twice as much.', seedHeal: 2 },
   flashfire: {
-    name: 'Flash Fire', desc: 'Burning monsters burst into flames when they faint and set the monsters around them on fire.',
+    name: 'Chain Blaze', desc: 'Burning monsters burst into flames when they faint and set the monsters around them on fire.',
     kill: en => { if (en.burn && S.bursts.length < 30) S.bursts.push({ x: en.x, z: en.z, t: .12, el: 'fire', r: 2.6, dmg: 8 * S.dmg }); },
   },
   snowcloak: {
-    name: 'Snow Cloak', desc: 'Its water turns to snow. Two chills freeze a monster instead of three, and frozen monsters shatter into ice when they faint, hurting monsters nearby.',
+    name: 'Deep Frost', desc: 'Its water turns to snow. Two chills freeze a monster instead of three, and frozen monsters shatter into ice when they faint, hurting monsters nearby.',
     chillStep: 1.5,
     kill: en => { if (en.freeze > 0 && S.bursts.length < 30) S.bursts.push({ x: en.x, z: en.z, t: .1, el: 'water', r: 2.4, dmg: 12 * S.dmg, fx: 'iceshatter' }); },
   },
@@ -1646,7 +1646,7 @@ const ABILITIES = {
     init: () => { S.trailT = 0; },
     tick: dt => { if (S.moving && (S.trailT -= dt) <= 0) { S.trailT = .3; S.patches.push({ x: S.x, z: S.z, t: 2.4, tick: 0 }); if (S.patches.length > 10) S.patches.shift(); } },
   },
-  boiling: { name: 'Boiling Point', desc: 'Scalded monsters take 25% more damage from everything.', dmgTo: en => en.burn ? 1.25 : 1 },
+  boiling: { name: 'Boiling Point', desc: 'Steamburned monsters take 25% more damage from everything.', dmgTo: en => en.burn ? 1.25 : 1 },
   bloom: {
     name: 'Healing Bloom', desc: 'Every 10 s it plants a healing flower for 6 s. Standing next to it heals 5 HP a second.',
     init: () => { S.bloomT = 3; },
@@ -1940,18 +1940,18 @@ const ITEMS = {
 };
 // Held items: boosts from chests that stay for the run and stack (up to max). Shown in the pause Items panel.
 const HELD = {
-  band: { name: 'Power Band', rar: 'Common', max: 5, desc: '+8% damage.', apply: () => S.dmg *= 1.08 },
-  feather: { name: 'Swift Feather', rar: 'Common', max: 4, desc: '+6% move speed.', apply: () => S.spd *= 1.06 },
+  band: { name: 'Strength Band', rar: 'Common', max: 5, desc: '+8% damage.', apply: () => S.dmg *= 1.08 },
+  feather: { name: 'Breeze Feather', rar: 'Common', max: 4, desc: '+6% move speed.', apply: () => S.spd *= 1.06 },
   leaf: { name: 'Leftover Leaf', rar: 'Common', max: 4, desc: '+0.6 HP every second.', apply: () => S.regen += .6 },
   lode: { name: 'Lodestone', rar: 'Common', max: 3, desc: '+30% pickup range.', apply: () => S.magnet *= 1.3 },
-  claw: { name: 'Quick Claw', rar: 'Uncommon', max: 4, desc: 'Moves recharge 6% faster.', apply: () => S.cd *= .94 },
+  claw: { name: 'Rapid Claw', rar: 'Uncommon', max: 4, desc: 'Moves recharge 6% faster.', apply: () => S.cd *= .94 },
   charm: { name: 'Status Charm', rar: 'Uncommon', max: 4, desc: 'Your status effects (burn, poison, daze, freeze and the rest) happen 15% more often.', apply: () => S.stBonus = (S.stBonus || 1) * 1.15 },
-  fang: { name: 'Venom Fang', rar: 'Uncommon', max: 4, desc: 'Burn, poison, scald and seed damage +25%.', apply: () => S.dotMul = (S.dotMul || 1) * 1.25 },
+  fang: { name: 'Venom Fang', rar: 'Uncommon', max: 4, desc: 'Burn, poison, steamburn and seed damage +25%.', apply: () => S.dotMul = (S.dotMul || 1) * 1.25 },
   plate: { name: 'Guard Plate', rar: 'Uncommon', max: 3, desc: '+1 armor.', apply: () => S.armor += 1 },
   coin: { name: 'Lucky Coin', rar: 'Rare', max: 3, desc: '+15% experience.', apply: () => S.xpMul = (S.xpMul || 1) * 1.15 },
   heart: { name: 'Vital Heart', rar: 'Rare', max: 3, desc: '+30 max HP and heal 30.', apply: () => { S.maxHp += 30; S.hp = Math.min(S.maxHp, S.hp + 30); } },
   lens: { name: 'Focus Lens', rar: 'Rare', max: 2, desc: '+12% damage and moves recharge 8% faster.', apply: () => { S.dmg *= 1.12; S.cd *= .92; } },
-  shiny: { name: 'Shiny Stone', rar: 'Epic', max: 2, desc: '+15% damage and +15% area.', apply: () => { S.dmg *= 1.15; S.area *= 1.15; } },
+  shiny: { name: 'Prism Stone', rar: 'Epic', max: 2, desc: '+15% damage and +15% area.', apply: () => { S.dmg *= 1.15; S.area *= 1.15; } },
   crown: { name: 'Wild Crown', rar: 'Epic', max: 1, desc: '+20% damage, +1 armor and +20 max HP.', apply: () => { S.dmg *= 1.2; S.armor += 1; S.maxHp += 20; S.hp += 20; } },
   core: { name: 'Ancient Core', rar: 'Legendary', max: 1, desc: '+30% damage and moves recharge 15% faster.', apply: () => { S.dmg *= 1.3; S.cd *= .85; } },
 };
@@ -2462,7 +2462,7 @@ function tickOrbit(k, w, P, dt, D) {
     }
   });
 }
-// Vine Whip: a camera-facing ribbon along a curved spine, with leaves of alternating shape and side and a curled tendril tip.
+// Tendril Lash: a camera-facing ribbon along a curved spine, with leaves of alternating shape and side and a curled tendril tip.
 const VINE_SEG = 20, vP = new THREE.Vector3(), vA = new THREE.Vector3(), vB = new THREE.Vector3(), vW = new THREE.Vector3();
 function makeVine(ang, len, side, dmg, st) {
   const g = new THREE.BufferGeometry(), idx = [];
@@ -2517,7 +2517,7 @@ function layVine(w, L, ext, p) {
   w.tip.scale.setScalar(.3 + .65 * ext);
 }
 function tickMoves(dt) {
-  // D = outgoing damage multiplier; rate speeds up recharging (Overheat).
+  // D = outgoing damage multiplier; rate speeds up recharging (Full Blaze).
   const D = S.dmg * (S.ab.power?.() ?? 1), A = S.area, rate = S.ab.rate?.() ?? 1;
   for (const k in S.moves) {
     const w = S.moves[k], P = MOVES[k].stat(w.l), cd = (P.cd || 0) * S.cd;
@@ -2628,7 +2628,7 @@ function tickMoves(dt) {
       for (let i = 0; i < P.n; i++) shoot([PS('leaf')], off + i / P.n * TAU, 13, P.dmg * D, 'grass', .6 * Math.sqrt(A), P.pierce, .85, 1, { st: P.st });
     }
   }
-  // Flamethrower: a cone of moving flames; damage ticks every 0.15 s.
+  // Furnace Breath: a cone of moving flames; damage ticks every 0.15 s.
   for (const c of S.cones) {
     c.t -= dt; c.tick -= dt;
     const a = c.ang + rand(-.3, .3), sp = c.len / .45;
@@ -2643,7 +2643,7 @@ function tickMoves(dt) {
     }
   }
   S.cones = S.cones.filter(c => c.t > 0);
-  // Whirlpool zones: spin, pull monsters inward, damage every 0.3 s.
+  // Undertow zones: spin, pull monsters inward, damage every 0.3 s.
   for (const zn of S.zones) {
     zn.t -= dt; zn.tick -= dt;
     zn.mesh.rotation.y += dt * 5;
@@ -2659,7 +2659,7 @@ function tickMoves(dt) {
     if (zn.t <= 0) { scene.remove(zn.mesh); zn.mesh.material.dispose(); }
   }
   S.zones = S.zones.filter(zn => zn.t > 0);
-  // Rock Slide boulders fall from the sky, then shatter.
+  // Boulder Rain boulders fall from the sky, then shatter.
   for (const f of S.falls) {
     f.t -= dt;
     f.mesh.position.set(f.x, Math.max(0, f.t / f.t0) * 9 + .6, f.z);
@@ -2671,7 +2671,7 @@ function tickMoves(dt) {
     }
   }
   S.falls = S.falls.filter(f => f.t > 0);
-  // Water Gun: a short burst of droplets re-aimed at the moving target every 50 ms.
+  // Splash Jet: a short burst of droplets re-aimed at the moving target every 50 ms.
   for (const j of S.jets) {
     if ((j.every -= dt) > 0) continue;
     j.every = .05; j.left--;
@@ -2682,7 +2682,7 @@ function tickMoves(dt) {
     if (Math.random() < .3) anim(PV('splash'), S.x + Math.sin(a) * .8, .5, S.z + Math.cos(a) * .8, .9, 18);
   }
   S.jets = S.jets.filter(j => j.left > 0);
-  // Vine Whip: extend then retract along a curve; hits everything near the vine at full reach.
+  // Tendril Lash: extend then retract along a curve; hits everything near the vine at full reach.
   for (const w of S.whips) {
     w.t += dt;
     const p = Math.min(1, w.t / w.dur), ext = Math.sin(p * Math.PI), L = w.len * ext;
@@ -3575,7 +3575,7 @@ function update(dt) {
     S.view = Math.abs(f) >= Math.abs(s) ? (f > 0 ? 'back' : 'front') : 'side';
   }
 
-  // Everyone regenerates 1.5 HP/s after 3 s without taking damage, on top of Rest and grass bonuses.
+  // Everyone regenerates 1.5 HP/s after 3 s without taking damage, on top of Steady Breath and grass bonuses.
   S.hp = Math.min(S.maxHp, S.hp + (S.regen + (S.t - S.lastHit > 3 ? 1.5 : 0)) * dt);
   S.inv -= dt;
   S.shield -= dt;
