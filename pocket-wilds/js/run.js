@@ -10,6 +10,7 @@ let dragLook = false;
 const herd = [];
 
 function clearRun() {
+  if (S?.arena?.wave && !S.arena.won) PROG.streak.now = 0; // leaving a lost arena early ends the winning streak too
   if (!S) return;
   bankCoins();
   for (const list of [S.enemies, S.shots, S.gems, S.fx, S.anims]) for (const o of list) { scene.remove(o.mesh); if (o.shadow) scene.remove(o.shadow); if (o.parts) o.parts.forEach(p => scene.remove(p)); }

@@ -90,7 +90,7 @@ const DAILY_PAY = 60, dailyDone = () => PROG.daily.day === today();
 function recordRun(win) {
   const out = [], A = S.arena, key = `${S.daily ? 'daily' : S.mode}:${S.diff}`, R = PROG.rec[key] ||= { t: 0, kills: 0, wave: 0 };
   const score = A ? A.wave : S.t, old = A ? R.wave : R.t;
-  if (old && score > old && !win) out.push(`New best on ${S.D.name}: ${A ? 'wave ' + A.wave : fmt(S.t)}.`);
+  if (old && score > old && !win && S.t >= 60) out.push(`New best on ${S.D.name}: ${A ? 'wave ' + A.wave : fmt(S.t)}.`);
   R.t = Math.max(R.t, S.t); R.kills = Math.max(R.kills, S.kills); if (A) R.wave = Math.max(R.wave, A.wave); if (score >= old) R.pid = S.pid;
   PROG.rec.streak = Math.max(PROG.rec.streak || 0, S.bestStreak);
   if (win && !S.daily) { PROG.wonEl[S.type] = 1; if (S.hits <= 15) PROG.won3.clean = 1; if (!A) PROG.won3[S.diff] = 1; }

@@ -7,6 +7,8 @@ function showScreen(id) {
   for (const s of SCREENS) $('#' + s).hidden = s !== id;
   const inMenu = state === 'title';
   document.body.classList.toggle('playing', id === null);
+  // Focusing a button far down scrolls there: start at the top anyway. The pause screen keeps Continue in view.
+  if (id && id !== 'pause') requestAnimationFrame(() => { $('#' + id).scrollTop = 0; });
   if (id === 'title') { $('#titlebank').textContent = PROG.bank; $('#titlecoinimg').src = SRC.sm.wcoin.toDataURL(); }
   $('#hud').hidden = inMenu;
 }

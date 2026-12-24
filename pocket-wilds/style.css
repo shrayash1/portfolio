@@ -436,6 +436,10 @@ label.btn.file { cursor: pointer; display: inline-block; }
   #ultbtn { width: 84px; height: 84px; }
   #clock { font-size: 1.5rem; }
   .screen { padding-block: 10px; }
+  #streak { top: calc(124px + env(safe-area-inset-top, 0px)); left: calc(16px + env(safe-area-inset-left, 0px)); right: auto; text-align: left; } #streak b { font-size: 1.7rem; }
+  #hint { max-width: 58vw; }
+  #setup .row:last-child { position: sticky; bottom: -10px; z-index: 1; margin: 0 -12px; padding: 18px 12px 12px; background: linear-gradient(transparent, rgba(20, 26, 40, .92) 34%); }
+  #paths img { height: 60px; width: auto; }
 }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--night); font-family: var(--display); font-size: 1.4rem; color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { #ultbtn.ready, .press { animation: none; } .pop { animation-duration: .01s; } }
