@@ -148,7 +148,8 @@ function kenneyPaint(m: CarModel): CarModel {
  *  the owner's truck and Kenney's four working lorries are models from files; a null keeps the procedural fallback. read:
  *  tests pass their own file reader. */
 export async function loadCarModels(read?: Read): Promise<(CarModel | null)[]> {
-  const own = Object.fromEntries(AUTOS.map((n) => [n, makeCar(n)])), { sedan, coupe, hatch, suv, wagon, van, pickup, taxi, police } = own;
+  const own = {} as Record<(typeof AUTOS)[number], CarModel>; for (const n of AUTOS) { own[n] = makeCar(n); await new Promise((r) => setTimeout(r)); } // (one drawn at a time)
+  const { sedan, coupe, hatch, suv, wagon, van, pickup, taxi, police } = own;
   const [t, lorries] = await Promise.all([loader.loadAsync("journey/cars/cybertruck.glb").then((g) => g.scene).catch((e) => { console.warn("car model cybertruck failed to load", e); return null; }), loadCarSet("kenney-cars.glb", ["delivery", "ambulance", "garbage-truck", "firetruck"], read)]);
   const pt = t && partsOf(t, ["position", "normal", "color"]), [delivery, ...rare] = [0, 1, 2, 3].map((k) => lorries[k] ?? van);
   return [

@@ -217,7 +217,7 @@ export function windowLight(x: number, y: number, z: number, ry: number, w: numb
 /** A canvas texture (signs, screens, posters). */
 export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-  draw(cv.getContext("2d")!);
+  draw(cv.getContext("2d", { willReadFrequently: true })!); // (willReadFrequently: painted in ordinary memory. On the graphics chip the browser keeps many times a canvas's size for smooth edges: Chapter 8's took 3 GB, and a phone closed the page. So everywhere a texture is painted)
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 

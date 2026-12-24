@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { coming, little, smaller } from "./later";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
@@ -118,6 +119,7 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
   r.shadowMap.type = THREE.PCFSoftShadowMap;
   canvasHost.appendChild(r.domElement);
 
+  let later: Generator<void> | null = null; // what is still to be handed to the graphics chip
   const composer = new EffectComposer(r);
   let quality: Quality = initialQuality(); qualityNow = quality;
   let look = lookFor(quality), eased = 1; // eased: a slow computer gets a slightly softer picture (engine/pace.ts), remembered for the next visit
@@ -200,20 +202,21 @@ export function createRenderer(canvasHost: HTMLElement): RendererResult {
     setLens(focus: number, amount: number) { wantLens.focus = focus; wantLens.amount = amount; },
     /** Every shader made ready behind the loading screen, also those of what is hidden now: none is first met in the middle of a chase. */
     async prepare(scene, camera) {
+      later = null; for (let k = 0; k < 20 && coming(scene); k++) await new Promise((ok) => setTimeout(ok, 100)); if (quality === "lite") smaller(scene); // (picture files still on their way: up to 2 s)
       scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat() as THREE.Material[]) if (m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true; }); // (three draws those twice and picks the shader anew both times)
       try {
         if (quality !== "lite") { if (!built || built.scene !== scene || built.camera !== camera) buildPasses(scene, camera); r.setRenderTarget(composer.readBuffer); } // (as it will be drawn: into the effects' own picture)
         const ready = r.compileAsync(scene, camera); r.setRenderTarget(null);
         await Promise.race([ready, new Promise((ok) => setTimeout(ok, 8000))]);
-        const undo: (() => void)[] = [], on = <T extends object, K extends keyof T>(o: T, k: K, v: T[K]) => { if (o[k] !== v) { const was = o[k]; o[k] = v; undo.push(() => { o[k] = was; }); } };
-        scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) on(o, "frustumCulled", false); on(o, "visible", (o as THREE.Light).isLight ? o.visible && shownIn(o) : true); }); // one picture of everything there is, also what waits hidden: its pictures and shapes are on the graphics chip before a film cuts to it
-        try { this.render(scene, camera); } finally { for (const f of undo.reverse()) f(); }
+        this.render(scene, camera); // only what the first picture shows; the rest follows a little at a time (engine/later.ts)
         const gl = r.getContext(), dot = new Uint8Array(4); // then a few frames against the clock: a picture this computer can't draw 60 times a second is made softer here, not in play
 const fits = async () => { for (let k = 0; k < 16; k++) { await new Promise((ok) => setTimeout(ok)); const t = performance.now(); this.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); if (performance.now() - t < 15) return true; } return false; }; // (one quick one will do: the first few find the graphics chip still asleep)
         while (!(await fits()) && this.ease(-1));
+        later = little(r, scene, camera, () => (quality === "lite" ? null : composer.readBuffer));
       } catch { r.setRenderTarget(null); /* then each is made when it is first seen */ }
     },
     render(scene, camera) {
+      if (later) for (const t = performance.now(); later && performance.now() - t < 2; ) if (later.next().done) later = null; // (a slow phone takes one piece a picture, a fast computer several)
       if (materialsDirty) {
         materialsDirty = false;
         scene.traverse((o) => {

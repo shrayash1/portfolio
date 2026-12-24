@@ -82,7 +82,7 @@ export class Minimap {
     this.el.style.width = this.el.style.height = `${css}px`;
     this.canvas.width = this.canvas.height = size;
     this.base.width = this.base.height = Math.round(size * this.zoom);
-    const g = this.base.getContext("2d");
+    const g = this.base.getContext("2d", { willReadFrequently: true });
     if (g) drawWorld(g, this.spec, this.base.width);
   }
 

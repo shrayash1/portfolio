@@ -75,7 +75,7 @@ export class Waypoint {
   private v = new THREE.Vector3(); private c = new THREE.Vector3();
   constructor(scene: THREE.Scene, private host: HTMLElement) {
     const cv = document.createElement("canvas"); cv.width = cv.height = 128;
-    const g = cv.getContext("2d");
+    const g = cv.getContext("2d", { willReadFrequently: true });
     if (g) {
       const glow = g.createRadialGradient(64, 56, 4, 64, 56, 60); glow.addColorStop(0, "rgba(255,179,71,.55)"); glow.addColorStop(1, "rgba(255,179,71,0)");
       g.fillStyle = glow; g.fillRect(0, 0, 128, 128);

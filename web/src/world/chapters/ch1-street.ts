@@ -340,7 +340,7 @@ export function buildStreet(scene: THREE.Scene, nature: NatureSet | null = null,
   // the painted eyes on the harmika, drawn once into a canvas texture
   const eyes = document.createElement("canvas"); eyes.width = 256; eyes.height = 256;
   {
-    const c = eyes.getContext("2d")!;
+    const c = eyes.getContext("2d", { willReadFrequently: true })!;
     c.fillStyle = "#f4efe6"; c.fillRect(0, 0, 256, 256);
     c.lineCap = "round";
     for (const s of [-1, 1]) {

@@ -270,12 +270,16 @@ export const chapter8: ChapterScene = {
       ok(loadNpc(NPC("male-32"), outfit(2))).then((c) => { if (!c || mine !== visit) return; c.root.position.set(CX - 2.6, 0, CZ - CLASS.d / 2 + 1.1); c.root.rotation.y = Math.PI * 0.92; c.play("talk"); lecture.add(c.root); myPeople.push(c); set.prof = c; }), // the professor, at the board
       ...CAST.map(([n, clip], k) => ok(loadNpc(NPC(n), undefined, CLIP(clip))).then((c) => { if (!c || mine !== visit) return; const [x, z] = seats[[0, 2, 3, 5, 6, 7][k]]; c.root.position.set(x, 0, z); lecture.add(c.root); myPeople.push(c); })),
       ok(loadAvatarActor("college", CLIP("sitting-writing"))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; wearBag(c.root, false); c.root.position.set(MY_SEAT[0], 0, MY_SEAT[1]); c.root.rotation.y = 0; scene.add(c.root); set.me = c; }), // you, in class
-      ...["male-05", "female-08"].map((n, k) => ok(loadNpc(NPC(n), outfit(k + 2))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out
-      ok(loadNpc(NPC("male-10"))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.visible = false; scene.add(c.root); officer = c; }), // the officer on foot (and at an arrest)
-      ...PED_CAST.map((n, k) => ok(loadNpc(NPC(n), outfit(k))).then((c) => { if (!c || mine !== visit) return; c.setMotion(1.25); scene.add(c.root); pedFigs[k] = c; })), // people on the sidewalks
-      ...["male-10", "female-08", "male-32", "female-31"].map((n, k) => ok(loadNpc(NPC(n), outfit(k + 1))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); cabFigs[k] = c; })), // the cab's fares (the last two older)
-      ...(["female-08", "male-06"] as const).map((n, k) => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.position.set(POLICE_DOOR[0] - 1.6, SLAB, POLICE_DOOR[1] + (k ? 2.2 : -2.2)); c.root.rotation.y = -Math.PI / 2 + (k ? 0.5 : -0.5); c.play(k ? "talk" : "idle"); scene.add(c.root); station.push(c); })), // two at the station's door
     ]);
+    // whoever is not in the opening comes one at a time while it plays: everyone at once was too much for a phone
+    const later: (() => Promise<unknown>)[] = [
+      ...["male-05", "female-08"].map((n, k) => () => ok(loadNpc(NPC(n), outfit(k + 2))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); myWalkers.push({ c, w: null, t: 0 }); })), // drivers who get out
+      () => ok(loadNpc(NPC("male-10"))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.visible = false; scene.add(c.root); officer = c; }), // the officer on foot (and at an arrest)
+      ...PED_CAST.map((n, k) => () => ok(loadNpc(NPC(n), outfit(k))).then((c) => { if (!c || mine !== visit) return; c.setMotion(1.25); scene.add(c.root); pedFigs[k] = c; })), // people on the sidewalks
+      ...["male-10", "female-08", "male-32", "female-31"].map((n, k) => () => ok(loadNpc(NPC(n), outfit(k + 1))).then((c) => { if (!c || mine !== visit) return; c.root.visible = false; scene.add(c.root); cabFigs[k] = c; })), // the cab's fares (the last two older)
+      ...(["female-08", "male-06"] as const).map((n, k) => () => ok(loadNpc(NPC(n))).then((c) => { if (!c || mine !== visit) return; dressOfficer(c); c.root.position.set(POLICE_DOOR[0] - 1.6, SLAB, POLICE_DOOR[1] + (k ? 2.2 : -2.2)); c.root.rotation.y = -Math.PI / 2 + (k ? 0.5 : -0.5); c.play(k ? "talk" : "idle"); scene.add(c.root); station.push(c); })), // two at the station's door
+    ];
+    void (async () => { for (const come of later) { await new Promise((r) => setTimeout(r, 250)); if (mine !== visit) return; await come(); } })();
   },
   setLamps(level) { town?.setLamps(level); },
   showWorld(v) { if (!town) return; town.town.visible = v; town.lecture.visible = !v; },

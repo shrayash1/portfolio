@@ -38,7 +38,7 @@ const DRAW: ((g: G, t: number, ok: boolean) => void)[] = [
 /** The screens for desks at `xs`, z. */
 export function liveScreens(xs: number[], z: number) {
   const canvas = typeof document === "undefined" ? null : document.createElement("canvas"); if (canvas) { canvas.width = W * 3; canvas.height = H; }
-  const g = canvas?.getContext("2d") ?? null, map = canvas ? new THREE.CanvasTexture(canvas) : null; if (map) map.colorSpace = THREE.SRGBColorSpace;
+  const g = canvas?.getContext("2d", { willReadFrequently: true }) ?? null, map = canvas ? new THREE.CanvasTexture(canvas) : null; if (map) map.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.1, 1.1, 1.1), toneMapped: false }), tw = interiorNow() ? TWIN : 0, fixed: (number | null)[] = xs.map(() => null); let seen = true, next = 0, now = 0;
   const mesh = new THREE.Mesh(mergeGeometries(xs.map((x, k) => { // each exactly on its monitor's glass
     const h = heroScreen(mat, x - tw, z), geo = h.geometry.clone(), uv = geo.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setX(i, (k + uv.getX(i)) / 3); h.updateMatrix(); return geo.applyMatrix4(h.matrix);

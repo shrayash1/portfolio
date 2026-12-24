@@ -140,7 +140,7 @@ export function carShape(name: string, lite = false) {
 /** What a car looks like, drawn once per kind: [colour, mask]. The mask's red is paint (takes the car's colour), green gloss, blue lit. */
 function drawCar(c: Spec, px: number): [HTMLCanvasElement, HTMLCanvasElement] {
   const make = (n: number) => { const cv = document.createElement("canvas"); cv.width = cv.height = n; return cv; };
-  const cv = make(px), mk = make(px / 2), C = cv.getContext("2d")!, M = mk.getContext("2d")!, k = px / 1024, deck = curve(c.deck), low = curve(c.low), w = c.W / 2, g = c.glass;
+  const cv = make(px), mk = make(px / 2), C = cv.getContext("2d", { willReadFrequently: true })!, M = mk.getContext("2d", { willReadFrequently: true })!, k = px / 1024, deck = curve(c.deck), low = curve(c.low), w = c.W / 2, g = c.glass;
   type Look = [colour: string | CanvasGradient, paint: number, gloss: number, lit?: number];
   const PAINT: Look = ["#ffffff", 1, 0.93], BLACK: Look = ["#121316", 0, 0.25], GLOSSB: Look = ["#0c0d10", 0, 0.85], CHROME: Look = ["#c9ced4", 0, 0.92], GAP: Look = ["rgba(8,9,11,.82)", 1, 0.3];
   const both = (fn: (x: CanvasRenderingContext2D, look: (l: Look) => string | CanvasGradient) => void) => { fn(C, (l) => l[0]); fn(M, (l) => `rgb(${l[1] * 255},${l[2] * 255},${(l[3] ?? 0) * 255})`); };

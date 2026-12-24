@@ -197,7 +197,7 @@ export type JetMarks = { x0: number; x1: number; y1: number; z1: number; ftop: n
  *  cheatline over a grey belly; a deep burgundy fin; plain darker grey wings. No name, emblem or livery. */
 export function jetTexture(L: JetMarks): THREE.Texture | null {
   if (typeof document === "undefined") return null;
-  const cv = document.createElement("canvas"); cv.width = cv.height = 1024; const g = cv.getContext("2d"); if (!g) return null;
+  const cv = document.createElement("canvas"); cv.width = cv.height = 1024; const g = cv.getContext("2d", { willReadFrequently: true }); if (!g) return null;
   const X = (x: number) => ((x - L.x0) / (L.x1 - L.x0)) * 1024, Y = (y: number) => 512 - (y / L.y1) * 512, Z = (z: number) => 1024 - ((z + L.z1) / (2 * L.z1)) * 512;
   const px = 1024 / (L.x1 - L.x0), py = 512 / L.y1, h = L.ftop - L.fbot, BURG = "#5c0632";
   // the side: white, the grey belly, the cheatline, panel lines, doors, windows; the fin

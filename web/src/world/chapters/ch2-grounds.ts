@@ -397,7 +397,7 @@ export function buildGrounds(scene: THREE.Scene, rnd: () => number) {
 
   // the atlas: painted now, the owner's thumbnails drawn in when they load (if this build is still the current one)
   const cv = document.createElement("canvas"); cv.width = AW; cv.height = AH;
-  const g = cv.getContext("2d");
+  const g = cv.getContext("2d", { willReadFrequently: true });
   if (g) paintAtlas(g);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const thumb = (id: string, x: number, y: number, w: number, h: number) => {

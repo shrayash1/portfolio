@@ -35,7 +35,7 @@ export function arcade(scene: THREE.Object3D, x: number, z: number, ry: number, 
 }
 function titleTexture(title: string, colour: string): THREE.Texture | null {
   if (typeof document === "undefined") return null;
-  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 192; const c = cv.getContext("2d"); if (!c) return null;
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 192; const c = cv.getContext("2d", { willReadFrequently: true }); if (!c) return null;
   c.fillStyle = "#0b1424"; c.fillRect(0, 0, 256, 192); c.fillStyle = colour; c.fillRect(0, 0, 256, 10); c.fillRect(0, 182, 256, 10);
   c.fillStyle = "#fff6e6"; c.textAlign = "center"; c.textBaseline = "middle";
   const words = title.toUpperCase().split(" "), lines = words.length > 2 ? [words.slice(0, 2).join(" "), words.slice(2).join(" ")] : [words.join(" ")];
