@@ -40,9 +40,8 @@ export const CLIPS = {
 
 const NOCOOKIE = "https://www.youtube-nocookie.com/embed/";
 const e = encodeURIComponent;
-export const embedUrl = (v: Pick<Vlog, "id" | "from">) => `${NOCOOKIE}${e(v.id)}?autoplay=1&start=${v.from}&rel=0&modestbranding=1&playsinline=1`;
-export const clipUrl = (c: Exclude<Clip, { photo: string }>) => `${NOCOOKIE}${e(c.id)}?autoplay=1&mute=1&controls=0&start=${Math.max(0, c.start - 3)}&playsinline=1&rel=0&enablejsapi=1`; // (3 s early: it is shown 3 s after it starts)
-export const thumbUrl = (id: string) => `https://i.ytimg.com/vi/${e(id)}/hqdefault.jpg`;
+export const embedUrl = (v: Pick<Vlog, "id" | "from">) => `${NOCOOKIE}${e(v.id)}?autoplay=1&mute=1&start=${v.from}&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`;
+export const clipUrl = (c: Exclude<Clip, { photo: string }>) => `${NOCOOKIE}${e(c.id)}?autoplay=1&mute=1&controls=0&start=${c.start}&playsinline=1&rel=0&enablejsapi=1`;
 /** The owner's own copy of a thumbnail (public/img/journey/vlogs/): no request to YouTube before a video is opened.
  *  The NEXT ones are 4:3 with letterbox bars: crop them to 16:9 (object-fit: cover, or the source rect on a canvas). */
 export const localThumb = (id: string) => `img/journey/vlogs/${e(id)}.jpg`;

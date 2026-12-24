@@ -324,16 +324,14 @@ html.still { .seqtitle { animation: none; } }
 .vlogbtn { font-size: 14px; min-height: 44px; padding: 0 14px; }
 @media (max-height: 420px) { .moment { gap: 8px; padding: 14px 24px; } .moment .momentimg { max-height: 26vh; } .vlogs { gap: 6px; } }
 .vlog { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 16px; background: rgba(10, 8, 12, .78); backdrop-filter: blur(3px); }
-.vlog-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(960px, 100%); }
+.vlog-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(960px, 100%, max(240px, (100dvh - 100px) * 16 / 9)); } /* the whole video fits, on a phone held sideways too */
 .vlog-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .vlog-title { display: flex; align-items: center; gap: 8px; font: 600 20px/1.1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
 .vlog-title i, .clippip-tag i { width: 10px; height: 10px; border-radius: 50%; background: #ff3b3b; flex: none; }
 .vlog-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
-.vlog-screen img, .vlog-screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
-.vlog-screen img { z-index: 1; pointer-events: none; }
+.vlog-screen iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .clippip { position: fixed; z-index: 1; right: max(20px, env(safe-area-inset-right, 0px)); top: max(20px, env(safe-area-inset-top, 0px)); width: clamp(150px, 19vw, 340px); aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; border: 2px solid rgba(255, 246, 230, .8); box-shadow: 0 10px 30px rgba(0, 0, 0, .55); pointer-events: none; }
-.clippip { background-position: center; background-size: cover; }
-.clippip iframe { width: 100%; height: 100%; border: 0; opacity: 0; } .clippip iframe.on { opacity: 1; transition: opacity .5s; } /* fades in, but cuts away at once: YouTube's title comes up under it */ /* the video's own still until it plays: no black box, no YouTube title */
+.clippip iframe { width: 250%; height: 250%; border: 0; transform: scale(.4); transform-origin: 0 0; } /* drawn larger, shown smaller: YouTube's title and buttons stay small */
 .clippip.photo { width: clamp(104px, 12vw, 215px); aspect-ratio: 4 / 5; }
 .clippip.photo img { width: 100%; height: 100%; object-fit: cover; }
 .clippip-tag { position: absolute; left: 8px; top: 6px; z-index: 1; display: flex; align-items: center; gap: 6px; font: 600 14px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 1px 4px #000; }
