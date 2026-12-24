@@ -179,7 +179,7 @@ body.playing #fsbtn { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0p
 .title { font-size: clamp(2.4rem, 5.4vw, 4.4rem); line-height: .92; color: var(--gold); text-shadow: 0 4px 0 #b5562a, 0 8px 0 var(--night); }
 .tag { font-size: 1.1rem; max-width: 60ch; margin: 0; }
 .menu { display: grid; gap: 10px; width: min(320px, 100%); }
-.menu .btn { width: 100%; text-align: left; }
+.menu .btn { width: 100%; box-sizing: border-box; text-align: left; }
 .press { font-family: var(--display); font-size: 1.05rem; color: var(--gold); animation: blink 1.2s steps(2) infinite; }
 @keyframes blink { 50% { opacity: .25; } }
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
@@ -422,6 +422,8 @@ label.btn.file { cursor: pointer; display: inline-block; }
 #help .sheet > .row { position: sticky; bottom: -18px; background: var(--panel); padding-block: 8px; margin-bottom: -18px; }
 /* Pre-run shop: same cards as level-ups, but they toggle, and unaffordable ones dim. */
 .shopbank { justify-content: center; gap: 8px; font-family: var(--display); font-size: 1.6rem; color: var(--gold); }
+/* The pixel font's 3 and 5 look like an 8: a balance has to be readable. */
+.shopbank b { font-family: var(--ui); font-variant-numeric: tabular-nums; }
 .shopbank img { width: 30px; height: 30px; }
 #titlecoins { justify-content: flex-start; font-size: 1.3rem; }
 #titlecoins img { width: 24px; height: 24px; }
@@ -518,3 +520,17 @@ label.btn.file { cursor: pointer; display: inline-block; }
 #progbody.one { grid-template-columns: minmax(0, 1fr); }
 #paths { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; }
 @media (max-width: 640px) { #paths { grid-template-columns: 1fr; } }
+/* Shelves with pictures (pet colours, camp items), and the camp screen: the meadow in view, the shelf along the bottom. */
+.ach.pic { grid-template-columns: 52px minmax(0, 1fr); align-items: center; } .ach.pic img { width: 52px; height: 52px; object-fit: contain; grid-row: span 3; } .ach.pic > .pay, .ach.pic > small { grid-column: 2; }
+#dexcoats { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+.ach.off { opacity: .6; cursor: not-allowed; }
+.coatrow { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; }
+.coatpets { display: flex; flex-wrap: wrap; gap: 6px; }
+.coatpets button { width: 52px; height: 52px; padding: 2px; border: 3px solid var(--panel-edge); border-radius: 8px; background: #fffbef; }
+.coatpets button.on { outline: 4px solid var(--gold); } .coatpets img { width: 100%; height: 100%; object-fit: contain; }
+.coatforms { display: flex; gap: 6px; align-items: end; padding: 4px 12px; border-radius: 10px; background: linear-gradient(#a6daf7, #74cc52); } .coatforms img { width: 72px; height: 72px; object-fit: contain; object-position: bottom; }
+#camp { background: linear-gradient(to top, rgba(20,26,40,.85), rgba(20,26,40,0) 45%); padding: 0; grid-template-rows: auto minmax(0, 1fr); place-items: end stretch; overflow: hidden; }
+#camp .storetop { position: static; margin: 0; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); align-self: start; }
+.campitems { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; margin-right: 60px; min-width: 0; padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.campitems .ach { flex: 0 0 190px; margin-block: 4px; }
+@media (max-height: 500px) { #camp .storetop { padding-block: 5px; } #camp .storetop h2 { font-size: 1.5rem; } #camp .storetop .btn { padding: 5px 16px; font-size: 1rem; } #camp .shopbank { font-size: 1.1rem; } .campitems { padding-block: 4px calc(6px + env(safe-area-inset-bottom, 0px)); } .campitems .ach { flex-basis: 165px; padding: 4px 8px; grid-template-columns: 40px minmax(0, 1fr); } .campitems .ach img { width: 40px; height: 40px; grid-row: span 2; } .campitems .ach b { font-size: .95rem; line-height: 1.1; } .campitems .ach small { display: none; } }

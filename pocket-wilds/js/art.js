@@ -433,13 +433,14 @@ function groundTexture() {
   for (let i = 0; i < 20; i++) { const X = Math.random() * 126, Y = Math.random() * 126; r(x, X, Y, 1, 1, ['#ffffff', '#ffe36e', '#ef6f94'][i % 3]); }
   return c;
 }
+// The picture repeats around the horizon, so clouds wrap over its edge and the ridges fit a whole number of waves.
 function skyTexture() {
   const W = 1024, H = 256, c = canvas(W, H), x = c.getContext('2d');
   const bands = ['#5fb4f5', '#74c0f6', '#8ccdf7', '#a6daf7', '#c0e6f6'];
   bands.forEach((col, i) => r(x, 0, i * 26, W, 26, col));
   r(x, 0, 130, W, 126, '#c9e7f3');
-  for (let i = 0; i < 14; i++) { const X = Math.random() * W, Y = 20 + Math.random() * 70, w = 30 + Math.random() * 50; e(x, X, Y, w, 7, '#ffffff'); e(x, X + w * .3, Y - 5, w * .45, 7, '#ffffff'); r(x, X - w, Y + 5, w * 2, 2, '#e3f2fb'); }
-  const ridge = (base, amp, col, seed) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, H); for (let X = 0; X <= W; X += 8) x.lineTo(X, base - Math.abs(Math.sin(X * .011 + seed)) * amp - Math.sin(X * .037 + seed * 2) * amp * .3); x.lineTo(W, H); x.fill(); };
+  for (let i = 0; i < 14; i++) { const X0 = Math.random() * W, Y = 20 + Math.random() * 70, w = 30 + Math.random() * 50; for (const X of [X0 - W, X0, X0 + W]) { e(x, X, Y, w, 7, '#ffffff'); e(x, X + w * .3, Y - 5, w * .45, 7, '#ffffff'); r(x, X - w, Y + 5, w * 2, 2, '#e3f2fb'); } }
+  const ridge = (base, amp, col, seed) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, H); for (let X = 0; X <= W; X += 8) x.lineTo(X, base - Math.abs(Math.sin(X * 4 * Math.PI / W + seed)) * amp - Math.sin(X * 12 * Math.PI / W + seed * 2) * amp * .3); x.lineTo(W, H); x.fill(); };
   ridge(170, 60, '#9db8d8', 1);
   ridge(195, 40, '#7e9fc4', 4);
   ridge(215, 18, '#5f8a6a', 7);

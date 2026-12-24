@@ -1,7 +1,7 @@
 // =====================================================================
 // Screens & menus
 // =====================================================================
-const SCREENS = ['title', 'select', 'help', 'settings', 'credits', 'dex', 'pause', 'bigmap', 'setup', 'progress', 'store', 'shop', 'levelup', 'reward', 'evolve', 'over'];
+const SCREENS = ['title', 'select', 'help', 'settings', 'credits', 'dex', 'pause', 'bigmap', 'setup', 'progress', 'store', 'camp', 'shop', 'levelup', 'reward', 'evolve', 'over'];
 function showScreen(id) {
   screen = id;
   for (const s of SCREENS) $('#' + s).hidden = s !== id;
@@ -12,8 +12,8 @@ function showScreen(id) {
   if (id === 'title') { $('#titlebank').textContent = PROG.bank; $('#titlecoinimg').src = SRC.sm.wcoin.toDataURL(); }
   $('#hud').hidden = inMenu;
 }
-function openSub(id) { returnTo = screen; if (id === 'settings') { waitKey = null; resetAsk = false; renderSettings(); } if (id === 'progress') renderProgress(); if (id === 'store') renderStore(); if (id === 'dex') { dexSel = chosen; dexStage = 0; renderDex(); } showScreen(id); $('#' + id).querySelector('button, input')?.focus(); }
-function closeSub() { if (returnTo === 'shop') { shopCart = new Set(); renderShop(); } showScreen(returnTo); $('#' + returnTo)?.querySelector('button')?.focus(); }
+function openSub(id) { returnTo = screen; if (id === 'settings') { waitKey = null; resetAsk = false; renderSettings(); } if (id === 'progress') renderProgress(); if (id === 'store') renderStore(); if (id === 'camp') renderCamp(); if (id === 'dex') { dexSel = chosen; dexStage = 0; renderDex(); } showScreen(id); $('#' + id).querySelector('button, input')?.focus(); }
+function closeSub() { if (returnTo === 'pause') renderPauseInfo(); if (returnTo === 'select') renderPicks(); if (returnTo === 'shop') { shopCart = new Set(); renderShop(); } showScreen(returnTo); $('#' + returnTo)?.querySelector('button')?.focus(); }
 let bannerTimer;
 function banner(text, sub = '') {
   $('#bannerbox').innerHTML = text + (sub ? `<small>${sub}</small>` : '');
@@ -25,7 +25,7 @@ const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2,
 function toTitle() {
   unlockMouse();
   state = 'title';
-  newRun(chosen);
+  newRun(chosen); makeHerd();
   showScreen('title');
   $('#playbtn').focus();
 }
@@ -288,13 +288,13 @@ function renderPicks() {
   const badge = t => `<span class="type" style="background:${TYPE_COLOR[t]}">${t}</span>`;
   $('#picks').innerHTML = Object.entries(STARTERS).map(([t, a]) => `
     <button class="pick plate ${t === chosen ? 'on' : ''}" data-t="${t}" aria-pressed="${t === chosen}">
-      <img class="px" alt="${a.names[0]}" src="${ART.starter[t][0].front.toDataURL()}">
+      <img class="px" alt="${a.names[0]}" src="${petImg(t, 0).src}">
       <h3>${a.names[0]} ${badge(t)}</h3>
       <p>${a.blurb}</p>
       <p class="vs"><span>Strong on ${strongOn(t).map(badge).join(' ')}</span> <span>Weak to ${weakTo(t).map(badge).join(' ')}</span></p>
       ${petBars(t)}
       <p class="note">${MOVES[a.move].name} · ${ULTS[t].name} · ${ABILITIES[PARTNERS[t].ability].name}</p>
-      <span class="evo">${a.names.map((n, i) => `<img class="px" alt="${n}" src="${ART.starter[t][i].front.toDataURL()}">`).join('<span>&rarr;</span>')}<span>Lv ${EVOLVE_AT[0]}, then ${Object.values(PATHS[t]).map(p => p.name).join(' or ')} at Lv ${EVOLVE_AT[1]}</span></span>
+      <span class="evo">${a.names.map((n, i) => `<img class="px" alt="${n}" src="${petImg(t, i).src}">`).join('<span>&rarr;</span>')}<span>Lv ${EVOLVE_AT[0]}, then ${Object.values(PATHS[t]).map(p => p.name).join(' or ')} at Lv ${EVOLVE_AT[1]}</span></span>
     </button>`).join('');
   const ids = Object.keys(RECRUIT_NEED);
   $('#recruitcount').textContent = `${ids.filter(isUnlocked).length} of ${ids.length} unlocked`;
@@ -302,11 +302,11 @@ function renderPicks() {
     const p = PARTNERS[k], open = isUnlocked(k), have = Math.min(p.need, chCount(k));
     const how = open ? `${ABILITIES[p.ability].name} · ${MOVES[p.move].name}` : ready(k) ? 'Challenge done: may appear next run' : `${DEX[k].ch[2]} · ${have}/${p.need}`;
     return `<button class="rc plate ${k === chosen ? 'on' : ''} ${open ? '' : 'locked'}" data-t="${k}" ${open ? '' : 'aria-disabled="true"'}>
-      <img class="px" alt="" src="${ICONS[k]}"><b>${open ? WILD[k].name : '???'} ${badge(p.type)}</b><span>${how}</span></button>`;
+      <img class="px" alt="" src="${petImg(k, 0).src}"><b>${open ? WILD[k].name : '???'} ${badge(p.type)}</b><span>${how}</span></button>`;
   }).join('');
   const tKeys = Object.keys(TRAINERS);
   $('#trainerrow').hidden = !tKeys.length;
-  $('#trainers').innerHTML = `<button class="rc plate ${!trainer() ? 'on' : ''}" data-tr=""><img class="px" alt="" src="${ART.starter.fire[0].front.toDataURL()}"><b>No trainer</b><span>Play as your partner</span></button>`
+  $('#trainers').innerHTML = `<button class="rc plate ${!trainer() ? 'on' : ''}" data-tr=""><img class="px" alt="" src="${petImg('fire', 0).src}"><b>No trainer</b><span>Play as your partner</span></button>`
     + tKeys.map(k => { const tr = TRAINERS[k], open = trainerOpen(tr);
       return `<button class="rc plate ${trainerId === k && open ? 'on' : ''} ${open ? '' : 'locked'}" data-tr="${k}"><img class="px" alt="" src="${tr.icon}"><b>${tr.name}</b><span>${open ? 'Walks with your partner' : tr.how}</span></button>`; }).join('');
   const b = best[chosen];

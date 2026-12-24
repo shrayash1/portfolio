@@ -11,7 +11,7 @@ const num = v => String(v >= 10 ? Math.round(v) : Math.round(v * 100) / 100);
 // Whole-pixel scales so a 28 px recruit, a 36 px evolution and a 48 px starter all keep crisp pixels.
 const DEX_SCALE = { big: [4, 3], tile: [2, 1.25], evo: [1.5, 1] };
 function dexImg(k, st, where, cls = '') {
-  const im = DEX_IMG[k][st], sc = DEX_SCALE[where][PARTNERS[k].art === 'starter' ? 1 : 0];
+  const im = petImg(k, st), sc = DEX_SCALE[where][PARTNERS[k].art === 'starter' ? 1 : 0];
   return `<img class="px ${cls}" alt="" src="${im.src}" style="width:${im.px * sc}px">`;
 }
 // Lv 1 → max-level numbers for a move.
@@ -143,7 +143,8 @@ function renderDexCard() {
         <h4>Stats ${st ? `<small>as ${name}</small>` : ''}</h4>
         <div class="sbars">${rows.map(([l, v, mx, t, c]) => `<span>${l}</span><div class="bar"><i style="width:${Math.max(4, Math.min(100, v / mx * 100))}%;background:${c}"></i></div><b>${t}</b>`).join('')}</div>
         <h4>Final forms <small>pick one at Lv ${EVOLVE_AT[1]}</small></h4>
-        ${Object.entries(PATHS[p.type]).map(([id, F]) => `<div class="mv pathrow" style="--c:${F.c}"><img class="px" alt="" src="${pathArt(k, id).img.src}"><div><h5>${F.name}<span class="tagl">${F.role}</span></h5><p>${F.desc}</p><div class="nums"><span>${growText(BAL.evolve.path[id])}</span></div></div></div>`).join('')}
+        ${Object.entries(PATHS[p.type]).map(([id, F]) => `<div class="mv pathrow" style="--c:${F.c}"><img class="px" alt="" src="${petImg(k, id).src}"><div><h5>${F.name}<span class="tagl">${F.role}</span></h5><p>${F.desc}</p><div class="nums"><span>${growText(BAL.evolve.path[id])}</span></div></div></div>`).join('')}
+        ${s === 'open' ? '<h4>Colours <small>only for show</small></h4><div class="achs" id="dexcoats"></div>' : ''}
         <h4>Regions</h4>
         <p>${BIOMES.filter(b => baseAff(b, p.type) !== 1).map(b => { const v = Math.round((baseAff(b, p.type) - 1) * 100); return `<span class="tagl" style="color:${v > 0 ? '#1f8a3a' : '#b23a2e'}">${b.name} ${v > 0 ? '+' : '−'}${Math.abs(v)}%</span>`; }).join(' ')}</p>
         <h4>Matchups</h4>
@@ -161,6 +162,7 @@ function renderDexCard() {
     </div>
     <div class="row">${act}</div>`;
   el.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { dexStage = +b.dataset.stage; renderDexCard(); el.querySelector(`[data-stage="${dexStage}"]`).focus(); });
+  if (s === 'open') renderCoats($('#dexcoats'), k, () => { renderDexList(); renderDexCard(); });
   $('#dexplay')?.addEventListener('click', () => {
     chosen = k;
     try { localStorage.setItem('pocketwilds-partner', k); } catch {}

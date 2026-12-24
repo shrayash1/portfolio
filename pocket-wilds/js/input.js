@@ -37,7 +37,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter' && screen === 'title' && document.activeElement === document.body) toSelect();
   if (e.code === 'Escape' || is('pause')) {
     if (performance.now() - lastUnlockPause < 300) return;
-    if (['help', 'settings', 'credits', 'dex', 'progress', 'store'].includes(screen)) closeSub();
+    if (['help', 'settings', 'credits', 'dex', 'progress', 'store', 'camp'].includes(screen)) closeSub();
     else if (screen === 'shop') toSetup();
     else if (screen === 'setup') toSelect();
     else if (screen === 'bigmap') setPause(false);

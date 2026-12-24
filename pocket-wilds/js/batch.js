@@ -4,7 +4,7 @@
 // sprite() and shadow() hand out light objects with the fields three.js sprites have (position, scale, center, material, visible).
 // drawBatch() copies the visible ones into one instance buffer per frame. World decor is copied once by freezeDecor().
 // All sprite art shares one sheet; a sprite material is { rect, color, rotation }, where rect is its place on that sheet.
-const SHEET_W = 2048, SHEET_H = 1024, FLOATS = 16, MAX_SPRITES = 4096, MAX_SHADOWS = 1024;
+const SHEET_W = 2048, SHEET_H = 2048, FLOATS = 16, MAX_SPRITES = 4096, MAX_SHADOWS = 1024;
 const SPRITES = new Set(), SHADOWS = new Set(), sheetCv = canvas(SHEET_W, SHEET_H), sheetX = sheetCv.getContext('2d', { willReadFrequently: true });
 const sheetTex = new THREE.CanvasTexture(sheetCv), rows = {};
 sheetTex.magFilter = sheetTex.minFilter = THREE.NearestFilter; sheetTex.generateMipmaps = false; sheetTex.flipY = false;

@@ -185,6 +185,9 @@ const BAL = {
   ballAgain: .1,
   // Help items: prices, and how many you may use in a run is `bag` in each difficulty's row.
   help: { basket: { price: 25, heal: .35 }, charm: { price: 30 }, boom: { price: 30 }, pull: { price: 15 }, whistle: { price: 60 } },
+  // Only for show: a colour for one pet (all its forms), and things for the camp on the title screen. Trails are in LOOKS (progress.js).
+  coats: { rose: 120, honey: 120, mint: 120, sky: 120, violet: 150, snow: 200, midnight: 200 },
+  camp: { flowers: 40, logs: 60, flags: 80, lanterns: 90, fire: 120, crystals: 160, blossom: 180, tent: 200, pond: 240, statue: 400 },
   coins: { perOrb: 8, perOrbRich: 16, rich: 100, full: 200, boss: 15 },
   chest: { base: 15, step: 10, scroll: .2 },
 
