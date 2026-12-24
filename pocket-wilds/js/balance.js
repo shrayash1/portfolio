@@ -12,7 +12,7 @@ const BAL = {
     fire:   { hp: 95,  spd: 7.6, armor: 0, dmg: 1.2,  regen: 0,  crit: .14, ultNeed: 85 },
     water:  { hp: 125, spd: 7,   armor: 1, dmg: 1.08,    regen: 0,  crit: .05, ultNeed: 95 },
     grass:  { hp: 115, spd: 7,   armor: 0, dmg: 1.1,    regen: .5, crit: .05, ultNeed: 90 },
-    ground: { hp: 150, spd: 6.6, armor: 4, dmg: 1.14,    regen: 0,  crit: .05, ultNeed: 95 },
+    ground: { hp: 150, spd: 6.6, armor: 3, dmg: 1.14,    regen: 0,  crit: .05, ultNeed: 95 },
   },
   // Recruits start from their type's row and shift by build: small ones are quick, big ones (bosses) are sturdy and slow.
   build: { small: { hp: -10, spd: .3 }, mid: { hp: 0, spd: 0 }, big: { hp: 20, spd: -.5, armor: 1 } },
@@ -137,11 +137,11 @@ const BAL = {
   // ---------- difficulty ----------
   // One object per run (S.D). Everything that should feel easier or harder reads it; nothing else hard-codes a difficulty.
   diff: {
-    easy: { name: 'Explorer', tag: 'Easy', c: '#4ccf5c', hp: .78, dmg: .6, spd: .95, rate: .8, cap: 80, elite: .5, heal: 1.35, xp: 1.2, coin: 1, bank: 1, capture: .7, rare: 1.25, bossHp: .8, bossCd: 1.3, tele: 1.3, picks: 4, rerolls: 4, smart: 0, bosses: [],
+    easy: { name: 'Explorer', tag: 'Easy', c: '#4ccf5c', hp: .78, dmg: .6, spd: .95, rate: .8, cap: 80, elite: .5, heal: 1.35, xp: 1.2, coin: 1, bank: 1, capture: .7, rare: 1.25, bossHp: .8, bossCd: 1.3, tele: 1.3, help: .75, picks: 4, rerolls: 4, smart: 0, bosses: [],
       desc: 'Learn the game at your own pace.', points: ['Softer hits and slower waves', 'More healing and experience', '4 choices at every level-up', 'Recruiting is easier'] },
-    normal: { name: 'Adventure', tag: 'Medium', c: '#f6c445', hp: 1, dmg: 1, spd: 1, rate: 1, cap: 110, elite: 1, heal: 1, xp: 1, coin: 1, bank: 1.25, capture: 1, rare: 1, bossHp: 1, bossCd: 1, tele: 1, picks: 3, rerolls: 2, smart: .35, bosses: [360],
+    normal: { name: 'Adventure', tag: 'Medium', c: '#f6c445', hp: 1, dmg: 1, spd: 1, rate: 1, cap: 110, elite: 1, heal: 1, xp: 1, coin: 1, bank: 1.25, capture: 1, rare: 1, bossHp: 1, bossCd: 1, tele: 1, help: .3, picks: 3, rerolls: 2, smart: .35, bosses: [360],
       desc: 'The way Pocket Wilds is meant to be played.', points: ['Balanced monsters and bosses', 'Packs work together', 'Coins you bank count ×1.25'] },
-    hard: { name: 'Survival', tag: 'Hard', c: '#e8483a', hp: 1.25, dmg: 1.25, spd: 1.05, rate: 1.15, cap: 140, elite: 2, heal: .7, xp: 1.05, coin: 1.25, bank: 2, capture: 1.15, rare: 1.15, bossHp: 1.25, bossCd: .72, tele: .82, picks: 3, rerolls: 2, smart: 1, bosses: [285, 480],
+    hard: { name: 'Survival', tag: 'Hard', c: '#e8483a', hp: 1.25, dmg: 1.25, spd: 1.05, rate: 1.15, cap: 140, elite: 2, heal: .7, xp: 1.05, coin: 1.25, bank: 2, capture: 1.15, rare: 1.15, bossHp: 1.25, bossCd: .72, tele: .82, help: 0, picks: 3, rerolls: 2, smart: 1, bosses: [285, 480],
       desc: 'For players who know their partner well.', points: ['Tougher, faster and smarter packs', 'Twice the elites, extra boss attacks', 'Healing is scarce', 'Coins you bank count ×2'] },
   },
 
@@ -152,6 +152,7 @@ const BAL = {
   // Health multiplier for the clock and your level; damage only for the clock.
   growth: {
     hp: (t, level) => .75 + t / 200 + (t / 260) ** 2 + (level - 1) * .035,
+    pace: t => 1 + t / 26, // the level a run usually has by then. Below it, `help` (per difficulty) eases monster HP and spawning until you catch up
     dmg: t => .6 + Math.min(1.5, t / 400),
     xp: t => 1 + t / 700,
     spd: t => 1 + Math.min(.2, Math.max(0, t - 180) / 1800),

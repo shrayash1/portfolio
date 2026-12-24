@@ -16,7 +16,9 @@ function spawnPoint(minD, maxD) {
   return [B.x + Math.cos(t) * R, B.z + Math.sin(t) * R];
 }
 // Monsters grow with the clock and your level (BAL.growth); in an arena, with the wave. Difficulty scales the result.
-const growHp = () => S.arena ? BAL.arena.hp(S.arena.wave) : BAL.growth.hp(S.t, S.level);
+// 1 when you keep up with the clock, less when you have fallen behind (see growth.pace).
+const behind = () => 1 - S.D.help * (1 - Math.min(1, S.level / BAL.growth.pace(S.t)));
+const growHp = () => S.arena ? BAL.arena.hp(S.arena.wave) : BAL.growth.hp(S.t, S.level) * behind();
 const growDmg = () => S.arena ? BAL.arena.dmg(S.arena.wave) : BAL.growth.dmg(S.t);
 function spawn(kind, at) {
   const def = WILD[kind], [x, z] = at || spawnPoint(BAL.spawn.near, BAL.spawn.far), G = BAL.growth, D = S.D;
@@ -136,7 +138,7 @@ function spawnTick(dt) {
   if (S.crateT <= 0) { S.crateT = 18; if (S.enemies.filter(en => en.obj && !en.solid).length < 60) spawnCrate(); }
   // Pressure builds for a while, then eases off so you can breathe, open chests and explore.
   const calm = S.boss?.hunter ? BAL.hunt.calm : t % (B.build + B.lull) > B.build ? B.calm : 1;
-  S.budget = Math.min(30, S.budget + B.rate(t) * D.rate * calm * dt);
+  S.budget = Math.min(30, S.budget + B.rate(t) * D.rate * calm * behind() * dt);
   if (S.alive >= D.cap) return;
   while (S.budget >= packCost(S.pack ||= pickPack(t))) {
     const at = packPoint(); S.budget -= packCost(S.pack);

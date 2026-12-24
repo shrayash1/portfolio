@@ -31,45 +31,61 @@ All numbers come from a test player that plays whole ten-minute runs in a real b
 5. **Every pet evolved the same way** (+30 HP, ×1.2 damage, ×1.05 speed), so types drifted together instead of apart.
 6. **Every monster only walked at you, and all four bosses shared one set of attacks,** so running in a circle beat all of them: bosses were won with no HP lost in nearly every fight.
 
-## 2. After: the same test on the new version
+## 2. After: the same test on the finished version
 
-384 full runs across three difficulties and two skill levels, 128 boss fights, and about 500 arena runs while tuning. The last two small changes (bosses resist a little less, Gloomhog's burrow hits harder) came after the survival tables and were checked on their own.
+Casual player on Medium, 128 full runs (16 pets, 8 seeds).
 
 | Category | Before | After | Reason |
 |---|---|---|---|
-| **Fire** | 53 % survived, 1692 defeats, 648 damage/s | 90 %, 1658, 443 | Kept the best burst, crits and burning; can now recover between fights. Still the thinnest armor, and Water still beats it |
-| **Water** | 96 %, 3127, 1683 | 91 %, 1608, 492 | The endless Tidal Wave and the endless freeze are gone; its everyday moves got more reach, so it controls crowds instead of deleting them |
-| **Grass** | 100 %, 2821, 1317 | 91 %, 1633, 459 | Seeds heal at most 2 % of max HP a second, however many are planted. Best at large crowds, slowest against bosses |
-| **Rock/Ground** | 89 %, 3084, 1616, lost 2 HP a minute | 75 %, 1515, 442, lost 16.5 | It no longer holds a target still 83 % of the time (now 14 % in the same bench). Most HP and armor, slowest feet |
+| **Fire** | 53 % survived, 1692 defeats, 648 damage/s | 92 %, 1659, 443 | Kept the best burst, crits and burning; can now recover between fights. Still the thinnest skin, and Water still beats it |
+| **Water** | 96 %, 3127, 1683 | 94 %, 1638, 495 | The endless Tidal Wave and the endless freeze are gone; its everyday moves got more reach, so it controls crowds instead of deleting them |
+| **Grass** | 100 %, 2821, 1317 | 97 %, 1629, 467 | Seeds heal at most 2 % of max HP a second, however many are planted. Safest over time, slowest against bosses |
+| **Rock/Ground** | 89 %, 3084, 1616, lost 2 HP a minute | 92 %, 1640, 469, lost 11 | It can no longer hold a target still 83 % of the time (now 14 % in the same bench). Most HP and armor, slowest feet |
 | Best type against worst, damage per second | 2.6 times | 1.1 times | |
-| Share of damage from the ultimate | 31–72 % | 10–17 % | Defeats made by an ultimate barely charge the next one |
-| Boss fight at level 12 | 29–87 s | 36–50 s | Every type has a way to hurt a boss; no boss cuts a move below 80 % |
-| Boss fight at level 24 | 21–53 s | 30–61 s | Late bosses have the health to show all their phases |
-| HP a boss costs you | 0 % in nearly every fight | 7–44 % | Four different bosses with warnings, phases and weak moments |
+| Best pet against worst, damage per second | 6 times | 1.4 times | |
+| Weakest pet | Blazemane, 2 of 6 runs | Blazemane, 6 of 8 | |
+| Share of damage from the ultimate | 31–72 % | 10–18 % | Defeats made by an ultimate barely charge the next one |
 
-(Casual player on Medium. Defeats also fell because fewer, smarter monsters appear.)
+Defeats fell because fewer, smarter monsters appear.
 
 ### Test matrix: full ten minutes survived
 
 | Type | Easy, casual | Medium, casual | Medium, skilled | Hard, casual | Hard, skilled |
 |---|---|---|---|---|---|
-| Fire | 100 % | 90 % | 93 % | 28 % | 60 % |
-| Water | 100 % | 91 % | 100 % | 34 % | 58 % |
-| Grass | 100 % | 91 % | 100 % | 34 % | 42 % |
-| Rock/Ground | 100 % | 75 % | 100 % | 46 % | 56 % |
+| Fire | 100 % | 92 % | 100 % | 32 % | 57 % |
+| Water | 100 % | 94 % | 100 % | 34 % | 50 % |
+| Grass | 100 % | 97 % | 100 % | 28 % | 62 % |
+| Rock/Ground | 100 % | 92 % | 100 % | 42 % | 79 % |
 
-Runs per pet: 2 on Easy, 8 on Medium and Hard casual, 3 skilled. The skilled columns are therefore rough.
+Runs per type: Easy 6–10, Medium casual 24–40, Medium skilled 6–10, Hard casual 24–40, Hard skilled 24–44. Easy and Medium skilled were measured just before the last small changes, which only make those two easier. **Ground is still the best choice for a skilled player on Hard.**
+
+### Boss fights
+
+216 fights with six pets at levels 12, 24 and 36: 215 won, none stuck.
+
+| Type | Before, level 12 / 24 | After, level 12 / 24 / 36 | HP a boss costs you, before → after |
+|---|---|---|---|
+| Fire | 36–58 s / 27–45 s | 36 / 33 / 31 s | about 0 % → 0–18 % |
+| Water | 37–51 s / 27–42 s | 34 / 30 / 33 s | about 0 % → 11–20 % |
+| Grass | 74–87 s / 45–53 s | 47 / 45 / 49 s | about 0 % → 19–28 % |
+| Rock/Ground | 29–38 s / 21–23 s | 41 / 39 / 41 s | about 0 % → 12–20 % |
+
+Before, the ranges are the pets of that type; after, the median of the type. Bramblegore's pods now wither after 10 s. Until that was fixed, a Grass pet from level 24 could not finish it at all.
 
 ### Arenas, casual player, wins out of 3
 
 | Pet | Medium: Verdant, Ember, Frost, Stone, Chaos | Hard |
 |---|---|---|
-| Embkit | 3, 3, 2 of 6, 3, 3 | 2, 1, 0, 3, 2 |
+| Embkit | 3, 3, 1, 3, 3 | 2, 1, 0, 3, 2 |
 | Ripplet | 3, 3, 3, 3, 3 | 3, 3, 3, 3, 3 |
 | Sproutle | 3, 3, 3, 3, 3 | 1, 2, 3, 3, 2 |
-| Pebblion | 3, 3, 3, 3, 3 | 3, 3, 2, 3, 2 |
+| Pebblion | 3, 3, 3, 3, 3 | 3, 3, 3, 3, 2 |
 
-Fire in the Frost Arena is the hardest matchup in the game: across three Fire pets a casual player won 10 of 18, a skilled one 10 of 10. The setup screen says so ("Tough for Embkit").
+Fire in the Frost Arena is the hardest matchup in the game. Across three Fire pets on Medium a casual player won 10 of 18, two of them in skilled hands won 10 of 10. The setup screen warns about it ("Tough for Embkit").
+
+### Daily challenge
+
+Five minutes at Hard strength with one boss. One pet of each type, four runs each per rule: every rule can be won by every type, 50–100 % of the time. At Medium strength, which I tried first, a careless player always won.
 
 ## 3. How stopping monsters works now
 
@@ -82,7 +98,20 @@ Freeze, daze and mist all pass through one function, `hold()`:
 
 Everything that differs between Easy, Medium and Hard is one row in `BAL.diff`: health, damage, speed, how many monsters and how fast, elites, healing, experience, coins, recruiting, boss health, boss attack speed, warning time, and how well packs work together (`smart`).
 
-## 5. Speed
+`help` is the catch-up rule. If your level is below `growth.pace`, monsters grow tougher and appear more slowly until you catch up: 30 % of the gap on Medium, 75 % on Easy, nothing on Hard. Without it a pet that fell behind was buried under the monster limit and stayed at a low level for the rest of the run.
+
+## 5. Coins
+
+| Medium | Coins banked |
+|---|---|
+| Surviving ten minutes | 140 in the middle, 72–238 for most (what you spend on chests is gone) |
+| Winning an arena again | about 90, up to 135 with five wins in a row, plus any coin purses you pick |
+| First arena win / first time past wave 5 | 75 more / 40 more, once per arena |
+| Daily challenge | 60, once a day |
+
+On Hard a survival win banks about 410 and a repeat arena win about 185. Before this correction a repeat arena win paid 181 on Medium in under five minutes, which made survival pointless. Upgrades before a run cost 20–60 each, all paid trails together 1,440. The 20 achievements pay 1,550 in total, once.
+
+## 6. Speed
 
 Same fight, 100 monsters at minute 8.
 
@@ -97,8 +126,9 @@ Same fight, 100 monsters at minute 8.
 
 Measured in Chrome on a PC, not on a real phone.
 
-## 6. Known limits
+## 7. Known limits
 
-- A test player is not a person. It never uses Gloomhog's burrow when "casual", and it does not enjoy or dislike anything.
-- Easy is very safe: every run was survived.
-- Skilled players win Medium almost every time, so Hard is their real mode.
+- A test player is not a person. It shows what is possible and what is unfair, not what is fun.
+- Easy is very safe: every run was survived. Skilled players win Medium almost every time, so Hard is their real mode.
+- On Hard a casual player finishes about one run in three.
+- Not tried on a real phone, in Safari or Firefox, or for hours at a time.

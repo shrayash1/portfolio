@@ -58,7 +58,7 @@ export default async ({ ev, cdp, W, open, shot }) => {
       await load(); ok(k + " kept after a reload", await ev(`return isUnlocked('${k}')&&!PROG.ready.includes('${k}')`)); await start(k); await W(700); ok(k + " is playable", await ev(`return S.pid==='${k}'&&state==='play'&&S.t>.3`));
     }
     // 3. real keys
-    await start("fire"); await ev(clear + "S.altars.concat(S.enemies.filter(e=>e.obj));const free=[...Array(400)].map(()=>[rand(-60,60),rand(-60,60)]).find(([x,z])=>!treesAt(x,z).some(q=>Math.hypot(q.x-x,q.z-z)<q.r+7)&&!S.enemies.some(e=>Math.hypot(e.x-x,e.z-z)<7));S.x=free[0];S.z=free[1]"); await W(600); const dir = {};
+    await start("fire"); await ev(clear + "S.altars.concat(S.enemies.filter(e=>e.obj));const free=[...Array(400)].map(()=>[rand(-60,60),rand(-60,60)]).find(([x,z])=>!treesAt(x,z).some(q=>Math.hypot(q.x-x,q.z-z)<q.r+7)&&!S.enemies.some(e=>Math.hypot(e.x-x,e.z-z)<7));S.x=free[0];S.z=free[1]"); await W(600); await tap("KeyC"); await W(900); /* the first key ever pressed builds the sounds, a short pause */ const dir = {};
     for (const c of ["KeyW", "KeyS", "KeyA", "KeyD"]) { const a = await ev("S.vx=S.vz=0;return [S.x,S.z]"); await tap(c, 450); const b = await ev("return [S.x,S.z]"); dir[c] = [b[0] - a[0], b[1] - a[1]]; await W(250); }
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1]; ok("WASD", Object.values(dir).every((v) => Math.hypot(...v) > 1) && dot(dir.KeyW, dir.KeyS) < 0 && dot(dir.KeyA, dir.KeyD) < 0, dir);
     await press("rawKeyDown", "Space"); await W(90); ok("Space jumps", await ev("return S.py-groundH(S.x,S.z)>.1")); await press("keyUp", "Space"); await W(900); await tap("ShiftLeft"); ok("Shift dashes", await ev("return S.dashCd>0"));
