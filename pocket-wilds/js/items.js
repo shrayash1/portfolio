@@ -85,7 +85,7 @@ function addChest(x, z, kind, luck) {
 }
 // Picking up: held items apply and stack; a move scroll teaches a new move of your type, or levels one up.
 // At most 3 Time Crystals a run, or long runs would feed themselves.
-const crystalsLeft = () => S.runLen < RUN_LENGTH + 180 && !S.gems.some(g => g.kind === 'time');
+const crystalsLeft = () => !S.daily && S.runLen < RUN_LENGTH + 180 && !S.gems.some(g => g.kind === 'time');
 const noteItem = k => { PROG.items[k] = (PROG.items[k] || 0) + 1; };
 function usePickup(g) {
   noteItem(g.kind.replace('held:', ''));

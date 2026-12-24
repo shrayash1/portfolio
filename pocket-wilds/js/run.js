@@ -29,7 +29,7 @@ function clearRun() {
 function newRun(pid, opts = {}) {
   clearRun();
   const a = PARTNERS[pid], type = a.type, diff = opts.diff || 'normal', D = { ...BAL.diff[diff] }, rule = RULES[opts.rule];
-  rule?.d(D);
+  if (rule) { D.bank = BAL.daily.bank; D.bosses = BAL.daily.bosses; rule.d(D); }
   S = { sap: 0,
     pid, type, a, t: 0, kills: 0, level: 1, xp: 0, need: 10, ult: 0, ultNeed: a.ultNeed, stage: 0,
     D, diff, mode: opts.arena ? 'arena' : 'survival', daily: opts.rule || null, newAch: [], arena: null, path: null, crit: a.crit, ults: 0, hits: 0, elites: 0, bosses: [],
@@ -46,7 +46,7 @@ function newRun(pid, opts = {}) {
     fog: (() => { const f = canvas(128), x = f.getContext('2d'); x.fillStyle = 'rgba(20,26,40,.86)'; x.fillRect(0, 0, 128, 128); return f; })(), seen: new Uint8Array(SEEN_N * SEEN_N), fogT: 0,
     runLen: RUN_LENGTH, biome: BIOMES[0], coins: 0, wetT: 0, opened: 0, nextHorde: 75, regionName: '', held: {}, dmgDone: 0, lastNum: 0, streak: 0, bestStreak: 0, lastKill: -9, rerolls: D.rerolls, skips: 2,
   };
-  if (opts.rule) S.runLen = 300;
+  if (opts.rule) S.runLen = BAL.daily.secs;
   if (opts.arena) setupArena(opts.arena);
   S.ab.init?.();
   rule?.me?.();

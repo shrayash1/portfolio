@@ -30,6 +30,7 @@ const BAL = {
     grass:  { water: 1.75, rock: 1.25, grass: .5, fire: .5 },
     ground: { fire: 1.75, water: 1, rock: .75, grass: .5 },
   },
+  pod: { hp: .035, heal: .005, secs: 10 }, // Bramblegore's healing pods, as shares of its max HP: left alone, one heals 5% and then withers
   bossResist: .8, // a boss never cuts a move below this, so no fight is lost on the pet screen
   taken: { strong: 1.25, weak: .85 }, // what a monster's type does to the damage you take
 
@@ -144,6 +145,9 @@ const BAL = {
       desc: 'For players who know their partner well.', points: ['Tougher, faster and smarter packs', 'Twice the elites, extra boss attacks', 'Healing is scarce', 'Coins you bank count ×2'] },
   },
 
+  // The daily challenge: Hard for five minutes, with one boss before the end and Medium's coin rate.
+  daily: { base: 'hard', secs: 300, bank: 1.25, bosses: [190] },
+
   // ---------- monsters over time ----------
   // Health multiplier for the clock and your level; damage only for the clock.
   growth: {
@@ -151,7 +155,7 @@ const BAL = {
     dmg: t => .6 + Math.min(1.5, t / 400),
     xp: t => 1 + t / 700,
     spd: t => 1 + Math.min(.2, Math.max(0, t - 180) / 1800),
-    boss: (level, n) => (.5 + level * .075 + (level / 15) ** 2.6) * (1 + n * .22), // keeps a boss fight at 30 to 45 s at any level, long enough to see all its phases
+    boss: (level, n) => (.5 + level * .075 + (level / 15) ** 2.6) * (1 + n * .22), // keeps most boss fights between 30 and 60 s from level 12 to 36, long enough to see all their phases
     bossDmg: t => Math.max(.85, .6 + Math.min(1.3, t / 450)),
   },
   // Spawning buys packs with a budget. rate(t) = budget per second; the wave breathes: `build` s of pressure, then `lull` s of calm.

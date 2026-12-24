@@ -71,7 +71,7 @@ function tickLook(dt) {
 }
 
 // ---------- daily challenge ----------
-// One rule a day, the same for everyone: five minutes on Medium. d changes the difficulty, me changes your partner.
+// One rule a day, the same for everyone: five minutes at Hard strength. d changes the difficulty, me changes your partner.
 const RULES = {
   glass: { name: 'Glass Claws', desc: 'You and the monsters both hit 60% harder.', d: D => { D.dmg *= 1.6; }, me: () => { S.dmg *= 1.6; } },
   swarm: { name: 'Swarm Season', desc: 'Far more monsters, each with much less HP.', d: D => { D.rate *= 1.9; D.hp *= .55; D.cap = 150; } },
@@ -118,7 +118,7 @@ function renderSetup() {
   $('#setupmode').innerHTML = [
     ['survival', '#4fa84a', 'Survival', 'Ten minutes in the open meadow. Explore, recruit, call bosses.', ''],
     ['arena', '#e0602a', 'Wild Arena', 'Ten waves in a closed ring, a reward after each, a boss at the end.', PROG.streak.now ? `${PROG.streak.now} won in a row: +${Math.round(streakBonus() * 100)}% coins` : ''],
-    ['daily', '#9a5fd0', 'Daily challenge', `${rule.name}: ${rule.desc} Five minutes.`, dailyDone() ? 'Done today. Come back tomorrow' : `First finish today: +${DAILY_PAY} coins`],
+    ['daily', '#9a5fd0', 'Daily challenge', `${rule.name}: ${rule.desc} Five minutes, as strong as Hard, with a boss.`, dailyDone() ? 'Done today. Come back tomorrow' : `First finish today: +${DAILY_PAY} coins`],
   ].map(([id, c, n, d, s]) => optBtn('mode', id, RUN.mode === id, c, `<b>${n}</b><p>${d}</p>${s ? `<small>${s}</small>` : ''}`)).join('');
   $('#setupdiff').parentElement.hidden = RUN.mode === 'daily';
   $('#setupdiff').innerHTML = Object.entries(BAL.diff).map(([id, D]) => {

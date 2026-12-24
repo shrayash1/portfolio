@@ -50,7 +50,7 @@ function bankCoins() { if (!S?.coins) return; const n = Math.round(S.coins * S.D
 // What the next run will be. Remembered between visits.
 const RUN = Object.assign({ mode: 'survival', diff: 'normal', arena: 'verdant' }, readJSON('pocketwilds-run'));
 if (!BAL.diff[RUN.diff]) RUN.diff = 'normal';
-const runOpts = () => RUN.mode === 'daily' ? { diff: 'normal', rule: dailyRule() } : { diff: RUN.diff, arena: RUN.mode === 'arena' && arenaOpen(RUN.arena) ? RUN.arena : null };
+const runOpts = () => RUN.mode === 'daily' ? { diff: BAL.daily.base, rule: dailyRule() } : { diff: RUN.diff, arena: RUN.mode === 'arena' && arenaOpen(RUN.arena) ? RUN.arena : null };
 function startGame() {
   if (SET.autoFs) goFullscreen();
   newRun(chosen); // this banks any coins from the run being left

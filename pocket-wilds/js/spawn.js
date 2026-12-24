@@ -62,7 +62,7 @@ function spawnMini(kind, at) {
 function addPod(owner, x, z) {
   const o = { x, z }; keepIn(o, 2);
   const en = spawn('sprigcub', [o.x, o.z]);
-  Object.assign(en, { pod: true, owner, def: POD_DEF, kind: 'pod', hp: owner.maxHp * .035, maxHp: owner.maxHp * .035, dmg: 0, xp: 1, r: .7, size: 1.9, spd: 0 });
+  Object.assign(en, { pod: true, owner, def: POD_DEF, kind: 'pod', hp: owner.maxHp * BAL.pod.hp, maxHp: owner.maxHp * BAL.pod.hp, life: BAL.pod.secs, dmg: 0, xp: 1, r: .7, size: 1.9, spd: 0 });
   anim('leafburst', o.x, .2, o.z, 2.4, 13);
 }
 const POD_DEF = { name: 'Healing Pod', role: 'pod', r: .7, size: 1.9 };

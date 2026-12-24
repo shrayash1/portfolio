@@ -152,11 +152,11 @@ const ROLES = {
     if ((a.t -= dt) <= 0 && d < 15) { a.m = 'under'; a.t = 1.7; en.under = true; anim('dust', en.x, .1, en.z, 2.4, 14); }
     return [ux, uz];
   },
-  // Bramblegore's healing pods: rooted, and they heal it until they are broken.
+  // Bramblegore's healing pods: rooted, and they heal it until they are broken or wither.
   pod(en, dt) {
     const b = en.owner;
-    if (b.dying > 0 || b.gone) { en.hp = 0; en.dying = .3; return STILL; }
-    if ((en.ai.t -= dt) <= 0) { en.ai.t = 1; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * .008); anim('sparkle', b.x + rand(-1.5, 1.5), rand(1, 4), b.z + rand(-1.5, 1.5), 1, 9); }
+    if (b.dying > 0 || b.gone || (en.life -= dt) <= 0) { en.hp = 0; en.dying = .3; return STILL; }
+    if ((en.ai.t -= dt) <= 0) { en.ai.t = 1; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * BAL.pod.heal); anim('sparkle', b.x + rand(-1.5, 1.5), rand(1, 4), b.z + rand(-1.5, 1.5), 1, 9); }
     return STILL;
   },
 };
