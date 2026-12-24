@@ -151,7 +151,7 @@ const BAL = {
     dmg: t => .6 + Math.min(1.5, t / 400),
     xp: t => 1 + t / 700,
     spd: t => 1 + Math.min(.2, Math.max(0, t - 180) / 1800),
-    boss: (level, n) => (.55 + level * .085) * (1 + n * .22),
+    boss: (level, n) => (.5 + level * .075 + (level / 15) ** 2.6) * (1 + n * .22), // keeps a boss fight at 30 to 45 s at any level, long enough to see all its phases
     bossDmg: t => Math.max(.85, .6 + Math.min(1.3, t / 450)),
   },
   // Spawning buys packs with a budget. rate(t) = budget per second; the wave breathes: `build` s of pressure, then `lull` s of calm.
@@ -162,7 +162,7 @@ const BAL = {
     cost: { chase: 1, flank: 1.8, leap: 1.8, ranged: 2, burrow: 3, support: 3, tank: 3 },
   },
   // A boss that comes looking for you (not one you called): weaker, announced `warn` seconds ahead, and packs ease off while it is up.
-  hunt: { hp: .7, dmg: .7, warn: 20, calm: .4 },
+  hunt: { hp: .42, dmg: .7, warn: 20, calm: .4 },
   elite: { hp: 4.5, dmg: 1.4, size: 1.35, xp: 5 },
   // Ranged monsters share one trigger: at most one shot per `gap` seconds in total, however many there are.
   shots: { gap: 1.1, speed: 8.5, dmg: .8, keep: [8, 12], every: [3.2, 4.6] },
@@ -175,7 +175,7 @@ const BAL = {
   arena: {
     r: 21, waves: 10, xp: 2.2, waveXp: .6, rest: 2.6, gap: 1.2, wavesTime: 60, restHeal: .4,
     budget: w => 7 + w * 12, hp: w => .85 + w * .33 + (w / 5.4) ** 2, dmg: w => .76 + w * .29, alive: w => 11 + w * 3,
-    boss: { hp: 1.35, dmg: .58, mini: 22 },
+    boss: { hp: .7, dmg: .58, mini: 22 },
     coins: w => 3 + w, clear: 60, firstWin: 60, first5: 40, streak: .1, streakMax: .5, // coins per wave; bonus for a win; +10% per win in a row up to +50%
   },
 };

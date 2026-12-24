@@ -96,7 +96,8 @@ function recordRun(win) {
   if (win && !S.daily) { PROG.wonEl[S.type] = 1; if (S.hits <= 15) PROG.won3.clean = 1; if (!A) PROG.won3[S.diff] = 1; }
   if (win && S.daily && !dailyDone()) { PROG.daily = { day: today(), n: PROG.daily.n + 1 }; PROG.bank += DAILY_PAY; out.push(`Daily challenge done: +${DAILY_PAY} coins.`); }
   if (A && !win && !A.won) PROG.streak.now = 0;
-  const m = addMastery(S.pid, Math.round(S.t / 60 + S.bosses.length * 2 + (win ? 5 : 0))); if (m) out.push(m + '.');
+  // An arena can end twice (won, then lost while staying on): only what is new counts.
+  const pts = Math.round(S.t / 60 + S.bosses.length * 2 + (win || A?.won ? 5 : 0)), m = addMastery(S.pid, pts - (S.mastPts || 0)); S.mastPts = pts; if (m) out.push(m + '.');
   checkAch();
   if (S.newAch.length) out.push(`Achievement${S.newAch.length > 1 ? 's' : ''}: ${S.newAch.join(', ')}.`);
   return out;

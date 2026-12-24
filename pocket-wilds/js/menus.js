@@ -257,7 +257,7 @@ function endRun(win, maxed = false) {
   sfx(win || maxed ? 'win' : 'gameover');
   const A = S.arena, best = readJSON('pocketwilds-best'), prev = best[S.pid] || 0, plain = !A && !S.daily && S.diff !== 'easy';
   if (plain && S.t > prev) { best[S.pid] = S.t; writeJSON('pocketwilds-best', best); }
-  const nm = formName() + (S.path ? `, ${S.path.name}` : ''), mins = Math.round(S.runLen / 60), notes = recordRun(win);
+  const nm = formName() + (S.path ? `, ${S.path.name}` : ''), mins = Math.round(S.runLen / 60), notes = recordRun(win || maxed);
   saveProg();
   $('#overtitle').textContent = A ? win ? 'Arena champion!' : `Out on wave ${A.wave}` : maxed ? 'Max level reached!' : win ? S.daily ? 'Challenge complete!' : 'Meadow champion!' : `${formName()} fainted`;
   $('#overwhere').innerHTML = `<span class="type" style="background:${S.D.c}">${S.daily ? 'Daily' : S.D.tag}</span> ${A ? A.def.name : S.daily ? RULES[S.daily].name : 'Survival'}`;

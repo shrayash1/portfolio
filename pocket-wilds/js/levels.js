@@ -127,7 +127,7 @@ function choose(o) {
 // Next level-up card, or back to the run.
 function afterPicks() {
   if (S.pendingLv > 0) openLevelUp();
-  else if (S.level >= MAX_LEVEL) endRun(false, true);
+  else if (S.level >= MAX_LEVEL && !S.arena) endRun(false, true); // an arena goes on: its waves decide when it ends
   else { showScreen(null); state = 'play'; last = performance.now(); lockMouse(); }
 }
 function renderKit() {
