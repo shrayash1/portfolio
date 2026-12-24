@@ -137,11 +137,11 @@ const BAL = {
   // ---------- difficulty ----------
   // One object per run (S.D). Everything that should feel easier or harder reads it; nothing else hard-codes a difficulty.
   diff: {
-    easy: { name: 'Explorer', tag: 'Easy', c: '#4ccf5c', hp: .78, dmg: .6, spd: .95, rate: .8, cap: 80, elite: .5, heal: 1.35, xp: 1.2, coin: 1, bank: 1, capture: .7, rare: 1.25, bossHp: .8, bossCd: 1.3, tele: 1.3, help: .75, shop: 1, picks: 4, rerolls: 4, smart: 0, bosses: [],
+    easy: { name: 'Explorer', tag: 'Easy', c: '#4ccf5c', hp: .78, dmg: .6, spd: .95, rate: .8, cap: 80, elite: .5, heal: 1.35, xp: 1.2, coin: 1, bank: 1, capture: .7, rare: 1.25, bossHp: .8, bossCd: 1.3, tele: 1.3, help: .75, shop: 1, bag: 3, picks: 4, rerolls: 4, smart: 0, bosses: [],
       desc: 'Learn the game at your own pace.', points: ['Softer hits and slower waves', 'More healing and experience', '4 choices at every level-up', 'Recruiting is easier'] },
-    normal: { name: 'Adventure', tag: 'Medium', c: '#f6c445', hp: 1, dmg: 1, spd: 1, rate: 1, cap: 110, elite: 1, heal: 1, xp: 1, coin: 1, bank: 1.25, capture: 1, rare: 1, bossHp: 1, bossCd: 1, tele: 1, help: .3, shop: 1, picks: 3, rerolls: 2, smart: .35, bosses: [360],
+    normal: { name: 'Adventure', tag: 'Medium', c: '#f6c445', hp: 1, dmg: 1, spd: 1, rate: 1, cap: 110, elite: 1, heal: 1, xp: 1, coin: 1, bank: 1.25, capture: 1, rare: 1, bossHp: 1, bossCd: 1, tele: 1, help: .3, shop: 1, bag: 3, picks: 3, rerolls: 2, smart: .35, bosses: [360],
       desc: 'The way Pocket Wilds is meant to be played.', points: ['Balanced monsters and bosses', 'Packs work together', 'Coins you bank count ×1.25'] },
-    hard: { name: 'Survival', tag: 'Hard', c: '#e8483a', hp: 1.25, dmg: 1.25, spd: 1.05, rate: 1.15, cap: 140, elite: 2, heal: .7, xp: 1.05, coin: 1.25, bank: 2, capture: 1.15, rare: 1.15, bossHp: 1.25, bossCd: .72, tele: .82, help: 0, shop: 2.5, picks: 3, rerolls: 2, smart: 1, bosses: [285, 480],
+    hard: { name: 'Survival', tag: 'Hard', c: '#e8483a', hp: 1.25, dmg: 1.25, spd: 1.05, rate: 1.15, cap: 140, elite: 2, heal: .7, xp: 1.05, coin: 1.25, bank: 2, capture: 1.15, rare: 1.15, bossHp: 1.25, bossCd: .72, tele: .82, help: 0, shop: 2.5, bag: 2, picks: 3, rerolls: 2, smart: 1, bosses: [285, 480],
       desc: 'For players who know their partner well.', points: ['Tougher, faster and smarter packs', 'Twice the elites, extra boss attacks', 'Healing is scarce', 'Coins you bank count ×2, upgrades cost ×2.5'] },
   },
 
@@ -173,6 +173,18 @@ const BAL = {
   shots: { gap: 1.1, speed: 8.5, dmg: .8, keep: [8, 12], every: [3.2, 4.6] },
 
   // ---------- economy ----------
+  // ---------- the Store ----------
+  // A Medium win banks about 140 coins: two Pet Balls or one type ball. The ball that can't fail costs about four wins.
+  // ring: how long the capture ring takes. hold: chance the ball stays shut. A ball that breaks open is gone, but every try at the same pet holds `ballAgain` better.
+  balls: {
+    ball: { price: 50, ring: 1, hold: { Common: .8, Uncommon: .6, Rare: .4, Legendary: .2 } },
+    comet: { price: 90, ring: .75, hold: { Common: .9, Uncommon: .75, Rare: .55, Legendary: .35 } },
+    type: { price: 110, ring: .6, hold: { Common: .95, Uncommon: .9, Rare: .8, Legendary: .6 } }, // on its own type; on others it is a Pet Ball
+    crown: { price: 600, wait: 1.5, reach: 9, hold: { Common: 1, Uncommon: 1, Rare: 1, Legendary: 1 } }, // wait: seconds to change your mind
+  },
+  ballAgain: .1,
+  // Help items: prices, and how many you may use in a run is `bag` in each difficulty's row.
+  help: { basket: { price: 25, heal: .35 }, charm: { price: 30 }, boom: { price: 30 }, pull: { price: 15 }, whistle: { price: 60 } },
   coins: { perOrb: 8, perOrbRich: 16, rich: 100, full: 200, boss: 15 },
   chest: { base: 15, step: 10, scroll: .2 },
 

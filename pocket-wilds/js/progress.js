@@ -162,14 +162,19 @@ function renderProgress() {
     box.innerHTML = tbl('Survival', rows('survival')) + tbl('Wild Arena', rows('arena')) + `<section class="dexsec"><h4>Arenas</h4><div class="achs">${Object.entries(ARENAS).map(([id, A]) => { const r = arenaRec(id); return `<div class="ach" style="border-left:6px solid ${A.c}"><b>${A.name}</b><span class="pay">${r.wins ? `Won ${r.wins}×` : arenaOpen(id) ? 'Not won yet' : 'Closed'}</span><small>${r.best ? 'Best wave ' + r.best : arenaOpen(id) ? 'Not tried yet' : ARENA_KEY[id].how}</small></div>`; }).join('')}</div>
       <p class="dexblurb">Arena wins in a row: ${PROG.streak.now} now, ${PROG.streak.best} at best. Daily challenges finished: ${PROG.daily.n}. Longest streak: ×${PROG.rec.streak || 0}.</p></section>`;
   } else {
-    box.innerHTML = `<p class="dexblurb">Trails your partner leaves while it moves. They are only for show.</p><div class="achs">${Object.entries(LOOKS).map(([k, [n, , , price, how]]) => {
-      const own = lookOpen(k), on = PROG.look === k;
-      return `<button class="ach look ${on ? 'done' : ''}" data-look="${k}" aria-pressed="${on}"><b>${n}</b><span class="pay">${on ? 'Worn' : own ? 'Wear' : price ? `${price} coins` : 'Earned'}</span><small>${own ? 'Yours' : [price ? '' : '', how].filter(Boolean).join('') || 'Buy with coins'}</small></button>`;
-    }).join('')}</div>`;
-    box.querySelectorAll('[data-look]').forEach(b => b.onclick = () => {
-      const k = b.dataset.look, price = LOOKS[k][3];
-      if (!lookOpen(k)) { if (!price || PROG.bank < price) { sfx('weak'); return; } PROG.bank -= price; PROG.looks[k] = 1; sfx('item'); }
-      PROG.look = PROG.look === k ? null : k; saveProg(); renderProgress(); box.querySelector(`[data-look="${k}"]`).focus();
-    });
+    box.innerHTML = '<p class="dexblurb">Trails your partner leaves while it moves. They are only for show.</p><div class="achs"></div>';
+    renderLooks(box.lastElementChild, renderProgress);
   }
+}
+// The trail buttons, in Progress and in the Store. again: redraws the screen they are on.
+function renderLooks(box, again) {
+  box.innerHTML = Object.entries(LOOKS).map(([k, [n, , , price, how]]) => {
+    const own = lookOpen(k), on = PROG.look === k;
+    return `<button class="ach look ${on ? 'done' : ''}" data-look="${k}" aria-pressed="${on}"><b>${n}</b><span class="pay">${on ? 'Worn' : own ? 'Wear' : price ? `${price} coins` : 'Earned'}</span><small>${own ? 'Yours' : how || 'Buy with coins'}</small></button>`;
+  }).join('');
+  box.querySelectorAll('[data-look]').forEach(b => b.onclick = () => {
+    const k = b.dataset.look, price = LOOKS[k][3];
+    if (!lookOpen(k)) { if (!price || PROG.bank < price) { sfx('weak'); return; } PROG.bank -= price; PROG.looks[k] = 1; sfx('item'); }
+    PROG.look = PROG.look === k ? null : k; saveProg(); again(); $(`#${screen} [data-look="${k}"]`).focus();
+  });
 }

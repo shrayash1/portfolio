@@ -109,6 +109,21 @@ Everything that differs between Easy, Medium and Hard is one row in `BAL.diff`: 
 | First arena win / first time past wave 5 | 75 more / 40 more, once per arena |
 | Daily challenge | 60, once a day |
 
+### What coins buy
+
+The Store opens from the title menu, the shop panel and the pause menu. Balls and help items are kept until used.
+
+| Pet ball | Price | Chance to hold a common, uncommon, rare, legendary pet | Average coins for one catch |
+|---|---|---|---|
+| Pet Ball | 50 | 80 %, 60 %, 40 %, 20 % | 61, 77, 103, 148 |
+| Comet Ball | 90 | 90 %, 75 %, 55 %, 35 % | 99, 116, 149, 202 |
+| Fire, Water, Grass or Ground Ball, on its own type | 110 | 95 %, 90 %, 80 %, 60 % | 116, 121, 134, 170 |
+| Crown Ball | 600 | always, at once | 600 |
+
+A type ball works like a Pet Ball on other types. Every ball that breaks open makes the next try at that pet hold 10 % better. Before, catching was free and never failed.
+
+Help items cost 15–60. You may use three in a run, two on Hard and in the daily challenge, so a big bank can't buy a win: with two healing or shield items in every run a careless player survived 14 of 40 Hard runs, against 12 of 40 without. Three upgrades before a run help far more (24 of 40), which is why those cost 2.5 times as much on Hard.
+
 On Hard a survival win banks about 410 and a repeat arena win about 185. Before this correction a repeat arena win paid 181 on Medium in under five minutes, which made survival pointless. Upgrades before a run cost 20–60 each on Easy, Medium and in the daily challenge, and 2.5 times that on Hard, so a big bank can't buy three for every Hard run; all paid trails together 1,440. The 22 achievements pay 1,810 in total, once.
 
 ## 6. Speed

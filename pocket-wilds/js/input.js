@@ -27,6 +27,8 @@ addEventListener('keydown', e => {
   if (is('map') && (state === 'play' || screen === 'pause' || screen === 'bigmap')) { e.preventDefault(); toggleMap(); }
   if (is('ult') && state === 'play') { e.preventDefault(); useUlt(); }
   if (is('interact') && state === 'play' && !e.repeat) interact();
+  if (is('ball') && !e.repeat) switchBall();
+  if (state === 'play' && !e.repeat && /^Digit[1-5]$/.test(e.code)) useHelp(Object.keys(HELP)[+e.code.slice(5) - 1]);
   if (is('dash') && !e.repeat) dash();
   if (is('jump') && state === 'play') { e.preventDefault(); if (!e.repeat) jump(); }
   if (is('mute') && !e.repeat) toggleMute();
@@ -34,7 +36,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter' && screen === 'title' && document.activeElement === document.body) toSelect();
   if (e.code === 'Escape' || is('pause')) {
     if (performance.now() - lastUnlockPause < 300) return;
-    if (['help', 'settings', 'credits', 'dex', 'progress'].includes(screen)) closeSub();
+    if (['help', 'settings', 'credits', 'dex', 'progress', 'store'].includes(screen)) closeSub();
     else if (screen === 'shop') toSetup();
     else if (screen === 'setup') toSelect();
     else if (screen === 'bigmap') setPause(false);
@@ -96,6 +98,7 @@ addEventListener('pointercancel', pointerEnd);
 $('#ultbtn').onclick = useUlt;
 $('#pausebtn').onclick = () => setPause(true);
 $('#bossbtn').onclick = interact;
+$('#capui').addEventListener('pointerdown', e => { e.preventDefault(); switchBall(); });
 $('#dashbtn').addEventListener('pointerdown', e => { e.preventDefault(); dash(); });
 $('#jumpbtn').addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
 // The button also sets the default: leave full screen with it and the game stops going back on its own.

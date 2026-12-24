@@ -37,7 +37,7 @@ function newRun(pid, opts = {}) {
     budget: 2, pack: null, alive: 0, hunts: 0, shotT: 0, dangers: [],
     hp: a.hp, maxHp: a.hp, spd: a.spd, armor: a.armor, dmg: a.dmg, cd: 1, area: 1, magnet: 3, regen: a.regen,
     x: 0, z: 0, bx: 1.2, bz: 1.6, bBack: false, bRight: false, inv: 0, pillars: [], moving: false, faceBack: false, faceRight: false, view: 'front',
-    newUnlocks: [], lastSave: 0, ultWasReady: false,
+    bagUsed: 0, used: {}, ball: null, newUnlocks: [], lastSave: 0, ultWasReady: false,
     moves: { [a.move]: { l: 1, t: .5, a: 0 } }, traits: {},
     enemies: [], shots: [], gems: [], fx: [], anims: [], orbs: {}, whips: [], jets: [], cones: [], zones: [], falls: [], eshots: [], wave: null,
     patches: [], bursts: [], blooms: [], rareK: rollRare(D), rareT: rand(30, 120), py: groundH(0, 0), pv: 0, camY: groundH(0, 0), dashT: 0, dashCd: 0, mx: 0, mz: 1, art: artFor(a.style), ab: ABILITIES[a.ability],
@@ -69,7 +69,7 @@ function newRun(pid, opts = {}) {
   const sid = partnerStatus(a); $('#pstatus').textContent = STATUS[sid].name; $('#pstatus').style.background = STATUS[sid].color;
   $('#bossbar').hidden = true; $('#bosstag').textContent = '';
   $('#diffchip').textContent = S.daily ? 'Daily' : D.tag; $('#diffchip').style.setProperty('--c', S.daily ? '#c9a0f0' : D.c);
-  renderKit();
+  renderKit(); renderBag();
 }
 
 // ---------- effects ----------

@@ -40,12 +40,13 @@
   <div id="pops"></div>
   <div id="streak" hidden><small>Streak</small><b id="streakn">×0</b></div>
   <div id="slots" aria-label="Moves"></div>
+  <div id="bag" aria-label="Help items"></div>
   <button id="dashbtn" class="touch" aria-label="Dash">Dash</button>
   <button id="jumpbtn" class="touch" aria-label="Jump">Jump</button>
   <button id="ultbtn" disabled aria-label="Ultimate (R)"><span><b id="ultname">Wildfire</b><span id="ultpct">0%</span><kbd class="ultkey">R</kbd></span></button>
   <div id="prompt" hidden></div>
   <div id="rarept" hidden><i></i><img class="px" alt=""><small></small></div>
-  <div id="capui" hidden><b></b><div class="bar"><i></i></div><small></small></div>
+  <div id="capui" hidden><b></b><div class="bar"><i></i></div><small></small><em></em></div>
   <div id="capflash"></div>
   <div id="capcard" class="plate" hidden></div>
   <div class="hint" id="hint">Click to lock the mouse, then move it to look around · WASD to move · Space to jump · Shift to dash · R for ultimate · E at chests and altars · Esc to pause</div>
@@ -62,6 +63,7 @@
     <div class="row shopbank" id="titlecoins"><img id="titlecoinimg" class="px" alt="Wild coins"><b id="titlebank">0</b><span class="small">coins banked</span></div>
     <div class="menu">
       <button class="btn" id="playbtn">Play</button>
+      <button class="btn ghost" data-open="store">Store</button>
       <button class="btn ghost" data-open="progress">Progress and looks</button>
       <button class="btn ghost" data-open="dex">Wild Dex</button>
       <button class="btn ghost" data-open="help">How to play</button>
@@ -137,7 +139,8 @@
       <p><b>Wild Arena.</b> Ten waves in a closed ring, with a reward to choose after each one. Every arena's floor does something: fire vents, ice, spore clouds or falling boulders. Clear wave 5 to open the next arena, and win several in a row for more coins.</p>
       <p><b>Reading the ground.</b> A red shape shows where an attack will land and fills up as a countdown. Rings that roll outward have to be jumped or dashed through.</p>
       <p><b>Abilities and status effects.</b> Every partner has its own ability, like Full Blaze for the fire starter. Moves can also leave a status on monsters: fire <b>burns</b>, water <b>chills</b> (keep chilling a monster and it <b>freezes</b> solid for a moment, then resists for a while), grass <b>poisons</b> and ground <b>dazes</b>. Open the <b>Wild Dex</b> to read every partner's ability, stats and moves.</p>
-      <p><b>Recruits.</b> Each monster has a challenge (see the Wild Dex), such as defeating 150 of them, freezing 80 monsters or breaking 40 stones. Progress is kept between runs. Finish it and, in a later run, the monster may roam the map (one per run, more often the commoner it is), with an arrow pointing to it. It only fights if you get close, then runs. Bring it below a quarter of its HP and stay in its ring: 12 seconds normally, longer if your type is strong against it (water on fire), shorter if weak (fire on water). Leave for 5 seconds and it resets. Bosses are Legendary: their challenges are harder, and capturing one adds a Legendary power-up to every partner's level-up picks.</p>
+      <p><b>Recruits.</b> Each monster has a challenge (see the Wild Dex), such as defeating 150 of them, freezing 80 monsters or breaking 40 stones. Progress is kept between runs. Finish it and, in a later run, the monster may roam the map (one per run, more often the commoner it is), with an arrow pointing to it. It only fights if you get close, then runs. Bring it below a quarter of its HP and stay in its ring: 12 seconds normally, longer if your type is strong against it (water on fire), shorter if weak (fire on water). Leave for 5 seconds and it resets. A full ring throws a <b>pet ball</b>, so bring some from the Store. A ball can break open: then it is gone, but the next try at that pet holds 10% better. A Crown Ball catches at once, without a fight. Bosses are Legendary: their challenges are harder, and capturing one adds a Legendary power-up to every partner's level-up picks.</p>
+      <p><b>The Store.</b> Spend banked coins on pet balls, help items and trails, from the title menu, before a run or while paused. Balls and items stay yours until you use them. Keys 1 to 5 use a help item, three in a run (two on Hard and in the daily challenge). <kbd>B</kbd>, or a tap on the pet's name plate, changes the ball.</p>
       <p><b>The world.</b> Seven regions, each with its own look and its own monsters: fire in the badlands, water in the snow and marsh, grass in the woods, rock in the highlands. Regions change your damage too: fire is strong in the Ember Badlands and weak in Frost Hollow, water the other way round, and so on. Until level 10 the wilds stay calm: no region penalties or region monsters, and no elites, hordes or rare pets. The number beside the region name shows it, and the Wild Dex lists it per partner. Trees, ponds and stones block the way; stones break when you hit them. Hordes close in from time to time, and glowing elites hit harder but drop coins.</p>
       <h3>Type matchups</h3>
       <div class="chart"><table>
@@ -196,13 +199,27 @@
   </div>
 </div>
 
+<div class="screen" id="store" hidden>
+  <div class="box">
+    <div class="storetop"><h2>Store</h2><div class="row shopbank"><img id="storeimg" class="px" alt="Wild coins"><b id="storecoins">0</b><span class="small">coins in the bank</span></div><button class="btn ghost" data-close>Back</button></div>
+    <h3 class="sect">Pet balls</h3>
+    <p class="small" style="margin:0">You need one to catch a rare pet, and you keep them until you throw them. The numbers are the chance that the ball holds. If a pet breaks out, the next try holds 10% better.</p>
+    <div class="stock" id="storeballs"></div>
+    <h3 class="sect">Help items</h3>
+    <p class="small" style="margin:0">Use them during a run with keys 1 to 5, or tap them. Three in a run, two on Hard and in the daily challenge.</p>
+    <div class="stock" id="storehelp"></div>
+    <h3 class="sect">Trails</h3>
+    <div class="achs" id="storelooks"></div>
+  </div>
+</div>
+
 <div class="screen" id="shop" hidden>
   <div class="box center">
     <h2 style="font-size:2.3rem;color:var(--gold)">Prepare for the run</h2>
     <p class="small" style="margin:0">Spend banked coins on any, all or none of these. They last for this run only. Keys 1, 2 and 3 work too. <b id="shopnote"></b></p>
     <div class="row shopbank"><img id="shopimg" class="px" alt="Wild coins"><b id="shopcoins">0</b><span class="small">coins in the bank</span></div>
     <div class="choices" id="shopcards"></div>
-    <div class="row" style="justify-content:center"><button class="btn" id="shopstart">Start run</button><button class="btn ghost" id="shopback">Back</button></div>
+    <div class="row" style="justify-content:center"><button class="btn" id="shopstart">Start run</button><button class="btn ghost" data-open="store">Pet balls and items</button><button class="btn ghost" id="shopback">Back</button></div>
   </div>
 </div>
 
@@ -244,6 +261,7 @@
       <button class="btn ghost" id="quitbtn">Quit to title</button>
       <button class="btn ghost" id="restartbtn">Restart</button>
       <button class="btn ghost" id="mapbtn">Map</button>
+      <button class="btn ghost" data-open="store">Store</button>
       <button class="btn ghost" data-open="dex">Wild Dex</button>
       <button class="btn ghost" data-open="help">Help</button>
       <button class="btn ghost" data-open="settings">Settings</button>
@@ -298,6 +316,7 @@
 <script src="js/levels.js"></script>
 <script src="js/arena.js"></script>
 <script src="js/progress.js"></script>
+<script src="js/store.js"></script>
 <script src="js/menus.js"></script>
 <script src="js/dex.js"></script>
 <script src="js/input.js"></script>

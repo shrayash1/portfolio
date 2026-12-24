@@ -263,7 +263,7 @@ function artFor(id) {
 const PS = k => S.art.sm[k] || SM[k];
 const PV = k => S.art.vfx[k] || VFX[k];
 const PT = k => S.art.tex[k] || TEX[k];
-const PROG = Object.assign({ paths: {}, items: {}, bank: 0, kills: {}, st: {}, fast: {}, ready: [], unlocked: [], survived5: false, bossBeaten: false, won: false }, readJSON('pocketwilds-progress'));
+const PROG = Object.assign({ paths: {}, items: {}, bag: {}, bank: 0, kills: {}, st: {}, fast: {}, ready: [], unlocked: [], survived5: false, bossBeaten: false, won: false }, readJSON('pocketwilds-progress'));
 const saveProg = () => writeJSON('pocketwilds-progress', PROG);
 const isUnlocked = id => !!STARTERS[id] || PROG.unlocked.includes(id);
 

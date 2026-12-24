@@ -96,11 +96,12 @@ function renderDexList() {
 function renderDexCard() {
   const k = dexSel, p = PARTNERS[k], s = dexSeen(k), el = $('#dexcard'), no = String(p.no).padStart(3, '0');
   const have = p.need ? (ready(k) ? p.need : Math.min(p.need, chCount(k))) : 0, done = p.need && ready(k);
-  // The three recruiting steps, with the current one highlighted.
+  // The recruiting steps, with the current one highlighted.
   const how = !p.need ? '' : `<div class="steps">
       <div class="${have >= p.need ? 'ok' : 'now'}"><b>1 · Complete the challenge</b><span>${DEX[k].ch[2]}. Progress is kept between runs.</span><div class="bar"><i style="width:${have / p.need * 100}%"></i></div><small>${have} / ${p.need}</small></div>
       <div class="${done ? 'now' : ''}"><b>2 · It appears in the wild</b><span>From level 10, one finished challenge per run gets a chance to appear: ${Math.round(RARE_CHANCE[p.rarity] * 100)}% for this ${p.rarity.toLowerCase()} monster. It roams the map and an arrow points to it. It fights back only if you get close, then runs.</span></div>
       <div><b>3 · Weaken and capture it</b><span>Bring it below a quarter of its HP, then stay in its ring. With your ${PARTNERS[chosen].type} partner this is a <b>${capInfo(k, PARTNERS[chosen].type).label.toLowerCase()} catch: ${capInfo(k, PARTNERS[chosen].type).secs} seconds</b>. A type strong against it is harder to catch with, a weak one easier. Leave the ring for ${CAP_GRACE} seconds and the timer resets as it runs off.</span></div>
+      <div class="${done && ownBalls().length ? 'ok' : ''}"><b>4 · Bring a pet ball</b><span>A full ring throws a ball from the Store. Chance to hold this pet: ${Object.keys(BALLS).filter(b => !BALLS[b].type || BALLS[b].type === p.type).map(b => `${BALLS[b].name} ${Math.round(ballStat(b, p.type).hold[p.rarity] * 100)}%`).join(', ')}. ${ownBalls().length ? `You have ${ownBalls().map(b => `${inBag(b)} ${BALLS[b].name}${inBag(b) > 1 ? 's' : ''}`).join(', ')}.` : 'You have none yet.'}</span></div>
     </div>${LEGEND_TRAIT[k] ? `<p class="note"><b>Legendary power-up:</b> capturing it adds ${TRAITS[LEGEND_TRAIT[k]].name} to every partner's level-up picks. ${TRAITS[LEGEND_TRAIT[k]].desc.replace('Legendary: ', '')}</p>` : ''}`;
   if (s === 'unseen') {
     el.innerHTML = `<div class="dextop"><div class="portrait">${dexImg(k, 0, 'big', 'shadow')}</div>
@@ -191,7 +192,7 @@ const SET_TABS = {
     ['toggle', 'showRadar', 'Minimap'], ['toggle', 'showStreak', 'Kill streak counter'], ['toggle', 'showSlots', 'Move slots', 'The move icons at the bottom left'],
     ['toggle', 'showHint', 'Control hints', 'The line of controls at the start of a run'], ['toggle', 'autoFs', 'Full screen by default', 'Goes full screen on your first click or key press and when a run starts'] ] },
 };
-const KEY_NAMES = { fs: 'Full screen', jump: 'Jump', dash: 'Dash', ult: 'Ultimate', interact: 'Interact (chests, altars)', map: 'Meadow map', pause: 'Pause', mute: 'Mute', reroll: 'Reroll (level-up)', skip: 'Skip (level-up)' };
+const KEY_NAMES = { fs: 'Full screen', jump: 'Jump', dash: 'Dash', ult: 'Ultimate', interact: 'Interact (chests, altars)', map: 'Meadow map', pause: 'Pause', mute: 'Mute', reroll: 'Reroll (level-up)', skip: 'Skip (level-up)', ball: 'Change pet ball' };
 const keyLabel = c => ({ Space: 'Space', Tab: 'Tab', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', AltLeft: 'Alt', Enter: 'Enter' }[c] || c.replace(/^Key|^Digit/, '').replace(/^Arrow/, '↑ '));
 let setTab = 'sound', waitKey = null, resetAsk = false;
 function resetGame() {

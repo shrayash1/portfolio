@@ -347,13 +347,27 @@ const SMALL = {
   it_lens: [16, 16, x => { e(x, 7, 7, 5, 5, '#5a5560'); e(x, 7, 7, 3.5, 3.5, '#9fe0f4'); r(x, 5, 5, 2, 2, '#ffffff'); poly(x, '#5a5560', 10, 11, 12, 9, 15, 13, 13, 15); }],
   it_crown: [16, 16, x => { poly(x, '#f2c230', 2, 13, 2, 5, 5, 9, 8, 3, 11, 9, 14, 5, 14, 13); r(x, 7, 9, 2, 2, '#e8483a'); r(x, 3, 11, 10, 1, '#c8961e'); }],
   it_core: [16, 16, x => { poly(x, '#a8640a', 8, 1, 14, 8, 8, 15, 2, 8); poly(x, '#f2a20a', 8, 3, 12, 8, 8, 13, 4, 8); e(x, 8, 8, 2, 2, '#fff2c0'); }],
-  // The Wild Orb: teal and gold with a green gem latch.
-  orb: [20, 20, x => { e(x, 10, 10, 8.5, 8.5, '#e8b83a'); x.fillStyle = '#2aa79b'; x.beginPath(); x.arc(10, 10, 8.5, Math.PI, 0); x.fill(); e(x, 7, 6, 2.4, 1.6, '#8fe8dc'); r(x, 1.5, 9, 17, 2, '#1d2433'); poly(x, '#1d2433', 10, 5.5, 14, 10, 10, 14.5, 6, 10); poly(x, '#7fe05a', 10, 7, 12.5, 10, 10, 13, 7.5, 10); }],
-  orbopen: [24, 24, x => { x.fillStyle = '#2aa79b'; x.beginPath(); x.arc(12, 8, 8.5, Math.PI, 0); x.fill(); x.fillStyle = '#e8b83a'; x.beginPath(); x.arc(12, 15, 8.5, 0, Math.PI); x.fill(); r(x, 3.5, 8, 17, 1.5, '#1d2433'); r(x, 3.5, 14, 17, 1.5, '#1d2433'); e(x, 12, 11.5, 6, 2.2, '#ffffff'); }],
+  it_whistle: [16, 16, x => { r(x, 1, 5, 9, 4, '#3a9a4a'); e(x, 10, 9, 4.5, 4.5, '#3a9a4a'); e(x, 10, 9, 2, 2, '#1d2433'); r(x, 2, 5, 7, 1, '#8fe07a'); r(x, 6, 3, 2, 3, '#1d2433'); poly(x, '#f2c230', 12, 1, 15, 3, 13, 5); }],
   it_time: [16, 16, x => { poly(x, '#a01868', 8, 1, 14, 6, 8, 15, 2, 6); poly(x, '#e0409a', 8, 3, 12, 6, 8, 12, 4, 6); poly(x, '#ffc4e4', 8, 3, 10, 6, 8, 8, 6, 6); r(x, 6, 4, 1, 1, '#ffffff'); }],
   it_candy: [16, 16, x => { poly(x, '#f2c230', 1, 5, 4, 8, 1, 11); poly(x, '#f2c230', 15, 5, 12, 8, 15, 11); e(x, 8, 8, 4.5, 4, '#ef6f94'); r(x, 6, 6, 2, 2, '#ffffff'); r(x, 9, 9, 1, 1, '#ffe6ee'); }],
   crate: [24, 24, x => { r(x, 2, 4, 20, 18, '#8a5a36'); r(x, 2, 4, 20, 3, '#b58a5a'); r(x, 2, 19, 20, 3, '#6b4429'); r(x, 2, 4, 3, 18, '#a8784a'); r(x, 19, 4, 3, 18, '#6b4429'); poly(x, '#6b4429', 5, 18, 7, 18, 19, 8, 19, 6, 17, 6, 5, 16); r(x, 11, 10, 2, 2, '#e8c070'); }],
 };
+
+// Pet balls, shut and open: [top, bottom, shine, gem, extra drawing on the top half].
+const BALL_ART = {
+  ball: ['#2aa79b', '#e8b83a', '#8fe8dc', '#7fe05a'],
+  comet: ['#c9cfe0', '#4a4fa8', '#ffffff', '#6fe0f4', x => { poly(x, '#4a4fa8', 12, 3, 16, 7, 14, 8, 10, 3); r(x, 11, 3, 2, 2, '#ffffff'); }],
+  fire: ['#f08030', '#7a2a1e', '#ffd08a', '#ffe36e', x => poly(x, '#c8341e', 11, 7, 12, 3, 14, 5, 16, 4, 16, 8)],
+  water: ['#4a9be8', '#1f4a7a', '#bfe6ff', '#9fe0f4', x => { r(x, 11, 5, 3, 1, '#bfe6ff'); r(x, 13, 7, 3, 1, '#bfe6ff'); }],
+  grass: ['#5cae4a', '#2f5a2a', '#c4f08a', '#e8f07a', x => e(x, 13, 5.5, 2.8, 1.4, '#a6e05a', -.6)],
+  ground: ['#c8a060', '#6b4429', '#f0d8a0', '#e8e0d0', x => { r(x, 11, 4, 3, 2, '#8a5a36'); r(x, 14, 6, 2, 2, '#8a5a36'); }],
+  crown: ['#fbf3dc', '#f2c230', '#ffffff', '#e8483a', x => poly(x, '#c8961e', 5, 4, 5, 0, 8, 2, 10, -1, 12, 2, 15, 0, 15, 4)],
+};
+for (const [k, [top, bot, shine, gem, extra]] of Object.entries(BALL_ART)) {
+  const half = (x, cx, cy, c, from) => { x.fillStyle = c; x.beginPath(); x.arc(cx, cy, 8.5, from, from + Math.PI); x.fill(); };
+  SMALL['ball_' + k] = [20, 20, x => { half(x, 10, 10, bot, 0); half(x, 10, 10, top, Math.PI); e(x, 6.5, 6, 2.2, 1.5, shine); extra?.(x); r(x, 1.5, 9, 17, 2, '#1d2433'); poly(x, '#1d2433', 10, 5.5, 14, 10, 10, 14.5, 6, 10); poly(x, gem, 10, 7, 12.5, 10, 10, 13, 7.5, 10); }];
+  SMALL['open_' + k] = [24, 24, x => { half(x, 12, 8, top, Math.PI); half(x, 12, 15, bot, 0); r(x, 3.5, 8, 17, 1.5, '#1d2433'); r(x, 3.5, 14, 17, 1.5, '#1d2433'); e(x, 12, 11.5, 6, 2.2, '#ffffff'); }];
+}
 
 // A round fireball with flame tongues all around, so it reads the same from any side.
 function fireball(x, o) {

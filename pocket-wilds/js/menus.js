@@ -1,7 +1,7 @@
 // =====================================================================
 // Screens & menus
 // =====================================================================
-const SCREENS = ['title', 'select', 'help', 'settings', 'credits', 'dex', 'pause', 'bigmap', 'setup', 'progress', 'shop', 'levelup', 'reward', 'evolve', 'over'];
+const SCREENS = ['title', 'select', 'help', 'settings', 'credits', 'dex', 'pause', 'bigmap', 'setup', 'progress', 'store', 'shop', 'levelup', 'reward', 'evolve', 'over'];
 function showScreen(id) {
   screen = id;
   for (const s of SCREENS) $('#' + s).hidden = s !== id;
@@ -12,8 +12,8 @@ function showScreen(id) {
   if (id === 'title') { $('#titlebank').textContent = PROG.bank; $('#titlecoinimg').src = SRC.sm.wcoin.toDataURL(); }
   $('#hud').hidden = inMenu;
 }
-function openSub(id) { returnTo = screen; if (id === 'settings') { waitKey = null; resetAsk = false; renderSettings(); } if (id === 'progress') renderProgress(); if (id === 'dex') { dexSel = chosen; dexStage = 0; renderDex(); } showScreen(id); $('#' + id).querySelector('button, input')?.focus(); }
-function closeSub() { showScreen(returnTo); $('#' + returnTo)?.querySelector('button')?.focus(); }
+function openSub(id) { returnTo = screen; if (id === 'settings') { waitKey = null; resetAsk = false; renderSettings(); } if (id === 'progress') renderProgress(); if (id === 'store') renderStore(); if (id === 'dex') { dexSel = chosen; dexStage = 0; renderDex(); } showScreen(id); $('#' + id).querySelector('button, input')?.focus(); }
+function closeSub() { if (returnTo === 'shop') { shopCart = new Set(); renderShop(); } showScreen(returnTo); $('#' + returnTo)?.querySelector('button')?.focus(); }
 let bannerTimer;
 function banner(text, sub = '') {
   $('#bannerbox').innerHTML = text + (sub ? `<small>${sub}</small>` : '');

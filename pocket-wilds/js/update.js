@@ -101,7 +101,7 @@ function update(dt) {
     }
     const sp = tickStatus(en, dt);
     if (en.dying > 0) continue;
-    if (en.rare) { tickCapture(en, d, dt); if (en.gone) continue; }
+    if (en.rare) { tickCapture(en, d, dt); if (state === 'capture') continue; }
     // Frozen or dazed monsters stand still, whatever they were doing.
     if (sp) { if (en.rare) rareMove(en, dx, dz, d, dt, sp); else think(en, dt, d, sp); }
     else if (en.y > 0) en.y = Math.max(0, en.y - 9 * dt);
