@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { buildBreak, land, TRAIL, BRIDGE, riverBed, CAMP, campY } from "./ch-break-scene";
+import { buildBreak, land, TRAIL, BRIDGE, riverBed, riverZ, RIVER_Z, CAMP, campY } from "./ch-break-scene";
 
 // jsdom has no 2D canvas: a context whose every call is a no-op is enough to build the scene's geometry
 const noop: unknown = new Proxy(() => noop, { get: (_t, k) => (k === "canvas" ? document.createElement("canvas") : noop), apply: () => noop });
@@ -81,4 +81,12 @@ it("perf: the terrain casts no shadow, distant crowns are low-detail and don't c
   const [near, far] = crowns.sort((a, b) => b.geometry.getAttribute("position").count - a.geometry.getAttribute("position").count);
   expect(near.castShadow).toBe(true); expect(far.castShadow).toBe(false);
   expect(far.geometry.getAttribute("position").count).toBeLessThan(near.geometry.getAttribute("position").count);
+});
+
+it("the gorge bends out of sight both ways: from the bridge you look at rock, never down a straight slot into the sky; the river runs through all of it", () => {
+  for (const side of [-1, 1]) for (const aim of [-6, -3, 0, 3, 6]) { // looking along it from the middle of the bridge, a little to either hand
+    let top = -99; for (let d = 20; d < 110; d += 2) top = Math.max(top, land(side * d, RIVER_Z + aim * d / 60) - 0.12 * d); // over a line rising 7 degrees
+    expect(top).toBeGreaterThan(20);
+  }
+  for (let x = -120; x <= 120; x += 5) expect(land(x, riverZ(x))).toBeLessThan(riverBed(x) + 0.9); // under water
 });
