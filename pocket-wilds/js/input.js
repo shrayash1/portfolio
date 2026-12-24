@@ -20,6 +20,7 @@ addEventListener('keydown', e => {
   if (waitKey) { e.preventDefault(); if (e.code !== 'Escape') { SET.keys[waitKey] = e.code; saveSet(); } waitKey = null; renderSettings(); return; }
   keys.add(e.code);
   const K = SET.keys, is = a => e.code === K[a] || (a === 'dash' && K.dash === 'ShiftLeft' && e.code === 'ShiftRight');
+  const was = state; // a card picked by number puts the game back in play: the same press must not also use a help item
   if (state === 'levelup' && /^Digit[1-4]$/.test(e.code)) $({ evolve: '#paths', reward: '#rewards' }[screen] || '#choices').children[+e.code.slice(5) - 1]?.click();
   if (screen === 'shop' && /^Digit[123]$/.test(e.code)) $('#shopcards').children[+e.code.slice(5) - 1]?.click();
   if (screen === 'levelup' && is('reroll')) $('#rerollbtn').click();
@@ -28,7 +29,7 @@ addEventListener('keydown', e => {
   if (is('ult') && state === 'play') { e.preventDefault(); useUlt(); }
   if (is('interact') && state === 'play' && !e.repeat) interact();
   if (is('ball') && !e.repeat) switchBall();
-  if (state === 'play' && !e.repeat && /^Digit[1-5]$/.test(e.code)) useHelp(Object.keys(HELP)[+e.code.slice(5) - 1]);
+  if (was === 'play' && !e.repeat && /^Digit[1-5]$/.test(e.code)) useHelp(Object.keys(HELP)[+e.code.slice(5) - 1]);
   if (is('dash') && !e.repeat) dash();
   if (is('jump') && state === 'play') { e.preventDefault(); if (!e.repeat) jump(); }
   if (is('mute') && !e.repeat) toggleMute();

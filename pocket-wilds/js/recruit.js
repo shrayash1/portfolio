@@ -101,7 +101,8 @@ function updateRareUI() {
   uiV.set(en.x, groundH(en.x, en.z) + en.size + .3, en.z).project(camera);
   ui.hidden = d > 40 || uiV.z > 1;
   if (ui.hidden) return;
-  ui.style.left = (uiV.x * .5 + .5) * innerWidth + 'px'; ui.style.top = (-uiV.y * .5 + .5) * innerHeight + 'px';
+  ui.style.left = (uiV.x * .5 + .5) * innerWidth + 'px';
+  ui.style.top = Math.max((-uiV.y * .5 + .5) * innerHeight, Math.max($('#top').offsetTop + $('#top').offsetHeight, 100) + ui.offsetHeight + 6) + 'px'; // never over the clock and HP
   const fill = ui.querySelector('i'), txt = ui.querySelector('small'), ball = curBall(en), key = `<kbd>${keyLabel(SET.keys.ball)}</kbd>`, more = ownBalls().length > (ball ? 1 : 0);
   const line = ball ? `<img class="px" alt="" src="${BALL_URL[ball] ||= ballIcon(ball)}">${BALLS[ball].name} ×${inBag(ball)} · ${Math.round(holdChance(en, ball) * 100)}%${more ? key : ''}` : more ? `${key}Use a Crown Ball` : 'No pet ball: Pause, then Store';
   if (ui.dataset.line !== line) ui.querySelector('em').innerHTML = ui.dataset.line = line;

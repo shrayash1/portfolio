@@ -35,6 +35,10 @@ export default async ({ ev, cdp, W, open }) => {
   ok("help items: effect, two on Hard, refused ones are kept", Math.abs(r.heal - r.want) < .01 && r.w === 1 && r.sh > 5 && r.left === 4 && r.used === 2, r);
   r = await ev(`const t=[];for(const p in RECRUIT_NEED){const en={kind:p};for(const b in BALLS)t.push(holdChance(en,b));const own=PARTNERS[p].type;if(!(holdChance(en,own)>=holdChance(en,'comet')&&holdChance(en,'comet')>holdChance(en,'ball')&&holdChance(en,'crown')===1))t.push(NaN)}return {ok:t.every(v=>v>0&&v<=1)}`);
   ok("ball chances are ordered for all 13 pets", r.ok, r);
+  await ev("RUN.diff='normal';PROG.bank=0;PROG.ready=[];PROG.bag={basket:1,charm:1,boom:1};startGame();S.hp=20;S.shield=0;S.xp=S.need;gainXp(1)"); await W(300); const lv = await ev("return state");
+  for (const n of [1, 2, 3]) { await key("Digit" + n, String(n)); await W(250); await ev("if(state!=='levelup'){S.hp=20;S.xp=S.need;gainXp(1)}"); await W(250); }
+  r = await ev("return {bag:PROG.bag,used:S.bagUsed}"); ok("picking a card by number spends no help item", lv === "levelup" && r.used === 0 && r.bag.basket === 1 && r.bag.charm === 1 && r.bag.boom === 1, [lv, r]);
+  await ev("state='play';showScreen(null);S.hp=20;S.pendingLv=0"); await key("Digit1", "1"); await W(200); ok("the same key uses the item in play", await ev("return PROG.bag.basket===0&&S.bagUsed===1&&S.hp>20"), await ev("return [state,PROG.bag,S.hp]"));
   // 6. shop prices follow the difficulty and are taken once
   for (const [mode, diff, mul] of [["survival", "easy", 1], ["survival", "normal", 1], ["survival", "hard", 2.5], ["arena", "hard", 2.5], ["daily", "hard", 1]]) {
     r = await ev(`RUN.mode='${mode}';RUN.diff='${diff}';PROG.bank=1000;startGame();const cards=[...$('#shopcards').children],shown=cards.map(c=>parseInt(c.querySelector('.kind').textContent)),want=shopOffers.map(k=>Math.round(PREP[k].price*${mul}/5)*5),note=$('#shopnote').textContent;for(let i=0;i<3;i++)$('#shopcards').children[i].click();const n=S.prep;$('#shopstart').click();return {shown,want,note,bank:PROG.bank,got:S.prep.length}`);
