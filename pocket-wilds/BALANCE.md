@@ -57,7 +57,7 @@ Defeats fell because fewer, smarter monsters appear.
 | Grass | 100 % | 97 % | 100 % | 28 % | 62 % |
 | Rock/Ground | 100 % | 92 % | 100 % | 42 % | 79 % |
 
-Runs per type: Easy 6–10, Medium casual 24–40, Medium skilled 6–10, Hard casual 24–40, Hard skilled 24–44. Easy and Medium skilled were measured just before the last small changes, which only make those two easier. **Ground is still the best choice for a skilled player on Hard.**
+Runs per type: Easy 6–10, Medium casual 24–40, Medium skilled 6–10, Hard casual 24–40, Hard skilled 24–44. Easy and Medium skilled were measured just before the last two small changes (the catch-up rule, and one point less armor for Ground). **Ground is still the best choice for a skilled player on Hard.**
 
 ### Boss fights
 
@@ -65,10 +65,10 @@ Runs per type: Easy 6–10, Medium casual 24–40, Medium skilled 6–10, Hard c
 
 | Type | Before, level 12 / 24 | After, level 12 / 24 / 36 | HP a boss costs you, before → after |
 |---|---|---|---|
-| Fire | 36–58 s / 27–45 s | 36 / 33 / 31 s | about 0 % → 0–18 % |
-| Water | 37–51 s / 27–42 s | 34 / 30 / 33 s | about 0 % → 11–20 % |
+| Fire | 38–59 s / 27–46 s | 36 / 33 / 31 s | about 0 % → 0–18 % |
+| Water | 38–52 s / 27–43 s | 34 / 30 / 33 s | about 0 % → 11–20 % |
 | Grass | 74–87 s / 45–53 s | 47 / 45 / 49 s | about 0 % → 19–28 % |
-| Rock/Ground | 29–38 s / 21–23 s | 41 / 39 / 41 s | about 0 % → 12–20 % |
+| Rock/Ground | 29–38 s / 22–23 s | 41 / 39 / 41 s | about 0 % → 12–20 % |
 
 Before, the ranges are the pets of that type; after, the median of the type. Bramblegore's pods now wither after 10 s. Until that was fixed, a Grass pet from level 24 could not finish it at all.
 
