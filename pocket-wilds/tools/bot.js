@@ -1,6 +1,6 @@
 // A test player for Pocket Wilds. Loaded into the page by sim.mjs; plays whole runs without drawing, from a fixed seed.
 window.seedRandom = s => { Math.random = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-window.quiet = () => { if (typeof PATHS !== 'undefined') pathArt = () => ({ img: { src: '', px: 1 }, frames: [{}, {}, {}, {}] }); requestAnimationFrame = () => 0; SET.popups = false; SET.dmgNums = false; SET.autoUlt = false; anim = () => {}; revealFog = () => {}; popText = () => {}; banner = () => {}; writeJSON = () => {}; lockMouse = () => {}; renderKit = () => {}; };
+window.quiet = () => { requestAnimationFrame = () => 0; SET.popups = false; SET.dmgNums = false; SET.autoUlt = false; anim = () => {}; revealFog = () => {}; popText = () => {}; banner = () => {}; writeJSON = () => {}; lockMouse = () => {}; renderKit = () => {}; };
 const PICK = { power: 7, focus: 7, area: 6, hide: 5, regen: 4, paws: 4, magnet: 2 };
 window.botPick = () => { // what a sensible player takes: moves first, then damage, with some variety
   let n = 0; while (state === 'levelup' && n++ < 200) {

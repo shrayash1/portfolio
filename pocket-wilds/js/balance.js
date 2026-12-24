@@ -30,7 +30,7 @@ const BAL = {
     grass:  { water: 1.75, rock: 1.25, grass: .5, fire: .5 },
     ground: { fire: 1.75, water: 1, rock: .75, grass: .5 },
   },
-  bossResist: .7, // a boss never cuts a move below this, so no fight is lost on the pet screen
+  bossResist: .8, // a boss never cuts a move below this, so no fight is lost on the pet screen
   taken: { strong: 1.25, weak: .85 }, // what a monster's type does to the damage you take
 
   // ---------- moves: numbers at level l ----------
@@ -102,7 +102,7 @@ const BAL = {
     boiling: { take: 1.22 },
     bloom: { every: 11, heal: 3.5, life: 5 },
     smasher: { daze: 1.3, take: 1.35 },
-    digger: { r: 3.8, dmg: 22, dash: .45 },
+    digger: { r: 4.4, dmg: 32, dash: .45 },
     blueblaze: { burn: 1.8, extra: 1.5 },
     molten: { spd: .84, power: 1.15 },
     riptide: { knock: 1.5 },
@@ -175,7 +175,7 @@ const BAL = {
   arena: {
     r: 21, waves: 10, xp: 2.2, waveXp: .6, rest: 2.6, gap: 1.2, wavesTime: 60, restHeal: .4,
     budget: w => 7 + w * 12, hp: w => .85 + w * .33 + (w / 5.4) ** 2, dmg: w => .76 + w * .29, alive: w => 11 + w * 3,
-    boss: { hp: .7, dmg: .58, mini: 22 },
+    boss: { hp: .62, dmg: .56, mini: 22 },
     coins: w => 3 + w, clear: 60, firstWin: 60, first5: 40, streak: .1, streakMax: .5, // coins per wave; bonus for a win; +10% per win in a row up to +50%
   },
 };

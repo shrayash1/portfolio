@@ -127,8 +127,8 @@ function renderSetup() {
   }).join('');
   $('#setuparena').parentElement.hidden = RUN.mode !== 'arena';
   $('#setuparena').innerHTML = Object.entries(ARENAS).map(([id, A]) => {
-    const open = arenaOpen(id), r = arenaRec(id);
-    return optBtn('arena', id, RUN.arena === id, A.c, `<b>${A.name.replace(' Arena', '')}</b>${A.el ? `<span class="type" style="background:${TYPE_COLOR[A.el]}">${A.el}</span>` : '<span class="type" style="background:#6a5a86">all types</span>'}<p>${open ? A.twist : ARENA_KEY[id].how + ' to open.'}</p>${open && r.best ? `<small>Best wave ${r.best}${r.wins ? ` · won ${r.wins}×` : ''}</small>` : ''}`, !open);
+    const open = arenaOpen(id), r = arenaRec(id), m = CHART[P.type][A.el] ?? 1, fit = !open || m === 1 ? '' : m > 1 ? `Good for ${P.names[0]}` : `Tough for ${P.names[0]}`;
+    return optBtn('arena', id, RUN.arena === id, A.c, `<b>${A.name.replace(' Arena', '')}</b>${A.el ? `<span class="type" style="background:${TYPE_COLOR[A.el]}">${A.el}</span>` : '<span class="type" style="background:#6a5a86">all types</span>'}<p>${open ? A.twist : ARENA_KEY[id].how + ' to open.'}</p>${fit ? `<small style="color:${m > 1 ? '#1f7a34' : '#b02a1e'}">${fit}</small>` : ''}${open && r.best ? `<small>Best wave ${r.best}${r.wins ? ` · won ${r.wins}×` : ''}</small>` : ''}`, !open);
   }).join('');
   $('#setup').querySelectorAll('.opt').forEach(b => b.onclick = () => {
     const { g, v } = b.dataset;
