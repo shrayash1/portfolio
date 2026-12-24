@@ -28,5 +28,10 @@ export default async ({ ev, cdp, W, open }) => {
   await ev("$('#againbtn').click()"); await W(400); await thru(); ok("try again", await ev("return state==='play'&&S.t<2"), await ev("return state")); await ev("setPause(true)"); await W(100); await ev("$('#restartbtn')?.click()"); await W(400); await thru(); ok("restart", await ev("return state==='play'&&S.t<2"), await ev("return state+S.t"));
   // 5. economy: one full win pays and saves
   r = await ev("const b=PROG.bank;S.coins=80;S.t=600;endRun(true);const s=JSON.parse(localStorage.getItem('pocketwilds-progress'));return {paid:PROG.bank-b,saved:s.bank===PROG.bank,rec:PROG.rec,ach:Object.keys(PROG.ach)}"); ok("win pays and saves", r.paid > 0 && r.saved && r.ach.length > 0, r); console.log("win", JSON.stringify(r).slice(0, 300));
+  // 6. shop prices follow the difficulty and are taken once
+  for (const [mode, diff, mul] of [["survival", "easy", 1], ["survival", "normal", 1], ["survival", "hard", 2.5], ["arena", "hard", 2.5], ["daily", "hard", 1]]) {
+    r = await ev(`RUN.mode='${mode}';RUN.diff='${diff}';PROG.bank=1000;startGame();const cards=[...$('#shopcards').children],shown=cards.map(c=>parseInt(c.querySelector('.kind').textContent)),want=shopOffers.map(k=>Math.round(PREP[k].price*${mul}/5)*5),note=$('#shopnote').textContent;for(let i=0;i<3;i++)$('#shopcards').children[i].click();const n=S.prep;$('#shopstart').click();return {shown,want,note,bank:PROG.bank,got:S.prep.length}`);
+    ok(`shop ${mode} ${diff}`, JSON.stringify(r.shown) === JSON.stringify(r.want) && r.bank === 1000 - r.want.reduce((a, b) => a + b) && r.got === 3 && !!r.note === mul > 1, r);
+  }
   console.log(bad.length ? "FAILED " + bad.length + " of " + n + "\n" + bad.join("\n") : "all " + n + " checks passed");
 };

@@ -45,7 +45,10 @@ const PREP = {
   packs: { name: 'Second Thoughts', icon: 'it_lode', c: '#9a96a0', price: 20, desc: '+3 rerolls and +2 skips on level-ups.', apply: () => { S.rerolls += 3; S.skips += 2; } },
 };
 let shopOffers = [], shopCart = new Set();
-const cartCost = () => [...shopCart].reduce((a, k) => a + PREP[k].price, 0);
+// Upgrades cost more where a run pays more, so a big bank can't buy an easy Hard run every time.
+const shopMul = () => (RUN.mode === 'daily' ? BAL.daily : BAL.diff[RUN.diff]).shop;
+const prepPrice = k => Math.round(PREP[k].price * shopMul() / 5) * 5;
+const cartCost = () => [...shopCart].reduce((a, k) => a + prepPrice(k), 0);
 function bankCoins() { if (!S?.coins) return; const n = Math.round(S.coins * S.D.bank); S.banked = (S.banked || 0) + n; PROG.bank += n; S.coins = 0; saveProg(); }
 // What the next run will be. Remembered between visits.
 const RUN = Object.assign({ mode: 'survival', diff: 'normal', arena: 'verdant' }, readJSON('pocketwilds-run'));
@@ -57,7 +60,7 @@ function startGame() {
   shopCart = new Set();
   shopOffers = Object.keys(PREP).sort(() => Math.random() - .5).slice(0, 3);
   // No point showing the shop if nothing on it is affordable.
-  if (PROG.bank < Math.min(...shopOffers.map(k => PREP[k].price))) { beginRun(); return; }
+  if (PROG.bank < Math.min(...shopOffers.map(prepPrice))) { beginRun(); return; }
   state = 'title';
   unlockMouse();
   renderShop();
@@ -67,18 +70,19 @@ function startGame() {
 function renderShop() {
   const left = PROG.bank - cartCost();
   $('#shopcoins').textContent = left;
+  $('#shopnote').textContent = shopMul() > 1 ? `Hard pays more, so upgrades cost ×${shopMul()} here.` : '';
   $('#shopimg').src = SRC.sm.wcoin.toDataURL();
   $('#shopstart').textContent = shopCart.size ? `Start run · spend ${cartCost()} coins` : 'Start run without upgrades';
   $('#shopcards').innerHTML = shopOffers.map((k, i) => {
-    const P = PREP[k], on = shopCart.has(k), can = on || P.price <= left;
+    const P = PREP[k], cost = prepPrice(k), on = shopCart.has(k), can = on || cost <= left;
     return `<button class="choice plate ${on ? 'on' : ''} ${can ? '' : 'off'}" data-prep="${k}" aria-pressed="${on}" style="--c:${P.c}" ${can ? '' : 'aria-disabled="true"'}>
-      <div class="head"><span class="kind">${P.price} coins</span>${on ? '<span class="new">Selected</span>' : ''}</div>
+      <div class="head"><span class="kind">${cost} coins</span>${on ? '<span class="new">Selected</span>' : ''}</div>
       <img class="px prepimg" alt="" src="${SRC.sm[P.icon].toDataURL()}"><h3>${P.name}</h3><p>${P.desc}</p>
-      <span class="key">${can ? `[${i + 1}]` : `${P.price - left} more coins`}</span></button>`;
+      <span class="key">${can ? `[${i + 1}]` : `${cost - left} more coins`}</span></button>`;
   }).join('');
   $('#shopcards').querySelectorAll('button').forEach(b => b.onclick = () => {
     const k = b.dataset.prep;
-    if (shopCart.has(k)) shopCart.delete(k); else if (PREP[k].price <= PROG.bank - cartCost()) shopCart.add(k); else { sfx('weak'); return; }
+    if (shopCart.has(k)) shopCart.delete(k); else if (prepPrice(k) <= PROG.bank - cartCost()) shopCart.add(k); else { sfx('weak'); return; }
     sfx('item'); renderShop(); $(`[data-prep="${k}"]`).focus();
   });
 }
@@ -86,7 +90,7 @@ function beginRun() {
   const bought = [...shopCart];
   newRun(chosen, runOpts());
   // Coins are only taken here, so leaving the shop costs nothing.
-  PROG.bank -= bought.reduce((a, k) => a + PREP[k].price, 0);
+  PROG.bank -= bought.reduce((a, k) => a + prepPrice(k), 0);
   if (bought.length) saveProg();
   S.prep = bought.map(k => PREP[k].name);
   for (const k of bought) PREP[k].apply();

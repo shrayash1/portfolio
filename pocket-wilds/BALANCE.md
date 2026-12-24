@@ -109,7 +109,7 @@ Everything that differs between Easy, Medium and Hard is one row in `BAL.diff`: 
 | First arena win / first time past wave 5 | 75 more / 40 more, once per arena |
 | Daily challenge | 60, once a day |
 
-On Hard a survival win banks about 410 and a repeat arena win about 185. Before this correction a repeat arena win paid 181 on Medium in under five minutes, which made survival pointless. Upgrades before a run cost 20–60 each, all paid trails together 1,440. The 22 achievements pay 1,810 in total, once.
+On Hard a survival win banks about 410 and a repeat arena win about 185. Before this correction a repeat arena win paid 181 on Medium in under five minutes, which made survival pointless. Upgrades before a run cost 20–60 each on Easy, Medium and in the daily challenge, and 2.5 times that on Hard, so a big bank can't buy three for every Hard run; all paid trails together 1,440. The 22 achievements pay 1,810 in total, once.
 
 ## 6. Speed
 

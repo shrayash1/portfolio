@@ -137,16 +137,16 @@ const BAL = {
   // ---------- difficulty ----------
   // One object per run (S.D). Everything that should feel easier or harder reads it; nothing else hard-codes a difficulty.
   diff: {
-    easy: { name: 'Explorer', tag: 'Easy', c: '#4ccf5c', hp: .78, dmg: .6, spd: .95, rate: .8, cap: 80, elite: .5, heal: 1.35, xp: 1.2, coin: 1, bank: 1, capture: .7, rare: 1.25, bossHp: .8, bossCd: 1.3, tele: 1.3, help: .75, picks: 4, rerolls: 4, smart: 0, bosses: [],
+    easy: { name: 'Explorer', tag: 'Easy', c: '#4ccf5c', hp: .78, dmg: .6, spd: .95, rate: .8, cap: 80, elite: .5, heal: 1.35, xp: 1.2, coin: 1, bank: 1, capture: .7, rare: 1.25, bossHp: .8, bossCd: 1.3, tele: 1.3, help: .75, shop: 1, picks: 4, rerolls: 4, smart: 0, bosses: [],
       desc: 'Learn the game at your own pace.', points: ['Softer hits and slower waves', 'More healing and experience', '4 choices at every level-up', 'Recruiting is easier'] },
-    normal: { name: 'Adventure', tag: 'Medium', c: '#f6c445', hp: 1, dmg: 1, spd: 1, rate: 1, cap: 110, elite: 1, heal: 1, xp: 1, coin: 1, bank: 1.25, capture: 1, rare: 1, bossHp: 1, bossCd: 1, tele: 1, help: .3, picks: 3, rerolls: 2, smart: .35, bosses: [360],
+    normal: { name: 'Adventure', tag: 'Medium', c: '#f6c445', hp: 1, dmg: 1, spd: 1, rate: 1, cap: 110, elite: 1, heal: 1, xp: 1, coin: 1, bank: 1.25, capture: 1, rare: 1, bossHp: 1, bossCd: 1, tele: 1, help: .3, shop: 1, picks: 3, rerolls: 2, smart: .35, bosses: [360],
       desc: 'The way Pocket Wilds is meant to be played.', points: ['Balanced monsters and bosses', 'Packs work together', 'Coins you bank count ×1.25'] },
-    hard: { name: 'Survival', tag: 'Hard', c: '#e8483a', hp: 1.25, dmg: 1.25, spd: 1.05, rate: 1.15, cap: 140, elite: 2, heal: .7, xp: 1.05, coin: 1.25, bank: 2, capture: 1.15, rare: 1.15, bossHp: 1.25, bossCd: .72, tele: .82, help: 0, picks: 3, rerolls: 2, smart: 1, bosses: [285, 480],
-      desc: 'For players who know their partner well.', points: ['Tougher, faster and smarter packs', 'Twice the elites, extra boss attacks', 'Healing is scarce', 'Coins you bank count ×2'] },
+    hard: { name: 'Survival', tag: 'Hard', c: '#e8483a', hp: 1.25, dmg: 1.25, spd: 1.05, rate: 1.15, cap: 140, elite: 2, heal: .7, xp: 1.05, coin: 1.25, bank: 2, capture: 1.15, rare: 1.15, bossHp: 1.25, bossCd: .72, tele: .82, help: 0, shop: 2.5, picks: 3, rerolls: 2, smart: 1, bosses: [285, 480],
+      desc: 'For players who know their partner well.', points: ['Tougher, faster and smarter packs', 'Twice the elites, extra boss attacks', 'Healing is scarce', 'Coins you bank count ×2, upgrades cost ×2.5'] },
   },
 
   // The daily challenge: Hard for five minutes, with one boss before the end and Medium's coin rate.
-  daily: { base: 'hard', secs: 300, bank: 1.25, bosses: [190] },
+  daily: { base: 'hard', secs: 300, bank: 1.25, shop: 1, bosses: [190] },
 
   // ---------- monsters over time ----------
   // Health multiplier for the clock and your level; damage only for the clock.
