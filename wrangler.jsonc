@@ -1,0 +1,8 @@
+// Cloudflare Workers settings for the project "portfolio1" (shrayashpradhan.com.np), deployed from main.
+// The site is in web/, so the build runs there and only its output, web/dist, is published.
+{
+  "name": "portfolio1",
+  "compatibility_date": "2026-12-22",
+  "build": { "command": "npm ci && npm run build", "cwd": "web" },
+  "assets": { "directory": "./web/dist" }
+}

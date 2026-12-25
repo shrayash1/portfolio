@@ -1,0 +1,8 @@
+// Cloudflare Workers settings for the live site. Without this file Cloudflare guesses, and answers
+// every missing address with the home page and "200 OK" instead of 404.html.
+{
+  "name": "shrayash-portfolio",
+  "compatibility_date": "2026-12-22",
+  "build": { "command": "npm run build" },
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" }
+}
