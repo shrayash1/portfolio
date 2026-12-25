@@ -6,6 +6,7 @@ import Lenis from "lenis";
 import { NepalSkyline } from "../shared/NepalSkyline";
 import { MOTION, TOUCH } from "../shared/motion";
 import { scrollToY, setSmoothScroller } from "../shared/scroll";
+import { watchScroll } from "../shared/scrollWatch";
 import { Boot, CornerHandheld, Dock, TopBarAndRail, useWidgetsAway } from "./Chrome";
 import { About, Achievements, Contact, Experience, Gameplay, Hero, Stack } from "./sections";
 import { Games } from "./Games";
@@ -26,6 +27,7 @@ export function Portfolio() {
   useEffect(() => {
     const ctx = gsap.context(() => {});
     const stopTilt = initTilt();
+    const stopWatch = watchScroll();
     let lenis: Lenis | null = null, raf = 0, safety = 0, done = false;
     let lean: ((e: PointerEvent) => void) | null = null;
     let cancelled = false; // set on cleanup, so a stale run can't start the hero intro
@@ -157,6 +159,7 @@ export function Portfolio() {
       document.removeEventListener("click", onClick);
       if (lean) removeEventListener("pointermove", lean);
       stopTilt();
+      stopWatch();
     };
   }, []);
 
