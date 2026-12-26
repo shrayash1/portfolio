@@ -7,7 +7,7 @@ import type { ChapterApi, ChapterScene, Moment } from "./types";
 import type { DialogueLine } from "../story/types";
 import type { AmbienceSpec } from "../engine/ambience";
 import { buildHall, buildSets, HALL, HALL_FURNITURE, COUNTER_Z, MY_WINDOW, AT_WINDOW, SEATS, INTERVIEW, EX, Y, HOME, CURB } from "./ch7-scene";
-import { buildCabin, rearWindow, seatAt, type Cabin } from "./ch7-cabin";
+import { buildCabin, rearWindow, seatAt, SIT, type Cabin } from "./ch7-cabin";
 import { AIRPORT, APPROVAL, ARRIVAL, AWAY_WE_GO, CHAIR, DM_GOODBYE, HELLO, HOME_GOODBYE, NUMBER, set, sizeFor, SIZES, START, VERDICT, type SetKey } from "./ch7-film";
 export { AIRPORT, APPROVAL, ARRIVAL, AWAY_WE_GO, DM_GOODBYE, HELLO, HOME_GOODBYE, NUMBER, VERDICT };
 import { growYeti } from "./ch6-yeti";
@@ -107,7 +107,7 @@ export async function enterLounge(api: ChapterApi) {
   Object.assign(HALL_BOUNDS, chapter7.bounds); Object.assign(chapter7.bounds, LOUNGE_BOUNDS);
   chapter7.colliders!.push(...lounge.colliders); lounge.group.visible = true; loungeSet(true);
   api.setTime("golden", { fog: 0xf0c8a8, dens: 0.0014, hemi: 0.85 });
-  api.placePlayer(LOUNGE_SPAWN[0], LOUNGE_SPAWN[1], 0); if (sitter) { lounge.group.add(sitter.root); sitter.root.position.set(SEAT_AT[0], LY, SEAT_AT[1] + 0.12); }
+  api.placePlayer(LOUNGE_SPAWN[0], LOUNGE_SPAWN[1], 0); if (sitter) { lounge.group.add(sitter.root); sitter.root.position.set(SEAT_AT[0], LY, SEAT_AT[1] + SIT); }
   api.toast(""); api.thought(""); talking = cleared = false; toStep(0, api); // the hall's token pill and lines don't follow you here
   await api.moment(DEPARTURES);
   await new Promise<void>((res) => { boarding = res; });
@@ -156,7 +156,7 @@ export const chapter7: ChapterScene = {
       show, studio, cabin, desk: hall.desk, back: rearWindow(sets.home), cars: sets.home.children.filter((o) => o.name === "taxi" || o.name === "case"),
       plane: (at, s) => sets?.placePlane(at, s), serving: (n, w) => hall?.setServing(n, w),
       lamp: (i, at, color = 0xffffff, power = 1) => { const k = lamps[i]; if (!k) return; if (at) { k.l.position.set(...at); k.l.color.set(color); k.l.intensity = power; k.l.distance = 6; } else { k.l.position.copy(k.at); k.l.color.copy(k.color); k.l.intensity = k.power; k.l.distance = k.reach; } },
-      board: () => { if (sitter && cabin) { cabin.group.add(sitter.root); sitter.root.position.set(0, 0, 0); sitter.root.visible = true; } },
+      board: () => { if (sitter && cabin) { cabin.group.add(sitter.root); sitter.root.position.set(0, 0, SIT); sitter.root.visible = true; } },
     } satisfies Partial<typeof set>);
     const studioCast = new THREE.Group(); scene.add(studioCast); studioObjs.push(studioCast);
     show(null);
@@ -169,8 +169,8 @@ export const chapter7: ChapterScene = {
       loadAvatarActor("me", CLIP("sitting-idle")).then((c) => { if (mine !== visit) return; c.root.position.set(...CHAIR); c.root.visible = false; scene.add(c.root); set.me = c; }).catch((e) => console.warn("you in the waiting row failed to load", e)),
       loadPlayer("college", (t) => console.warn(t)).then((c) => { if (mine === visit) set.hood = c; }), // the hoodie you travel in
       ...([["female-08", -2, 1], ["male-10", 1, 0], ["female-09", 1, 2], ["male-06", 0, 3], ["male-15", 1, 4]] as [string, number, number][]).map(([who, row, k]) => { const [x, y, z] = seatAt(row, k), g = cabin!.group.position; return place("cabin", cabin!.group, NPC(who), [x - g.x, y, z - g.z], 0, "sitting-idle"); }), // the other passengers
-      loadAvatarActor("college", CLIP("sitting-idle")).then((c) => { if (mine !== visit || !lounge) return; c.root.visible = false; c.root.position.set(SEAT_AT[0], LY, SEAT_AT[1] + 0.12); lounge.group.add(c.root); sitter = c; set.seat = c; }).catch((e) => console.warn("the lounge seat actor failed to load", e)),
-      ...([["female-31", [-66.9, PARTITION + 1.9], Math.PI], ["male-32", [-62.2, PARTITION + 0.9], Math.PI], ["female-08", [-66.5, SEAT_ROW.z + 4.92], 0, "sitting-idle"], ["male-10", [-57.15, SEAT_ROW.z + 4.92], 0, "sitting-idle"]] as [string, [number, number], number, string?][]) // the check-in agent, the officer at the arch, two passengers
+      loadAvatarActor("college", CLIP("sitting-idle")).then((c) => { if (mine !== visit || !lounge) return; c.root.visible = false; c.root.position.set(SEAT_AT[0], LY, SEAT_AT[1] + SIT); lounge.group.add(c.root); sitter = c; set.seat = c; }).catch((e) => console.warn("the lounge seat actor failed to load", e)),
+      ...([["female-31", [-66.9, PARTITION + 1.9], Math.PI], ["male-32", [-62.2, PARTITION + 0.9], Math.PI], ["female-08", [-66.5, SEAT_ROW.z + 4.8 + SIT], 0, "sitting-idle"], ["male-10", [-57.15, SEAT_ROW.z + 4.8 + SIT], 0, "sitting-idle"]] as [string, [number, number], number, string?][]) // the check-in agent, the officer at the arch, two passengers
         .map(([who, [x, z], ry, clip]) => loadNpc(NPC(who), clip ? undefined : { top: 0x1f2a44, low: 0x1a1d26 }, clip && CLIP(clip)).then((c) => { if (mine !== visit || !lounge) return; c.root.position.set(x, LY, z); c.root.rotation.y = ry; if (!clip) c.play("idle"); lounge.group.add(c.root); crew.push(c); }).catch((e) => console.warn("someone at the airport failed to load", e))), // you, seated at the window
       // your officer at window 2, behind the glass, facing you (the chapter drives his talk / idle during the quiz)
       loadNpc(NPC("male-10"), { top: 0x232a38, low: 0x1b1f29 }).then((c) => { // (not the face that waits at home)
@@ -257,8 +257,8 @@ export const chapter7: ChapterScene = {
     if (id === "duty-free") { const [name, line] = DUTY_ITEMS[browsed % DUTY_ITEMS.length]; browsed++; api.toast(`Duty free · ${name}`); api.thought(line); return true; }
     if (id === "window-seat") { // sit: your avatar takes the chair (the sitting-idle clip, facing the glass) and the player is held there; get up: back in front of it
       seated = !seated; if (sitter) sitter.root.visible = seated;
-      if (seated) { api.thought("The jet at its stand, the hills behind. In a few hours, all of this will be the other side of the world."); Object.assign(it_("window-seat"), { label: "Get up" }); }
-      else { api.placePlayer(SEAT_AT[0], SEAT_AT[1] + 1.6, 0); Object.assign(it_("window-seat"), { label: "Sit by the window" }); }
+      if (seated) { api.thought("The jet at its stand, the hills behind. In a few hours, all of this will be the other side of the world."); Object.assign(it_("window-seat"), { label: "Get up", position: [SEAT_AT[0], LY, SEAT_AT[1]] }); } // (in reach from the chair: it is where you are held)
+      else { api.placePlayer(SEAT_AT[0], SEAT_AT[1] + 1.6, 0); Object.assign(it_("window-seat"), { label: "Sit by the window", position: [SEAT_AT[0], LY, SEAT_AT[1] + 1.6] }); }
       return true;
     }
     if (id === "t-spawn") { // you're in: the opening, then token 27, the display at 24
