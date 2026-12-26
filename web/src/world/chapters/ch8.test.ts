@@ -100,7 +100,7 @@ describe("Ch.8 · Now · Maryland", () => {
     expect(chapter8.drive?.(0.016, STILL, api)).toBeNull(); // on foot
     chapter8.onInteract?.("car", api); await flush();
     const [dx, dz] = driverDoor(ch8State().driving!.body);
-    expect(log[0]).toBe(`place:${dx.toFixed(2)},${dz.toFixed(2)}`); expect(log[1]).toBe("seq");
+    expect(log[0]).toBe(`place:${dx.toFixed(2)},${dz.toFixed(2)}`); expect(log.slice(1, 3)).toEqual(["sfx:cardoor", "seq"]);
     const v = chapter8.drive?.(0.016, { ...STILL, throttle: 1 }, api)!;
     expect(v).not.toBeNull(); expect(v.cam.distanceTo(v.seat)).toBeGreaterThan(5); // the chase camera, behind
     for (let k = 0; k < 60; k++) chapter8.drive?.(0.016, { ...STILL, throttle: 1 }, api);

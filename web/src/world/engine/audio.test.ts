@@ -258,6 +258,21 @@ describe("the soundscape", () => {
     expect(ctx.nodes.length).toBe(n);
   });
 
+  it("the car: nothing is made on foot; driving, the loop turns with the revs and the tyres only squeal past their grip; on foot again it is silent", () => {
+    const { a, ctx } = engine(); a.unlock();
+    const s = new Soundscape(a), n = ctx.nodes.length;
+    s.update(0.1, still); const made = ctx.playing().length;
+    s.update(0.1, { ...still, engine: null, screech: 1 }); expect(ctx.playing().length).toBe(made);
+    s.update(0.1, { ...still, engine: 10, rpm: 3000, load: 1 });
+    const loops = ctx.nodes.slice(n).filter((x) => x.kind === "source" && x.loop); expect(loops).toHaveLength(2); // the engine and the road
+    const level = (src: FakeNode) => ((src.out[0] as FakeNode).out[0] as FakeNode).gain.value;
+    expect(loops[0].playbackRate.value).toBeCloseTo(1); expect(level(loops[0])).toBeGreaterThan(0.1);
+    s.update(0.1, { ...still, engine: 20, rpm: 6000, load: 1, screech: 0.5 }); expect(loops[0].playbackRate.value).toBeCloseTo(2);
+    expect(ctx.nodes.slice(n).filter((x) => x.kind === "source" && x.loop)).toHaveLength(3); // and the tyres
+    s.update(0.1, still); expect(loops.map(level)).toEqual([0, 0]);
+    vi.useFakeTimers(); s.dispose(); vi.advanceTimersByTime(300); expect(loops.every((x) => x.stopped)).toBe(true);
+  });
+
   it("a sequence's own ambience takes over and its cues fire once, also across a chained shot", () => {
     const { a, ctx } = engine(); a.unlock();
     const seqAmb: AmbienceSpec = { beds: [{ freq: 500, gain: 1 }], cues: [{ at: 0.5, sfx: "cascade" }] };
