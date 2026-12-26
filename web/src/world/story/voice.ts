@@ -2,7 +2,7 @@
 // Written by a script when the recordings are made; the words must match the subtitle exactly (voice.test.ts checks).
 export type Lang = "ne" | "en";
 export type Cut = readonly [chapter: number, start: number, secs: number, words?: string]; // words: the English of what he says there, when it is not the line itself
-export const VOICE_V = "7565994c"; // changes with the recordings, so an old file is never read with a new table
+export const VOICE_V = "4f48af27"; // changes with the recordings, so an old file is never read with a new table
 export const VOICE: Record<Lang, Record<string, Cut>> = { en: {
   "Golden light on the bricks again. Another school day in Kathmandu.": [1, 0.2, 3.49],
   "Good dog.": [1, 4.09, 1.24],
@@ -132,14 +132,14 @@ export const VOICE: Record<Lang, Record<string, Cut>> = { en: {
   "Left, right, left, right. How hard can it be?": [2, 67.52, 3.45],
   "Sleep is a feature for version two.": [2, 71.37, 3.05],
   "Wave for the camera!": [2, 74.82, 1.19],
-  "Lockdown's finally over! Six of us, Simba Falls, today.": [2, 76.41, 3.45],
-  "You're bringing the camera for the vlog, right?": [2, 80.26, 1.96],
-  "Finish your game first, then we ride!": [2, 82.62, 1.86],
-  "After the finals: Pokhara. Boats on Phewa, out to the temple on the island. You row, obviously.": [2, 84.88, 5.18],
-  "Wait, you made this? Can I try?": [2, 90.46, 2.44],
-  "Same as always, bhai? One chiya, one samosa?": [2, 93.3, 2.98],
-  "Does it double jump?": [2, 96.68, 1.18],
-  "Did you sleep at all? Your eyes are the same colour as the error messages.": [2, 98.26, 3.24],
+  "Lockdown's finally over! Six of us, Simba Falls, today.": [2, 76.41, 3.61],
+  "You're bringing the camera for the vlog, right?": [2, 80.42, 1.96],
+  "Finish your game first, then we ride!": [2, 82.78, 1.86],
+  "After the finals: Pokhara. Boats on Phewa, out to the temple on the island. You row, obviously.": [2, 85.04, 5.18],
+  "Wait, you made this? Can I try?": [2, 90.62, 2.44],
+  "Same as always, bhai? One chiya, one samosa?": [2, 93.46, 2.98],
+  "Does it double jump?": [2, 96.84, 1.18],
+  "Did you sleep at all? Your eyes are the same colour as the error messages.": [2, 98.42, 3.38, "Didn't you sleep last night? Your eyes are as red as tomatoes."],
   "Maitidevi. My first real desk at a real studio.": [3, 0.2, 2.04, "My first job, in Maitidevi."],
   "Super World Saga. My game, lit up over Maitidevi.": [3, 2.64, 4.69],
   "Not yet, there's a game to ship first.": [3, 7.73, 2.68],
@@ -156,8 +156,8 @@ export const VOICE: Record<Lang, Record<string, Cut>> = { en: {
   "Shuffle once at the start. Fisher–Yates. You'll love it.": [4, 21.11, 5.61],
   "Profile it first. Then batch those draw calls.": [4, 27.12, 4.81],
   "My frog keeps falling through the floor!": [4, 32.33, 1.88],
-  "The spelling words come out in the same order every time.": [4, 34.61, 2.17],
-  "It runs fine on my PC but lags on the phone.": [4, 37.18, 2.46],
+  "The spelling words come out in the same order every time.": [4, 34.61, 3.49],
+  "It runs fine on my PC but lags on the phone.": [4, 38.5, 2.46],
   "Six months. One test, one big decision.": [5, 0.2, 4.39],
   "Getting ready for the USA… but first, one long walk.": [5, 4.99, 5.39],
   "Not yet. I want to earn this view.": [5, 10.78, 3.53, "There's further to go. Base camp is still ahead."],
@@ -175,6 +175,6 @@ export const VOICE: Record<Lang, Record<string, Cut>> = { en: {
   "Don't cry. I'll be back, with stories.": [7, 11.07, 4.2],
   "Everything I'd built so far started in that city. Now it was time to see how far it could go.": [7, 15.67, 7.32],
   "One way. For now.": [7, 23.39, 1.33],
-  "Namaste. Passport and ticket, please. Washington?": [7, 25.12, 4.04],
-  "Seat 27A, by the window. Security is just behind you, then gate 3. Safe journey.": [7, 29.56, 5.61],
+  "Namaste. Passport and ticket, please. Washington?": [7, 25.12, 4.16],
+  "Seat 27A, by the window. Security is just behind you, then gate 3. Safe journey.": [7, 29.68, 6.8],
 } };
