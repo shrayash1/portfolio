@@ -50,5 +50,5 @@ Everyone else: AI voices made from these free recordings, in English and in Nepa
   CSTR VCTK Corpus (p251, p376), University of Edinburgh, CC BY 4.0. https://doi.org/10.7488/ds/2645
   OpenSLR 43, Nepali speech, Copyright 2016-2018 Google LLC, CC BY-SA 4.0. https://www.openslr.org/43/
     The voices of Didi, the classmate, the second intern and the check-in agent are changed from it and are shared under CC BY-SA 4.0.
-The Nepali of everyone else is first read by Piper's Nepali voice "chitwan" (https://github.com/rhasspy/piper), then changed into these voices.
+In Nepali the men are Piper's voice "chitwan" (CC0, https://github.com/rhasspy/piper), some a little deeper or lighter; the women are that reader changed into the OpenSLR voices above.
 Made with Chatterbox Turbo by Resemble AI (MIT), which puts an inaudible mark in the sound that says it is AI-made.
