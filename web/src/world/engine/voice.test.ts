@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AudioEngine } from "./audio";
 import { FakeAudioContext } from "./audio-fake";
 import { VOICE } from "../story/voice";
-import { savedLang, setVoiceLang, spoken, Voice } from "./voice";
+import { savedLang, setVoiceLang, shown, spoken, Voice } from "./voice";
 
 const kept = { en: { ...VOICE.en }, ne: { ...VOICE.ne } };
 const table = (t: typeof VOICE) => { for (const l of ["en", "ne"] as const) { for (const k of Object.keys(VOICE[l])) delete VOICE[l][k]; Object.assign(VOICE[l], t[l]); } };
@@ -22,6 +22,10 @@ describe("his voice", () => {
   it("speaks Nepali unless English is picked, and English where a line has no Nepali", () => {
     expect(spoken("Hi")!.file).toBe("ne1"); expect(spoken("Visa")!.file).toBe("en1"); expect(spoken("Nobody said this")).toBeNull();
     setVoiceLang("en"); expect(spoken("Hi")!.file).toBe("en1"); expect(savedLang()).toBe("en");
+  });
+  it("shows the English of what he really says in Nepali, and the story's own words otherwise", () => {
+    VOICE.ne.Hi = [1, 0, 2, "Hey you"]; expect(shown("Hi")).toBe("Hey you"); expect(shown("Bye")).toBe("Bye"); expect(shown("Nobody said this")).toBe("Nobody said this");
+    setVoiceLang("en"); expect(shown("Hi")).toBe("Hi");
   });
   it("says a line once, and stops for the next line, a skip or an empty screen", async () => {
     const { frame, heard, ctx } = await rig();

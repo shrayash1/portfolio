@@ -18,6 +18,9 @@ export function spoken(text: string): { file: string; cut: Cut } | null {
   return cut ? { file: `${l}${cut[0]}`, cut } : null;
 }
 
+/** The words to show for a line: the story's, or his own where he said something else in the recording. */
+export const shown = (text: string) => spoken(text)?.cut[3] ?? text;
+
 export class Voice {
   private bufs = new Map<string, AudioBuffer | null>(); // null: on its way, or missing
   private asked: Lang | null = null; private line: string | null = null; private up = 0; private held = -1; private at = 0; // at: the clock at the line's first word
