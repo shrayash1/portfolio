@@ -116,8 +116,8 @@ describe("the in-sequence clip (picture-in-picture)", () => {
     expect(f.src).toBe(clipUrl(CLIPS.ride));
     expect(f.src).toContain("mute=1"); expect(f.src).toContain("start=256"); expect(f.src).not.toContain("loop"); // (a loop goes back to 0:00)
     const card = f.closest(".clippip") as HTMLElement; expect(card.getAttribute("aria-hidden")).toBe("true");
-    expect(card.style.visibility).toBe("hidden"); expect(card.style.backgroundImage).toBe(""); // no still, no black box: the card comes with the video
-    await says(f, 1); expect(card.style.visibility).toBe("");
+    expect(card.style.opacity).toBe("0.01"); expect(card.style.visibility).toBe(""); // no still, no black box: the card comes with the video. Never visibility hidden: an iPhone only starts a visible video
+    await says(f, 1); expect(card.style.opacity).toBe("");
     act(() => root?.unmount());
     await mount(<ClipPip clip={CLIPS.graduation} />); // no video of that day: the photo
     expect(document.querySelector("iframe")).toBeNull();
@@ -158,7 +158,20 @@ describe("fix round", () => {
     await mount(<ClipPip clip={CLIPS.ride} hidden />);
     const pip = document.querySelector(".clippip") as HTMLElement;
     expect(pip.querySelector("iframe")).not.toBeNull();
-    expect(pip.style.visibility).toBe("hidden");
+    expect(pip.style.opacity).toBe("0.01");
+  });
+
+  it("a phone that refuses to start the clip (iPhone, Low Power Mode): the card shows and takes a tap; a slow network isn't a refusal", async () => {
+    vi.useFakeTimers();
+    try {
+      await mount(<ClipPip clip={CLIPS.ride} />);
+      const f = document.querySelector("iframe")!, card = f.closest(".clippip") as HTMLElement;
+      await says(f, -1); await says(f, 3); await act(async () => { vi.advanceTimersByTime(9000); });
+      expect(card.className).toBe("clippip"); expect(card.style.opacity).toBe("0.01"); // still loading
+      await says(f, -1); await act(async () => { vi.advanceTimersByTime(5100); });
+      expect(card.className).toBe("clippip tap"); expect(card.style.opacity).toBe("");
+      await says(f, 1); expect(card.className).toBe("clippip"); expect(card.style.opacity).toBe("");
+    } finally { vi.useRealTimers(); }
   });
 
   it("ids are URL-encoded", () => {
