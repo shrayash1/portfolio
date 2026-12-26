@@ -2,7 +2,7 @@
 // Written by a script when the recordings are made; the words must match the subtitle exactly (voice.test.ts checks).
 export type Lang = "ne" | "en";
 export type Cut = readonly [chapter: number, start: number, secs: number, words?: string]; // words: the English of what he says there, when it is not the line itself
-export const VOICE_V = "faca754d"; // changes with the recordings, so an old file is never read with a new table
+export const VOICE_V = "03637f6a"; // changes with the recordings, so an old file is never read with a new table
 export const VOICE: Record<Lang, Record<string, Cut>> = { en: {
   "Golden light on the bricks again. Another school day in Kathmandu.": [1, 0.2, 4.05],
   "Good dog.": [1, 4.65, 1.42],
@@ -88,18 +88,18 @@ export const VOICE: Record<Lang, Record<string, Cut>> = { en: {
   "Namaste. Passport and ticket, please. Washington?": [7, 39.19, 3.32],
   "Seat 27A, by the window. Security is just behind you, then gate 3. Safe journey.": [7, 42.91, 5.95],
   "Maryland. A classroom on the other side of the world.": [8, 0.2, 3.14],
-  "Software Design & Management. Okay. Let's do this.": [8, 3.74, 3.5],
-  "Class done. Now: a job, a car, and this whole town to figure out.": [8, 7.64, 4.65],
-  "Five applications. Sent, sent, sent, sent, sent.": [8, 12.69, 3.54],
-  "From a school gate in Kathmandu to a lake in Maryland.": [8, 16.63, 3.8],
-  "One of them is going to answer.": [8, 20.83, 2.2],
-  "Already sent that one. Fingers crossed.": [8, 23.43, 2.38],
-  "\"Now hiring: Game Developer.\" That's me, literally. Résumé, cover letter, one tiny prayer. Sent.": [8, 26.21, 7.06],
-  "Laptop open, latte cooling, portfolio link pasted. Application sent. Okay, one more sip.": [8, 33.67, 5.58],
-  "Shook a lot of hands, told three recruiters about a yeti. Résumé handed over. Sent.": [8, 39.65, 6.76],
-  "An indie studio making cozy games? I'd fix their bugs for snacks. Sent, with my nicest cover letter.": [8, 46.81, 6.48],
-  "Free Wi-Fi, quiet desks, zero distractions. Fine, one distraction. Application sent.": [8, 53.69, 6.96],
-  "Okay everyone: design patterns today. And yes, it's on the exam.": [8, 61.05, 3.98],
+  "Software Design & Management. Okay. Let's do this.": [8, 3.74, 3.37],
+  "Class done. Now: a job, a car, and this whole town to figure out.": [8, 7.51, 4.65],
+  "Five applications. Sent, sent, sent, sent, sent.": [8, 12.56, 3.54],
+  "From a school gate in Kathmandu to a lake in Maryland.": [8, 16.5, 3.8],
+  "One of them is going to answer.": [8, 20.7, 2.2],
+  "Already sent that one. Fingers crossed.": [8, 23.3, 2.38],
+  "\"Now hiring: Game Developer.\" That's me, literally. Résumé, cover letter, one tiny prayer. Sent.": [8, 26.08, 7.06],
+  "Laptop open, latte cooling, portfolio link pasted. Application sent. Okay, one more sip.": [8, 33.54, 5.58],
+  "Shook a lot of hands, told three recruiters about a yeti. Résumé handed over. Sent.": [8, 39.52, 6.76],
+  "An indie studio making cozy games? I'd fix their bugs for snacks. Sent, with my nicest cover letter.": [8, 46.68, 6.48],
+  "Free Wi-Fi, quiet desks, zero distractions. Fine, one distraction. Application sent.": [8, 53.56, 6.96],
+  "Okay everyone: design patterns today. And yes, it's on the exam.": [8, 60.92, 3.98],
 }, ne: {
   "Golden light on the bricks again. Another school day in Kathmandu.": [1, 0.2, 4.16],
   "Good dog.": [1, 4.76, 1.35],
