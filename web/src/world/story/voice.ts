@@ -2,7 +2,7 @@
 // Written by a script when the recordings are made; the words must match the subtitle exactly (voice.test.ts checks).
 export type Lang = "ne" | "en";
 export type Cut = readonly [chapter: number, start: number, secs: number, words?: string]; // words: the English of what he says there, when it is not the line itself
-export const VOICE_V = "143feae6"; // changes with the recordings, so an old file is never read with a new table
+export const VOICE_V = "eda85918"; // changes with the recordings, so an old file is never read with a new table
 export const VOICE: Record<Lang, Record<string, Cut>> = { en: {
   "Golden light on the bricks again. Another school day in Kathmandu.": [1, 0.2, 3.49],
   "Good dog.": [1, 4.09, 1.24],
@@ -134,12 +134,12 @@ export const VOICE: Record<Lang, Record<string, Cut>> = { en: {
   "Wave for the camera!": [2, 74.82, 2.06],
   "Lockdown's finally over! Six of us, Simba Falls, today.": [2, 77.28, 4.03],
   "You're bringing the camera for the vlog, right?": [2, 81.7, 2.18],
-  "Finish your game first, then we ride!": [2, 84.28, 1.92],
-  "After the finals: Pokhara. Boats on Phewa, out to the temple on the island. You row, obviously.": [2, 86.6, 5.79],
-  "Wait, you made this? Can I try?": [2, 92.8, 3.06],
-  "Same as always, bhai? One chiya, one samosa?": [2, 96.26, 3.24],
-  "Does it double jump?": [2, 99.9, 1.37],
-  "Did you sleep at all? Your eyes are the same colour as the error messages.": [2, 101.66, 3.87],
+  "Finish your game first, then we ride!": [2, 84.28, 2.1],
+  "After the finals: Pokhara. Boats on Phewa, out to the temple on the island. You row, obviously.": [2, 86.78, 5.79],
+  "Wait, you made this? Can I try?": [2, 92.97, 3.06],
+  "Same as always, bhai? One chiya, one samosa?": [2, 96.43, 3.24],
+  "Does it double jump?": [2, 100.07, 1.37],
+  "Did you sleep at all? Your eyes are the same colour as the error messages.": [2, 101.84, 3.87],
   "Maitidevi. My first real desk at a real studio.": [3, 0.2, 2.04, "My first job, in Maitidevi."],
   "Super World Saga. My game, lit up over Maitidevi.": [3, 2.64, 4.69],
   "Not yet, there's a game to ship first.": [3, 7.73, 2.68],
