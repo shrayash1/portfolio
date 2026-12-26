@@ -218,7 +218,7 @@ function exitCar(api: ChapterApi) {
   COLS.push(carBox(c.x, c.z, c.yaw, v.model)); // the car you leave is a wall too, so the spot is outside its box
   const spot = exitSpot(c, COLS, BOUNDS, fleet.cars.map((o) => o.body));
   if (!spot) { api.toast("No room to get out here"); return; }
-  fleet.leave(v); driving = null; meterKey = ""; api.sfx("crunch", 0.15); api.gauge(null); sims.delete(v.id); // the door
+  fleet.leave(v); driving = null; meterKey = ""; api.sfx("cardoor"); api.gauge(null); sims.delete(v.id);
   endShift(api);
   api.placePlayer(spot[0], spot[1], c.yaw); api.setMeter(null);
   syncColliders();
@@ -357,10 +357,10 @@ export const chapter8: ChapterScene = {
     if (ctl.cam) hood = !hood;
     sim.manual = manual;
     const gy = groundY(c.x, c.z), kerb = Math.abs(gy - lastGround) > 0.05 ? Math.min(0.5, v0 * 0.05) : 0; lastGround = gy; // up or down a kerb: a bounce
-    if (kerb > 0.05) { api.sfx("thunk", Math.min(1.5, 0.5 + v0 * 0.06)); shake = Math.max(shake, 0.25 + v0 * 0.02); } // ...a thunk through the springs, a jolt
+    if (kerb > 0.05) { api.sfx("thunk", Math.min(3.5, 1.2 + v0 * 0.14)); shake = Math.max(shake, 0.25 + v0 * 0.02); } // ...a thunk through the springs, a jolt
     const p = paramsFor(driving.model, driving.police), surf = GRIP[AMB8_SURFACE(c.x, c.z)] ?? 1;
     stepVehicle(c, sim, p, { throttle: sandbox ? sandbox.throttleFor(driving, ctl.throttle) : ctl.throttle, steer: ctl.steer, handbrake: ctl.brake, shiftUp: ctl.shiftUp, shiftDown: ctl.shiftDown, assist: ctl.touch ? 1 : 0.5 }, dt, surf, driving.damage, kerb);
-    if (sim.shifted !== lastShift) { lastShift = sim.shifted; api.sfx("shift"); }
+    if (sim.shifted !== lastShift) { lastShift = sim.shifted; api.sfx("gear"); }
     const hitTree = collideCar(c, treeBoxes); // a big tree stops the car dead (with damage); the young ones are props, they go over
     const hit = collideCar(c, COLLIDERS) || hitTree; outOfLake(c, 1.6); boundCar(c, CAR_BOUNDS);
     // the gas station fixes the car: roll in under the canopy
@@ -498,10 +498,11 @@ export const chapter8: ChapterScene = {
       syncColliders();
       const [dx, dz] = driverDoor(v.body);
       api.placePlayer(dx, dz, v.body.yaw); // at the driver's door
+      api.sfx("cardoor");
       void (async () => {
         await api.sequence(enterShot(v.body, FRONT(v.body))); // in, and the camera slides round behind
         if (mine !== visit) return;
-        entering = false; driving = v; camYaw = v.body.yaw;
+        entering = false; driving = v; camYaw = v.body.yaw; api.sfx("ignition");
         if (!cab && pending) { // a shift you signed up for on foot: in any car
           cab = new CabShift(FARE_SPOTS, rnd, [v.body.x, v.body.z], pending === "food" ? FOOD(FOOD_FROM, FOOD_TO) : TOW(TOW_FROM, GARAGE)); pending = null;
           api.toast(cab.p.kind === "food" ? "Delivery shift on! An order is waiting." : "Tow shift on! A car has broken down.");
@@ -564,7 +565,7 @@ function blownOut(api: ChapterApi) {
 function handle(evs: Ev[], api: ChapterApi) {
   const sounds = new Set<string>();
   for (const e of evs) {
-    if (e.sfx && !sounds.has(e.sfx)) { sounds.add(e.sfx); if (e.sfx !== "crunch" || bumpCd <= 0) { api.sfx(e.sfx); if (e.sfx === "crunch") { bumpCd = 0.6; api.sfx("honk", 0.6); } } }
+    if (e.sfx && !sounds.has(e.sfx)) { sounds.add(e.sfx); if (e.sfx !== "crunch" || bumpCd <= 0) { api.sfx(e.sfx); if (e.sfx === "crunch") { bumpCd = 0.6; if (e.car) api.sfx("honk", 0.6); } } }
     if (e.toast) api.toast(e.toast);
     if (e.sfx === "crunch" || e.prop || e.ped || e.shop !== undefined) cab?.hit(); // a knock with a fare aboard comes off the fare
     if (e.prop) town?.drawProp(e.prop);

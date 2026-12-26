@@ -26,7 +26,7 @@ const PROP_COLOR: Record<PropKind, number> = { lamp: 0x2a2d33, sign: 0x9aa0a8, h
 export type Unit = { v: Vehicle; d: Driver; role: number; wp: [number, number]; repath: number; idle: number };
 /** Street furniture the town owns: smashing one is a star's worth of heat on its own. */
 const PUBLIC: ReadonlySet<string> = new Set(["lamp", "signal", "sign", "hydrant", "meter", "bench"]);
-export type Ev = { sfx?: SfxName; toast?: string; arrested?: boolean; escaped?: boolean; shop?: number; prop?: Prop; shake?: number; exploded?: Vehicle; ped?: Ped };
+export type Ev = { sfx?: SfxName; car?: boolean; toast?: string; arrested?: boolean; escaped?: boolean; shop?: number; prop?: Prop; shake?: number; exploded?: Vehicle; ped?: Ped };
 
 /** A pedestrian on a sidewalk path: walking up and down it; knocked down by a car (a tumble, no harm shown), up again, then running off. */
 /** A pedestrian on a sidewalk path: walking up and down it; they glance at a slow car, leap clear of a fast one (then stand
@@ -139,7 +139,7 @@ export class Sandbox {
       if (!j) continue;
       if (o.ai) absorbBump(o.ai, before);
       car.damage += j * 0.03; o.damage += j * 0.03;
-      out.push({ sfx: "crunch", shake: Math.min(1, 0.35 + j / 10) });
+      out.push({ sfx: "crunch", car: true, shake: Math.min(1, 0.35 + j / 10) }); // its driver honks
       if (j > 2.5) this.crash((c.x + o.body.x) / 2, (c.z + o.body.z) / 2, fx * 2, fz * 2, j * 2);
       if (j > 2.5) { this.heat(o.police ? "police" : "crash"); scare(this.peds, c.x, c.z, 20); }
     }

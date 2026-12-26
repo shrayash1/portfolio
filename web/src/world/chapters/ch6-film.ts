@@ -76,12 +76,12 @@ export const INTRO = film([
   { // the screen, past him
     dur: 4, cam: (_u, h) => (tall() ? [h.pos.x - 0.5, 1.72, h.pos.z + 2.3] : [h.pos.x + 1.15, 1.36, h.pos.z + 1.75]), look: [[0.9, 1.5, GLASS], [1.35, 1.42, GLASS]], fov: [46, 38], ease: "none", blur: 0.3, focus: [1.4, 1.2, GLASS], shake: 0.3,
     start: (h) => { rang = 0; if (set.yeti) { set.yeti.root.visible = false; set.yeti.root.position.set(...YETI_START); set.yeti.root.rotation.y = Math.PI; } set.studio?.dim(0.55); h.at(0.45, -0.4, FACING); h.mood("calm"); h.gaze([1.3, 1.2, GLASS]); },
-    play: (u, dt, h) => { h.walk(STAND[0], STAND[2], 0.55, dt); set.studio?.figure(...figureAt(0.32 * ease(u, 0.2, 1))); set.studio?.setGlow(1 + 0.12 * Math.sin(u * 40) * ease(u, 0.3, 0.5)); if (once(u, dt, 4, 0.42)) h.sfx("crunch", 0.14); if (once(u, dt, 4, 0.62)) h.sfx("crunch", 0.18); if (once(u, dt, 4, 0.82)) h.sfx("crunch", 0.24); },
+    play: (u, dt, h) => { h.walk(STAND[0], STAND[2], 0.55, dt); set.studio?.figure(...figureAt(0.32 * ease(u, 0.2, 1))); set.studio?.setGlow(1 + 0.12 * Math.sin(u * 40) * ease(u, 0.3, 0.5)); if (once(u, dt, 4, 0.42)) h.sfx("grind", 0.14); if (once(u, dt, 4, 0.62)) h.sfx("grind", 0.18); if (once(u, dt, 4, 0.82)) h.sfx("grind", 0.24); },
   },
   { // he has seen it
     dur: 3, cam: (u, h) => [h.pos.x + 0.62 - 0.08 * u, 1.62, h.pos.z - 1.2 + 0.1 * u], look: (_u, h) => brow(h, -0.05), fov: 26, ease: "none", blur: 0.9, shake: 0.35,
     start: (h) => { h.at(STAND[0], STAND[2], FACING); h.mood("focus"); h.gaze([1.5, 1.3, GLASS]); set.studio?.key([1.7, 1.7, -3.2], 1.5, 0xcfe2ff); },
-    play: (u, dt, h) => { set.studio?.figure(...figureAt(0.32 + 0.3 * u)); set.studio?.key([1.7, 1.7, -3.2], 1.5 + u * 0.8, 0xcfe2ff); if (u > 0.45) h.mood("worried"); h.gaze([1.6, 1.3 + 0.5 * u, GLASS]); if (once(u, dt, 3, 0.25) || once(u, dt, 3, 0.7)) h.sfx("crunch", 0.32); },
+    play: (u, dt, h) => { set.studio?.figure(...figureAt(0.32 + 0.3 * u)); set.studio?.key([1.7, 1.7, -3.2], 1.5 + u * 0.8, 0xcfe2ff); if (u > 0.45) h.mood("worried"); h.gaze([1.6, 1.3 + 0.5 * u, GLASS]); if (once(u, dt, 3, 0.25) || once(u, dt, 3, 0.7)) h.sfx("grind", 0.32); },
   },
   { // up to the glass; a hand on it; a hand through it
     dur: 4.6, cam: [[0.62, 1.5, -3.1], [0.86, 1.52, -3.35]], look: [[1.95, 1.45, GLASS], [1.8, 1.55, GLASS]], fov: 42, ease: "none", blur: 0.35, focus: [1.8, 1.5, GLASS], shake: 0.3,
@@ -90,7 +90,7 @@ export const INTRO = film([
       const near = ease(u, 0, 0.34), out = ease(u, 0.52, 0.8), c = set.yeti, tap = u * 4.6 - 1.95; set.studio?.figure(...figureAt(0.62 + 0.38 * near));
       if (c) { c.root.visible = u > 0.45; c.root.position.set(YETI_START[0], Y, YETI_START[2] - 0.75 * (1 - out)); }
       if (tap > 0) set.studio?.ripple(HAND[0], HAND[1], tap, 1.1 * Math.exp(-tap * 0.5)); set.studio?.setGlow(1 + 0.9 * Math.max(0, 1 - Math.abs(tap) * 2) + 0.4 * out);
-      if (once(u, dt, 4.6, 0.12) || once(u, dt, 4.6, 0.28)) h.sfx("crunch", 0.45); if (once(u, dt, 4.6, 0.424)) { h.sfx("boom", 0.4); h.sfx("chime", 0.5); } if (once(u, dt, 4.6, 0.6)) h.sfx("whoosh", 0.35);
+      if (once(u, dt, 4.6, 0.12) || once(u, dt, 4.6, 0.28)) h.sfx("grind", 0.45); if (once(u, dt, 4.6, 0.424)) { h.sfx("burst", 0.4); h.sfx("chime", 0.5); } if (once(u, dt, 4.6, 0.6)) h.sfx("whoosh", 0.35);
     },
   },
   { // his side of it: he steps back

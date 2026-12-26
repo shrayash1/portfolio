@@ -6,8 +6,8 @@ export type Surface = "road" | "stone" | "grass" | "wood" | "carpet" | "snow" | 
 export type SfxName =
   | "hover" | "click" // ui
   | "blip" | "tick" | "hoo" | "chime" | "flourish" | "whoosh" | "stinger" | "cascade" | "swell" | "cheer" // story
-  | "horn" | "honk" | "shift" | "thunk" | "boom" | "breath" | "shatter" | "crunch" | "spray" | "bell" | "bird" | "keys" | "kettle" | "murmur" | "lap" | "flag" // ambience spots
-  | "cloth" | "paper" | "pen" | "chair" | "door" | "stamp" | "gust"; // the small sounds of a scene
+  | "horn" | "honk" | "cardoor" | "ignition" | "gear" | "shift" | "thunk" | "boom" | "breath" | "shatter" | "crunch" | "spray" | "bell" | "bird" | "keys" | "kettle" | "murmur" | "lap" | "flag" // ambience spots
+  | "cloth" | "paper" | "pen" | "chair" | "door" | "stamp" | "gust" | "grind" | "burst"; // the small sounds of a scene
 /** Where a voice goes: the dry bus input, and optionally the reverb send. */
 export type Out = { dry: AudioNode; wet?: AudioNode };
 export type Opts = { gain?: number; pan?: number };
@@ -19,11 +19,12 @@ const pick = <T,>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]
 export const PENTA = [0, 2, 4, 7, 9];
 export const penta = (root: number, n: number, scale: readonly number[] = PENTA) => root * 2 ** ((12 * Math.floor(n / scale.length) + scale[((n % scale.length) + scale.length) % scale.length]) / 12);
 
-function env(p: AudioParam, t: number, peak: number, att: number, dec: number) {
+function env(p: AudioParam, t: number, peak: number, att: number, dec: number, hold = 0) {
   p.cancelScheduledValues(t);
   p.setValueAtTime(0.0001, t);
   p.linearRampToValueAtTime(peak, t + att);
-  p.exponentialRampToValueAtTime(0.0001, t + att + dec);
+  if (hold) p.setValueAtTime(peak, t + att + hold); // held at full, then let go
+  p.exponentialRampToValueAtTime(0.0001, t + att + hold + dec);
 }
 
 /** A voice's output stage (level, pan, reverb send), or null when it can't sound or the voice cap is full. */
@@ -51,9 +52,9 @@ export function noiseHit(a: AudioEngine, dest: AudioNode, o: NoiseHit) {
   src.start(t, R(0, 1.8)); src.stop(t + att + o.dec + 0.05);
 }
 
-type Tone = { type?: OscillatorType; freq: number; to?: number; att?: number; dec: number; peak?: number; at?: number; fm?: { ratio: number; index: number }; vib?: number };
+type Tone = { type?: OscillatorType; freq: number; to?: number; att?: number; dec: number; peak?: number; at?: number; fm?: { ratio: number; index: number }; vib?: number; hold?: number };
 export function tone(a: AudioEngine, dest: AudioNode, o: Tone) {
-  const ctx = a.ctx!, t = a.now + (o.at ?? 0), att = o.att ?? 0.005, end = t + att + o.dec;
+  const ctx = a.ctx!, t = a.now + (o.at ?? 0), att = o.att ?? 0.005, end = t + att + (o.hold ?? 0) + o.dec;
   const osc = ctx.createOscillator(), g = ctx.createGain();
   osc.type = o.type ?? "sine";
   osc.frequency.setValueAtTime(o.freq, t);
@@ -66,7 +67,7 @@ export function tone(a: AudioEngine, dest: AudioNode, o: Tone) {
     m.connect(mg); mg.connect(osc.frequency); extra.push(m);
   }
   if (o.vib) { const m = ctx.createOscillator(), mg = ctx.createGain(); m.frequency.value = 5.5; mg.gain.value = o.vib; m.connect(mg); mg.connect(osc.frequency); extra.push(m); }
-  env(g.gain, t, o.peak ?? 1, att, o.dec);
+  env(g.gain, t, o.peak ?? 1, att, o.dec, o.hold);
   osc.connect(g); g.connect(dest);
   for (const n of [osc, ...extra]) { n.start(t); n.stop(end + 0.05); }
 }
@@ -105,6 +106,13 @@ export function footstep(a: AudioEngine, surface: Surface, to: Out, side: 1 | -1
   } catch { /* no sound, no error */ }
 }
 
+/** A car horn: two reeds a third apart, held flat for `hold` seconds, then cut (a fading one sounds like a toy). */
+function carHorn(a: AudioEngine, g: AudioNode, f: number, hold: number, bright: number, at = 0) {
+  const ctx = a.ctx!, lp = ctx.createBiquadFilter(), hp = ctx.createBiquadFilter();
+  lp.type = "lowpass"; lp.frequency.value = bright; hp.type = "highpass"; hp.frequency.value = 280; lp.connect(hp); hp.connect(g);
+  for (const k of [1, 1.004, 1.26, 1.265]) tone(a, lp, { type: "sawtooth", freq: f * k, at, att: 0.012, hold, dec: 0.09, peak: 0.4 });
+}
+
 // ---------- the named voices ----------
 type Voice = { dur: number; gain: number; wet?: number; ui?: boolean; play(a: AudioEngine, g: GainNode): void };
 const V: Record<SfxName, Voice> = {
@@ -140,24 +148,25 @@ const V: Record<SfxName, Voice> = {
     dur: 3.5, gain: 0.08, wet: 0.3,
     play: (a, g) => { noiseHit(a, g, { color: "pink", freq: 1100, q: 0.7, att: 0.6, dec: 2.6, rate: 1 }); noiseHit(a, g, { color: "pink", freq: 2400, q: 1.2, att: 0.5, dec: 2.2, peak: 0.5 }); },
   },
-  horn: { // a far-off horn: two slightly detuned saws, heavily filtered by distance
-    dur: 0.7, gain: 0.025,
+  horn: { // a horn streets away: a car, a truck or a scooter, dulled by the distance, back off the walls
+    dur: 1, gain: 0.03, wet: 0.5,
     play: (a, g) => {
-      const lp = a.ctx!.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = R(900, 1400); lp.connect(g);
-      const f = R(330, 420), d = R(0.15, 0.4), twice = Math.random() < 0.35;
-      for (const at of twice ? [0, d + 0.12] : [0]) for (const k of [1, 1.26]) tone(a, lp, { type: "sawtooth", freq: f * k, at, att: 0.02, dec: d, peak: 0.6 });
+      const f = pick([415, 370, 330, 520]) * jit(0.03), d = R(0.12, 0.4), bright = R(900, 1500);
+      carHorn(a, g, f, d, bright); if (Math.random() < 0.35) carHorn(a, g, f, d * 0.7, bright, d + 0.18);
     },
   },
-  honk: { // a car horn right here (yours, or the car you bumped): the same two saws, brighter and held
-    dur: 0.6, gain: 0.09,
-    play: (a, g) => {
-      const lp = a.ctx!.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; lp.connect(g);
-      for (const k of [1, 1.26]) tone(a, lp, { type: "sawtooth", freq: 400 * k * jit(0.03), att: 0.015, dec: 0.45, peak: 0.6 });
-    },
+  honk: { dur: 0.6, gain: 0.13, wet: 0.12, play: (a, g) => carHorn(a, g, 410 * jit(0.015), 0.4, 3800) }, // a car horn right here (yours, or the car you bumped)
+  cardoor: { // the handle, the heavy shut, the latch catching
+    dur: 0.5, gain: 0.3, wet: 0.08,
+    play: (a, g) => { noiseHit(a, g, { freq: 2400, q: 1.5, att: 0.002, dec: 0.02, peak: 0.25 }); tone(a, g, { freq: 105, to: 52, at: 0.11, att: 0.003, dec: 0.17, peak: 0.9 }); noiseHit(a, g, { color: "brown", type: "lowpass", freq: 700, att: 0.002, dec: 0.11, at: 0.11, rate: 1 }); noiseHit(a, g, { freq: 1700, q: 2, att: 0.002, dec: 0.03, at: 0.13, peak: 0.35 }); },
+  },
+  ignition: { // the starter motor grinding over, then the engine catching
+    dur: 1.2, gain: 0.3,
+    play: (a, g) => { for (let k = 0; k < 6; k++) { noiseHit(a, g, { color: "pink", freq: 900 + k * 25, q: 2.5, att: 0.02, dec: 0.07, at: k * 0.095, peak: 0.7 }); tone(a, g, { type: "triangle", freq: 170 + k * 6, to: 125, at: k * 0.095, att: 0.015, dec: 0.075, peak: 0.45 }); } noiseHit(a, g, { color: "brown", type: "lowpass", freq: 500, att: 0.03, dec: 0.45, at: 0.56, rate: 1, sweep: [350, 1100, 300] }); },
   },
   boom: { // a car going up: a deep thump, a roar of noise, a crackle
-    dur: 2.2, gain: 0.22, wet: 0.35,
-    play: (a, g) => { tone(a, g, { freq: 70, to: 28, att: 0.004, dec: 0.9, peak: 1 }); noiseHit(a, g, { color: "brown", type: "lowpass", freq: 900, att: 0.005, dec: 1.6, peak: 0.9, rate: 1, sweep: [2200, 900, 300] }); for (let k = 0; k < 8; k++) noiseHit(a, g, { color: "white", freq: R(1500, 3500), q: 1.5, att: 0.002, dec: 0.05, at: 0.3 + k * R(0.08, 0.2), peak: R(0.2, 0.5) }); },
+    dur: 2.6, gain: 0.8, wet: 0.35,
+    play: (a, g) => { tone(a, g, { freq: 95, to: 30, att: 0.004, dec: 1.2, peak: 1 }); noiseHit(a, g, { color: "white", type: "lowpass", freq: 4000, att: 0.002, dec: 0.12, peak: 0.7 }); noiseHit(a, g, { color: "brown", type: "lowpass", freq: 900, att: 0.005, dec: 1.6, peak: 0.9, rate: 1, sweep: [2200, 900, 300] }); for (let k = 0; k < 8; k++) noiseHit(a, g, { color: "white", freq: R(1500, 3500), q: 1.5, att: 0.002, dec: 0.05, at: 0.3 + k * R(0.08, 0.2), peak: R(0.2, 0.5) }); },
   },
   breath: { // out of breath: a soft in-out of filtered air
     dur: 1.1, gain: 0.05,
@@ -167,7 +176,11 @@ const V: Record<SfxName, Voice> = {
     dur: 0.3, gain: 0.12,
     play: (a, g) => { noiseHit(a, g, { color: "brown", type: "lowpass", freq: 220, att: 0.003, dec: 0.16, rate: 1 }); tone(a, g, { freq: 70, to: 45, att: 0.003, dec: 0.15, peak: 0.6 }); },
   },
-  shift: { // a gear change: a quick dip and a soft clunk
+  gear: { // a gear change: the lever out of one gate and into the next
+    dur: 0.25, gain: 0.12,
+    play: (a, g) => { for (const at of [0, 0.075]) { noiseHit(a, g, { freq: at ? 900 : 1300, q: 1.6, att: 0.002, dec: 0.025, at, peak: 0.5 }); noiseHit(a, g, { color: "brown", type: "lowpass", freq: 380, att: 0.003, dec: 0.06, at, rate: 1 }); } },
+  },
+  shift: { // a quick dip and a soft clunk: a small thing done
     dur: 0.25, gain: 0.05,
     play: (a, g) => { noiseHit(a, g, { color: "brown", type: "lowpass", freq: 300, att: 0.004, dec: 0.08, rate: 1 }); tone(a, g, { type: "sawtooth", freq: 140, to: 90, att: 0.005, dec: 0.12, peak: 0.3 }); },
   },
@@ -175,9 +188,22 @@ const V: Record<SfxName, Voice> = {
     dur: 1.0, gain: 0.1, wet: 0.15,
     play: (a, g) => { noiseHit(a, g, { color: "white", type: "highpass", freq: 3200, att: 0.002, dec: 0.18 }); for (let k = 0; k < 7; k++) tone(a, g, { type: "triangle", freq: R(2600, 5200), at: 0.04 + k * R(0.04, 0.09), att: 0.002, dec: R(0.08, 0.2), peak: R(0.2, 0.45) }); },
   },
-  crunch: { // metal on metal: a low thud and a grinding, falling scrape
+  crunch: { // metal on metal: the hit, panels ringing out of tune, a scrape, bits dropping on the road
+    dur: 1.1, gain: 0.85, wet: 0.12,
+    play: (a, g) => {
+      noiseHit(a, g, { color: "white", type: "lowpass", freq: 5200, att: 0.002, dec: 0.07, peak: 0.9 }); noiseHit(a, g, { color: "brown", type: "lowpass", freq: 520, att: 0.003, dec: 0.28, rate: 1 }); tone(a, g, { freq: 120, to: 48, att: 0.003, dec: 0.22, peak: 0.8 });
+      for (const f of [287, 463, 741, 1187, 1893]) tone(a, g, { type: "triangle", freq: f * jit(0.12), att: 0.002, dec: R(0.09, 0.3), peak: 70 / f });
+      noiseHit(a, g, { color: "pink", freq: 1500, q: 1.8, att: 0.02, dec: 0.45, at: 0.04, peak: 0.6, sweep: [2100, 1200, 800] });
+      for (let k = 0; k < 5; k++) noiseHit(a, g, { freq: R(2200, 4600), q: 5, att: 0.002, dec: R(0.02, 0.06), at: 0.25 + k * R(0.07, 0.14), peak: R(0.15, 0.45) });
+    },
+  },
+  grind: { // a scene's stone or metal giving way: a low thud and a falling scrape
     dur: 0.7, gain: 0.12,
     play: (a, g) => { noiseHit(a, g, { color: "brown", type: "lowpass", freq: 380, att: 0.003, dec: 0.25, peak: 1, rate: 1 }); noiseHit(a, g, { color: "pink", freq: 1300, q: 2.5, att: 0.01, dec: 0.45, peak: 0.55, sweep: [1800, 1100, 700] }); tone(a, g, { type: "square", freq: 90, to: 55, att: 0.003, dec: 0.18, peak: 0.25 }); },
+  },
+  burst: { // a scene's soft explosion: a deep thump, a roar of noise, a crackle
+    dur: 2.2, gain: 0.22, wet: 0.35,
+    play: (a, g) => { tone(a, g, { freq: 70, to: 28, att: 0.004, dec: 0.9, peak: 1 }); noiseHit(a, g, { color: "brown", type: "lowpass", freq: 900, att: 0.005, dec: 1.6, peak: 0.9, rate: 1, sweep: [2200, 900, 300] }); for (let k = 0; k < 8; k++) noiseHit(a, g, { color: "white", freq: R(1500, 3500), q: 1.5, att: 0.002, dec: 0.05, at: 0.3 + k * R(0.08, 0.2), peak: R(0.2, 0.5) }); },
   },
   spray: { // a burst hydrant: a steady hiss that swells and fades
     dur: 1.4, gain: 0.05,
