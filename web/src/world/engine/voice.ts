@@ -1,5 +1,5 @@
 // Spoken lines: his own voice on his, other voices on everyone else's. It follows the words on screen: a line up starts it, the next line, a skip or an empty screen stops it.
-// Nepali unless the player picks English. A line with no Nepali recording is said in English: all of Chapter 8, the visa counter, and everyone but him.
+// Nepali unless the player picks English. A line with no Nepali recording is said in English: all of Chapter 8 and the visa counter.
 import type { AudioEngine } from "./audio";
 import { VOICE, VOICE_V, type Cut, type Lang } from "../story/voice";
 

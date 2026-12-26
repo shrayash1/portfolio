@@ -8,3 +8,6 @@ createRoot(document.getElementById("root")!).render(
     <WorldApp />
   </StrictMode>,
 );
+
+// While developing: a hot update would run a second copy of a chapter that takes over its cutscenes without having built their sets (Pokhara with no lake). Start afresh instead.
+import.meta.hot?.on("vite:beforeUpdate", () => location.reload());

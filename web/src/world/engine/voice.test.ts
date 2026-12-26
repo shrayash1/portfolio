@@ -46,12 +46,12 @@ describe("his voice", () => {
 describe("the recordings", () => {
   const files = Object.entries(import.meta.glob("../chapters/ch*.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>).filter(([f]) => !f.includes(".test."));
   const S = '"(?:[^"\\\\]|\\\\.)*"', find = (re: string) => files.flatMap(([f, s]) => [...s.matchAll(new RegExp(re, "g"))].map((m) => ({ f, up: Number(m[1]), text: JSON.parse(m[2]) as string })));
-  const scenes = [...find(`for: ([\\d.]+), who: "You", text: (${S})`), ...find(`= stop\\(${S}, ${S}, [^,]+, [\\d.]+, ([\\d.]+), (${S})`)]; // a line in a cutscene, and how long it stays up
-  const said = [...scenes, ...find(`()who: "You", text: (${S})`), ...find(`()^  (?:tech|cafe|fair|studio|library): (${S})`.replace("^", "\\n"))];
+  const scenes = [...find(`for: ([\\d.]+), who: ${S}, text: (${S})`), ...find(`= stop\\(${S}, ${S}, [^,]+, [\\d.]+, ([\\d.]+), (${S})`)]; // a line in a cutscene, and how long it stays up
   const others = find(`()who: "(?!You")[^"]+", text: (${S})`);
-  it("every line in the story has one, and only his are ever in Nepali: not Chapter 8, not the visa counter", () => {
+  const said = [...scenes.filter((l) => !kept.en[l.text] || !others.some((o) => o.text === l.text)), ...find(`()who: "You", text: (${S})`), ...find(`()^  (?:tech|cafe|fair|studio|library): (${S})`.replace("^", "\\n"))];
+  it("every line in the story has one, in Nepali too, but not in Chapter 8 or at the visa counter", () => {
     expect(others.length).toBeGreaterThanOrEqual(27);
-    for (const { f, text: t } of others) { expect(kept.en[t], `${f}: ${t}`).toBeDefined(); expect(kept.ne[t], t).toBeUndefined(); }
+    for (const { f, text: t } of others) { expect(kept.en[t], `${f}: ${t}`).toBeDefined(); expect(!!kept.ne[t], t).toBe(!/^(Good morning\. Passport|Your visa|Okay everyone)/.test(t)); }
     expect(new Set(said.map((l) => l.text)).size).toBeGreaterThanOrEqual(68);
     for (const { f, text: t } of said) { expect(kept.en[t], `${f}: ${t}`).toBeDefined(); if (f.includes("/ch8")) expect(kept.ne[t], t).toBeUndefined(); }
     for (const t of ["Good morning. Here you are.", "Thank you. Really, thank you."]) expect(kept.ne[t]).toBeUndefined();
