@@ -3,6 +3,8 @@ import "./world.css";
 import { Game } from "./engine/game";
 import { initialQuality, lookFor, saveQuality } from "./engine/renderer";
 import { audio, loadSoundPrefs, saveSoundPrefs } from "./engine/audio";
+import { savedLang, setVoiceLang, voiceLang } from "./engine/voice";
+import { VoicePick } from "./ui/VoicePick";
 import { setFull } from "./engine/fullscreen";
 import { chapter1 } from "./chapters/ch1";
 import { chapter2 } from "./chapters/ch2";
@@ -44,7 +46,8 @@ export function WorldApp() {
   const pausedRef = useRef(false); pausedRef.current = paused;
   const [failed, setFailed] = useState(false);
   const [tuning, setTuning] = useState(false); // the settings panel, open over the start menu
-  const [settings, setSettings] = useState<Settings>(() => { const quality = initialQuality(); return { quality, look: lookFor(quality), time: "auto", subtitles: true, ...loadSoundPrefs(), film: loadFilmPref() }; });
+  const [settings, setSettings] = useState<Settings>(() => { const quality = initialQuality(); return { quality, look: lookFor(quality), time: "auto", subtitles: true, ...loadSoundPrefs(), film: loadFilmPref(), voice: voiceLang() }; });
+  const [askVoice, setAskVoice] = useState(() => !savedLang()); // the first visit: which language he speaks
   const [film, setFilm] = useState<FilmSpec | null>(null); // the film playing now (the game starts when it ends)
   const filmGate = useRef<(() => void) | null>(null); const filmWanted = useRef(false);
   const [closing, setClosing] = useState<"off" | "wait" | "play" | "done">("off"); // chapter-end film (capable devices): plays before the end card
@@ -113,6 +116,7 @@ export function WorldApp() {
     if (s.volume !== settings.volume) audio.setVolume(s.volume);
     if (s.sound !== settings.sound || s.volume !== settings.volume) saveSoundPrefs({ sound: s.sound, volume: s.volume });
     if (s.film !== settings.film) saveFilmPref(s.film !== false);
+    if (s.voice && s.voice !== settings.voice) setVoiceLang(s.voice);
     setSettings(s);
   };
 
@@ -124,6 +128,7 @@ export function WorldApp() {
       {screen !== "play" && <Backdrop at={screen === "start" ? "start" : "select"} />}
       {screen === "start" && <StartScreen chapter={resumeAt} done={loadProgress().done} settings={settings} onSettings={change} onOpenSettings={() => setTuning(true)} onPlay={() => play(resumeAt)} onSelect={() => setScreen("select")} onMemories={() => setScreen("memories")} onSandbox={() => play(8)} />}
       {screen === "start" && tuning && <PauseMenu settings={settings} onSettings={change} onResume={() => setTuning(false)} />}
+      {screen === "start" && askVoice && <VoicePick onPick={(voice) => { setVoiceLang(voice); setSettings((s) => ({ ...s, voice })); setAskVoice(false); }} />}
       {screen === "select" && <ChapterSelect done={loadProgress().done} ready={Object.keys(SCENES).map(Number)} now={resumeAt} onPick={play} onBack={() => setScreen("start")} />}
       {screen === "play" && ui.loading && (
         <div className="screen loading" role="status" style={{ "--b": PIC_URL("b" + chapterId), "--c": PIC_URL("c" + chapterId) } as CSSProperties}>

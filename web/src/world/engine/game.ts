@@ -22,6 +22,7 @@ import { store } from "../store";
 import { audio } from "./audio";
 import { Soundscape } from "./ambience";
 import type { SfxName } from "./sfx";
+import { spoken } from "./voice";
 import { Stamina } from "./stamina";
 import { Jump, JUMP_COST } from "./jump";
 import { motionOff } from "../../shared/still";
@@ -166,7 +167,7 @@ export class Game {
     addEventListener("resize", this.onResize);
     const { pos, look: aim } = followCamera(this.player.position, this.yaw, this.pitch, this.dist);
     this.camera.position.copy(pos); this.camLook.copy(aim); this.camera.lookAt(aim); this.camera.updateMatrixWorld();
-    this.sound = new Soundscape(audio, chapter.ambience);
+    this.sound = new Soundscape(audio, chapter.ambience, chapter.id);
     if (typeof document !== "undefined" && typeof document.createElement === "function" && typeof this.opts.host.append === "function") { this.wp = new Waypoint(this.scene, this.opts.host); if (chapter.minimap) this.map = new Minimap(this.opts.host, chapter.minimap, undefined, () => this.openMap()); }
     look(this.camera, false); await r.prepare?.(this.scene, this.camera); if (this.disposed) return; // (as play will draw it: whoever is out of the picture left out)
     store.set({ loading: false, hasMap: !!chapter.minimap, ...this.objectiveText() });
@@ -196,7 +197,7 @@ export class Game {
   bag: BagPick = "auto"; // the pause menu's Backpack
   setLook(v: number): void { this.r.setLook?.(v); this.render(); }
 
-  pause() { this.paused = true; this.input?.free?.(); cancelAnimationFrame(this.raf); audio.setPaused(true); }
+  pause() { this.paused = true; this.sound?.hold(); this.input?.free?.(); cancelAnimationFrame(this.raf); audio.setPaused(true); }
   resume() { this.input?.state(); /* drop one-shot keys (the Esc that closed the menu) */ this.paused = false; audio.setPaused(false); this.last = performance.now(); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.loop); }
 
   dispose() {
@@ -263,8 +264,8 @@ export class Game {
     return off || this.vel.length() > 3.2 || Math.abs(d) > 1.9 ? undefined : { yaw: THREE.MathUtils.clamp(d, -1, 1), pitch: THREE.MathUtils.clamp((0.16 - this.pitch) * 0.6, -0.3, 0.3) };
   }
   private cue(name: SfxName, gain?: number) { if (!this.disposed) this.sound?.cue(name, gain); }
-  /** A dialogue line's sound: the yeti's hoo, a blip as a conversation opens, a tick per line after. */
-  private lineCue(line: DialogueLine | null, first: boolean) { if (line) this.cue(line.who === "Yeti" ? "hoo" : first ? "blip" : "tick"); }
+  /** A dialogue line's sound: his own voice (Soundscape), the yeti's hoo, a blip as a conversation opens, a tick per line after. */
+  private lineCue(line: DialogueLine | null, first: boolean) { if (line && !(line.who === "You" && spoken(line.text))) this.cue(line.who === "Yeti" ? "hoo" : first ? "blip" : "tick"); }
 
   // E key or the Talk button: start the nearest conversation, or advance the open one
   interact() {
@@ -658,8 +659,8 @@ export class Game {
     this.pc.update(dt);
     this.tiredPose(dt, !!ride, speed);
     if (this.tk.tilt > 0) { this.pc.root.rotation.order = "YXZ"; this.pc.root.rotation.x = this.tk.tilt; } // tackled: on your back, then up
-    const sq = this.seq;
-    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: acting ? this.heroV : busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, engine: ride && !ride.sit && !ride.scooter ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, score: sq.spec.score, t: sq.t, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
+    const sq = this.seq, said = store.get().dialogue ?? store.get().subtitle;
+    this.sound?.update(dt, { x: p.x, y: p.y, z: p.z, speed: acting ? this.heroV : busy || this.dialogue ? 0 : speed, feet: this.pc.feet?.() ?? null, talking: !!this.dialogue || !!store.get().subtitle, line: said?.who === "You" ? said.text : null, engine: ride && !ride.sit && !ride.scooter ? ride.speed : null, rpm: ride?.rpm, load: ride?.load, screech: ride?.screech ?? 0, siren: this.chapter.siren?.() ?? 0, seq: sq ? { amb: sq.spec.ambience, score: sq.spec.score, t: sq.t, t01: Math.min(1, sq.t / sq.spec.duration) } : null });
     if (!sq && !this.dialogue) this.runDay(dt); // (a cutscene or a talk keeps its light)
     this.chapter.update?.(this.t, dt, p); wearBag(this.pc.root, this.bag === "auto" ? !!this.chapter.bag?.(p.x, p.z) : this.bag === "on");
     // a screen in the world playing the real vlog: its clip loads while the chapter asks for it (the player is near), unless
