@@ -1,5 +1,5 @@
-// His own voice on his own lines. It follows the words on screen: a line up starts it, the next line, a skip or an empty screen stops it.
-// Nepali unless the player picks English. A line with no Nepali recording is said in English: all of Chapter 8, and the visa counter.
+// Spoken lines: his own voice on his, other voices on everyone else's. It follows the words on screen: a line up starts it, the next line, a skip or an empty screen stops it.
+// Nepali unless the player picks English. A line with no Nepali recording is said in English: all of Chapter 8, the visa counter, and everyone but him.
 import type { AudioEngine } from "./audio";
 import { VOICE, VOICE_V, type Cut, type Lang } from "../story/voice";
 
@@ -8,6 +8,8 @@ const LATE = 1; // seconds a line may already be up when its recording arrives; 
 export function savedLang(): Lang | null { try { const v = localStorage.getItem(KEY); return v === "ne" || v === "en" ? v : null; } catch { return null; } }
 let lang: Lang = savedLang() ?? "ne";
 export const voiceLang = () => lang;
+/** Is there a Nepali voice yet? Until then there is nothing to choose, so nothing asks. */
+export const hasNepali = () => Object.keys(VOICE.ne).length > 0;
 export function setVoiceLang(l: Lang) { lang = l; try { localStorage.setItem(KEY, l); } catch { /* private mode: this visit only */ } }
 
 /** The recording of a line in the language picked, and the file it is in; null: nobody recorded it. */
@@ -22,7 +24,7 @@ export class Voice {
   private on: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   constructor(private a: AudioEngine, private out: AudioNode, private chapter: number) {}
 
-  /** Every frame: the line of his that is on screen now, or null. */
+  /** Every frame: the line on screen now, or null. */
   update(line: string | null, dt: number) {
     if (this.a.live && this.asked !== lang) { this.asked = lang; this.fetch(); }
     if (line !== this.line) { this.stop(); this.line = line; this.up = 0; this.held = -1; }

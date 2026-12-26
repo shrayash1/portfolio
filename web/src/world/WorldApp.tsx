@@ -3,7 +3,7 @@ import "./world.css";
 import { Game } from "./engine/game";
 import { initialQuality, lookFor, saveQuality } from "./engine/renderer";
 import { audio, loadSoundPrefs, saveSoundPrefs } from "./engine/audio";
-import { savedLang, setVoiceLang, voiceLang } from "./engine/voice";
+import { hasNepali, savedLang, setVoiceLang, voiceLang } from "./engine/voice";
 import { VoicePick } from "./ui/VoicePick";
 import { setFull } from "./engine/fullscreen";
 import { chapter1 } from "./chapters/ch1";
@@ -47,7 +47,7 @@ export function WorldApp() {
   const [failed, setFailed] = useState(false);
   const [tuning, setTuning] = useState(false); // the settings panel, open over the start menu
   const [settings, setSettings] = useState<Settings>(() => { const quality = initialQuality(); return { quality, look: lookFor(quality), time: "auto", subtitles: true, ...loadSoundPrefs(), film: loadFilmPref(), voice: voiceLang() }; });
-  const [askVoice, setAskVoice] = useState(() => !savedLang()); // the first visit: which language he speaks
+  const [askVoice, setAskVoice] = useState(() => hasNepali() && !savedLang()); // the first visit: which language he speaks
   const [film, setFilm] = useState<FilmSpec | null>(null); // the film playing now (the game starts when it ends)
   const filmGate = useRef<(() => void) | null>(null); const filmWanted = useRef(false);
   const [closing, setClosing] = useState<"off" | "wait" | "play" | "done">("off"); // chapter-end film (capable devices): plays before the end card

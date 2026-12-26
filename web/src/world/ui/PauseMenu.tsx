@@ -5,6 +5,7 @@ import { isCapable } from "../engine/capable";
 import type { TimeName } from "../engine/sky";
 import type { BagPick } from "../engine/bag";
 import type { Lang } from "../story/voice";
+import { hasNepali } from "../engine/voice";
 
 export type TimeSetting = TimeName | "auto";
 export interface Settings { quality: Quality; look: number; time: TimeSetting; subtitles: boolean; sound: boolean; volume: number; film?: boolean; bag?: BagPick; voice?: Lang } // volume 0..1
@@ -80,7 +81,7 @@ export function PauseMenu({ chapter, objective, settings, onSettings, onResume, 
         <Seg label="Backpack" value={settings.bag ?? "auto"} onChange={(bag) => set({ bag })} options={[["auto", "Auto"], ["on", "On"], ["off", "Off"]]} />
         <Seg label="Subtitles" value={settings.subtitles} onChange={(subtitles) => set({ subtitles })} options={[[true, "On"], [false, "Off"]]} />
         <Seg label="Sound" value={settings.sound} onChange={(sound) => set({ sound })} options={[[true, "On"], [false, "Off"]]} />
-        <Seg label="Voice" value={settings.voice ?? "ne"} onChange={(voice) => set({ voice })} options={[["ne", "नेपाली"], ["en", "English"]]} />
+        {hasNepali() && <Seg label="Voice" value={settings.voice ?? "ne"} onChange={(voice) => set({ voice })} options={[["ne", "नेपाली"], ["en", "English"]]} />}
         <label className="setting">
           <span className="label">Volume</span>
           <input type="range" className="volume" min={0} max={100} step={5} value={Math.round(settings.volume * 100)} disabled={!settings.sound} aria-label="Volume" onChange={(e) => set({ volume: Number(e.currentTarget.value) / 100 })} />

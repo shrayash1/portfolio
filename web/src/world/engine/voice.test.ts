@@ -44,11 +44,14 @@ describe("the recordings", () => {
   const S = '"(?:[^"\\\\]|\\\\.)*"', find = (re: string) => files.flatMap(([f, s]) => [...s.matchAll(new RegExp(re, "g"))].map((m) => ({ f, up: Number(m[1]), text: JSON.parse(m[2]) as string })));
   const scenes = [...find(`for: ([\\d.]+), who: "You", text: (${S})`), ...find(`= stop\\(${S}, ${S}, [^,]+, [\\d.]+, ([\\d.]+), (${S})`)]; // a line in a cutscene, and how long it stays up
   const said = [...scenes, ...find(`()who: "You", text: (${S})`), ...find(`()^  (?:tech|cafe|fair|studio|library): (${S})`.replace("^", "\\n"))];
-  it("every line he says has one, and Chapter 8 and the visa counter are never in Nepali", () => {
+  const others = find(`()who: "(?!You")[^"]+", text: (${S})`);
+  it("every line in the story has one, and only his are ever in Nepali: not Chapter 8, not the visa counter", () => {
+    expect(others.length).toBeGreaterThanOrEqual(27);
+    for (const { f, text: t } of others) { expect(kept.en[t], `${f}: ${t}`).toBeDefined(); expect(kept.ne[t], t).toBeUndefined(); }
     expect(new Set(said.map((l) => l.text)).size).toBeGreaterThanOrEqual(68);
     for (const { f, text: t } of said) { expect(kept.en[t], `${f}: ${t}`).toBeDefined(); if (f.includes("/ch8")) expect(kept.ne[t], t).toBeUndefined(); }
     for (const t of ["Good morning. Here you are.", "Thank you. Really, thank you."]) expect(kept.ne[t]).toBeUndefined();
-    for (const [t, c] of Object.entries(kept.en)) if (c[0] !== 8) expect(!!kept.ne[t], t).toBe(!/^(Token 27|Good morning\. Here|Thank you\. Really|Hello, America)/.test(t));
+    if (Object.keys(kept.ne).length) for (const t of new Set(said.map((l) => l.text))) if (kept.en[t][0] !== 8) expect(!!kept.ne[t], t).toBe(!/^(Token 27|Good morning\. Here|Thank you\. Really|Hello, America)/.test(t));
   });
   it("a scene's line stays up at least as long as he speaks", () => {
     for (const { f, up, text } of scenes) for (const l of ["en", "ne"] as const) { const c = kept[l][text]; if (c) expect(c[2], `${f} ${l}: ${text}`).toBeLessThanOrEqual(up + 0.05); }
