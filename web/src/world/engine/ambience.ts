@@ -6,6 +6,7 @@ import { Music, type MusicSpec } from "./music";
 import { Footfall } from "./footfall";
 import { Score, type Cue } from "./score";
 import { CarSound } from "./carsound";
+import { Voice } from "./voice";
 
 /** Where the listener is: the player's spot, and the playing sequence's progress (0..1), or -1 when none plays. */
 export type Here = { x: number; y: number; z: number; seq: number };
@@ -27,7 +28,7 @@ export const stepInterval = (speed: number) => 1 / (1.6 + 0.45 * speed);
 export const STEP_MIN_SPEED = 0.6;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 
-type Outs = { music: GainNode; score: GainNode; amb: GainNode; sfx: GainNode; verb: GainNode };
+type Outs = { music: GainNode; score: GainNode; amb: GainNode; sfx: GainNode; verb: GainNode; voice: GainNode; echo: GainNode };
 
 class Layer {
   private beds: { spec: Bed; lvl: GainNode; nodes: AudioScheduledSourceNode[] }[] = [];
@@ -87,7 +88,7 @@ class Layer {
 }
 
 /** feet: the foot bones' heights (steps land when a foot plants); without them (the stand-in) a speed cadence stands in. */
-export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; seq: { amb?: AmbienceSpec; t01: number; t?: number; score?: Cue[] } | null; feet?: [number, number] | null; engine?: number | null; rpm?: number; load?: number; screech?: number; siren?: number }; // siren: police near (0..1), its level // engine: a car's speed (m/s) while the player drives; its hum follows it
+export type Frame = { x: number; y: number; z: number; speed: number; talking: boolean; line?: string | null /* his line on screen, said aloud */; seq: { amb?: AmbienceSpec; t01: number; t?: number; score?: Cue[] } | null; feet?: [number, number] | null; engine?: number | null; rpm?: number; load?: number; screech?: number; siren?: number }; // siren: police near (0..1), its level // engine: a car's speed (m/s) while the player drives; its hum follows it
 
 export class Soundscape {
   private out: Outs | null = null;
@@ -102,7 +103,8 @@ export class Soundscape {
   private disposed = false;
   steps = 0; // footsteps played (for tests and tuning)
 
-  constructor(private a: AudioEngine, private spec: AmbienceSpec = {}) {}
+  private voice: Voice | null = null;
+  constructor(private a: AudioEngine, private spec: AmbienceSpec = {}, private chapter = 0) {}
 
   /** Lazily wires this chapter's outputs once audio is unlocked (it may unlock after the chapter starts). */
   private ready(): boolean {
@@ -111,7 +113,8 @@ export class Soundscape {
     if (!ctx || this.disposed) return false;
     try {
       const g = (to: AudioNode) => { const n = ctx.createGain(); n.connect(to); return n; };
-      this.out = { music: g(a.bus.music), score: g(a.bus.amb), amb: g(a.bus.amb), sfx: g(a.bus.sfx), verb: g(a.reverb) };
+      this.out = { music: g(a.bus.music), score: g(a.bus.amb), amb: g(a.bus.amb), sfx: g(a.bus.sfx), verb: g(a.reverb), voice: g(a.bus.sfx), echo: g(a.reverb) }; this.out.echo.gain.value = 0; this.out.voice.connect(this.out.echo);
+      this.voice = new Voice(a, this.out.voice, this.chapter);
       this.base = new Layer(a, this.spec, this.out);
       this.score = new Score(a, { dry: this.out.score, wet: this.out.verb });
       if (this.spec.music) this.music = new Music(a, this.spec.music, { dry: this.out.music, wet: this.out.verb });
@@ -127,7 +130,9 @@ export class Soundscape {
   update(dt: number, f: Frame) {
     if (this.disposed || !this.ready()) return;
     const a = this.a, out = this.out!;
-    a.duck(f.talking);
+    const place = f.seq?.amb?.room ?? this.spec.room, room = typeof place === "function" ? place(f.x, f.z, f.y) : place ?? 0;
+    out.echo.gain.setTargetAtTime(0.05 + room * 0.5, a.now, 0.2); // the place answers a voice too: a touch outdoors, more between walls
+    a.duck(f.talking); this.voice!.update(f.line ?? null, dt);
     // a sequence with its own ambience takes over (the chapter's beds fade under it); the same spec carries on across chained shots
     const amb = f.seq?.amb ?? null;
     if ((this.seqLayer?.spec ?? null) !== amb) {
@@ -147,7 +152,6 @@ export class Soundscape {
     let sides: (1 | -1)[] = [];
     if (f.feet) sides = this.footfall.update(f.feet, dt).map((i) => (i ? 1 : -1)); // on the frame a foot plants
     else if ((this.phase += dt / stepInterval(f.speed)) >= 1) { this.phase %= 1; this.side = this.side === 1 ? -1 : 1; sides = [this.side]; } // the first half a step after setting off
-    const r = f.seq?.amb?.room ?? this.spec.room, room = typeof r === "function" ? r(f.x, f.z, f.y) : r ?? 0;
     for (const side of sides) {
       this.steps++;
       if (a.playing) footstep(a, this.surface(f.x, f.z, f.y), { dry: out.sfx, wet: out.verb }, side, Math.min(1.2, 0.8 + f.speed * 0.06), room);
@@ -190,6 +194,9 @@ export class Soundscape {
     play(this.a, name, { dry: this.out!.sfx, wet: this.out!.verb }, { gain });
   }
 
+  /** The game pauses: his voice stops mid-line and goes on from there. */
+  hold() { this.voice?.hold(); }
+
   /** Fades this chapter out (~0.15 s, no hard cut on "Continue to Chapter N"), stops every source it started, then disconnects. Safe to call twice. */
   dispose() {
     if (this.disposed) return;
@@ -201,7 +208,7 @@ export class Soundscape {
       for (const n of outs) { n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(0, t + 0.15); }
     } catch { /* ignore */ }
     setTimeout(() => { for (const n of outs) n.disconnect(); }, 250); // one-shot; after the fade, the nodes are garbage
-    this.car?.dispose(); this.car = null;
+    this.car?.dispose(); this.car = null; this.voice?.stop(); this.voice = null;
     if (this.siren) { const sv = this.siren; try { sv.o.stop(this.a.now + 0.2); sv.lfo.stop(this.a.now + 0.2); } catch { /* stopped */ } this.siren = null; }
     this.out = null; this.base = this.seqLayer = null; this.music = null;
   }

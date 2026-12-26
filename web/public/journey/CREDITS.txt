@@ -40,3 +40,15 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Voices (public/journey/voice)
+-----------------------------
+Shrayash's Nepali lines: his own recordings, cleaned up, with the treble rebuilt by AI.
+Shrayash's English lines: an AI copy of his own voice, made with his permission from his own recordings, and one line cut from the vlog itself.
+Everyone else: AI voices made from these free recordings, in English and in Nepali. None of the speakers said these lines or endorses the game.
+  CMU ARCTIC (ksp, rms, bdl), Copyright (c) 2005 Carnegie Mellon University, free for any use. http://www.festvox.org/cmu_arctic/
+  CSTR VCTK Corpus (p251, p376), University of Edinburgh, CC BY 4.0. https://doi.org/10.7488/ds/2645
+  OpenSLR 43, Nepali speech, Copyright 2016-2018 Google LLC, CC BY-SA 4.0. https://www.openslr.org/43/
+    The voices of Didi, the classmate, the second intern and the check-in agent are changed from it and are shared under CC BY-SA 4.0.
+In Nepali the men are Piper's voice "chitwan" (CC0, https://github.com/rhasspy/piper), some a little deeper or lighter; the women are Piper's voice "google" (speakers 5687, 3154 and 0283, trained on OpenSLR 43, CC BY-SA 4.0), and Didi is "chitwan" changed into an OpenSLR 43 voice.
+Made with Chatterbox Turbo by Resemble AI (MIT), which puts an inaudible mark in the sound that says it is AI-made.

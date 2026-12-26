@@ -1,7 +1,8 @@
 import * as THREE from "three";
+import { spoken } from "./voice";
 
 // His face (the owner's own avatars carry eleven facial shapes, scripts/face-shapes.mjs): blinks, small eye movements, a mood,
-// and a mouth that follows the words on screen. There are no recorded voices, so the mouth is timed from the text.
+// and a mouth that follows the words on screen, timed from the text and stretched to the recording where there is one.
 export const SHAPES = ["blink", "squint", "wide", "browUp", "browDown", "open", "smile", "sad", "round", "press", "stretch"] as const;
 export type Shape = (typeof SHAPES)[number];
 export type Mood = "calm" | "happy" | "warm" | "tired" | "worried" | "awe" | "focus" | "proud";
@@ -45,10 +46,10 @@ export function makeFace(model: THREE.Object3D, rnd: () => number = Math.random)
   model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.morphTargetDictionary && m.morphTargetInfluences) parts.push({ w: m.morphTargetInfluences, at: m.morphTargetDictionary as Partial<Record<Shape, number>> }); });
   if (!parts.length) return null;
   const now = Object.fromEntries(SHAPES.map((s) => [s, 0])) as Record<Shape, number>;
-  let mood: Mix = MOODS.calm, line: string | null = null, said = 0, wait = 1 + rnd() * 3, b = -1, t = rnd() * 10, down = 0;
+  let mood: Mix = MOODS.calm, line: string | null = null, said = 0, pace = 1, wait = 1 + rnd() * 3, b = -1, t = rnd() * 10, down = 0;
   return {
     mood(m) { mood = MOODS[m]; },
-    say(text) { if (text !== line) { line = text; said = 0; } },
+    say(text) { if (text === line) return; line = text; said = 0; const rec = text ? spoken(text) : null; pace = rec ? sayTime(text!) / rec.cut[2] : 1; },
     saying: () => !!line && said < sayTime(line),
     blink() { if (b < 0) b = 0; },
     lids(k) { down = k; },
@@ -57,7 +58,7 @@ export function makeFace(model: THREE.Object3D, rnd: () => number = Math.random)
       if ((wait -= dt) <= 0) { b = 0; wait = rnd() < 0.16 ? 0.28 : 1.8 + rnd() * 3.6; } // now and then two in a row
       let shut = 0;
       if (b >= 0) { b += dt / 0.19; shut = b >= 1 ? 0 : b < 0.35 ? b / 0.35 : 1 - (b - 0.35) / 0.65; if (b >= 1) b = -1; } // down fast, up slower
-      const talk = line && (said += dt) < sayTime(line), mouth = talk ? mouthFor(letterAt(line!, said)) : {};
+      const talk = line && (said += dt * pace) < sayTime(line), mouth = talk ? mouthFor(letterAt(line!, said)) : {};
       const life = Math.sin(t * 0.7) * Math.sin(t * 0.31 + 1); // the brows are never quite still
       for (const s of SHAPES) {
         let to = mood[s] ?? 0;

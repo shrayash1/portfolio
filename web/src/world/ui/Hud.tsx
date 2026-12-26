@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { stickVector } from "../engine/input";
 import { toggleFull } from "../engine/fullscreen";
+import { shown } from "../engine/voice";
 import { store } from "../store";
 import { Meter } from "./Meter";
 import type { ChapterInfo } from "../story/types";
@@ -118,7 +119,7 @@ export function Hud({ chapter, subtitles, onTalk, onPause, onBrake, onRun, onHor
           {s.dialogue && (
             <div className={"panel dialogue" + (s.dialogue.who === "You" ? " you" : "")} role="status">
               {s.dialogue.who !== "You" && <span className="who">{s.dialogue.who}</span>}
-              {subtitles && <p>{s.dialogue.text}</p>}
+              {subtitles && <p>{shown(s.dialogue.text)}</p>}
               <span className="next"><kbd>E</kbd>{s.last ? "Close" : "Next"}</span>
             </div>
           )}

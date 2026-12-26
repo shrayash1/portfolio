@@ -77,7 +77,7 @@ const AMB7: AmbienceSpec = {
 let visit = 0, busy = false;
 // ---- the terminal (ch7-lounge): check-in, security, then the departure lounge (duty free, the window seats) and gate 3 ----
 const CHECK_IN: DialogueLine[] = [
-  { who: "Check-in", text: "Namaste. Passport and ticket, please. Washington… and the return?" },
+  { who: "Check-in", text: "Namaste. Passport and ticket, please. Washington?" },
   { who: "You", text: "One way. For now." },
   { who: "Check-in", text: "Seat 27A, by the window. Security is just behind you, then gate 3. Safe journey." },
 ];
