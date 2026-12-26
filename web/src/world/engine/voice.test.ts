@@ -55,7 +55,7 @@ describe("the recordings", () => {
     expect(new Set(said.map((l) => l.text)).size).toBeGreaterThanOrEqual(68);
     for (const { f, text: t } of said) { expect(kept.en[t], `${f}: ${t}`).toBeDefined(); if (f.includes("/ch8")) expect(kept.ne[t], t).toBeUndefined(); }
     for (const t of ["Good morning. Here you are.", "Thank you. Really, thank you."]) expect(kept.ne[t]).toBeUndefined();
-    if (Object.keys(kept.ne).length) for (const t of new Set(said.map((l) => l.text))) if (kept.en[t][0] !== 8) expect(!!kept.ne[t], t).toBe(!/^(Token 27|Good morning\. Here|Thank you\. Really|Hello, America)/.test(t));
+    if (Object.keys(kept.ne).length) for (const t of new Set(said.map((l) => l.text))) if (kept.en[t][0] !== 8) expect(!!kept.ne[t], t).toBe(!/^(Token 27|Good morning\. Here|Thank you\. Really|Hello, America|Hello guys)/.test(t));
   });
   it("a scene's line stays up at least as long as he speaks", () => {
     for (const { f, up, text } of scenes) for (const l of ["en", "ne"] as const) { const c = kept[l][text]; if (c) expect(c[2], `${f} ${l}: ${text}`).toBeLessThanOrEqual(up + 0.05); }

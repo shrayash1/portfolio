@@ -80,6 +80,6 @@ export const SIGN_ON = film([
     start: (h) => { street.studio?.key(null); h.at(S[0], S[2], -Math.PI / 2); h.gaze(SIGN); }, play: (u) => traffic(8 + u * 6, 8.2), // (she passes him early on, not knowing)
   },
 ], {
-  ambience: AMB_DUSK, score: [[9.2, "full"]], lines: [{ at: 14.4, for: 4.2, who: "You", text: "Super World Saga. My game, lit up over Maitidevi." }],
+  ambience: AMB_DUSK, score: [[9.2, "full"]], lines: [{ at: 14.4, for: 4.8, who: "You", text: "Super World Saga. My game, lit up over Maitidevi." }],
   finish: (h) => { empty(); street.studio?.door(0); street.studio?.key(null); street.studio?.sign(1); h.at(IX1 - 0.8, DOOR_Z, -Math.PI / 2); },
 });

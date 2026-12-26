@@ -56,7 +56,7 @@ export const RIDE = film([
   lines: [
     { at: 4.2, for: 3.4, who: "You", text: "Hello guys, welcome back to my channel!" },
     { at: 8.5, for: 2.6, who: "Friend", text: "Wave for the camera!" },
-    { at: 20.6, for: 3.2, who: "You", text: "Worth every bump on that road." },
+    { at: 20.2, for: 3.9, who: "You", text: "Worth every bump on that road." },
   ],
 });
 
@@ -85,7 +85,7 @@ export const POKHARA = film([
   },
 ], {
   clip: CLIPS.graduation, hideWorld: true, title: "Graduation day · Pokhara", ambience: AMB_POKHARA, score: [[4.6, "warm", 0, 6]],
-  lines: [{ at: 0.9, for: 3.6, who: "You", text: "Pokhara. The whole class, one last time." }, { at: 12.5, for: 3.6, who: "You", text: "Even Machhapuchhre showed up for the photo." }],
+  lines: [{ at: 0.9, for: 4.3, who: "You", text: "Pokhara. The whole class, one last time." }, { at: 12.5, for: 3.6, who: "You", text: "Even Machhapuchhre showed up for the photo." }],
   finish: (h) => { home(h); snapped = false; hall.me?.gaze?.(null); for (const c of hall.class.values()) c.gaze?.(null); },
 });
 
@@ -100,15 +100,15 @@ const face = (dx: number, dy: number, dz: number) => (_u: number, h: Hero): V3 =
 const toHead = (_u: number, h: Hero): V3 => { const p = h.head(); return [p.x, p.y - 0.07, p.z]; };
 const cold = (h: Hero) => hills.set?.breathe(h.head(), h.yaw(), hills.time);
 const SHORE = [TS.x + 2, TS.z + 3.4] as const, shoreY = tsomgoH(...SHORE);
-const TSOMGO = stop("tsomgo", "Tsomgo Lake · Sikkim", CLIPS.tsomgo, 4.6, 3.2, "Cold enough to freeze a momo. Worth it.", [
+const TSOMGO = stop("tsomgo", "Tsomgo Lake · Sikkim", CLIPS.tsomgo, 4.6, 4.5, "Cold enough to freeze a momo. Worth it.", [
   { dur: 4.2, cam: [[TS.x + 6, tsomgoH(TS.x + 6, TS.z - 17) + 1.5, TS.z - 17], [TS.x + 4.6, tsomgoH(TS.x + 4.6, TS.z - 14) + 1.5, TS.z - 14]], look: [[TS.x + 2.5, shoreY + 4.2, TS.z + 12], [TS.x + 3, shoreY + 5.4, TS.z + 14]], fov: 42, start: (h) => { h.at(...SHORE, Math.PI, shoreY); h.gaze([TS.x + 30, 60, TS.z + 140]); h.mood("awe"); }, play: (_u, _dt, h) => cold(h) },
-  { dur: 4, cam: face(-0.55, 1.62, -1.85), look: toHead, fov: 27, blur: 0.7, shake: 0.5, start: (h) => { h.at(...SHORE, Math.PI * 0.72, shoreY); h.gaze([TS.x + 1.4, shoreY + 1.6, TS.z + 1.4]); }, play: (u, dt, h) => { h.face(0.24, dt); cold(h); if (u > 0.55) h.mood("happy"); } },
+  { dur: 5, cam: face(-0.55, 1.62, -1.85), look: toHead, fov: 27, blur: 0.7, shake: 0.5, start: (h) => { h.at(...SHORE, Math.PI * 0.72, shoreY); h.gaze([TS.x + 1.4, shoreY + 1.6, TS.z + 1.4]); }, play: (u, dt, h) => { h.face(0.24, dt); cold(h); if (u > 0.55) h.mood("happy"); } },
 ]);
 const GANGTOK = stop("gangtok", "Gangtok at night", CLIPS.gangtok, 2.4, 5.2, "MG Marg at night: spotless streets, endless momos. I could live here.", [
   { dur: 3.4, cam: [[GG.x + 1.9, 1.2, GG.z - 5], [GG.x + 1.8, 1.35, GG.z - 2.6]], look: [[GG.x + 1.4, 3.1, GG.z + 30], [GG.x + 1, 3.5, GG.z + 30]], fov: 42, ease: "none", start: (h) => { TRIP_PEOPLE.forEach((p, i) => hills.set?.stand(hills.folk[i], "gangtok", GG.x + p.x, 0.1, GG.z + p.z, p.ry)); h.at(GG.x + 3, GG.z + 2.4, Math.PI, 0.1); h.gaze([GG.x - 7, 5, GG.z + 20]); }, play: (_u, dt, h) => void h.walk(GG.x + 3, GG.z + 30, 1.1, dt) },
   { dur: 4.6, cam: face(-0.5, 1.6, -2.05), look: toHead, fov: 28, ease: "none", blur: 1, shake: 0.7, start: (h) => { h.at(GG.x + 2.9, GG.z + 41, 0, 0.1); h.mood("happy"); }, play: (u, dt, h) => { h.walk(GG.x + 2.9, GG.z + 30, 1, dt); hills.lamp = [h.pos.x + 1.7, 2.3, h.pos.z - 1.5]; h.gaze(u < 0.38 ? [h.pos.x + 4.4, 3.2, h.pos.z - 4] : [h.pos.x - 0.5, 1.7, h.pos.z - 2]); } },
 ]);
-const BATASIA = stop("batasia", "Batasia Loop · Darjeeling", CLIPS.batasia, 4.2, 4, "A toy train older than my grandparents, still doing loops. Respect.", [
+const BATASIA = stop("batasia", "Batasia Loop · Darjeeling", CLIPS.batasia, 3.8, 4.7, "A toy train older than my grandparents, still doing loops. Respect.", [
   { dur: 8.6 * LOOP_CUT, cam: BCAM, look: [[LC.x + 10, 4, LC.z + 26], [LC.x + 16, 6, LC.z + 34]], fov: 40, start: (h) => { hills.lamp = undefined; h.at(LC.x + 0.4, LC.z + 15.3, Math.PI * 0.75, 0.05); } },
   {
     dur: 8.6 * (1 - LOOP_CUT), cam: [[LC.x - 1, 1.5, LC.z + 12.4], [LC.x - 0.8, 1.55, LC.z + 12.7]], look: [LC.x + 0.1, 1.5, LC.z + 16], fov: 36, blur: 0.35, shake: 0.4,
@@ -137,7 +137,7 @@ export const FIRST_DAY = film([
     dur: 3, cam: (u, h) => lerp3([h.pos.x + 0.8, 1.2, h.pos.z + 1.9], h.follow().pos, u), look: (u, h) => lerp3([h.pos.x - 0.2, 2.1, h.pos.z - 6], h.follow().look, u), fov: [36, 58],
     start: (h) => { h.at(0, IN + 1.6, 0); h.gaze(null); }, play: (_u, dt, h) => void h.walk(0, IN, 1.05, dt),
   },
-], { opening: true, score: [[4.4, "warm", 0, 4]], lines: [{ at: 7.6, for: 4.8, who: "You", text: "NCIT. Four years of code, deadlines and too much chiya start here." }], finish: (h) => h.at(0, IN, 0) });
+], { opening: true, score: [[4.4, "warm", 0, 4]], lines: [{ at: 7.6, for: 5.3, who: "You", text: "NCIT. Four years of code, deadlines and too much chiya start here." }], finish: (h) => h.at(0, IN, 0) });
 
 export const coder: { me?: Character; frame: number; glow?: boolean } = { frame: 0 }; // him at the lab's computer (a second copy, seated); glow: the screen lights his face
 const DESK = ROW_A + 0.75, GLASS: V3 = [HERO_X, 1.12, ROW_A - 0.2], brow = (): V3 => { const h = coder.me?.headAt?.(new THREE.Vector3()); return h ? [h.x, h.y - 0.07, h.z] : [HERO_X, 1.25, DESK]; };

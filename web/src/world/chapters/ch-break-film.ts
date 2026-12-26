@@ -55,7 +55,7 @@ export const GETTING_READY = film([
   },
 ], {
   opening: true, score: [[8.6, "thought", 0, 4], [23.2, "warm", 0, 4]],
-  lines: [{ at: 4.6, for: 4, who: "You", text: "Six months. One test, one big decision." }, { at: 16, for: 4.6, who: "You", text: "Getting ready for the USA… but first, one long walk." }],
+  lines: [{ at: 4.6, for: 4.5, who: "You", text: "Six months. One test, one big decision." }, { at: 16, for: 5.5, who: "You", text: "Getting ready for the USA… but first, one long walk." }],
   finish: (h) => { set.packed = false; set.world?.door(0); set.world?.lamp(); if (set.me) { set.me.root.visible = false; set.me.gaze?.(null); } h.gaze(null); h.mood("calm"); h.at(TRAIL_START[0], TRAIL_START[1], 0); },
 });
 
