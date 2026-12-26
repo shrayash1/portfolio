@@ -171,7 +171,7 @@ describe("chapter 2", () => {
     expect(RIDE.rec).toBe(true);
     expect(RIDE.title).toBe("Shrayash's Vlogs · Way to Simba Falls");
     expect(RIDE.duration).toBeGreaterThanOrEqual(12);
-    expect(RIDE.lines!.map((l) => [l.who, l.text])).toEqual([["You", "Hey everyone, welcome back to the channel!"], ["Friend", "Wave for the camera!"], ["You", "Worth every bump on that road."]]);
+    expect(RIDE.lines!.map((l) => [l.who, l.text])).toEqual([["You", "Hello guys, welcome back to my channel!"], ["Friend", "Wave for the camera!"], ["You", "Worth every bump on that road."]]);
     expect(RIDE.lines!.every((l) => l.at + 2 < RIDE.duration)).toBe(true);
     expect(fixed(RIDE).every((p) => p[0] > 300)).toBe(true); // off-map, out by the falls
     expect(() => { RIDE.onFrame?.(0); RIDE.onFrame?.(0.5); RIDE.onFrame?.(1); }).not.toThrow(); // riders failed to load: still fine

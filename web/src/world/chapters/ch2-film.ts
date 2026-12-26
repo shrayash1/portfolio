@@ -36,7 +36,7 @@ export const RIDE = film([
   { dur: 3.6, cam: [[408.6, 1.5, 12], [408.4, 1.6, 12.6]], look: () => { const p = onRoad(at + 6 / LEN, 0); return [p.x, 1.6, p.z]; }, fov: 21, ease: "none", fade: [0.7, 0], start: (h) => { offstage(h); mounted(); pack(0.05, 9, 4.5); }, play: (_u, dt) => pack(at + go(dt), 9, 4.5) },
   {
     dur: 4.4, cam: () => by(0.34, 1.62, 1.02), look: () => by(0, 1.5, 0), fov: 46, ease: "none", shake: 1, blur: 0.4,
-    start: () => { pack(0.2, 12, 6); const c = cast.me?.c; c?.face?.mood("happy"); c?.face?.say("Hey everyone, welcome back to the channel!"); }, play: (_u, dt) => { pack(at + go(dt), 12, 6); cast.me?.c.gaze?.(new THREE.Vector3(...by(0.34, 1.62, 1.02))); },
+    start: () => { pack(0.2, 12, 6); const c = cast.me?.c; c?.face?.mood("happy"); c?.face?.say("Hello guys, welcome back to my channel!"); }, play: (_u, dt) => { pack(at + go(dt), 12, 6); cast.me?.c.gaze?.(new THREE.Vector3(...by(0.34, 1.62, 1.02))); },
   },
   {
     dur: 3.4, cam: () => by(0, 1.62, 0.5), look: () => by(-0.4, 1.35, 7), fov: 44, ease: "none", shake: 0.8,
@@ -54,7 +54,7 @@ export const RIDE = film([
 ], {
   finish: home, clip: CLIPS.ride, hideWorld: true, rec: true, ambience: AMB_RIDE, score: [[3.2, "full"]], title: "Shrayash's Vlogs · Way to Simba Falls", // the real ride plays, muted, in a corner, then the real falls
   lines: [
-    { at: 4.2, for: 3.4, who: "You", text: "Hey everyone, welcome back to the channel!" },
+    { at: 4.2, for: 3.4, who: "You", text: "Hello guys, welcome back to my channel!" },
     { at: 8.5, for: 2.6, who: "Friend", text: "Wave for the camera!" },
     { at: 20.6, for: 3.2, who: "You", text: "Worth every bump on that road." },
   ],
