@@ -35,7 +35,7 @@ function joinery(lit: boolean) {
     if (lit) { g.fillStyle = "#000"; g.fillRect(0, 0, 1024, 1024); }
     drawFronts(g, lit);
     const pane = (x: number, y: number, w: number, h: number, k: number) => { // old glass: the sky above, trees below, each pane tilted its own way
-      if (lit) { g.fillStyle = k % 5 === 3 ? "#34200b" : "#9c7648"; g.fillRect(x, y, w, h); return; }
+      if (lit) { const q = g.createLinearGradient(x, 0, x, 384), v = 1 - (((k * 37) % 17) / 17) * 0.22; for (const [a, r, gr, b] of [[0, 142, 98, 50], [0.5, 112, 74, 36], [1, 70, 44, 22]]) q.addColorStop(a, `rgb(${r * v}, ${gr * v}, ${b * v})`); g.fillStyle = q; g.fillRect(x, y, w, h); return; } // a lamp near the ceiling: brighter at the top, dim enough for the bars to show
       const s = g.createLinearGradient(x, y, x + w * 0.3, y + h), v = ((k * 37) % 17) - 8; s.addColorStop(0, `rgb(${120 + v}, ${142 + v}, ${160 + v})`); s.addColorStop(1, `rgb(${62 + v}, ${68 + v}, ${72 + v})`); g.fillStyle = s; g.fillRect(x, y, w, h);
     };
     const white = (x: number, y: number, w: number, h: number, c = "#ddd7c9") => { if (lit) return; g.fillStyle = c; g.fillRect(x, y, w, h); };

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { JOG, LAKE, ART, PARK_PLOT, SLAB } from "./ch8-districts";
+import { duckGeo } from "../engine/duck";
+import { JETTY, JOG, LAKE, ART, PARK_PLOT, SLAB } from "./ch8-districts";
 
 const ARROW_GAP = 8, ARROW_SHOW = 120;
 
@@ -90,18 +91,20 @@ export function buildPlay(scene: THREE.Scene) {
   { const m = new THREE.Matrix4(), qq = new THREE.Quaternion(), ax = new THREE.Vector3(0, 1, 0), pp = new THREE.Vector3(), one1 = new THREE.Vector3(1, 1, 1); track.forEach((a, k) => { arrows.setMatrixAt(k, m.compose(pp.set(a.x, 0.06, a.z), qq.setFromAxisAngle(ax, a.yaw), one1)); arrows.setColorAt(k, new THREE.Color(0)); }); }
   arrows.frustumCulled = false; arrows.visible = false; g.add(arrows);
   const nR = RACE_PTS.length, order = (leg: number) => (leg - 1 + nR) % nR; // running order of a leg
-  // the ducks: a body and a head each (one instanced mesh)
-  const duckGeo = mergeGeometries([[new THREE.SphereGeometry(0.22, 8, 6).scale(1, 0.7, 1.4), 0xf4f0e0], [new THREE.SphereGeometry(0.12, 8, 6).translate(0, 0.22, 0.26), 0x2f6a3a], [new THREE.ConeGeometry(0.05, 0.12, 6).rotateX(Math.PI / 2).translate(0, 0.2, 0.42), 0xf2a23a]].map(([geo, c]) => { const n = (geo as THREE.BufferGeometry).toNonIndexed().deleteAttribute("uv"), col = new THREE.Color(c as number), a = new Float32Array(n.getAttribute("position").count * 3); for (let i = 0; i < a.length; i += 3) a.set([col.r, col.g, col.b], i); n.setAttribute("color", new THREE.BufferAttribute(a, 3)); return n; }))!;
-  const ducks = new THREE.InstancedMesh(duckGeo, vc, 7); ducks.castShadow = true; ducks.boundingSphere = new THREE.Sphere(new THREE.Vector3(LAKE.x, SLAB, LAKE.z), LAKE.rx + 4); g.add(ducks); // (culled with the lake)
+  // the ducks: four drakes and three hens, a mesh each
+  const feather = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.8 });
+  const flock = [false, true].map((hen) => { const m = new THREE.InstancedMesh(duckGeo(hen), feather, hen ? 3 : 4); m.name = hen ? "hens" : "drakes"; m.castShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(LAKE.x, SLAB, LAKE.z), LAKE.rx + 4); g.add(m); return m; }); // (culled with the lake)
   const duck = Array.from({ length: 7 }, (_, k) => ({ a: (k / 7) * Math.PI * 2, x: LAKE.x, z: LAKE.z, yaw: 0 }));
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), roll = new THREE.Euler(0, 0, 0, "YXZ");
   let feeding = 0; const c3 = new THREE.Color();
   return {
     feed() { feeding = 9; },
+    /** Where each duck is and which way it swims: the water draws its wake from them. */
+    duck,
     get feeding() { return feeding > 0; },
     /** Each frame: the ducks paddle round (or come to the shore while fed), the race's next ring lights up. */
     update(t: number, dt: number, nextRing: number | null, driving = true, me?: { x: number; z: number }) {
-      if (me) { const near = (x: number, z: number, r: number) => Math.hypot(me.x - x, me.z - z) < r; ducks.visible = near(LAKE.x, LAKE.z, 70); hoopM.visible = near(HOOP.x, HOOP.z, 70); rampM.visible = near(RAMP.x, RAMP.z, 90); } // drawn only near you
+      if (me) { const near = (x: number, z: number, r: number) => Math.hypot(me.x - x, me.z - z) < r; for (const m of flock) m.visible = near(LAKE.x, LAKE.z, 70); hoopM.visible = near(HOOP.x, HOOP.z, 70); rampM.visible = near(RAMP.x, RAMP.z, 90); } // drawn only near you
       rings.visible = driving; // the rings only matter in a car
       arrows.visible = driving && nextRing !== null && !!me; // (only while a race runs)
       if (arrows.visible && me) {
@@ -114,13 +117,14 @@ export function buildPlay(scene: THREE.Scene) {
       duck.forEach((d, k) => {
         d.a += dt * (0.12 + (k % 3) * 0.03);
         const rx = (LAKE.rx - 3) * (0.45 + (k % 3) * 0.2), rz = (LAKE.rz - 1.6) * (0.45 + (k % 3) * 0.2);
-        const tx = feeding ? DUCK_SPOT[0] + Math.cos(k * 1.9) * 1.8 : LAKE.x + Math.cos(d.a) * rx, tz = feeding ? LAKE.z + LAKE.rz - 1.4 + Math.sin(k * 1.3) * 0.6 : LAKE.z + Math.sin(d.a) * rz;
+        const tx = feeding ? DUCK_SPOT[0] + Math.cos(k * 1.9) * 1.8 : LAKE.x + Math.cos(d.a) * rx; let tz = feeding ? LAKE.z + LAKE.rz - 1.4 + Math.sin(k * 1.3) * 0.6 : LAKE.z + Math.sin(d.a) * rz;
+        if (Math.abs(tx - JETTY.x) < 2.4) tz = Math.min(tz, JETTY.z0 - 0.6); // round the end of the jetty, not through its posts
         const dx = tx - d.x, dz = tz - d.z, f = 1 - Math.exp(-dt * (feeding ? 1.2 : 2.5));
-        if (Math.hypot(dx, dz) > 0.05) d.yaw = Math.atan2(dx, dz); d.x += dx * f; d.z += dz * f;
-        const bob = Math.sin(t * 3 + k) * 0.02;
-        ducks.setMatrixAt(k, m4.compose(v.set(d.x, SLAB + 0.08 + bob, d.z), q.setFromAxisAngle(up, d.yaw), one));
+        if (Math.hypot(dx, dz) > 0.05) { const to = Math.atan2(dx, dz) - d.yaw; d.yaw += Math.atan2(Math.sin(to), Math.cos(to)) * Math.min(1, dt * 4); } d.x += dx * f; d.z += dz * f;
+        const s1 = Math.sin(t * 1.7 + k * 2.1), s2 = Math.sin(t * 2.3 + k * 1.3), peck = feeding ? 0.3 * Math.max(0, Math.sin(t * 5 + k)) : 0; // it rides the ripples; fed, it dips for the bread
+        const m = flock[k % 2], n = k >> 1; m.setMatrixAt(n, m4.compose(v.set(d.x, SLAB + 0.045 + s1 * 0.012, d.z), q.setFromEuler(roll.set(s2 * 0.035 + peck, d.yaw, s1 * 0.05)), one));
       });
-      ducks.instanceMatrix.needsUpdate = true;
+      for (const m of flock) m.instanceMatrix.needsUpdate = true;
       for (let k = 0; k < RACE_PTS.length; k++) rings.setColorAt(k, c3.setHex(0x5eead4).multiplyScalar(nextRing === null ? (k === 0 ? 0.7 : 0.15) : k === nextRing ? 0.9 + Math.sin(t * 6) * 0.3 : 0.12));
       if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
     },

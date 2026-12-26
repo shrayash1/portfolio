@@ -67,6 +67,7 @@ const unseen = (s: SequenceSpec) => !!s.hidePlayer || (!!s.hideWorld && !s.shots
 export class Game {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 1200);
+  private readonly seesAll = this.camera.layers.enableAll(); // (engine/mirror.ts sorts things into layers for the pond's reflection)
   private r!: Extract<ReturnType<typeof createRenderer>, { ok: true }>;
   private sky!: ReturnType<typeof createSky>;
   private input!: ReturnType<typeof createInput>;

@@ -107,10 +107,14 @@ export function shopfront<R>(put: (...a: Parameters<Put>) => R, x: number, z: nu
   return panes;
 }
 
-/** Rows of sash windows on a building's blank wall above the shops (its middle x, z, facing ry), up to h. */
-export function upper(put: Put, x: number, z: number, ry: number, len: number, h: number) {
-  const J = joiner(put).at(x, z, ry), n = Math.max(2, Math.round((len - 1.4) / 2.5));
-  for (let y = 5.9; y < h - 1.3; y += 3.1) for (let i = 0; i < n; i++) J.sash(((i + 0.5) / n - 0.5) * (len - 0.8), y, 0, 1.2, 1.9);
+/** The wall between the corner piers, as shares of the lot's side: [its middle, its width]. By the side's turn from the front (1 right, 2 back, 3 left). */
+export const WALL = { small: { 1: [0.075, 0.684], 2: [0, 0.8], 3: [-0.075, 0.684] }, large: { 1: [0, 0.96], 2: [0, 0.96], 3: [0, 0.96] } } as const; // (the small one's upper floors stand 2 m back at the front, so its side walls start later; measured from the kit's brick)
+/** Rows of sash windows on a building's blank wall above the shops (the lot's side: its middle x, z, facing ry), up to h, centred on the wall there is; small ones under the roof when there's room. */
+export function upper(put: Put, x: number, z: number, ry: number, len: number, h: number, [mid, width]: readonly [number, number] = [0, 0.96]) {
+  const J = joiner(put).at(x, z, ry), W = len * width, n = Math.max(2, Math.round(W / 2.7)); let y = 5.9;
+  const row = (w: number, wh: number, yy: number) => { for (let i = 0; i < n; i++) J.sash(len * mid + ((i + 0.5) / n - 0.5) * W, yy, 0, w, wh); };
+  for (; y < h - 1.3; y += 3.1) row(1.2, 1.9, y);
+  if (h - (y - 2.15) > 2.1) row(0.8, 1.0, y - 0.55);
 }
 
 /** A detached house on its lot (front: its street side's middle, facing ry; gw wide, gd deep): two storeys with a gable roof and
