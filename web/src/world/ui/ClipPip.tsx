@@ -5,10 +5,9 @@ import { hearPlayer, tell } from "./youtube";
 /** The video itself. `onPlay`: it has really started. `onStuck`: the phone won't start it by itself (an iPhone in Low Power Mode). */
 function Video({ clip, onPlay, onStuck }: { clip: { id: string; start: number }; onPlay: () => void; onStuck: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null), first = useRef(clip), play = useRef(onPlay), stuck = useRef(onStuck), wait = useRef(0); play.current = onPlay; stuck.current = onStuck;
-  useEffect(() => () => clearTimeout(wait.current), []);
+  useEffect(() => { wait.current = window.setTimeout(() => stuck.current(), 6000); return () => clearTimeout(wait.current); }, []); // one deadline, whatever the player says or doesn't (YouTube takes up to 4 s to start)
   useEffect(() => hearPlayer(() => frame.current, (s) => {
-    clearTimeout(wait.current); if (s === -1 || s === 2 || s === 5) wait.current = window.setTimeout(() => stuck.current(), 5000); // (loading, 3, isn't refusing; YouTube may take 3-4 s to start)
-    if (s === 1) { tell(frame.current, "unloadModule", "captions"); play.current(); } // (YouTube turns its automatic captions on for a muted video)
+    if (s === 1) { clearTimeout(wait.current); tell(frame.current, "unloadModule", "captions"); play.current(); } // (YouTube turns its automatic captions on for a muted video)
     else if (s === -1 || s === 2 || s === 5) tell(frame.current, "playVideo");
   }), []);
   useEffect(() => { if (clip !== first.current) { first.current = clip; tell(frame.current, "seekTo", clip.start, true); } }, [clip]); // another moment of the same video: it just goes on from there

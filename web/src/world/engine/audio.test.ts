@@ -266,7 +266,8 @@ describe("the soundscape", () => {
     s.update(0.1, { ...still, engine: 10, rpm: 3000, load: 1 });
     const loops = ctx.nodes.slice(n).filter((x) => x.kind === "source" && x.loop); expect(loops).toHaveLength(2); // the engine and the road
     const level = (src: FakeNode) => ((src.out[0] as FakeNode).out[0] as FakeNode).gain.value;
-    expect(loops[0].playbackRate.value).toBeCloseTo(1); expect(level(loops[0])).toBeGreaterThan(0.1);
+    expect(loops[0].playbackRate.value).toBeCloseTo(1); expect(level(loops[0])).toBe(0); // the starter is still turning
+    ctx.currentTime = 1; s.update(0.1, { ...still, engine: 10, rpm: 3000, load: 1 }); expect(level(loops[0])).toBeGreaterThan(0.1);
     s.update(0.1, { ...still, engine: 20, rpm: 6000, load: 1, screech: 0.5 }); expect(loops[0].playbackRate.value).toBeCloseTo(2);
     expect(ctx.nodes.slice(n).filter((x) => x.kind === "source" && x.loop)).toHaveLength(3); // and the tyres
     s.update(0.1, still); expect(loops.map(level)).toEqual([0, 0]);

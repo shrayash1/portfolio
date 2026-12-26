@@ -29,6 +29,7 @@ export class CarSound {
   private motor: Loop | null = null;
   private road: Loop | null = null;
   private tyres: { src: AudioBufferSourceNode; tones: BiquadFilterNode[]; g: GainNode } | null = null;
+  private on = false; private catches = 0; // when the engine catches, after the starter
   constructor(private a: AudioEngine, private out: AudioNode) {}
 
   private loop(buffer: AudioBuffer, freq: number): Loop {
@@ -45,13 +46,15 @@ export class CarSound {
       const a = this.a, t = a.now, on = engine !== null, v = Math.abs(engine ?? 0);
       this.motor ??= this.loop(engineLoop(a.ctx!), 600);
       this.road ??= this.loop(a.noise("pink"), 500);
+      if (on && !this.on) this.catches = t + 0.55;
+      this.on = on;
       if (on) {
         const revs = rpm ?? 1100 + (v % 7) * 330 + v * 45; // no rev counter: a hint of gears from the speed
         this.motor.src.playbackRate.setTargetAtTime(revs / REF, t, 0.04);
         this.motor.f.frequency.setTargetAtTime(350 + revs * 0.22 + load * 1500, t, 0.07); // throttle open: brighter
         this.road.f.frequency.setTargetAtTime(300 + v * 35, t, 0.2);
       }
-      this.motor.g.gain.setTargetAtTime(on ? 0.1 + load * 0.09 : 0, t, 0.1);
+      this.motor.g.gain.setTargetAtTime(on && t >= this.catches ? 0.1 + load * 0.09 : 0, t, 0.1);
       this.road.g.gain.setTargetAtTime(on ? 0.12 * Math.min(1, v / 28) ** 1.5 : 0, t, 0.2);
       this.squeal(on ? Math.min(1, screech) : 0);
     } catch { /* no car sound */ }

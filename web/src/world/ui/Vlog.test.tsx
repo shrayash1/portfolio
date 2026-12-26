@@ -161,14 +161,14 @@ describe("fix round", () => {
     expect(pip.style.opacity).toBe("0.01");
   });
 
-  it("a phone that refuses to start the clip (iPhone, Low Power Mode): the card shows and takes a tap; a slow network isn't a refusal", async () => {
+  it.each([["says no", [-1]], ["keeps bouncing", [-1, 3, -1, 3]], ["hangs loading", [3]], ["says nothing", []]])("a phone where the clip doesn't start (%s): the card shows and takes a tap", async (_, states) => {
     vi.useFakeTimers();
     try {
       await mount(<ClipPip clip={CLIPS.ride} />);
       const f = document.querySelector("iframe")!, card = f.closest(".clippip") as HTMLElement;
-      await says(f, -1); await says(f, 3); await act(async () => { vi.advanceTimersByTime(9000); });
-      expect(card.className).toBe("clippip"); expect(card.style.opacity).toBe("0.01"); // still loading
-      await says(f, -1); await act(async () => { vi.advanceTimersByTime(5100); });
+      for (const s of states) { await says(f, s); await act(async () => { vi.advanceTimersByTime(1000); }); }
+      expect(card.className).toBe("clippip"); expect(card.style.opacity).toBe("0.01"); // it still may start
+      await act(async () => { vi.advanceTimersByTime(6000); });
       expect(card.className).toBe("clippip tap"); expect(card.style.opacity).toBe("");
       await says(f, 1); expect(card.className).toBe("clippip"); expect(card.style.opacity).toBe("");
     } finally { vi.useRealTimers(); }

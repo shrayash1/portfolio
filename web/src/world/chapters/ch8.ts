@@ -357,10 +357,10 @@ export const chapter8: ChapterScene = {
     if (ctl.cam) hood = !hood;
     sim.manual = manual;
     const gy = groundY(c.x, c.z), kerb = Math.abs(gy - lastGround) > 0.05 ? Math.min(0.5, v0 * 0.05) : 0; lastGround = gy; // up or down a kerb: a bounce
-    if (kerb > 0.05) { api.sfx("thunk", Math.min(1.5, 0.5 + v0 * 0.06)); shake = Math.max(shake, 0.25 + v0 * 0.02); } // ...a thunk through the springs, a jolt
+    if (kerb > 0.05) { api.sfx("thunk", Math.min(3.5, 1.2 + v0 * 0.14)); shake = Math.max(shake, 0.25 + v0 * 0.02); } // ...a thunk through the springs, a jolt
     const p = paramsFor(driving.model, driving.police), surf = GRIP[AMB8_SURFACE(c.x, c.z)] ?? 1;
     stepVehicle(c, sim, p, { throttle: sandbox ? sandbox.throttleFor(driving, ctl.throttle) : ctl.throttle, steer: ctl.steer, handbrake: ctl.brake, shiftUp: ctl.shiftUp, shiftDown: ctl.shiftDown, assist: ctl.touch ? 1 : 0.5 }, dt, surf, driving.damage, kerb);
-    if (sim.shifted !== lastShift) { lastShift = sim.shifted; api.sfx("shift"); }
+    if (sim.shifted !== lastShift) { lastShift = sim.shifted; api.sfx("gear"); }
     const hitTree = collideCar(c, treeBoxes); // a big tree stops the car dead (with damage); the young ones are props, they go over
     const hit = collideCar(c, COLLIDERS) || hitTree; outOfLake(c, 1.6); boundCar(c, CAR_BOUNDS);
     // the gas station fixes the car: roll in under the canopy
