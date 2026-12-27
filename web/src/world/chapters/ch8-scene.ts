@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { pondWater } from "../engine/mirror";
+import { rained } from "../engine/weather";
 import { detailed, dapple, fineLeaves, leafCrown, leafMat } from "../engine/surface";
 import { put as rawPut, rbox, tint, mergeBuckets } from "../engine/build";
 import { qualityNow } from "../engine/renderer";
@@ -283,12 +284,13 @@ const RELIEF = 0.45;
 export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const mats: Record<string, THREE.Material> = {
     ...kitMats(), ...campusMats(),
-    road: kits.downtown ? detailed(new THREE.MeshStandardMaterial({ map: groundTex("asphalt"), color: new THREE.Color(1.9, 1.86, 1.8), roughness: 0.97 }), "land") : new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.95 }),
-    walk: kits.downtown ? detailed(new THREE.MeshStandardMaterial({ map: groundTex("concrete"), color: new THREE.Color(1.5, 1.42, 1.28), roughness: 0.94 }), "land") : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+    road: kits.downtown ? rained(detailed(new THREE.MeshStandardMaterial({ map: groundTex("asphalt"), color: new THREE.Color(1.9, 1.86, 1.8), roughness: 0.97 }), "land"), true) : new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.95 }),
+    walk: kits.downtown ? rained(detailed(new THREE.MeshStandardMaterial({ map: groundTex("concrete"), color: new THREE.Color(1.5, 1.42, 1.28), roughness: 0.94 }), "land")) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
     ground: detailed(new THREE.MeshStandardMaterial({ color: 0x55663a, roughness: 1 }), "land"),
     win: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.4, emissive: 0xffc27a, emissiveIntensity: 0 }),
     lamp: new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffc070, emissiveIntensity: 0.4 }),
   };
+  rained(mats.flat as THREE.MeshStandardMaterial); // the markings on the road
   // ---- the lecture room, in its own group (shown only in the opening) ----
   const lecture = new THREE.Group(); lecture.visible = false; scene.add(lecture);
   buildClass(lecture); mats["k-wall"].shadowSide = THREE.FrontSide; // (no sunlit seam where the walls meet the ceiling)
