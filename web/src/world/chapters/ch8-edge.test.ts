@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { arc, crossing, EDGE_LINE, edgeR, keepIn, LEVEL, nearRing, RING } from "./ch8-edge";
+import { arc, byWater, crossing, EDGE_LINE, edgeR, keepIn, land, LEVEL, nearRing, RING, shoreR, water } from "./ch8-edge";
 import { GRAPH } from "./ch8-sandbox";
 import { groundY, isRoad, LINES, RING_NODES, WORLD } from "./ch8-districts";
 import { shortestPath, waypoint } from "../engine/police";
@@ -21,4 +21,9 @@ it("the edge is ragged, outside the road and on the map; past it you are put bac
   for (const [x, z] of EDGE_LINE) { expect(nearRing(x, z).gap).toBeGreaterThan(9); expect(Math.max(Math.abs(x), Math.abs(z))).toBeLessThan(WORLD); }
   const p = { x: 300, z: 10 }; expect(keepIn(p, 1)).toBe(true); expect(Math.hypot(p.x, p.z)).toBeCloseTo(edgeR(Math.atan2(10, 300)) - 1); expect(keepIn({ x: 90, z: 90 })).toBe(false);
   expect(groundY(0, -101)).toBe(0); expect(groundY(-82, -82)).toBeGreaterThan(0);
+});
+it("the bay lies east, just past where you can walk; the land stops there and the water faces up", () => {
+  expect(byWater(0)).toBe(true); expect(byWater(Math.PI)).toBe(false); expect(byWater(-Math.PI / 2)).toBe(false);
+  for (let t = -Math.PI; t < Math.PI; t += 0.02) expect(shoreR(t)).toBeGreaterThan(edgeR(t) + 2);
+  for (const g of [land(), water()]) { const n = g.getAttribute("normal"); for (let i = 0; i < n.count; i++) expect(n.getY(i)).toBeGreaterThan(0.99); }
 });

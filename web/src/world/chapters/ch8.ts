@@ -10,7 +10,7 @@ import {
 } from "./ch8-scene";
 import { HOUSES, houseFront } from "./ch8-districts";
 import { LINES, WORLD, NAV_BOUNDS, beyond, isRoad, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
-import { EDGE_LINE, keepIn, RING } from "./ch8-edge";
+import { BAY_LINE, EDGE_LINE, keepIn, RING } from "./ch8-edge";
 import { TREES } from "./ch8-scene";
 import { Sandbox, newPed, type Ev, type Ped } from "./ch8-sandbox";
 import { RagdollPool, chainPose } from "../engine/ragdoll";
@@ -442,7 +442,7 @@ export const chapter8: ChapterScene = {
     extent: WORLD, view: 60, // the whole world, a 120 m window round you
     roads: [...ROADS.flatMap((R) => [{ x0: R - RH, z0: -EDGE, x1: R + RH, z1: EDGE, w: 0 }, { x0: -EDGE, z0: R - RH, x1: EDGE, z1: R + RH, w: 0 }]),
       ...LINES.map((l) => (l.axis === "x" ? { x0: l.from, z0: l.at - RH, x1: l.to, z1: l.at + RH, w: 0 } : { x0: l.at - RH, z0: l.from, x1: l.at + RH, z1: l.to, w: 0 }))],
-    ring: { pts: RING, w: 2 * RH }, edge: { land: EDGE_LINE },
+    ring: { pts: RING, w: 2 * RH }, edge: { land: EDGE_LINE, bay: BAY_LINE },
     blocks: [{ ...block(1, 1), color: "#4f6b34" }, { ...block(1, 0), color: "#7a3a2c" }, { ...PARK_PLOT, color: "#4f6b34" }], water: LAKE,
     buildings: COLLIDERS.filter((b) => b.max.y > 3.4 && b.max.x - b.min.x > 4 && b.max.z - b.min.z > 4).map((b) => [b.min.x, b.min.z, b.max.x, b.max.z]),
     landmarks: [

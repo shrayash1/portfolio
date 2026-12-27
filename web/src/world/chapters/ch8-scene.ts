@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { pondWater } from "../engine/mirror";
 import { rained } from "../engine/weather";
-import { arc, beside, crossing, outward, RING } from "./ch8-edge";
+import { arc, beach, beside, byWater, crossing, edgeR, land, outward, RING, water } from "./ch8-edge";
 import { detailed, dapple, fineLeaves, leafCrown, leafMat } from "../engine/surface";
 import { put as rawPut, rbox, tint, mergeBuckets } from "../engine/build";
 import { qualityNow } from "../engine/renderer";
@@ -302,7 +302,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   tracking = true; for (const k of Object.keys(counts)) delete counts[k]; TREES.length = 0;
   natureOn = !!kits.nature; for (const k of Object.keys(plants)) delete plants[k];
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  zone = "far"; put("ground", new THREE.PlaneGeometry(900, 900), 0, -0.03, 0, 0, -Math.PI / 2);
+  zone = "far"; put("ground", land(), 0, 0, 0); put("flat", beach(), 0, 0, 0); put("lake", water(), 0, 0, 0);
   zone = "dt"; put("road", new THREE.PlaneGeometry(2 * EDGE, 2 * EDGE), 0, 0, 0, 0, -Math.PI / 2);
   // blocks (the sidewalk slab) and the outer sidewalk ring
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const b = block(i, j); put("walk", tint(BOX, 0xb9b4aa), (b.x0 + b.x1) / 2, SLAB / 2, (b.z0 + b.z1) / 2, 0, 0, 0, b.x1 - b.x0, SLAB, b.z1 - b.z0); }
@@ -389,11 +389,13 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // the districts round downtown, then the far, low backdrop: hills and a hazy skyline
   buildDistricts(put, (d) => { zone = d; }, (x, z, sc) => autumnTree(x, z, sc, rnd), rnd, (d, text, bg, fg, x, y, z, ry, w, h) => { signAt.push({ k: signs.length, x, y, z, ry, w, h, d }); signs.push({ text, bg, fg, aspect: w / h }); }, kits.props);
   zone = "far";
+  if (natureOn) { let q = 9; const r1 = () => (q = (q * 16807) % 2147483647) / 2147483647; // the woods' edge, thicker (its own draws)
+    for (let k = 0; k < (qualityNow === "lite" ? 60 : 190); k++) { const t = r1() * Math.PI * 2, r = edgeR(t) + 4 + r1() * 20, s = 0.5 + r1() * 0.25, ry = r1() * 6, c = AUTUMN[Math.floor(r1() * AUTUMN.length)]; if (!byWater(t)) plant("tree", Math.cos(t) * r, Math.sin(t) * r, s, ry, k % 4 ? c : 0x6b7836); } }
   // the hills: rolling, wooded in autumn colours (the kit's trees, on the sides you see, over a dark forest floor); before the northern ones a hazy city, its floors in bands
   const woods: [number, number, number, number][] = [];
   { const c = new THREE.Color(), h1 = (x: number) => { const v = Math.sin(x * 127.1) * 43758.5; return v - Math.floor(v); };
     for (let k = 0; k < 18; k++) {
-      const a = (k / 18) * Math.PI * 2, r = 230 + (k % 3) * 40, g = tint(new THREE.SphereGeometry(1, 34, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff), p = g.getAttribute("position"), col = g.getAttribute("color");
+      const a = (k / 18) * Math.PI * 2, r = 252 + (k % 3) * 40 + (byWater(a) ? 80 : 0) /* across the bay */, g = tint(new THREE.SphereGeometry(1, 34, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff), p = g.getAttribute("position"), col = g.getAttribute("color");
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), id = Math.round(x * 50) * 7.3 + Math.round(z * 50) * 3.1 + k, n = h1(id), roll = 1 + 0.1 * Math.sin(x * 5 + k) * Math.cos(z * 4 + k * 2) + 0.045 * n; p.setXYZ(i, x * roll, y * (roll + 0.03 * n), z * roll); c.setHex(0x4b4a26).multiplyScalar(0.6 + 0.12 * h1(id + 3)); col.setXYZ(i, c.r, c.g, c.b); }
       g.scale(70 + (k % 4) * 20, 18 + (k % 5) * 5, 50).translate(Math.cos(a) * r, -2, Math.sin(a) * r).computeVertexNormals(); put("flat", g, 0, 0, 0);
       let n = k; const on = (new MeshSurfaceSampler(new THREE.Mesh(g)) as MeshSurfaceSampler & { setRandomGenerator(f: () => number): MeshSurfaceSampler }).setRandomGenerator(() => h1(++n * 0.37)).build(), at = new THREE.Vector3(), few = qualityNow === "lite";

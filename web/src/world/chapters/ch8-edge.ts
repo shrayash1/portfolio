@@ -50,3 +50,24 @@ export function keepIn(p: { x: number; z: number }, m = 0): boolean {
 }
 /** The edge as a line, for the map and the woods. */
 export const EDGE_LINE: P2[] = Array.from({ length: 360 }, (_, k) => { const t = (k / 360) * Math.PI * 2, r = edgeR(t); return [Math.cos(t) * r, Math.sin(t) * r]; });
+
+// ---------- the bay: water along the east and south-east instead of woods ----------
+const BAY = [-0.8, 1.3], FAR = 640;
+/** Where the water begins in a direction: just past the edge along the shore, the land closing in again at both ends; FAR: no water. */
+export function shoreR(t: number): number {
+  const a = Math.atan2(Math.sin(t), Math.cos(t)), k = Math.min(a - BAY[0], BAY[1] - a) / 0.35; if (k <= 0) return FAR;
+  return Math.min(FAR, edgeR(t) + 2.5 + 480 * Math.max(0, 1 - k) ** 3);
+}
+export const byWater = (t: number) => shoreR(t) < edgeR(t) + 30;
+/** Bands round the middle of town, from one radius to the next: [radius in each direction, height, colour]. */
+export function bands(rows: [(t: number) => number, number, number][], t0: number, t1: number, n: number): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color(), w = rows.length;
+  for (let i = 0; i <= n; i++) { const t = t0 + ((t1 - t0) * i) / n; rows.forEach(([r, y, hex], j) => { const R = r(t), k = i * w + j; pos.push(Math.cos(t) * R, y, Math.sin(t) * R); c.setHex(hex).toArray(col, col.length); if (i < n && j < w - 1) idx.push(k, k + w, k + 1, k + 1, k + w, k + w + 1); }); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** The land under everything, cut off at the shore; the beach; the water. */
+export const land = () => bands([[() => 0.01, -0.03, 0xffffff], [() => 90, -0.03, 0xffffff], [(t) => Math.min(FAR, shoreR(t) - 0.5), -0.03, 0xffffff]], 0, Math.PI * 2, 720).deleteAttribute("color");
+export const beach = () => bands([[(t) => shoreR(t) - 6 - 2 * Math.sin(t * 31), -0.02, 0x8d7f55], [(t) => shoreR(t) - 4, 0.01, 0xb39d6e], [(t) => shoreR(t) - 0.6, -0.06, 0xa8915f], [(t) => shoreR(t) + 1, -0.3, 0x6d5c3c], [(t) => shoreR(t) + 9, -1.4, 0x3a3a2c]], BAY[0] + 0.03, BAY[1] - 0.03, 360);
+export const water = () => bands([[(t) => Math.min(FAR - 2, shoreR(t) - 1), -0.24, 0xffffff], [(t) => Math.min(FAR - 1, shoreR(t) + 60), -0.24, 0xffffff], [() => FAR, -0.24, 0xffffff]], BAY[0], BAY[1], 240).deleteAttribute("color");
+/** The bay on the map. */
+export const BAY_LINE: P2[] = [...Array.from({ length: 200 }, (_, k): P2 => { const t = BAY[0] + ((BAY[1] - BAY[0]) * k) / 199, r = shoreR(t); return [Math.cos(t) * r, Math.sin(t) * r]; }), [900, 900]];

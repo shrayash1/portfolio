@@ -1,4 +1,4 @@
-import { arc, beside, crossing, edgeR, keepIn, onRing, RING, type P2 } from "./ch8-edge";
+import { arc, beside, byWater, crossing, edgeR, keepIn, onRing, RING, type P2 } from "./ch8-edge";
 import * as THREE from "three";
 import { tint } from "../engine/build";
 import type { Line } from "../engine/police";
@@ -187,7 +187,8 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   }
   // beyond the ring: a grass verge (the ground plane) to the edge, where the woods begin (104 trees, two draws each: the rest of the town comes out the same)
   zone("far");
-  for (let k = 0; k < 104; k++) { const t = ((k + rnd() * 0.5) / 104) * Math.PI * 2, r = edgeR(t) + 1 + (k % 3) * 2.5; tree(Math.cos(t) * r, Math.sin(t) * r, 1.1 + rnd() * 0.4); }
+  const woods = Array.from({ length: 720 }, (_, k) => (k / 720) * Math.PI * 2).filter((t) => !byWater(t)); // (none on the shore)
+  for (let k = 0; k < 104; k++) { const t = woods[Math.floor(((k + rnd() * 0.5) / 104) * woods.length)], r = edgeR(t) + 1 + (k % 3) * 2.5; tree(Math.cos(t) * r, Math.sin(t) * r, 1.1 + rnd() * 0.4); }
   // houses (code-made, ch8-fronts.ts: the kit's are white boxes with mint roofs), each its own colours; a driveway
   for (const [k, h] of HOUSES.entries()) {
     zone(h.d);

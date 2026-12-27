@@ -29,7 +29,7 @@ export interface MinimapSpec {
   blocks?: { x0: number; z0: number; x1: number; z1: number; color: string }[]; // filled areas (parks, campus)
   water?: { x: number; z: number; rx: number; rz: number }; // a lake, over the roads and blocks
   ring?: { pts: [number, number][]; w: number }; // a bending road round it all (closed)
-  edge?: { land: [number, number][] }; // where the land you can walk ends: woods beyond
+  edge?: { land: [number, number][]; bay: [number, number][] }; // where the land you can walk ends: woods beyond, and water
   buildings?: [x0: number, z0: number, x1: number, z1: number][]; // their roofs
   dots(): { x: number; z: number; color: string; icon?: IconKey }[]; // live: what is still to find
   view?: number; // half size of the window shown round the player (m): a zoomed view of a bigger world; default the whole extent
@@ -60,6 +60,7 @@ export function drawWorld(g: CanvasRenderingContext2D, spec: MinimapSpec, size: 
     let q = 5; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, m = size / (spec.extent * 2);
     g.fillStyle = "#1b2a1c"; g.fillRect(0, 0, size, size);
     for (let i = 0; i < 2600; i++) { g.fillStyle = ["#24381f", "#2d4425", "#5a4a22", "#6b3a1e", "#1f3320"][i % 5]; g.beginPath(); g.arc(rnd() * size, rnd() * size, (1.6 + rnd() * 2.6) * m, 0, 7); g.fill(); }
+    trace(spec.edge.bay); g.fillStyle = "#4b86a6"; g.fill(); g.strokeStyle = "#d9c79a"; g.lineWidth = 4 * m; g.stroke();
     trace(spec.edge.land); g.fillStyle = "#34462f"; g.fill();
   }
   for (const b of spec.blocks ?? []) { const [a, c] = [M(b.x0, b.z0), M(b.x1, b.z1)]; g.fillStyle = b.color; g.fillRect(a[0], a[1], c[0] - a[0], c[1] - a[1]); }
@@ -107,6 +108,7 @@ export class Minimap {
     g.save(); g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 1, 0, Math.PI * 2); g.clip();
     // the window round the player: the world map at zoom, shifted so the player sits in the middle (whole map: no shift)
     const bs = s * this.zoom, [wx, wy] = toMap(x, z, this.spec.extent, bs), ox = this.zoom > 1 ? s / 2 - wx : 0, oy = this.zoom > 1 ? s / 2 - wy : 0;
+    if (this.spec.edge) { g.fillStyle = x + z > 0 && x > 0 ? "#4b86a6" : "#1b2a1c"; g.fillRect(0, 0, s, s); } // past the map's own edge: more water, or more woods
     g.drawImage(this.base, ox, oy);
     if (this.spec.cones) drawCones(g, this.spec.cones(), (cx, cz) => { const [mx, my] = toMap(cx, cz, this.spec.extent, bs); return [mx + ox, my + oy]; });
     for (const d of this.spec.dots()) { const [px, py] = toMap(d.x, d.z, this.spec.extent, bs); drawIcon(g, d.icon, px + ox, py + oy, s * 0.058, d.color); }
