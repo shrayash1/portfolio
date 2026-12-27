@@ -42,11 +42,11 @@ ${NOISE}${DROPS}vec2 waves(vec2 g, float d) {
 `;
 /** The pond without a mirror (from afar, and on Lite): the same waves, with the sky's light in them. */
 export function pondWater(): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color: 0x1d3a40, roughness: 0.14, metalness: 0, envMapIntensity: 1.5 });
+  const m = new THREE.MeshStandardMaterial({ color: 0x2c4a41, roughness: 0.3, metalness: 0, envMapIntensity: 0.7 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, pond);
     sh.vertexShader = "varying vec3 vAt;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vAt = (modelMatrix * vec4(transformed, 1.)).xyz;");
-    sh.fragmentShader = "varying vec3 vAt;\n" + WAVES + sh.fragmentShader.replace("#include <normal_fragment_maps>", "{ vec2 n = waves(vAt.xz, length(cameraPosition - vAt)); normal = normalize((viewMatrix * vec4(n.x * .3, 1., n.y * .3, 0.)).xyz); }")
+    sh.fragmentShader = "varying vec3 vAt;\n" + WAVES + sh.fragmentShader.replace("#include <normal_fragment_maps>", "{ float d = length(cameraPosition - vAt); vec2 n = waves(vAt.xz, d) * mix(1., .3, smoothstep(12., 90., d)); normal = normalize((viewMatrix * vec4(n.x * .3, 1., n.y * .3, 0.)).xyz); }")
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n  reflectedLight.directSpecular = min(reflectedLight.directSpecular, directionalLights[0].color * .4);\n#endif\n  reflectedLight.directSpecular *= 1. - .8 * rain; reflectedLight.indirectSpecular *= 1. - .7 * rain;"); // (its glints as bright as the light is: the moon's are dim, and behind the rain clouds nearly gone)
   };
   m.customProgramCacheKey = () => "pond"; return m;
@@ -62,20 +62,22 @@ ${NOISE}void main() {
   gl_FragColor = vec4(mix(deep, up, (.3 + .66 * f) * (1. - .22 * gust)), 1.);`;
 /** Where the town is baked from, and the box its pictures are thought to stand on (the house fronts north of the park, the trees round it). */
 const EYE = new THREE.Vector3(17, 1.4, 81), BOX = [new THREE.Vector3(-60, -5, 51), new THREE.Vector3(105, 90, 135)];
-const POND = `uniform float k, whole; uniform vec4 lake; uniform samplerCube tTown; uniform vec3 eye, box0, box1;
-${WAVES}void main() {
-  vec3 e = cameraPosition - vAt; float d = length(e); vec2 g = vAt.xz, n = waves(g, d);
-  float f = pow(1. - max(dot(normalize(vec3(n.x * .25, 1., n.y * .25)), e / d), 0.), 4.);
-  vec4 p = vUv4; p.xy += n * vec2(.016, .075) * p.w * min(1., 9. / d + .25);
-  vec4 live = texture2DProj(tDiffuse, p); p.y += p.w * .012 * (n.x + .3); live = mix(live, texture2DProj(tDiffuse, p), .5); vec3 up = live.rgb;
+const POND = `uniform float k, whole; uniform vec4 lake; uniform samplerCube tTown; uniform vec3 eye, box0, box1, sky;
+${WAVES}vec4 soft(vec4 p, float s) { // a picture in moving water is drawn out and soft, never sharp like glass
+  return texture2DProj(tDiffuse, p) * .28 + (texture2DProj(tDiffuse, p + vec4(.2 * s, s, 0., 0.) * p.w) + texture2DProj(tDiffuse, p - vec4(.2 * s, s, 0., 0.) * p.w)) * .23 + (texture2DProj(tDiffuse, p + vec4(-.3 * s, 2.2 * s, 0., 0.) * p.w) + texture2DProj(tDiffuse, p - vec4(-.3 * s, 2.2 * s, 0., 0.) * p.w)) * .13; }
+void main() {
+  vec3 e = cameraPosition - vAt; float d = length(e); vec2 g = vAt.xz, n = waves(g, d) * .75 + (vec2(vn(g * vec2(5., 13.) + t * vec2(1.1, 1.9)), vn(g * vec2(6., 15.) - t * vec2(1.4, -1.2) + 3.)) - .5) * 1.1 * (1. - smoothstep(7., 34., d)); // fine ripples over the slow ones: they break the picture up
+  float f = .05 + .52 * pow(1. - max(dot(normalize(vec3(n.x * .22, 1., n.y * .22)), e / d), 0.), 3.5); // looking down you see into it; only far out, at a low angle, does it mirror
+  vec4 p = vUv4; p.xy += n * vec2(.01, .045) * p.w * min(1., 9. / d + .25);
+  vec4 live = soft(p, .0055); vec3 up = live.rgb;
   if (whole < 1.) { // the baked town: where the mirrored ray meets the box, seen from the bake's eye
-    vec3 o = reflect(-e / d, normalize(vec3(n.x * .1, 1., n.y * .1))); o.y = abs(o.y) + 1e-4; vec3 far3 = (mix(box0, box1, step(0., o)) - vAt) / o;
-    up += textureCube(tTown, vAt + o * min(far3.x, min(far3.y, far3.z)) - eye).rgb * (1. - live.a);
+    vec3 o = reflect(-e / d, normalize(vec3(n.x * .07, 1., n.y * .07))); o.y = abs(o.y) + 1e-4; vec3 far3 = (mix(box0, box1, step(0., o)) - vAt) / o;
+    up += textureCube(tTown, vAt + o * min(far3.x, min(far3.y, far3.z)) - eye, 1.6).rgb * (1. - live.a);
   }
-  float light = dot(up, vec3(.3, .6, .1)); // the water has no light of its own: it takes the sky's
-  vec3 c = mix(deep * (.7 + 5. * light), up, .36 + .6 * f) * (1. + clamp(n.y * .5 + n.x * .3, -.25, .35));
-  float r = length((g - lake.xy) / lake.zw) + (vn(g * 1.3 + t * .25) - .5) * .022;
-  c = mix(c, vec3(.3, .25, .17) * (.12 + 1.1 * light), smoothstep(.84, 1., r) * .6 * (1. - .7 * f)) + light * .3 * smoothstep(.968, .982, r) * (1. - smoothstep(.986, .998, r)); // the sandy bottom near the shore, the wet line at it
+  float light = dot(sky, vec3(.3, .6, .1)), r = length((g - lake.xy) / lake.zw) + (vn(g * 1.3 + t * .25) - .5) * .022; // the water has no light of its own: it takes the sky's
+  vec3 c = mix(vec3(.05, .105, .078), vec3(.3, .25, .15), pow(smoothstep(.62, 1.02, r), 1.6)) * light * (.88 + .24 * vn(g * .35 + t * .03)); // green and murky, the sandy bottom coming through towards the shore
+  c *= 1. + clamp(n.y * .8 + n.x * .45, -.45, .7); c += light * .1 * smoothstep(.22, .75, n.y + n.x * .5) * (1. - smoothstep(8., 34., d)); // each ripple's lit side
+  c = mix(c, min(up, vec3(1.6 * light + .5)), f) + light * .22 * smoothstep(.968, .982, r) * (1. - smoothstep(.986, .998, r)); // the wet line at the shore
   gl_FragColor = vec4(c, k);`;
 
 /** A lake as a mirror: a second look at the world, so only for scenes, and for play while you stand near it (`near`).
@@ -91,7 +93,7 @@ ${o.pond ? POND : WINDY}
 }` } });
   m.rotation.x = -Math.PI / 2; m.scale.set(o.rx, o.rz, 1); m.position.set(o.x, o.y, o.z); m.visible = false; m.name = "lake-mirror";
   const mat = m.material as THREE.ShaderMaterial, u = mat.uniforms, eye = m.camera as THREE.PerspectiveCamera; let held = false, town: THREE.WebGLCubeRenderTarget | null = null, sides: THREE.CubeCamera | null = null, baked = 0, frame = 0, left = 0, light = 0;
-  if (o.pond) { Object.assign(u, pond, { whole: { value: 1 }, tTown: { value: null }, eye: { value: EYE }, box0: { value: BOX[0] }, box1: { value: BOX[1] } }); mat.transparent = true; }
+  if (o.pond) { Object.assign(u, pond, { sky: { value: new THREE.Color() }, whole: { value: 1 }, tTown: { value: null }, eye: { value: EYE }, box0: { value: BOX[0] }, box1: { value: BOX[1] } }); mat.transparent = true; }
   /** One side of the baked town (not the one straight down). All five one after another at first and when the light has jumped (a scene ended in the evening), else one every second and a half. */
   const bake = (r: THREE.WebGLRenderer, s: THREE.Scene, w: number) => {
     if (town?.width !== w) { town?.dispose(); town = new THREE.WebGLCubeRenderTarget(w, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); sides = new THREE.CubeCamera(0.5, 1200, town); sides.position.copy(EYE); sides.layers.enable(SMALL); sides.coordinateSystem = r.coordinateSystem; sides.updateCoordinateSystem(); sides.updateMatrixWorld(true); baked = 0; left = 5; u.tTown.value = town.texture; }
@@ -102,7 +104,7 @@ ${o.pond ? POND : WINDY}
     r.setRenderTarget(was); r.shadowMap.autoUpdate = auto; r.autoClear = clear; m.visible = true;
   };
   const reflect = m.onBeforeRender; m.onBeforeRender = (r, s, ...more) => { if (s.overrideMaterial) return; const w = o.pond && !held ? TIER[qualityNow].town : 0; if (!o.pond) return reflect.call(m, r, s, ...more);
-    if (w) bake(r, s as THREE.Scene, w); u.whole.value = w ? 0 : 1; if (w && baked < 5) u.k.value = 0; eye.layers.set(LIVE); if (!w) eye.layers.enable(TOWN);
+    if (w) bake(r, s as THREE.Scene, w); u.whole.value = w ? 0 : 1; if (w && baked < 5) u.k.value = 0; if ((s as THREE.Scene).fog) u.sky.value.copy((s as THREE.Scene).fog!.color); eye.layers.set(LIVE); if (!w) eye.layers.enable(TOWN);
     const a = r.getClearAlpha(); r.setClearAlpha(w ? 0 : 1); reflect.call(m, r, s, ...more); r.setClearAlpha(a);
   }; // (not again for the soft-shading pass, which only wants its shape)
   /** The pond's mirror at this quality's size (Lite has none); the player may change the quality at any time. */
