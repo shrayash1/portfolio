@@ -1,4 +1,7 @@
+import { arc, bank, beside, byWater, crossing, edgeR, keepIn, onRing, RING, type P2 } from "./ch8-edge";
 import * as THREE from "three";
+import { lotus } from "./ch8-lotus";
+import { qualityNow } from "../engine/renderer";
 import { tint } from "../engine/build";
 import type { Line } from "../engine/police";
 import { type Kits, type PropModel } from "./ch8-kits";
@@ -12,29 +15,35 @@ import { BRICK, SHINGLE } from "../engine/surface";
 
 export const ROADS = [-60, -20, 20, 60]; // downtown's street centre lines, both ways
 export const RH = 6, LANE = 2.5, PARK = 5.1, SIDE = 9, SLAB = 0.15, EDGE = 66;
-export const ART = 104; // the arterial loop's centre line
-export const WORLD = 116;
-export const BOUNDS = { minX: -113, maxX: 113, minZ: -113, maxZ: 113 };
-export const CAR_BOUNDS = { minX: -110, maxX: 110, minZ: -110, maxZ: 110 };
+export const ART = 104; // the outer blocks end RH short of it; the ring road (ch8-edge.ts) wanders outside
+export const WORLD = 160; // half the map: the farthest the ragged edge (ch8-edge.ts) reaches
+export const BOUNDS = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD, keep: (p: { x: number; z: number }) => keepIn(p, 1) };
+export const CAR_BOUNDS = { ...BOUNDS, keep: (p: { x: number; z: number }) => keepIn(p, 3) };
+export const NAV_BOUNDS = { minX: -113, maxX: 113, minZ: -113, maxZ: 113 }; // where people on foot find their way (beyond: straight at it)
 const NO_SOUTH = new Set([-20, 20]); // the park: these streets stop at downtown's edge
 
 /** Every street as a line (for the road graph, the road surface and the minimap). */
 export const LINES: Line[] = [
-  ...ROADS.map((R): Line => ({ axis: "z", at: R, from: -ART, to: NO_SOUTH.has(R) ? 60 : ART })),
-  ...ROADS.map((R): Line => ({ axis: "x", at: R, from: -ART, to: ART })),
-  { axis: "x", at: -ART, from: -ART, to: ART }, { axis: "x", at: ART, from: -ART, to: ART },
-  { axis: "z", at: -ART, from: -ART, to: ART }, { axis: "z", at: ART, from: -ART, to: ART },
+  ...ROADS.map((R): Line => ({ axis: "z", at: R, from: crossing("z", R, -1).z, to: NO_SOUTH.has(R) ? 60 : crossing("z", R, 1).z })),
+  ...ROADS.map((R): Line => ({ axis: "x", at: R, from: crossing("x", R, -1).x, to: crossing("x", R, 1).x })),
 ];
+/** The ring for the police's road graph: where the streets meet it, and its bends about every 20 m between. */
+export const RING_NODES: P2[] = (() => {
+  const meets = [...ROADS.map((R) => crossing("z", R, -1)), ...ROADS.map((R) => crossing("x", R, 1)), ...[60, -60].map((R) => crossing("z", R, 1)), ...[...ROADS].reverse().map((R) => crossing("x", R, -1))]; // clockwise
+  return meets.flatMap((a, k) => arc(a, meets[(k + 1) % meets.length], 10).slice(0, -1));
+})();
 
-/** On a road (asphalt, feet at 0): downtown's streets, the streets out, the arterial. */
+/** On a road (asphalt, feet at 0): downtown's streets, the streets out, the ring. */
 export function isRoad(x: number, z: number): boolean {
   if (Math.abs(x) <= EDGE && Math.abs(z) <= EDGE) { // downtown: everything that isn't a block
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (x >= ROADS[i] + RH && x <= ROADS[i + 1] - RH && z >= ROADS[j] + RH && z <= ROADS[j + 1] - RH) return false;
     return true;
   }
-  return LINES.some((l) => { const a = l.axis === "x" ? x : z, c = l.axis === "x" ? z : x; return Math.abs(c - l.at) <= RH && a >= l.from - RH && a <= l.to + RH; });
+  return LINES.some((l) => { const a = l.axis === "x" ? x : z, c = l.axis === "x" ? z : x; return Math.abs(c - l.at) <= RH && a >= l.from && a <= l.to; }) || onRing(x, z);
 }
-export const groundY = (x: number, z: number) => (isRoad(x, z) ? 0 : onJetty(x, z) ? JETTY.y : SLAB);
+export const groundY = (x: number, z: number) => (isRoad(x, z) || beyond(x, z) ? 0 : onJetty(x, z) ? JETTY.y : SLAB);
+/** Past the blocks: grass (and the ring through it), level with the road. */
+export const beyond = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) > ART - RH;
 
 // ---------- districts ----------
 export type District = "dt" | "north" | "east" | "south" | "west";
@@ -67,7 +76,9 @@ export const PLOTS: (Rect & { d: District })[] = (() => {
   return out;
 })();
 export const PARK_PLOT = PLOTS[PLOTS.length - 1];
-export const LAKE = { x: 14, z: 83, rx: 17, rz: 6.5 };
+export const LAKE = { x: 14, z: 83, rx: 17, rz: 6.5 }; // its rim, level with the lawn
+/** Its water: down in the basin, a bank's width in from the rim. */
+export const WATER = { x: LAKE.x, z: LAKE.z, rx: LAKE.rx - 0.85, rz: LAKE.rz - 0.85, y: SLAB - 0.42 };
 /** The jetty: out over the lake from its south shore, looking up the street into downtown. x its middle, hw half its width, z0 the end over the water, y its deck. */
 export const JETTY = { x: 20, hw: 0.95, z0: 84.3, z1: 90.4, y: 0.52 };
 const onJetty = (x: number, z: number) => Math.abs(x - JETTY.x) < JETTY.hw + 0.15 && z > JETTY.z0 - 0.3 && z < JETTY.z1;
@@ -156,24 +167,38 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   // the streets out and the arterial: asphalt strips, a dashed centre line
   for (const l of LINES) {
     const span: [number, number][] = [];
-    if (l.at === -ART || l.at === ART) span.push([l.from - RH, l.to + RH]);
-    else { span.push([l.from - RH, -EDGE]); if (l.to > EDGE) span.push([EDGE, l.to + RH]); }
+    span.push([l.from, -EDGE]); if (l.to > EDGE) span.push([EDGE, l.to]); // (to the ring's middle)
     for (const [a, b] of span) {
       const m = (a + b) / 2, len = b - a, x = l.axis === "x" ? m : l.at, z = l.axis === "x" ? l.at : m;
       zone(districtOf(x, z));
       put("road", new THREE.PlaneGeometry(l.axis === "x" ? len : 2 * RH, l.axis === "x" ? 2 * RH : len), x, 0, z, 0, -Math.PI / 2);
-      for (let s = a + 2; s < b - 2; s += 6) { const px = l.axis === "x" ? s : l.at, pz = l.axis === "x" ? l.at : s; put("flat", tint(new THREE.PlaneGeometry(l.axis === "x" ? 3 : 0.14, l.axis === "x" ? 0.14 : 3), 0xe0b23a), px, 0.012, pz, 0, -Math.PI / 2); }
+      for (let s = a + 2; s < b - 2; s += 6) { if (s < l.from + RH + 2 || s > l.to - RH - 3) continue; const px = l.axis === "x" ? s : l.at, pz = l.axis === "x" ? l.at : s; put("flat", tint(new THREE.PlaneGeometry(l.axis === "x" ? 3 : 0.14, l.axis === "x" ? 0.14 : 3), 0xe0b23a), px, 0.012, pz, 0, -Math.PI / 2); }
     }
+  }
+  // the ring: a ribbon along its curve, in pieces by district; its dashes
+  const ribbon = (i0: number, i1: number, a: number, b: number) => { const pos: number[] = [], idx: number[] = []; for (let i = i0; i <= i1; i++) { const p = beside(i, a), q = beside(i, b), k = (i - i0) * 2; pos.push(p[0], 0, p[1], q[0], 0, q[1]); if (i < i1) idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setIndex(idx); return g; };
+  for (let i = 0; i < RING.length; i += 10) {
+    zone(districtOf(...RING[i + 5])); put("road", ribbon(i, i + 10, -RH, RH), 0, 0, 0);
+    for (const k of [0, 3, 6]) put("flat", tint(ribbon(i + k, i + k + 2, -0.07, 0.07), 0xe0b23a), 0, 0.012, 0);
+    for (const e of [-1, 1]) put("flat", tint(ribbon(i, i + 10, e * (RH - 0.45) - 0.06, e * (RH - 0.45) + 0.06), 0xd8d4c8), 0, 0.012, 0); // white lines along its edges, where it has no kerb
   }
   // plots: a sidewalk slab, a lawn inside it
   for (const p of PLOTS) {
     zone(p.d);
+    if (p === PARK_PLOT) { // the park has a hole in it, for the pond
+      const holed = (m: number) => { const s = new THREE.Shape([[p.x0 + m, -p.z1 + m], [p.x1 - m, -p.z1 + m], [p.x1 - m, -p.z0 - m], [p.x0 + m, -p.z0 - m]].map(([x, y]) => new THREE.Vector2(x, y))); s.holes.push(new THREE.Path().absellipse(LAKE.x, -LAKE.z, LAKE.rx, LAKE.rz, 0, Math.PI * 2, true, 0)); return s; };
+      put("walk", tint(new THREE.ShapeGeometry(holed(0), 72).rotateX(-Math.PI / 2), 0xb9b4aa), 0, SLAB, 0); put("ground", new THREE.ShapeGeometry(holed(3), 72).rotateX(-Math.PI / 2), 0, SLAB + 0.01, 0);
+      for (const [x, z, w, d] of [[(p.x0 + p.x1) / 2, p.z0 + 1, p.x1 - p.x0, 2], [(p.x0 + p.x1) / 2, p.z1 - 1, p.x1 - p.x0, 2], [p.x0 + 1, (p.z0 + p.z1) / 2, 2, p.z1 - p.z0 - 4], [p.x1 - 1, (p.z0 + p.z1) / 2, 2, p.z1 - p.z0 - 4]]) put("walk", tint(BOX, 0xb9b4aa), x, SLAB / 2 - 0.004, z, 0, 0, 0, w, SLAB, d); // its kerb
+      continue;
+    }
     put("walk", tint(BOX, 0xb9b4aa), (p.x0 + p.x1) / 2, SLAB / 2, (p.z0 + p.z1) / 2, 0, 0, 0, p.x1 - p.x0, SLAB, p.z1 - p.z0);
     put("ground", new THREE.PlaneGeometry(p.x1 - p.x0 - 6, p.z1 - p.z0 - 6), (p.x0 + p.x1) / 2, SLAB + 0.01, (p.z0 + p.z1) / 2, 0, -Math.PI / 2);
   }
-  // beyond the arterial: a grass verge to the world's edge (the ground plane), a low wall of trees
+  // beyond the ring: a grass verge (the ground plane) to the edge, where the woods begin (104 trees, two draws each: the rest of the town comes out the same)
   zone("far");
-  for (let a = -WORLD; a <= WORLD; a += 9) for (const s of [-1, 1]) { tree(a + rnd() * 3, s * (ART + RH + 3), 1.1 + rnd() * 0.4); tree(s * (ART + RH + 3), a + rnd() * 3, 1.1 + rnd() * 0.4); }
+  const woods = Array.from({ length: 720 }, (_, k) => (k / 720) * Math.PI * 2).filter((t) => !byWater(t)); // (none on the shore)
+  for (let k = 0; k < 104; k++) { const t = woods[Math.floor(((k + rnd() * 0.5) / 104) * woods.length)], r = edgeR(t) + 1 + (k % 3) * 2.5; tree(Math.cos(t) * r, Math.sin(t) * r, 1.1 + rnd() * 0.4); }
   // houses (code-made, ch8-fronts.ts: the kit's are white boxes with mint roofs), each its own colours; a driveway
   for (const [k, h] of HOUSES.entries()) {
     zone(h.d);
@@ -188,13 +213,14 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   }
   // the park: the lake, the jogging path round it, trees, the career fair's tent
   zone("south");
-  const lake = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
-  put("lake", lake, LAKE.x, SLAB + 0.03, LAKE.z, 0, 0, 0, LAKE.rx, 1, LAKE.rz);
-  put("vc", tint(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), 0xa99a7a), LAKE.x, SLAB + 0.02, LAKE.z, 0, 0, 0, LAKE.rx + 1.2, 1, LAKE.rz + 1.2); // its sandy rim
+  { const disc = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), uv = disc.getAttribute("uv"); for (let k = 0; k < uv.count; k++) uv.setX(k, 999); put("lake", disc, WATER.x, WATER.y, WATER.z, 0, 0, 0, WATER.rx + 0.3, 1, WATER.rz + 0.3); } // (under the bank at its edge; 999: the pond, not the bay)
+  lotus(put, { ...WATER, y: WATER.y + 0.015 }, JETTY.x, qualityNow === "lite");
+  put("ground", bank(LAKE.rx, LAKE.rz, [[0.12, SLAB + 0.011, 0], [0, SLAB, 0], [-0.2, SLAB - 0.06, 0], [-0.45, SLAB - 0.19, 0], [-0.66, SLAB - 0.35, 0]]).deleteAttribute("color"), LAKE.x, 0, LAKE.z); // the lawn goes down the bank,
+  put("vc", bank(LAKE.rx, LAKE.rz, [[-0.5, SLAB - 0.25, 0x5a4c34], [-0.7, SLAB - 0.32, 0x54462f], [-0.92, SLAB - 0.46, 0x352d1f], [-1.6, SLAB - 0.8, 0x23221a]]), LAKE.x, 0, LAKE.z); // earth at the bottom, wet and dark at the water
   { // the jetty (code-made: no kit has one): weathered planks on two beams, round posts, a step up from the grass
     const J = JETTY, n = Math.round((J.z1 - J.z0) / 0.2), shade = [0x8b7a64, 0x7d6d59, 0x96846c, 0x857560, 0x736452];
     for (let k = 0; k < n; k++) put("vc", tint(BOX, shade[(k * 7) % 5]), J.x + (((k * 13) % 7) - 3) * 0.008, J.y - 0.025, J.z0 + 0.1 + k * 0.2, (((k * 5) % 3) - 1) * 0.006, 0, 0, J.hw * 2 + ((k * 11) % 5) * 0.012, 0.05, 0.182);
-    for (const s of [-1, 1]) { put("vc", tint(BOX, 0x5f5142), J.x + s * (J.hw - 0.18), J.y - 0.12, (J.z0 + J.z1) / 2, 0, 0, 0, 0.12, 0.15, J.z1 - J.z0); for (const [k, z] of [J.z0 + 0.12, J.z0 + 2.2, J.z0 + 4.3].entries()) { const h = k ? J.y + 0.5 : J.y + 1.35; put("vc", tint(new THREE.CylinderGeometry(0.075, 0.085, h, 10), 0x64543f), J.x + s * (J.hw + 0.05), h / 2 - 0.35, z); put("vc", tint(new THREE.CylinderGeometry(0.082, 0.082, 0.05, 10), 0xd8d0c0), J.x + s * (J.hw + 0.05), h - 0.34, z); } }
+    for (const s of [-1, 1]) { put("vc", tint(BOX, 0x5f5142), J.x + s * (J.hw - 0.18), J.y - 0.12, (J.z0 + J.z1) / 2, 0, 0, 0, 0.12, 0.15, J.z1 - J.z0); for (const [k, z] of [J.z0 + 0.12, J.z0 + 2.2, J.z0 + 4.3].entries()) { const h = k ? J.y + 0.5 : J.y + 1.35; put("vc", tint(new THREE.CylinderGeometry(0.075, 0.085, h, 10), 0x64543f), J.x + s * (J.hw + 0.05), h / 2 - 0.35, z); put("vc", tint(new THREE.CylinderGeometry(0.085, 0.095, 0.8, 10), 0x3f3729), J.x + s * (J.hw + 0.05), -0.62, z); put("vc", tint(new THREE.CylinderGeometry(0.082, 0.082, 0.05, 10), 0xd8d0c0), J.x + s * (J.hw + 0.05), h - 0.34, z); } }
     put("vc", tint(BOX, 0x7d6d59), J.x, 0.3, J.z1 + 0.16, 0, 0, 0, J.hw * 2, 0.09, 0.3);
   }
   for (let k = 0; k < 56; k++) { const a = (k / 56) * Math.PI * 2, b = ((k + 1) / 56) * Math.PI * 2, x0 = JOG.x + Math.cos(a) * JOG.rx, z0 = JOG.z + Math.sin(a) * JOG.rz, x1 = JOG.x + Math.cos(b) * JOG.rx, z1 = JOG.z + Math.sin(b) * JOG.rz; put("vc", tint(BOX, 0xc2a886), (x0 + x1) / 2, SLAB + 0.03, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), 0, 0, 2.2, 0.04, Math.hypot(x1 - x0, z1 - z0) + 0.2); }

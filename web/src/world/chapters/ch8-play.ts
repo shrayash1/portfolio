@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { duckGeo } from "../engine/duck";
-import { JETTY, JOG, LAKE, ART, PARK_PLOT, SLAB } from "./ch8-districts";
+import { JETTY, JOG, LAKE, PARK_PLOT, SLAB, WATER } from "./ch8-districts";
+import { LEVEL } from "./ch8-edge";
 
 const ARROW_GAP = 8, ARROW_SHOW = 120;
 
@@ -46,7 +47,7 @@ export function raceTrack(pts: Pt[], gap = ARROW_GAP) {
 }
 export const HOOP = { x: 47, z: 72, ry: Math.PI / 2 }; // in the park's east end, the board facing west
 export const DUCK_SPOT: Pt = [LAKE.x, LAKE.z + LAKE.rz + 2.2]; // where you stand to feed them (the lake's south shore)
-export const RAMP = { x: -70, z: ART, len: 10, w: 5, h: 1.1 }; // a hump on the southern arterial, cars crossing it along x
+export const RAMP = { x: LEVEL[0], z: LEVEL[1], len: 10, w: 5, h: 1.1 }; // a hump on the southern ring, where it runs level: cars cross it along x
 
 /** A jump off the ramp: launched along it fast enough, airborne a while, landing with a score. Pure. */
 export class Jump {
@@ -116,13 +117,13 @@ export function buildPlay(scene: THREE.Scene) {
       feeding = Math.max(0, feeding - dt);
       duck.forEach((d, k) => {
         d.a += dt * (0.12 + (k % 3) * 0.03);
-        const rx = (LAKE.rx - 3) * (0.45 + (k % 3) * 0.2), rz = (LAKE.rz - 1.6) * (0.45 + (k % 3) * 0.2);
-        const tx = feeding ? DUCK_SPOT[0] + Math.cos(k * 1.9) * 1.8 : LAKE.x + Math.cos(d.a) * rx; let tz = feeding ? LAKE.z + LAKE.rz - 1.4 + Math.sin(k * 1.3) * 0.6 : LAKE.z + Math.sin(d.a) * rz;
+        const rx = (LAKE.rx - 3.6) * (0.45 + (k % 3) * 0.2), rz = (LAKE.rz - 2.2) * (0.45 + (k % 3) * 0.2);
+        const tx = feeding ? DUCK_SPOT[0] + Math.cos(k * 1.9) * 1.8 : LAKE.x + Math.cos(d.a) * rx; let tz = feeding ? LAKE.z + LAKE.rz - 1.9 + Math.sin(k * 1.3) * 0.6 : LAKE.z + Math.sin(d.a) * rz;
         if (Math.abs(tx - JETTY.x) < 2.4) tz = Math.min(tz, JETTY.z0 - 0.6); // round the end of the jetty, not through its posts
         const dx = tx - d.x, dz = tz - d.z, f = 1 - Math.exp(-dt * (feeding ? 1.2 : 2.5));
         if (Math.hypot(dx, dz) > 0.05) { const to = Math.atan2(dx, dz) - d.yaw; d.yaw += Math.atan2(Math.sin(to), Math.cos(to)) * Math.min(1, dt * 4); } d.x += dx * f; d.z += dz * f;
         const s1 = Math.sin(t * 1.7 + k * 2.1), s2 = Math.sin(t * 2.3 + k * 1.3), peck = feeding ? 0.3 * Math.max(0, Math.sin(t * 5 + k)) : 0; // it rides the ripples; fed, it dips for the bread
-        const m = flock[k % 2], n = k >> 1; m.setMatrixAt(n, m4.compose(v.set(d.x, SLAB + 0.045 + s1 * 0.012, d.z), q.setFromEuler(roll.set(s2 * 0.035 + peck, d.yaw, s1 * 0.05)), one));
+        const m = flock[k % 2], n = k >> 1; m.setMatrixAt(n, m4.compose(v.set(d.x, WATER.y + 0.015 + s1 * 0.012, d.z), q.setFromEuler(roll.set(s2 * 0.035 + peck, d.yaw, s1 * 0.05)), one));
       });
       for (const m of flock) m.instanceMatrix.needsUpdate = true;
       for (let k = 0; k < RACE_PTS.length; k++) rings.setColorAt(k, c3.setHex(0x5eead4).multiplyScalar(nextRing === null ? (k === 0 ? 0.7 : 0.15) : k === nextRing ? 0.9 + Math.sin(t * 6) * 0.3 : 0.12));

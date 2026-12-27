@@ -3,8 +3,9 @@ import { expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { buildTown, COLLIDERS, APPLY, CABINETS, SPAWN, BOUNDS, LIT, JUNCTIONS, groundY, SLAB, PARKED, PLAYER_CAR, LOOPS, carBox, RH } from "./ch8-scene";
 import { startFleet, chapter8 } from "./ch8";
-import { light } from "../engine/traffic";
-import { districtsInView, isRoad, ART } from "./ch8-districts";
+import { along, light } from "../engine/traffic";
+import { districtsInView, isRoad } from "./ch8-districts";
+import { RING } from "./ch8-edge";
 import { PROPS } from "./ch8-scene";
 
 vi.spyOn(console, "warn").mockImplementation(() => {}); // the figures fail to load in tests, on purpose
@@ -48,9 +49,9 @@ it("a shop front's damage moves its pieces and repairs them exactly", () => {
   t.damageShop(0, 0); expect(Array.from(a.slice(r.start * 3, (r.start + r.count) * 3))).toEqual(before);
 });
 
-it("the world is about 3x downtown's area: bounds, roads out to the arterial, every prop on the map", () => {
+it("the world is over 3x downtown's area: bounds, roads out to the ring, every prop on the map", () => {
   expect((BOUNDS.maxX - BOUNDS.minX) * (BOUNDS.maxZ - BOUNDS.minZ)).toBeGreaterThan(3 * 132 * 132 * 0.9);
-  expect(isRoad(0, -ART)).toBe(true); expect(isRoad(-ART, 0)).toBe(true); expect(isRoad(-82, -82)).toBe(false);
+  for (const p of RING) expect(isRoad(...p)).toBe(true); expect(isRoad(-60, -100)).toBe(true); expect(isRoad(-82, -82)).toBe(false);
   for (const p of PROPS) expect(p.x > BOUNDS.minX && p.x < BOUNDS.maxX && p.z > BOUNDS.minZ && p.z < BOUNDS.maxZ).toBe(true);
   expect(PROPS.length).toBeGreaterThan(150);
   expect(new Set(PROPS.map((p) => p.kind))).toEqual(new Set(["lamp", "sign", "hydrant", "mailbox", "trash", "bench", "fence", "chair", "meter", "sapling", "stall", "signal"])); // no tents: the lakeside campers became kit bushes and flowers
@@ -64,7 +65,7 @@ it("bounds and colliders: you start, apply and play on clear sidewalk inside the
   }
   expect(groundY(...SPAWN)).toBe(SLAB); expect(groundY(0, -20)).toBe(0); // the sidewalk stands a kerb above the road
   for (const [x, z, yaw] of [[PLAYER_CAR.x, PLAYER_CAR.z, PLAYER_CAR.yaw], ...PARKED]) expect(COLLIDERS.some((b) => b.intersectsBox(carBox(x, z, yaw))), `car at ${x},${z}`).toBe(false);
-  for (const l of LOOPS) for (const [x, z] of l.pts) expect(inside(x, z, 1)).toBe(false); // every lane is open road
+  for (const [k, l] of LOOPS.entries()) for (let s = 0; s < l.len; s += 2) { const p = along(l, s); expect(inside(p.x, p.z, 1), `loop ${k} at ${p.x},${p.z}`).toBe(false); expect(isRoad(p.x, p.z), `loop ${k} at ${p.x},${p.z}`).toBe(true); } // every lane is open road, all the way
 });
 
 it("12 junctions have lights (not the four corners), all on the shared cycle", () => {

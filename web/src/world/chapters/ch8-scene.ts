@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { pondWater } from "../engine/mirror";
 import { rained } from "../engine/weather";
+import { arc, beach, beside, byWater, crossing, edgeR, land, outward, RING, water } from "./ch8-edge";
 import { detailed, dapple, fineLeaves, leafCrown, leafMat } from "../engine/surface";
 import { put as rawPut, rbox, tint, mergeBuckets } from "../engine/build";
 import { qualityNow } from "../engine/renderer";
@@ -18,7 +19,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
 import { forest } from "../engine/nature";
 import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits } from "./ch8-kits";
-import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY as townY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
+import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY as townY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, beyond, type District } from "./ch8-districts";
 import { awningRun, joiner, shopfront, upper, WALL } from "./ch8-fronts";
 import { cabinetShape, farTrunk, propShapes, youngTrunk } from "./ch8-props";
 import { WUST_DOOR, COLUMNS, CAMPUS_LAMPS, CAMPUS_COLLIDERS, CAMPUS_TREES, CAMPUS_BENCHES, HEDGES, buildCampus, campusMats, campusY, fallenLeaves } from "./ch8-campus";
@@ -82,8 +83,8 @@ export const LOOPS: Loop[] = [
   makeLoop(rect(-60, -60, 60, 60), LANE), // the ring
   makeLoop(rect(-60, -60, -20, -20), LANE), makeLoop(rect(20, -60, 60, -20), LANE), makeLoop(rect(-60, 20, -20, 60), LANE),
   makeLoop(rect(20, 20, 60, 60), LANE), makeLoop(rect(-20, -20, 20, 20), LANE), makeLoop(rect(-60, -20, 60, 20), LANE),
-  makeLoop(rect(-ART, -ART, ART, ART), LANE), makeLoop(rect(-60, -ART, 60, -20), LANE), makeLoop(rect(20, -60, ART, 60), LANE), // the arterial, and loops out through the districts
-  makeLoop(rect(-ART, -60, -60, -20), LANE), // round the police station: the patrol's beat
+  makeLoop(RING.filter((_, i) => i % 4 === 0), LANE), makeLoop([...arc(crossing("z", -60, -1), crossing("z", 60, -1)), [60, -20], [-60, -20]], LANE), makeLoop([[20, -60], ...arc(crossing("x", -60, 1), crossing("x", 60, 1)), [20, 60]], LANE), // the ring, and loops out through the districts
+  makeLoop([[-60, -60], [-60, -20], ...arc(crossing("x", -20, -1), crossing("x", -60, -1))], LANE), // round the police station: the patrol's beat
 ];
 export const AI_START: [number, number][] = [[0, 0.08], [0, 0.42], [0, 0.75], [1, 0.3], [2, 0.6], [3, 0.1], [4, 0.85], [5, 0.5], [6, 0.2], [7, 0.1], [7, 0.45], [7, 0.8], [8, 0.3], [9, 0.6]]; // [loop, fraction along]: 14 cars
 /** The parked cars along the kerbs (x, z, yaw): away from the junctions and the player's own spot. */
@@ -162,7 +163,7 @@ export const PROPS: Prop[] = (() => {
   KERB.filter((p) => p.k === 3).forEach((p, i) => { if (i % 2 === 0) add("meter", p.x, p.z); });
   for (const [x, z, ry] of LIMIT_SIGNS) add("sign", x, z, ry);
   for (const s of SIGNALS) add("signal", s.x, s.z, s.ry); // (PROPS order: the signals' props are found by position, below)
-  for (const s of [-1, 1]) for (const a of [-80, -40, 0, 40, 80]) { add("sign", a + 10, s * (ART - 8.6), s > 0 ? Math.PI : 0); add("lamp", a - 10, s * (ART - 7.6), Math.atan2(0, -s)); add("lamp", s * (ART - 7.6), a - 10, Math.atan2(-s, 0)); }
+  for (const s of [-1, 1] as const) for (const a of [-80, -40, 0, 40, 80]) for (const [k, axis, line, off] of [["sign", "z", a + 10, 8.6], ["lamp", "z", a === 80 ? 74 : a - 10, 7.6], ["lamp", "x", a === 80 ? 74 : a - 10, 7.6]] as const) { const { i } = crossing(axis, line, s), [x, z] = beside(i, -off), [nx, nz] = outward(i); add(k, x, z, Math.atan2(-nx, -nz)); } // along the ring's inner side
   for (const [jx, jz] of LIT) { const x = jx + 8.2 * (jx >= 0 ? -1 : 1), z = jz + 8.2 * (jz >= 0 ? -1 : 1); if (clearOf(x, z, 2)) add("hydrant", x, z); }
   const [cfx, cfz] = CAFE_TABLE; for (const [dx, dz] of [[1.2, 0.6], [1.2, -0.6], [0.0, 0.5]]) add("chair", cfx + dx, cfz + dz, Math.PI / 2);
   for (const [x, z] of [[-9, 8], [9, -8], [-8.5, -9], [8.5, 9]]) add("bench", x, z, Math.atan2(x, z));
@@ -245,10 +246,10 @@ function decal(key: string, x: number, y: number, z: number, ry: number, w: numb
 export const TREES: { x: number; z: number; r: number }[] = [];
 const GREENS = [0x5f8f34, 0x6f9a3a, 0x7fa244, 0x547f2e, 0x86a64c];
 /** The nature kit's pieces to place (when it loaded): each instance's spot, size, turn and (trees) leaf colour. */
-type Plant = { x: number; z: number; s: number; ry: number; c?: number };
+type Plant = { x: number; z: number; s: number; ry: number; c?: number; y?: number /* (else on the ground) */ };
 let natureOn = false;
 const plants: Record<string, Plant[]> = {};
-const plant = (kind: string, x: number, z: number, s: number, ry: number, c?: number) => (plants[kind] ??= []).push({ x, z, s, ry, c });
+const plant = (kind: string, x: number, z: number, s: number, ry: number, c?: number, y?: number) => (plants[kind] ??= []).push({ x, z, s, ry, c, y });
 const AUTUMN = [0xd9822b, 0xc4501f, 0xe8b33a, 0xa83a22, 0xcf6a1c, 0x8f6a2a];
 /** A full, leafy crown in place of the kit's (a few broad leaves): five clumps of leaf cards filling the same space, for a fifth of its triangles. */
 function crownOf(kit: THREE.BufferGeometry) {
@@ -259,7 +260,7 @@ const barkMat = () => { const m = (natureMats().bark as THREE.MeshStandardMateri
 const crowns = (near?: number) => { const m = leafMat("leaves", near); if (m.map) m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; return m; };
 function autumnTree(x: number, z: number, s: number, rnd: () => number) {
   const h = (2.8 + rnd()) * s, y = SLAB;
-  if (tracking && Math.max(Math.abs(x), Math.abs(z)) < BOUNDS.maxX) TREES.push({ x, z, r: 0.22 * s });
+  if (tracking && !beyond(x, z)) TREES.push({ x, z, r: 0.22 * s });
   if (!natureOn) put("vc", tint(new THREE.CylinderGeometry(0.12 * s, 0.2 * s, h, 7), 0x4a3426), x, y + h / 2, z);
   for (let k = 0; k < 5; k++) { // (the same draws from rnd either way: the rest of the town comes out the same)
     const a = (k / 5) * Math.PI * 2 + rnd(), o = k ? (0.6 + rnd() * 0.5) * s : 0, r = (k ? 0.9 + rnd() * 0.5 : 1.3) * s, c = AUTUMN[Math.floor(rnd() * AUTUMN.length)], yy = y + h + (k ? 0.2 + rnd() * 0.7 : 0.7) * s, ry = rnd() * 6;
@@ -301,7 +302,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   tracking = true; for (const k of Object.keys(counts)) delete counts[k]; TREES.length = 0;
   natureOn = !!kits.nature; for (const k of Object.keys(plants)) delete plants[k];
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  zone = "far"; put("ground", new THREE.PlaneGeometry(900, 900), 0, -0.03, 0, 0, -Math.PI / 2);
+  zone = "far"; put("ground", land(), 0, 0, 0); put("flat", beach(), 0, 0, 0); put("lake", water(), 0, 0, 0);
   zone = "dt"; put("road", new THREE.PlaneGeometry(2 * EDGE, 2 * EDGE), 0, 0, 0, 0, -Math.PI / 2);
   // blocks (the sidewalk slab) and the outer sidewalk ring
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const b = block(i, j); put("walk", tint(BOX, 0xb9b4aa), (b.x0 + b.x1) / 2, SLAB / 2, (b.z0 + b.z1) / 2, 0, 0, 0, b.x1 - b.x0, SLAB, b.z1 - b.z0); }
@@ -388,11 +389,13 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // the districts round downtown, then the far, low backdrop: hills and a hazy skyline
   buildDistricts(put, (d) => { zone = d; }, (x, z, sc) => autumnTree(x, z, sc, rnd), rnd, (d, text, bg, fg, x, y, z, ry, w, h) => { signAt.push({ k: signs.length, x, y, z, ry, w, h, d }); signs.push({ text, bg, fg, aspect: w / h }); }, kits.props);
   zone = "far";
+  if (natureOn) { let q = 9; const r1 = () => (q = (q * 16807) % 2147483647) / 2147483647; // the woods' edge, thicker (its own draws)
+    for (let k = 0; k < (qualityNow === "lite" ? 60 : 190); k++) { const t = r1() * Math.PI * 2, r = edgeR(t) + 4 + r1() * 20, s = 0.5 + r1() * 0.25, ry = r1() * 6, c = AUTUMN[Math.floor(r1() * AUTUMN.length)]; if (!byWater(t)) plant("tree", Math.cos(t) * r, Math.sin(t) * r, s, ry, k % 4 ? c : 0x6b7836); } }
   // the hills: rolling, wooded in autumn colours (the kit's trees, on the sides you see, over a dark forest floor); before the northern ones a hazy city, its floors in bands
   const woods: [number, number, number, number][] = [];
   { const c = new THREE.Color(), h1 = (x: number) => { const v = Math.sin(x * 127.1) * 43758.5; return v - Math.floor(v); };
     for (let k = 0; k < 18; k++) {
-      const a = (k / 18) * Math.PI * 2, r = 230 + (k % 3) * 40, g = tint(new THREE.SphereGeometry(1, 34, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff), p = g.getAttribute("position"), col = g.getAttribute("color");
+      const a = (k / 18) * Math.PI * 2, r = 252 + (k % 3) * 40 + (byWater(a) ? 80 : 0) /* across the bay */, g = tint(new THREE.SphereGeometry(1, 34, 9, 0, Math.PI * 2, 0, Math.PI / 2), 0xffffff), p = g.getAttribute("position"), col = g.getAttribute("color");
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), id = Math.round(x * 50) * 7.3 + Math.round(z * 50) * 3.1 + k, n = h1(id), roll = 1 + 0.1 * Math.sin(x * 5 + k) * Math.cos(z * 4 + k * 2) + 0.045 * n; p.setXYZ(i, x * roll, y * (roll + 0.03 * n), z * roll); c.setHex(0x4b4a26).multiplyScalar(0.6 + 0.12 * h1(id + 3)); col.setXYZ(i, c.r, c.g, c.b); }
       g.scale(70 + (k % 4) * 20, 18 + (k % 5) * 5, 50).translate(Math.cos(a) * r, -2, Math.sin(a) * r).computeVertexNormals(); put("flat", g, 0, 0, 0);
       let n = k; const on = (new MeshSurfaceSampler(new THREE.Mesh(g)) as MeshSurfaceSampler & { setRandomGenerator(f: () => number): MeshSurfaceSampler }).setRandomGenerator(() => h1(++n * 0.37)).build(), at = new THREE.Vector3(), few = qualityNow === "lite";
@@ -437,6 +440,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     for (const [kind, n, s0] of [["grass", 70, 0.7], ["flowers", 26, 0.5], ["bush", 18, 0.7]] as const) for (let k = 0; k < n; k++) { const x = P.x0 + 3 + rr() * (P.x1 - P.x0 - 6), z = P.z0 + 3 + rr() * (P.z1 - P.z0 - 6); if (free(x, z)) plant(kind, x, z, s0 + rr() * 0.35, rr() * 6); }
     for (const [x, z] of [[37, 71.5], [42.5, 73], [47, 77]]) { plant("bush", x + 1.2, z - 0.8, 0.8 + rr() * 0.2, rr() * 6); plant("flowers", x - 0.9, z + 0.9, 0.5, rr() * 6); } // the lakeside lawn where the campers' tents were: bushes and flowers from the nature kit
     for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 + rr() * 0.4; plant("rock", LAKE.x + Math.cos(a) * (LAKE.rx + 1.6), LAKE.z + Math.sin(a) * (LAKE.rz + 1.4), 0.35 + rr() * 0.3, rr() * 6); }
+    for (let k = 0; k < 34; k++) { const h = (n: number) => { const v = Math.sin((k + n) * 127.1) * 43758.5; return v - Math.floor(v); }, a = ((k + h(1) * 0.9) / 34) * Math.PI * 2, tuft = k % 3 === 1, o = tuft ? 0.35 : 0.72 + h(2) * 0.25, x = LAKE.x + Math.cos(a) * (LAKE.rx - o), z = LAKE.z + Math.sin(a) * (LAKE.rz - o); if (Math.abs(x - 20) < 1.6 && z > LAKE.z) continue; plant(tuft ? "grass" : "rock", x, z, tuft ? 0.55 + h(3) * 0.3 : 0.09 + h(3) * 0.13, h(4) * 6, undefined, SLAB - (tuft ? 0.14 : 0.44)); } // stones along the water's edge (clear of the jetty), tufts on the bank
     for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2; const nx = Math.cos(a) / JOG.rx, nz = Math.sin(a) / JOG.rz, nl = Math.hypot(nx, nz); for (const o of [-1.9, 1.9]) plant("stone", JOG.x + Math.cos(a) * JOG.rx + (nx / nl) * o, JOG.z + Math.sin(a) * JOG.rz + (nz / nl) * o, 0.55 + rr() * 0.2, rr() * 6); } // the path's edges (out along the ellipse's normal)
     for (let k = 0; k < 14; k++) { const a = rr() * Math.PI * 2, d = 8.6 + rr() * 0.8; plant(k % 3 ? "grass" : "bush", Math.cos(a) * d, Math.sin(a) * d, 0.55 + rr() * 0.2, rr() * 6); } // the little park downtown, round its edge
     for (const [x, z, s, c] of HEDGES) plant("bush", x, z, s, x * 3 + z, c); // along the campus wings
@@ -464,7 +468,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
         let n = 0; const far = to(lite);
         for (const [i, p] of list.entries()) {
           const d = Math.hypot(p.x - x, p.z - z); if (d < from || d > far || i % every) continue;
-          m.setMatrixAt(n, m4.compose(v.set(p.x, groundY(p.x, p.z), p.z), q.setFromAxisAngle(up, p.ry), v2.setScalar(p.s)));
+          m.setMatrixAt(n, m4.compose(v.set(p.x, p.y ?? groundY(p.x, p.z), p.z), q.setFromAxisAngle(up, p.ry), v2.setScalar(p.s)));
           if (tinted) m.setColorAt(n, col.setHex(p.c ?? GREENS[i % GREENS.length]));
           n++;
         }

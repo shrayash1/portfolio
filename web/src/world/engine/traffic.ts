@@ -21,7 +21,7 @@ export const STOP_AT = 11.6; // where a stopped car's centre waits, back from th
 export interface Loop { pts: [number, number][]; cum: number[]; len: number }
 export function makeLoop(corners: [number, number][], lane: number): Loop {
   const n = corners.length, dir = (i: number) => { const a = corners[i], b = corners[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-  const pts = corners.map((c, i) => { const din = dir((i + n - 1) % n), dout = dir(i); return [c[0] - (din[1] + dout[1]) * lane, c[1] + (din[0] + dout[0]) * lane] as [number, number]; }); // right of (dx, dz) is (-dz, dx); the corner takes both (a miter for square turns)
+  const pts = corners.map((c, i) => { const din = dir((i + n - 1) % n), dout = dir(i); const k = lane / (1 + din[0] * dout[0] + din[1] * dout[1]); return [c[0] - (din[1] + dout[1]) * k, c[1] + (din[0] + dout[0]) * k] as [number, number]; }); // right of (dx, dz) is (-dz, dx); the corner takes both (a miter for square turns)
   const cum = [0];
   for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
   return { pts, cum, len: cum[n] };

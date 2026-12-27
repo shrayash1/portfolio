@@ -77,8 +77,8 @@ export function collideCar(c: CarState, boxes: THREE.Box3[]): boolean {
 }
 
 /** Keeps the car inside the drivable area; hitting the edge scrubs the speed. */
-export function boundCar(c: CarState, b: { minX: number; maxX: number; minZ: number; maxZ: number }): boolean {
-  const x = clamp(c.x, b.minX, b.maxX), z = clamp(c.z, b.minZ, b.maxZ);
+export function boundCar(c: CarState, b: { minX: number; maxX: number; minZ: number; maxZ: number; keep?(p: { x: number; z: number }): unknown /* a world that isn't a box moves the point back in */ }): boolean {
+  const q = { x: clamp(c.x, b.minX, b.maxX), z: clamp(c.z, b.minZ, b.maxZ) }; b.keep?.(q); const { x, z } = q;
   if (x === c.x && z === c.z) return false;
   c.x = x; c.z = z; c.speed *= 0.3; c.kx = c.kz = 0;
   return true;

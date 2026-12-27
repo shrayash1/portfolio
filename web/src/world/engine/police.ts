@@ -7,8 +7,9 @@ import { forward, type CarControl, type CarState } from "./car";
 export type Line = { axis: "x" | "z"; at: number; from: number; to: number };
 export interface Graph { nodes: [number, number][]; edges: number[][] }
 
-/** The junctions (where an x street crosses a z street, both spanning the point) and the street pieces between them. */
-export function roadGraph(lines: Line[]): Graph {
+/** The junctions (where an x street crosses a z street, both spanning the point) and the street pieces between them. ring: a bending
+ *  road round it all, as points in order (the streets that end on one of them join it there). */
+export function roadGraph(lines: Line[], ring: [number, number][] = []): Graph {
   const nodes: [number, number][] = [], key = new Map<string, number>(), id = (x: number, z: number) => { const k = `${x},${z}`; let i = key.get(k); if (i === undefined) { i = nodes.length; nodes.push([x, z]); key.set(k, i); } return i; };
   const onLine = new Map<Line, number[]>();
   for (const a of lines) for (const b of lines) {
@@ -18,7 +19,9 @@ export function roadGraph(lines: Line[]): Graph {
     const i = id(x, z);
     (onLine.get(a) ?? onLine.set(a, []).get(a)!).push(i); (onLine.get(b) ?? onLine.set(b, []).get(b)!).push(i);
   }
+  for (const [x, z] of ring) { const i = id(x, z); for (const l of lines) { const [a, c] = l.axis === "x" ? [x, z] : [z, x]; if (c === l.at && (a === l.from || a === l.to)) (onLine.get(l) ?? onLine.set(l, []).get(l)!).push(i); } }
   const edges: number[][] = nodes.map(() => []);
+  ring.forEach(([x, z], k) => { const i = id(x, z), j = id(...ring[(k + 1) % ring.length]); edges[i].push(j); edges[j].push(i); });
   for (const [l, ids] of onLine) {
     const s = [...new Set(ids)].sort((p, q) => (l.axis === "x" ? nodes[p][0] - nodes[q][0] : nodes[p][1] - nodes[q][1]));
     for (let k = 1; k < s.length; k++) { edges[s[k - 1]].push(s[k]); edges[s[k]].push(s[k - 1]); }
@@ -47,7 +50,8 @@ export function waypoint(g: Graph, x: number, z: number, tx: number, tz: number,
   if (Math.hypot(tx - x, tz - z) < close) return [tx, tz];
   const a = nearestNode(g, x, z), b = nearestNode(g, tx, tz), p = shortestPath(g, a, b);
   const atA = Math.hypot(g.nodes[a][0] - x, g.nodes[a][1] - z) < 7;
-  const n = atA ? p[1] ?? b : a; // past the nearest junction: on to the next one
+  const on = p.length > 1 ? g.nodes[p[1]] : null, [ax, az] = g.nodes[a], past = !!on && (x - ax) * (on[0] - ax) + (z - az) * (on[1] - az) > 0 && Math.abs((x - ax) * (on[1] - az) - (z - az) * (on[0] - ax)) < 8 * Math.hypot(on[0] - ax, on[1] - az); // already on the piece that leads on
+  const n = atA || past ? p[1] ?? b : a; // past the nearest junction: on to the next one
   return n === b && Math.hypot(g.nodes[b][0] - x, g.nodes[b][1] - z) < 7 ? [tx, tz] : g.nodes[n];
 }
 
