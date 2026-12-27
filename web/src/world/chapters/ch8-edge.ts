@@ -60,10 +60,10 @@ export function shoreR(t: number): number {
 }
 export const byWater = (t: number) => shoreR(t) < edgeR(t) + 30;
 /** Bands round the middle of town, from one radius to the next: [radius in each direction, height, colour]. */
-export function bands(rows: [(t: number) => number, number, number][], t0: number, t1: number, n: number): THREE.BufferGeometry {
+export function bands(rows: [(t: number) => number, number, number][], t0: number, t1: number, n: number, u: number[] = [] /* each row's uv.x */): THREE.BufferGeometry {
   const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color(), w = rows.length;
   for (let i = 0; i <= n; i++) { const t = t0 + ((t1 - t0) * i) / n; rows.forEach(([r, y, hex], j) => { const R = r(t), k = i * w + j; pos.push(Math.cos(t) * R, y, Math.sin(t) * R); c.setHex(hex).toArray(col, col.length); if (i < n && j < w - 1) idx.push(k, k + w, k + 1, k + 1, k + w, k + w + 1); }); }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(Array.from({ length: (pos.length / 3) * 2 }, (_, k) => (k % 2 ? 0 : u[(k / 2) % w] ?? 0)), 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 /** A pond's bank: rings of an ellipse, [metres out from the rim (in: negative), height, colour], from the lawn down under the water. */
 export function bank(rx: number, rz: number, rows: [number, number, number][]): THREE.BufferGeometry {
@@ -72,8 +72,8 @@ export function bank(rx: number, rz: number, rows: [number, number, number][]): 
   g.computeVertexNormals(); return g;
 }
 /** The land under everything, cut off at the shore (well below the town's blocks, which hide it: the pond is dug into them); the beach; the water. */
-export const land = () => bands([[() => 0.01, -3, 0xffffff], [() => 95, -3, 0xffffff], [() => 95.5, -0.03, 0xffffff], [(t) => Math.min(FAR, shoreR(t) - 0.5), -0.03, 0xffffff]], 0, Math.PI * 2, 720).deleteAttribute("color");
-export const beach = () => bands([[(t) => shoreR(t) - 6 - 2 * Math.sin(t * 31), -0.02, 0x8d7f55], [(t) => shoreR(t) - 4, 0.01, 0xb39d6e], [(t) => shoreR(t) - 0.6, -0.06, 0xa8915f], [(t) => shoreR(t) + 1, -0.3, 0x6d5c3c], [(t) => shoreR(t) + 9, -1.4, 0x3a3a2c]], BAY[0] + 0.03, BAY[1] - 0.03, 360);
-export const water = () => bands([[(t) => Math.min(FAR - 2, shoreR(t) - 1), -0.24, 0xffffff], [(t) => Math.min(FAR - 1, shoreR(t) + 60), -0.24, 0xffffff], [() => FAR, -0.24, 0xffffff]], BAY[0], BAY[1], 240).deleteAttribute("color");
+export const land = () => bands([[() => 0.01, -3, 0xffffff], [() => 95, -3, 0xffffff], [() => 95.5, -0.03, 0xffffff], [(t) => Math.min(FAR, shoreR(t) - 3.2), -0.03, 0xffffff]], 0, Math.PI * 2, 720).deleteAttribute("color");
+export const beach = () => bands([[(t) => shoreR(t) - 6 - 2 * Math.sin(t * 31), -0.02, 0x8d7f55], [(t) => shoreR(t) - 4, 0.01, 0xb39d6e], [(t) => shoreR(t) - 0.6, -0.06, 0xa8915f], [(t) => shoreR(t) + 1, -0.3, 0x6d5c3c], [(t) => shoreR(t) + 9, -1.4, 0x3a3a2c]], BAY[0] + 0.03, BAY[1] - 0.03, 720);
+export const water = () => bands([[(t) => Math.min(FAR - 2, shoreR(t) - 1), -0.24, 0xffffff], [(t) => Math.min(FAR - 1, shoreR(t) + 60), -0.24, 0xffffff], [() => FAR, -0.24, 0xffffff]], BAY[0], BAY[1], 240, [-1.6, 59.4, 500]).deleteAttribute("color"); // (it meets the beach 0.6 m out)
 /** The bay on the map. */
 export const BAY_LINE: P2[] = [...Array.from({ length: 200 }, (_, k): P2 => { const t = BAY[0] + ((BAY[1] - BAY[0]) * k) / 199, r = shoreR(t); return [Math.cos(t) * r, Math.sin(t) * r]; }), [900, 900]];

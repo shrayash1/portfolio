@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { arc, byWater, crossing, EDGE_LINE, edgeR, keepIn, land, LEVEL, nearRing, RING, shoreR, water } from "./ch8-edge";
 import { GRAPH } from "./ch8-sandbox";
-import { groundY, isRoad, LINES, RING_NODES, WORLD } from "./ch8-districts";
+import { groundY, isRoad, JETTY, LINES, RING_NODES, WATER, WORLD } from "./ch8-districts";
+import { lotus } from "./ch8-lotus";
 import { shortestPath, waypoint } from "../engine/police";
 
 it("the ring wanders, clear of the square blocks, one smooth closed road without a hairpin", () => {
@@ -26,4 +27,8 @@ it("the bay lies east, just past where you can walk; the land stops there and th
   expect(byWater(0)).toBe(true); expect(byWater(Math.PI)).toBe(false); expect(byWater(-Math.PI / 2)).toBe(false);
   for (let t = -Math.PI; t < Math.PI; t += 0.02) expect(shoreR(t)).toBeGreaterThan(edgeR(t) + 2);
   for (const g of [land(), water()]) { const n = g.getAttribute("normal"); for (let i = 0; i < n.count; i++) expect(n.getY(i)).toBeGreaterThan(0.99); }
+});
+it("lotus drifts float by the pond's bank, off the lawn, clear of the jetty and of each other", () => {
+  const seen: string[] = [], laid = lotus((key) => { seen.push(key); }, WATER, JETTY.x, false); expect(laid.length).toBeGreaterThan(40); expect(new Set(seen)).toEqual(new Set(["vc"]));
+  for (const [x, z, r] of laid) { expect(Math.hypot((x - WATER.x) / WATER.rx, (z - WATER.z) / WATER.rz)).toBeLessThan(0.99); expect(z > WATER.z && Math.abs(x - JETTY.x) < JETTY.hw + r).toBe(false); }
 });

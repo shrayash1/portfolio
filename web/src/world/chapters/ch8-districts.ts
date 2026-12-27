@@ -1,5 +1,7 @@
 import { arc, bank, beside, byWater, crossing, edgeR, keepIn, onRing, RING, type P2 } from "./ch8-edge";
 import * as THREE from "three";
+import { lotus } from "./ch8-lotus";
+import { qualityNow } from "../engine/renderer";
 import { tint } from "../engine/build";
 import type { Line } from "../engine/police";
 import { type Kits, type PropModel } from "./ch8-kits";
@@ -211,7 +213,8 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   }
   // the park: the lake, the jogging path round it, trees, the career fair's tent
   zone("south");
-  put("lake", new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), WATER.x, WATER.y, WATER.z, 0, 0, 0, WATER.rx + 0.3, 1, WATER.rz + 0.3); // (under the bank at its edge)
+  { const disc = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), uv = disc.getAttribute("uv"); for (let k = 0; k < uv.count; k++) uv.setX(k, 999); put("lake", disc, WATER.x, WATER.y, WATER.z, 0, 0, 0, WATER.rx + 0.3, 1, WATER.rz + 0.3); } // (under the bank at its edge; 999: the pond, not the bay)
+  lotus(put, { ...WATER, y: WATER.y + 0.015 }, JETTY.x, qualityNow === "lite");
   put("ground", bank(LAKE.rx, LAKE.rz, [[0.12, SLAB + 0.011, 0], [0, SLAB, 0], [-0.2, SLAB - 0.06, 0], [-0.45, SLAB - 0.19, 0], [-0.66, SLAB - 0.35, 0]]).deleteAttribute("color"), LAKE.x, 0, LAKE.z); // the lawn goes down the bank,
   put("vc", bank(LAKE.rx, LAKE.rz, [[-0.5, SLAB - 0.25, 0x5a4c34], [-0.7, SLAB - 0.32, 0x54462f], [-0.92, SLAB - 0.46, 0x352d1f], [-1.6, SLAB - 0.8, 0x23221a]]), LAKE.x, 0, LAKE.z); // earth at the bottom, wet and dark at the water
   { // the jetty (code-made: no kit has one): weathered planks on two beams, round posts, a step up from the grass
