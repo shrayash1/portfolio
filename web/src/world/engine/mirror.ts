@@ -5,23 +5,30 @@ import { NOISE, noise } from "./surface";
 
 // The pond's reflection is two pictures. The town around it doesn't move, so it is baked: a cube of pictures taken from over the water, one side at a
 // time and again now and then (the daylight changes). What moves (you, the ducks, the cars) and what stands right by the water (trees, rocks) is mirrored live, over it. For that everything has a layer:
-const TOWN = 0, SMALL = 1, LIVE = 2, LIVE_SMALL = 3; // small: too small, too far or too low to be told in a live mirror
-const TINY = /^(nature-(stone|grass|flowers|bush)|forest|leaf@|dapple|contact|spot-motes|(ground|road|walk|flat)@far|Avatar(Eye|Teeth|Left|Right))/, GOES = /^(Armature|AuxScene|drakes|hens|cars|pcar|nature-(tree|rock)-.*)$/;
+export const LAYER = { TOWN: 0, SMALL: 1, LIVE: 2, LIVE_SMALL: 3 } as const;
+const { TOWN, SMALL, LIVE, LIVE_SMALL } = LAYER; // small: too small, too far or too low to be told in a live mirror
+const TINY = /^(nature-(stone|grass|flowers|bush)|forest|leaf@|dapple|contact|spot-motes|(ground|road|walk|flat)@far|Avatar(Eye|Teeth|Left|Right))|-mirror$/, GOES = /^(Armature|AuxScene|drakes|hens|cars|pcar|nature-(tree|rock)-.*|contact.*|beams|.*-mirror)$/;
 /** Sorts what is in the scene (people and cars come as they load: again each time the water comes near). */
 export function sortLayers(o: THREE.Object3D, moving = false): void {
   moving ||= GOES.test(o.name) || !!(o as THREE.SkinnedMesh).isSkinnedMesh;
-  if ((o as THREE.Light).isLight) o.layers.enableAll(); else o.layers.set(TINY.test(o.name) || o.name === "beams" ? (moving || o.name === "beams" || o.name === "contact" ? LIVE_SMALL : SMALL) : moving ? LIVE : TOWN);
+  if ((o as THREE.Light).isLight) o.layers.enableAll(); else o.layers.set(TINY.test(o.name) || o.name === "beams" ? (moving ? LIVE_SMALL : SMALL) : moving ? LIVE : TOWN);
   for (const c of o.children) sortLayers(c, moving);
 }
 
-/** The town pond's clock and its ducks (x, z, heading): one set for its mirror and its plain water. */
-export const pond = { t: { value: 0 }, tNoise: noise, ducks: { value: Array.from({ length: 7 }, () => new THREE.Vector3(1e4, 1e4, 0)) } };
+/** Rings where drops land: two sizes of them, new places all the time (a slope at g). */
+export const DROPS = `vec2 drops(vec2 g, float s) {
+  vec2 n = vec2(0.); for (int i = 0; i < 2; i++) { vec2 c = floor(g), at = fract(g) - .5; float q = s * 1.5 + h2(c) * 9., age = fract(q), id = floor(q); vec2 o = at - (vec2(h2(c + id), h2(c - id + 4.)) - .5) * .5; float r = length(o) + 1e-3, x = r - age * .42; n += o / r * sin(x * 60.) * exp(-x * x * 500.) * (1. - age); g = g * 1.37 + 5.3; }
+  return n; }
+`;
+/** The town pond's clock, the rain on it and its ducks (x, z, heading): one set for its mirror and its plain water. */
+export const pond = { t: { value: 0 }, rain: { value: 0 }, tNoise: noise, ducks: { value: Array.from({ length: 7 }, () => new THREE.Vector3(1e4, 1e4, 0)) } };
 /** Its waves (a slope at g, seen from d metres): small ones on the wind in calm and ruffled patches, a ring where a fish came up, the ducks' rings and wakes. */
-const WAVES = `uniform float t; uniform vec3 ducks[7];
-${NOISE}vec2 waves(vec2 g, float d) {
+const WAVES = `uniform float t, rain; uniform vec3 ducks[7];
+${NOISE}${DROPS}vec2 waves(vec2 g, float d) {
   vec2 n = (vec2(vn(g * vec2(.8, 1.7) + vec2(t * .35, t * .5)), vn(g * vec2(1., 2.1) - vec2(t * .45, -t * .2) + 9.)) - .5) * .8;
   n += (vec2(vn(g * vec2(3.1, 5.2) + t * vec2(.9, 1.3)), vn(g * vec2(3.7, 4.6) - t * vec2(1.1, .7) + 5.)) - .5) * .55 * (1. - smoothstep(6., 30., d));
   n *= .45 + .9 * smoothstep(.3, .75, vn(g * .16 + t * .06));
+  if (rain > .01) n = n * (1. + rain) + drops(g * 1.7, t) * rain * 1.1 * (1. - smoothstep(10., 26., d));
   vec2 c = floor(g / 5.), at = fract(g / 5.) * 5.; float q = t * .19 + h2(c + 3.7) * 7., age = fract(q), id = floor(q);
   if (h2(c + id) > .55) { vec2 o = at - (1.8 + 1.4 * vec2(h2(c + id * 1.3), h2(c - id * 2.1))); float r = length(o) + 1e-3, x = r - age * 1.7; n += o / r * sin(x * 22.) * exp(-x * x * 26.) * (1. - age) * (1. - age) * 1.3; }
   for (int i = 0; i < 7; i++) {
@@ -39,7 +46,8 @@ export function pondWater(): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, pond);
     sh.vertexShader = "varying vec3 vAt;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vAt = (modelMatrix * vec4(transformed, 1.)).xyz;");
-    sh.fragmentShader = "varying vec3 vAt;\n" + WAVES + sh.fragmentShader.replace("#include <normal_fragment_maps>", "{ vec2 n = waves(vAt.xz, length(cameraPosition - vAt)); normal = normalize((viewMatrix * vec4(n.x * .3, 1., n.y * .3, 0.)).xyz); }");
+    sh.fragmentShader = "varying vec3 vAt;\n" + WAVES + sh.fragmentShader.replace("#include <normal_fragment_maps>", "{ vec2 n = waves(vAt.xz, length(cameraPosition - vAt)); normal = normalize((viewMatrix * vec4(n.x * .3, 1., n.y * .3, 0.)).xyz); }")
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n  reflectedLight.directSpecular = min(reflectedLight.directSpecular, directionalLights[0].color * .4);\n#endif\n  reflectedLight.directSpecular *= 1. - .8 * rain; reflectedLight.indirectSpecular *= 1. - .7 * rain;"); // (its glints as bright as the light is: the moon's are dim, and behind the rain clouds nearly gone)
   };
   m.customProgramCacheKey = () => "pond"; return m;
 }

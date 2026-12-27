@@ -22,6 +22,7 @@ import { buildPlay, Course, Jump, JOG_PTS, RACE_PTS, HOOP, DUCK_SPOT, RAMP } fro
 import { memoryCount } from "../story/memories";
 import { dressOfficer } from "./ch8-officer";
 import { lakeMirror, pond } from "../engine/mirror";
+import { showers, underRain, weather } from "../engine/weather";
 import { ARRIVE, enterShot, EVENING, EVENING_P, leafFall, LECTURE, set, stopShot, WALK_OUT } from "./ch8-film";
 import { qualityNow } from "../engine/renderer";
 import { PROP_R } from "../engine/props";
@@ -96,6 +97,7 @@ export const AMB8: AmbienceSpec = {
     { noise: "brown", freq: 240, gain: 0.26, wobble: 0.35, level: inTown }, // traffic around the blocks
     { noise: "pink", freq: 1500, gain: 0.05, wobble: 0.5, level: inTown }, // open air
     { noise: "brown", freq: 180, gain: 0.08, level: (h) => 1 - inTown(h) }, // the lecture room's hush
+    { noise: "pink", freq: 5200, gain: 0.17, wobble: 0.15, level: (h) => inTown(h) * weather.rain.value }, { noise: "brown", freq: 700, gain: 0.12, wobble: 0.2, level: (h) => inTown(h) * weather.rain.value }, // the night's shower: the patter and the roar behind it
   ],
   spots: [{ sfx: "horn", every: [8, 18], level: inTown }, { sfx: "bird", every: [4, 10], level: inTown }, { sfx: "murmur", every: [5, 9], level: (h) => 1 - inTown(h) }],
   music: { root: 196, mode: "bhupali", level: 0.75 },
@@ -120,6 +122,7 @@ export const JOB_SPOTS = { food: [APPLY.cafe[0], APPLY.cafe[1] + 3.5] as Spot, t
 let pending: "food" | "tow" | null = null, towed: ReturnType<typeof makeTowRig> | null = null;
 const jobsDone = { cab: 0, food: 0, tow: 0 };
 // the park and the streets (ch8-play): hoops, the jogging trial, the ducks; the street race, the stunt ramp
+let rain: ReturnType<typeof showers> | null = null, dayNow: number | null = null; // the shower; where in the day it is while the day runs
 let play: ReturnType<typeof buildPlay> | null = null, jog = new Course(JOG_PTS, 4.5), race = new Course(RACE_PTS, 7), jump = new Jump(), jogging = false;
 const played = { hoops: 0, fed: 0 };
 const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
@@ -238,7 +241,7 @@ export const chapter8: ChapterScene = {
   ao: false, // a big sunlit town: no AO pass (it would draw every mesh twice)
   ambience: AMB8,
   // a warm, clear autumn light over a small downtown (the town is small: less haze than the shared presets)
-  day: { minutes: 16, at: dayAt }, // afternoon, sunset, a lit night, morning (chapters/ch8-day.ts)
+  day: { minutes: 16, at: (p) => { dayNow = p; return underRain(dayAt(p), weather.rain.value); } }, // afternoon, sunset, a lit night, morning (chapters/ch8-day.ts)
   sky: { golden: AFTERNOON, morning: { dens: 0.0012, clouds: 0.6 }, dusk: { dens: 0.0018, exp: 1.15 } },
   colliders: COLS,
   async build(scene) {
@@ -246,7 +249,7 @@ export const chapter8: ChapterScene = {
     const mine = ++visit;
     sims = new Map(); hood = false; manual = false; lastGround = 0;
     fleet = startFleet(); driving = null; entering = false; rules = new Rules(); shake = bumpCd = respawnT = 0; meterKey = ""; introStarted = false;
-    applied = new Set(); found = new Set(); cab = null; pending = null; play = buildPlay(scene); jog = new Course(JOG_PTS, 4.5); race = new Course(RACE_PTS, 7); jump = new Jump(); jogging = false; towed = makeTowRig(scene); cabFigs = []; dropFig = null; evening = false; people = []; walkers = []; seed = 1;
+    applied = new Set(); found = new Set(); cab = null; pending = null; play = buildPlay(scene); rain = showers(); scene.add(rain.all); jog = new Course(JOG_PTS, 4.5); race = new Course(RACE_PTS, 7); jump = new Jump(); jogging = false; towed = makeTowRig(scene); cabFigs = []; dropFig = null; evening = false; people = []; walkers = []; seed = 1;
     carIt.position = [9999, 0, 9999]; carIt.label = "Drive";
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     const kits = await loadKits(); if (mine !== visit) return; // the brick downtown and the houses (the town's own boxes if they fail)
@@ -292,7 +295,7 @@ export const chapter8: ChapterScene = {
     fleet.step(LIT, t, dt, driving || !player ? [] : [player], dark);
     if ((respawnT -= dt) <= 0) { respawnT = 1; fleet.respawn(N_AI, me, rnd); }
     syncColliders();
-    { const sm = driving ? sims.get(driving.id) ?? null : null; town?.drawPlayerCar(driving, sm && jump.y > 0 ? { ...sm, lift: jump.y, tilt: -jump.vy * 0.03 } : sm); } play?.update(t, dt, race.running ? race.next : null, !!driving, me); pond.t.value += dt; play?.duck.forEach((d, k) => pond.ducks.value[k].set(d.x, d.z, d.yaw)); set.mirror?.near(me.x, me.z, !!driving); // (off the ramp: up in the air) // before drawCars: it leaves this one out
+    { const sm = driving ? sims.get(driving.id) ?? null : null; town?.drawPlayerCar(driving, sm && jump.y > 0 ? { ...sm, lift: jump.y, tilt: -jump.vy * 0.03 } : sm); } play?.update(t, dt, race.running ? race.next : null, !!driving, me); rain?.step(dt, dayNow); dayNow = null; pond.t.value += dt; play?.duck.forEach((d, k) => pond.ducks.value[k].set(d.x, d.z, d.yaw)); set.mirror?.near(me.x, me.z, !!driving); // (off the ramp: up in the air) // before drawCars: it leaves this one out
     town?.drawCars(fleet.cars); town?.updateLights(t, dark); if (sandbox) town?.drawSpikes?.(sandbox.spikes); town?.cull(me.x, me.z);
     if (sandbox) { town?.drawCones(sandbox.fans, t); town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);
