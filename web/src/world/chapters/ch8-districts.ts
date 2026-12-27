@@ -1,4 +1,4 @@
-import { arc, beside, byWater, crossing, edgeR, keepIn, onRing, RING, type P2 } from "./ch8-edge";
+import { arc, bank, beside, byWater, crossing, edgeR, keepIn, onRing, RING, type P2 } from "./ch8-edge";
 import * as THREE from "three";
 import { tint } from "../engine/build";
 import type { Line } from "../engine/police";
@@ -74,7 +74,9 @@ export const PLOTS: (Rect & { d: District })[] = (() => {
   return out;
 })();
 export const PARK_PLOT = PLOTS[PLOTS.length - 1];
-export const LAKE = { x: 14, z: 83, rx: 17, rz: 6.5 };
+export const LAKE = { x: 14, z: 83, rx: 17, rz: 6.5 }; // its rim, level with the lawn
+/** Its water: down in the basin, a bank's width in from the rim. */
+export const WATER = { x: LAKE.x, z: LAKE.z, rx: LAKE.rx - 0.85, rz: LAKE.rz - 0.85, y: SLAB - 0.42 };
 /** The jetty: out over the lake from its south shore, looking up the street into downtown. x its middle, hw half its width, z0 the end over the water, y its deck. */
 export const JETTY = { x: 20, hw: 0.95, z0: 84.3, z1: 90.4, y: 0.52 };
 const onJetty = (x: number, z: number) => Math.abs(x - JETTY.x) < JETTY.hw + 0.15 && z > JETTY.z0 - 0.3 && z < JETTY.z1;
@@ -182,6 +184,12 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   // plots: a sidewalk slab, a lawn inside it
   for (const p of PLOTS) {
     zone(p.d);
+    if (p === PARK_PLOT) { // the park has a hole in it, for the pond
+      const holed = (m: number) => { const s = new THREE.Shape([[p.x0 + m, -p.z1 + m], [p.x1 - m, -p.z1 + m], [p.x1 - m, -p.z0 - m], [p.x0 + m, -p.z0 - m]].map(([x, y]) => new THREE.Vector2(x, y))); s.holes.push(new THREE.Path().absellipse(LAKE.x, -LAKE.z, LAKE.rx, LAKE.rz, 0, Math.PI * 2, true, 0)); return s; };
+      put("walk", tint(new THREE.ShapeGeometry(holed(0), 72).rotateX(-Math.PI / 2), 0xb9b4aa), 0, SLAB, 0); put("ground", new THREE.ShapeGeometry(holed(3), 72).rotateX(-Math.PI / 2), 0, SLAB + 0.01, 0);
+      for (const [x, z, w, d] of [[(p.x0 + p.x1) / 2, p.z0 + 1, p.x1 - p.x0, 2], [(p.x0 + p.x1) / 2, p.z1 - 1, p.x1 - p.x0, 2], [p.x0 + 1, (p.z0 + p.z1) / 2, 2, p.z1 - p.z0 - 4], [p.x1 - 1, (p.z0 + p.z1) / 2, 2, p.z1 - p.z0 - 4]]) put("walk", tint(BOX, 0xb9b4aa), x, SLAB / 2 - 0.004, z, 0, 0, 0, w, SLAB, d); // its kerb
+      continue;
+    }
     put("walk", tint(BOX, 0xb9b4aa), (p.x0 + p.x1) / 2, SLAB / 2, (p.z0 + p.z1) / 2, 0, 0, 0, p.x1 - p.x0, SLAB, p.z1 - p.z0);
     put("ground", new THREE.PlaneGeometry(p.x1 - p.x0 - 6, p.z1 - p.z0 - 6), (p.x0 + p.x1) / 2, SLAB + 0.01, (p.z0 + p.z1) / 2, 0, -Math.PI / 2);
   }
@@ -203,13 +211,13 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   }
   // the park: the lake, the jogging path round it, trees, the career fair's tent
   zone("south");
-  const lake = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
-  put("lake", lake, LAKE.x, SLAB + 0.03, LAKE.z, 0, 0, 0, LAKE.rx, 1, LAKE.rz);
-  put("vc", tint(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), 0xa99a7a), LAKE.x, SLAB + 0.02, LAKE.z, 0, 0, 0, LAKE.rx + 1.2, 1, LAKE.rz + 1.2); // its sandy rim
+  put("lake", new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), WATER.x, WATER.y, WATER.z, 0, 0, 0, WATER.rx + 0.3, 1, WATER.rz + 0.3); // (under the bank at its edge)
+  put("ground", bank(LAKE.rx, LAKE.rz, [[0.12, SLAB + 0.011, 0], [0, SLAB, 0], [-0.2, SLAB - 0.06, 0], [-0.45, SLAB - 0.19, 0], [-0.66, SLAB - 0.35, 0]]).deleteAttribute("color"), LAKE.x, 0, LAKE.z); // the lawn goes down the bank,
+  put("vc", bank(LAKE.rx, LAKE.rz, [[-0.5, SLAB - 0.25, 0x5a4c34], [-0.7, SLAB - 0.32, 0x54462f], [-0.92, SLAB - 0.46, 0x352d1f], [-1.6, SLAB - 0.8, 0x23221a]]), LAKE.x, 0, LAKE.z); // earth at the bottom, wet and dark at the water
   { // the jetty (code-made: no kit has one): weathered planks on two beams, round posts, a step up from the grass
     const J = JETTY, n = Math.round((J.z1 - J.z0) / 0.2), shade = [0x8b7a64, 0x7d6d59, 0x96846c, 0x857560, 0x736452];
     for (let k = 0; k < n; k++) put("vc", tint(BOX, shade[(k * 7) % 5]), J.x + (((k * 13) % 7) - 3) * 0.008, J.y - 0.025, J.z0 + 0.1 + k * 0.2, (((k * 5) % 3) - 1) * 0.006, 0, 0, J.hw * 2 + ((k * 11) % 5) * 0.012, 0.05, 0.182);
-    for (const s of [-1, 1]) { put("vc", tint(BOX, 0x5f5142), J.x + s * (J.hw - 0.18), J.y - 0.12, (J.z0 + J.z1) / 2, 0, 0, 0, 0.12, 0.15, J.z1 - J.z0); for (const [k, z] of [J.z0 + 0.12, J.z0 + 2.2, J.z0 + 4.3].entries()) { const h = k ? J.y + 0.5 : J.y + 1.35; put("vc", tint(new THREE.CylinderGeometry(0.075, 0.085, h, 10), 0x64543f), J.x + s * (J.hw + 0.05), h / 2 - 0.35, z); put("vc", tint(new THREE.CylinderGeometry(0.082, 0.082, 0.05, 10), 0xd8d0c0), J.x + s * (J.hw + 0.05), h - 0.34, z); } }
+    for (const s of [-1, 1]) { put("vc", tint(BOX, 0x5f5142), J.x + s * (J.hw - 0.18), J.y - 0.12, (J.z0 + J.z1) / 2, 0, 0, 0, 0.12, 0.15, J.z1 - J.z0); for (const [k, z] of [J.z0 + 0.12, J.z0 + 2.2, J.z0 + 4.3].entries()) { const h = k ? J.y + 0.5 : J.y + 1.35; put("vc", tint(new THREE.CylinderGeometry(0.075, 0.085, h, 10), 0x64543f), J.x + s * (J.hw + 0.05), h / 2 - 0.35, z); put("vc", tint(new THREE.CylinderGeometry(0.085, 0.095, 0.8, 10), 0x3f3729), J.x + s * (J.hw + 0.05), -0.62, z); put("vc", tint(new THREE.CylinderGeometry(0.082, 0.082, 0.05, 10), 0xd8d0c0), J.x + s * (J.hw + 0.05), h - 0.34, z); } }
     put("vc", tint(BOX, 0x7d6d59), J.x, 0.3, J.z1 + 0.16, 0, 0, 0, J.hw * 2, 0.09, 0.3);
   }
   for (let k = 0; k < 56; k++) { const a = (k / 56) * Math.PI * 2, b = ((k + 1) / 56) * Math.PI * 2, x0 = JOG.x + Math.cos(a) * JOG.rx, z0 = JOG.z + Math.sin(a) * JOG.rz, x1 = JOG.x + Math.cos(b) * JOG.rx, z1 = JOG.z + Math.sin(b) * JOG.rz; put("vc", tint(BOX, 0xc2a886), (x0 + x1) / 2, SLAB + 0.03, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0), 0, 0, 2.2, 0.04, Math.hypot(x1 - x0, z1 - z0) + 0.2); }

@@ -9,7 +9,7 @@ import {
   APPLY, PLACES, CABINETS, BUS_STOP, CLASS, DESK_X, DESK_Z, MY_SEAT, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
 } from "./ch8-scene";
 import { HOUSES, houseFront } from "./ch8-districts";
-import { LINES, WORLD, NAV_BOUNDS, beyond, isRoad, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
+import { LINES, WORLD, NAV_BOUNDS, beyond, isRoad, PARK_PLOT, LAKE, WATER, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
 import { BAY_LINE, EDGE_LINE, keepIn, RING } from "./ch8-edge";
 import { TREES } from "./ch8-scene";
 import { Sandbox, newPed, type Ev, type Ped } from "./ch8-sandbox";
@@ -255,7 +255,7 @@ export const chapter8: ChapterScene = {
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     const kits = await loadKits(); if (mine !== visit) return; // the brick downtown and the houses (the town's own boxes if they fail)
     town = buildTown(scene, kits);
-    Object.assign(set, { me: null, prof: undefined, officer: null, leaves: leafFall(), mirror: lakeMirror({ ...LAKE, y: SLAB + 0.045, pond: true }) }); scene.add(set.leaves!.mesh); if (set.mirror) scene.add(set.mirror.mesh);
+    Object.assign(set, { me: null, prof: undefined, officer: null, leaves: leafFall(), mirror: lakeMirror({ ...WATER, y: WATER.y + 0.015, pond: true }) }); scene.add(set.leaves!.mesh); if (set.mirror) scene.add(set.mirror.mesh);
     sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS; sandbox.peds = PED_PATHS.map((p, k) => newPed(p, (k * 0.37) % 1)); pedFigs = [];
     rag?.dispose(); nav?.dispose(); nav = null; rag = new RagdollPool(); void rag.warm();
     if (import.meta.env.DEV) (globalThis as unknown as { __ch8: unknown }).__ch8 = { get sandbox() { return sandbox; }, get rag() { return rag; }, get nav() { return nav; }, get driving() { return driving; }, replan };

@@ -246,10 +246,10 @@ function decal(key: string, x: number, y: number, z: number, ry: number, w: numb
 export const TREES: { x: number; z: number; r: number }[] = [];
 const GREENS = [0x5f8f34, 0x6f9a3a, 0x7fa244, 0x547f2e, 0x86a64c];
 /** The nature kit's pieces to place (when it loaded): each instance's spot, size, turn and (trees) leaf colour. */
-type Plant = { x: number; z: number; s: number; ry: number; c?: number };
+type Plant = { x: number; z: number; s: number; ry: number; c?: number; y?: number /* (else on the ground) */ };
 let natureOn = false;
 const plants: Record<string, Plant[]> = {};
-const plant = (kind: string, x: number, z: number, s: number, ry: number, c?: number) => (plants[kind] ??= []).push({ x, z, s, ry, c });
+const plant = (kind: string, x: number, z: number, s: number, ry: number, c?: number, y?: number) => (plants[kind] ??= []).push({ x, z, s, ry, c, y });
 const AUTUMN = [0xd9822b, 0xc4501f, 0xe8b33a, 0xa83a22, 0xcf6a1c, 0x8f6a2a];
 /** A full, leafy crown in place of the kit's (a few broad leaves): five clumps of leaf cards filling the same space, for a fifth of its triangles. */
 function crownOf(kit: THREE.BufferGeometry) {
@@ -440,6 +440,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     for (const [kind, n, s0] of [["grass", 70, 0.7], ["flowers", 26, 0.5], ["bush", 18, 0.7]] as const) for (let k = 0; k < n; k++) { const x = P.x0 + 3 + rr() * (P.x1 - P.x0 - 6), z = P.z0 + 3 + rr() * (P.z1 - P.z0 - 6); if (free(x, z)) plant(kind, x, z, s0 + rr() * 0.35, rr() * 6); }
     for (const [x, z] of [[37, 71.5], [42.5, 73], [47, 77]]) { plant("bush", x + 1.2, z - 0.8, 0.8 + rr() * 0.2, rr() * 6); plant("flowers", x - 0.9, z + 0.9, 0.5, rr() * 6); } // the lakeside lawn where the campers' tents were: bushes and flowers from the nature kit
     for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 + rr() * 0.4; plant("rock", LAKE.x + Math.cos(a) * (LAKE.rx + 1.6), LAKE.z + Math.sin(a) * (LAKE.rz + 1.4), 0.35 + rr() * 0.3, rr() * 6); }
+    for (let k = 0; k < 34; k++) { const h = (n: number) => { const v = Math.sin((k + n) * 127.1) * 43758.5; return v - Math.floor(v); }, a = ((k + h(1) * 0.9) / 34) * Math.PI * 2, tuft = k % 3 === 1, o = tuft ? 0.35 : 0.72 + h(2) * 0.25, x = LAKE.x + Math.cos(a) * (LAKE.rx - o), z = LAKE.z + Math.sin(a) * (LAKE.rz - o); if (Math.abs(x - 20) < 1.6 && z > LAKE.z) continue; plant(tuft ? "grass" : "rock", x, z, tuft ? 0.55 + h(3) * 0.3 : 0.09 + h(3) * 0.13, h(4) * 6, undefined, SLAB - (tuft ? 0.14 : 0.44)); } // stones along the water's edge (clear of the jetty), tufts on the bank
     for (let k = 0; k < 90; k++) { const a = (k / 90) * Math.PI * 2; const nx = Math.cos(a) / JOG.rx, nz = Math.sin(a) / JOG.rz, nl = Math.hypot(nx, nz); for (const o of [-1.9, 1.9]) plant("stone", JOG.x + Math.cos(a) * JOG.rx + (nx / nl) * o, JOG.z + Math.sin(a) * JOG.rz + (nz / nl) * o, 0.55 + rr() * 0.2, rr() * 6); } // the path's edges (out along the ellipse's normal)
     for (let k = 0; k < 14; k++) { const a = rr() * Math.PI * 2, d = 8.6 + rr() * 0.8; plant(k % 3 ? "grass" : "bush", Math.cos(a) * d, Math.sin(a) * d, 0.55 + rr() * 0.2, rr() * 6); } // the little park downtown, round its edge
     for (const [x, z, s, c] of HEDGES) plant("bush", x, z, s, x * 3 + z, c); // along the campus wings
@@ -467,7 +468,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
         let n = 0; const far = to(lite);
         for (const [i, p] of list.entries()) {
           const d = Math.hypot(p.x - x, p.z - z); if (d < from || d > far || i % every) continue;
-          m.setMatrixAt(n, m4.compose(v.set(p.x, groundY(p.x, p.z), p.z), q.setFromAxisAngle(up, p.ry), v2.setScalar(p.s)));
+          m.setMatrixAt(n, m4.compose(v.set(p.x, p.y ?? groundY(p.x, p.z), p.z), q.setFromAxisAngle(up, p.ry), v2.setScalar(p.s)));
           if (tinted) m.setColorAt(n, col.setHex(p.c ?? GREENS[i % GREENS.length]));
           n++;
         }
