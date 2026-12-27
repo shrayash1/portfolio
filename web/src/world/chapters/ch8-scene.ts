@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { detailed, dapple, fineLeaves, leafCrown, leafMat, ripples } from "../engine/surface";
+import { pondWater } from "../engine/mirror";
+import { detailed, dapple, fineLeaves, leafCrown, leafMat } from "../engine/surface";
 import { put as rawPut, rbox, tint, mergeBuckets } from "../engine/build";
 import { qualityNow } from "../engine/renderer";
 import { room, desk, chair, canvasTexture, poster, fitFont, kitMats, type RoomSpec } from "../engine/kit";
@@ -17,7 +18,7 @@ import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.j
 import { forest } from "../engine/nature";
 import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits } from "./ch8-kits";
 import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY as townY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
-import { awningRun, joiner, shopfront, upper } from "./ch8-fronts";
+import { awningRun, joiner, shopfront, upper, WALL } from "./ch8-fronts";
 import { cabinetShape, farTrunk, propShapes, youngTrunk } from "./ch8-props";
 import { WUST_DOOR, COLUMNS, CAMPUS_LAMPS, CAMPUS_COLLIDERS, CAMPUS_TREES, CAMPUS_BENCHES, HEDGES, buildCampus, campusMats, campusY, fallenLeaves } from "./ch8-campus";
 import { buildClass } from "./ch8-class";
@@ -352,7 +353,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
       const f = faceOf(s, side), len = f.len - 1, turn = Math.round((f.ry - STRIP[k].ry) / (Math.PI / 2)) & 3; // 0 its front, 1 its right-hand side, 2 its back, 3 its left
       const [gx, gz] = onFace(f, 0.25), [bx, bz] = onFace(f, s.model === "large" ? -0.12 : 0), [ax, az] = onFace(f, 0.36), [wx0, wz0] = onFace(f, out0);
       part.glass.push(...shopfront(put, gx, gz, f.ry, f.len + 0.2, s.sign, k, s.model === "small" && !turn ? 2.1 : 0.42)); // (over the kit's ground floor: its doors are open holes, its sides bare; the small one's front stands 1.5 m back)
-      if (!kit || (turn && !(turn === 3 && s.model === "large"))) upper(put, bx, bz, f.ry, f.len, s.h); // the kit's blank walls
+      if (!kit || (turn && !(turn === 3 && s.model === "large"))) upper(put, bx, bz, f.ry, f.len, s.h, kit && s.model !== "medium" ? WALL[s.model!][turn as 1 | 2 | 3] : undefined); // the kit's blank walls
       part.awning.push({ r: put("vc", awningRun(len, s.awning), ax, 2.52, az, f.ry), m: tilt(f, [wx0, SLAB + 3.1, wz0], 1.15) }); // torn: it hangs off the wall
     }
     const f = faceOf(s, s.front), w = Math.min(f.len - 1.5, 10.5), [sx, sz] = onFace(f, 0.06 + out0);
@@ -399,7 +400,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   // the signs, as one atlas
   signs.push({ text: "SPEED LIMIT 25", bg: "#ffffff", fg: "#111111", aspect: 52 / 64 });
   const atlas = signAtlas(signs), speedRow = signs.length - 1;
-  { const n = ripples(); n.repeat.set(13, 7); n.rotation = 0.5; mats.lake = new THREE.MeshStandardMaterial({ color: 0x1d3a40, roughness: 0.2, metalness: 0, envMapIntensity: 0.62, normalMap: n, normalScale: new THREE.Vector2(0.13, 0.13) }); } // dark water, the sky in its ripples
+  mats.lake = pondWater(); // (near it, a mirror lies over it: ch8.ts)
   for (const s of signAt) { zone = s.d ?? "dt"; s.range = decal("signs", s.x, s.y, s.z, s.ry, s.w, s.h, atlas.uv(s.k)); if (s.shop !== undefined) parts[s.shop].sign = { r: s.range, m: parts[s.shop].drop! }; }
   mats.signs = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: atlas.tex, emissiveIntensity: 0.12 });
   tracking = false;
@@ -481,7 +482,7 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
   const carMeshes = [CAR_CAP, CAR_CAP, 3, 10, ...KENNEY_CARS.map(() => CAR_CAP), ...Q_CARS.map(() => CAR_CAP)].map((n) => { // + Kenney's (Vehicle.model 4..)
     const m = new THREE.InstancedMesh(proc, carMat, n);
     for (let i = 0; i < n; i++) m.setColorAt(i, col.setHex(0xffffff)); // the colour attribute exists from the first frame
-    m.count = 0; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; town.add(m); return m; // (the blob under each car is its shadow: no shadow-pass draw per model)
+    m.name = "cars"; m.count = 0; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false; town.add(m); return m; // (the blob under each car is its shadow: no shadow-pass draw per model)
   });
   const cars = carMeshes[0];
   // a soft dark patch under every car (the sun is low; without it a car seems to hover): one instanced mesh
@@ -498,11 +499,11 @@ export function buildTown(scene: THREE.Scene, kits: Kits = NO_KITS) {
     const r = g.createRadialGradient(64, 236, 1, 64, 236, 20); r.addColorStop(0, "rgba(255,30,16,0.6)"); r.addColorStop(1, "rgba(255,30,16,0)"); g.fillStyle = r; g.fillRect(40, 216, 48, 40);
   });
   const LAMPS8 = PROPS.filter((p) => p.kind === "lamp"), pools = glow(poolTex, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), LAMPS8.length + CAMPUS_LAMPS.length, new THREE.Color(1, 0.7, 0.4).multiplyScalar(26));
-  const beams = glow(beamTex, new THREE.PlaneGeometry(7, 18).rotateX(-Math.PI / 2).translate(0, 0, -4.6), CAR_CAP + 1, new THREE.Color(1, 1, 1).multiplyScalar(36)); beams.count = 0;
+  const beams = glow(beamTex, new THREE.PlaneGeometry(7, 18).rotateX(-Math.PI / 2).translate(0, 0, -4.6), CAR_CAP + 1, new THREE.Color(1, 1, 1).multiplyScalar(36)); beams.count = 0; beams.name = "beams"; blobs.name = "contact";
   CAMPUS_LAMPS.forEach(([x, z], i) => pools.setMatrixAt(LAMPS8.length + i, new THREE.Matrix4().makeScale(9, 1, 9).setPosition(x, SLAB + 0.05, z)));
   // the car you drive, apart: the body on its springs, four wheels that steer and spin (split off the model's geometry)
   const pcar = new THREE.Group(), pbody = new THREE.Group(), pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.3 });
-  pcar.add(pbody); pcar.visible = false; town.add(pcar);
+  pcar.name = "pcar"; pcar.add(pbody); pcar.visible = false; town.add(pcar);
   const models: (CarModel | null)[] = carMeshes.map(() => null);
   let pbodyInst: THREE.InstancedMesh | null = null;
   let pkey: unknown = null, pwheels: THREE.InstancedMesh | null = null, phubs: { hub: THREE.Vector3; front: boolean }[] = [], pbodyMat: THREE.MeshStandardMaterial = pmat, ptextured = false, playerId = -1;

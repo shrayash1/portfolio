@@ -122,29 +122,28 @@ export function stopShot(at: [number, number], dir: [number, number], text: stri
 export const EVENING_P = 0.285; // where in the day it leaves the town: the lights on, the sky not yet black
 const J = JETTY, END_Z = J.z0 + 0.75, ACROSS: V3 = [J.x, 3.2, 40];
 const dusk = (h: Hero, p: number) => { const d = dayAt(p); h.light(d.night > 0.5 ? "dusk" : "golden", d); };
-const water = (dt: number) => set.mirror?.step(dt);
 const tall = () => innerWidth < innerHeight; // an upright phone: him nearer the middle
 /** The evening after the fifth one: a walk to the end of the jetty, and the town lighting up across the water, a little later in every shot. */
 export const EVENING = film([
   { // the lake at sundown, one person walking out over it
     dur: 5.6, cam: [[8.6, 1.0, 87.6], [9.4, 0.95, 86.4]], look: [[J.x - 1.2, 1.35, J.z0 + 0.6], [J.x - 1.6, 1.4, J.z0 - 0.6]], fov: [40, 37], fade: [1.4, 0], blur: 0.15, focus: "hero",
-    start: (h) => { dusk(h, 0.172); set.mirror?.on(true); h.at(J.x, J.z1 + 0.9, 0); h.mood("tired"); h.gaze(null); }, play: (u, dt, h) => { h.walk(J.x, END_Z, 1.25, dt); water(dt); if (once(u, dt, 5.6, 0.5)) h.sfx("lap", 0.5); },
+    start: (h) => { dusk(h, 0.172); set.mirror?.on(true); h.at(J.x, J.z1 + 0.9, 0); h.mood("tired"); h.gaze(null); }, play: (u, dt, h) => { h.walk(J.x, END_Z, 1.25, dt); if (once(u, dt, 5.6, 0.5)) h.sfx("lap", 0.5); },
   },
   { // five of them. Sent.
     dur: 5, cam: [[J.x + 0.95, 1.98, J.z0 - 1.15], [J.x + 0.78, 2.0, J.z0 - 0.9]], look: (_u, h) => brow(h, -0.05), fov: 27, ease: "none", blur: 0.85, shake: 0.15,
-    start: (h) => { dusk(h, 0.19); h.at(J.x, END_Z, 0); h.gaze([J.x - 0.3, 0.2, J.z0 - 1.6]); }, play: (u, dt, h) => { water(dt); if (once(u, dt, 5, 0.3)) h.sfx("breath", 0.6); if (once(u, dt, 5, 0.5)) { h.gaze(ACROSS); h.mood("calm"); } },
+    start: (h) => { dusk(h, 0.19); h.at(J.x, END_Z, 0); h.gaze([J.x - 0.3, 0.2, J.z0 - 1.6]); }, play: (u, dt, h) => { if (once(u, dt, 5, 0.3)) h.sfx("breath", 0.6); if (once(u, dt, 5, 0.5)) { h.gaze(ACROSS); h.mood("calm"); } },
   },
   { // over his shoulder: the first windows, and the same windows in the water
     dur: 5.4, cam: (u) => [J.x + (tall() ? -0.42 : -1.15) + 0.15 * u, 1.95, J.z0 + 4.3 - 0.7 * u], look: (u) => [J.x + (tall() ? 0.2 : -0.6) + 0.15 * u, 2.2, 60], fov: [38, 35], blur: 0.2, focus: [J.x, 3, 50],
-    start: (h) => dusk(h, 0.222), play: (u, dt, h) => { water(dt); if (once(u, dt, 5.4, 0.25)) h.sfx("lap", 0.4); },
+    start: (h) => dusk(h, 0.222), play: (u, dt, h) => { if (once(u, dt, 5.4, 0.25)) h.sfx("lap", 0.4); },
   },
   { // close, from the side: the lights are in his eyes now
     dur: 5, cam: [[J.x - 1.5, 2.02, END_Z - 0.42], [J.x - 1.34, 2.04, END_Z - 0.34]], look: (_u, h) => brow(h, -0.03), fov: 26, ease: "none", blur: 0.9, shake: 0.12,
-    start: (h) => { h.light("dusk", { ...dayAt(0.245), exp: 1.75, hemi: 1.25 }); h.gaze(ACROSS); }, play: (u, dt, h) => { water(dt); if (once(u, dt, 5, 0.42)) h.mood("happy"); if (once(u, dt, 5, 0.7)) h.gaze([J.x, 7, 40]); },
+    start: (h) => { h.light("dusk", { ...dayAt(0.245), exp: 1.75, hemi: 1.25 }); h.gaze(ACROSS); }, play: (u, dt, h) => { if (once(u, dt, 5, 0.42)) h.mood("happy"); if (once(u, dt, 5, 0.7)) h.gaze([J.x, 7, 40]); },
   },
   { // small against all of it, and not lost in it
     dur: 6.6, cam: [[J.x + 1.6, 3.0, J.z1 + 4.2], [J.x + 2.6, 6.4, J.z1 + 9]], look: [[J.x - 1.5, 3.0, 62], [J.x - 3, 4.6, 50]], fov: [40, 46], ease: "in", fade: [0, 0.8],
-    start: (h) => { dusk(h, EVENING_P); h.at(J.x, END_Z, 0); h.sfx("swell", 0.7); }, play: (_u, dt) => water(dt),
+    start: (h) => { dusk(h, EVENING_P); h.at(J.x, END_Z, 0); h.sfx("swell", 0.7); }, play: () => {},
   },
 ], {
   score: [[5.2, "alone", 0, 4], [16.2, "full"]], // the whole tune, everyone, over the lights

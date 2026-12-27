@@ -6,10 +6,12 @@ import { canvasTexture, kitMats } from "../engine/kit";
 // Code-made: no kit has an aircraft cabin. Everyone faces -z; the window wall is on the left (-x).
 export const CABIN = { x: 300, z: -400 };
 const ROW = 0.84, WX = -0.4, EYE = 1.21, WIN = 0.46; // the rows' pitch; the window wall; the windows' height and pitch
+/** Where a sitter stands against the middle of a seat, here and in the lounge: the clip sits behind its own spot, and any farther back they come out through the backrest. */
+export const SIT = -0.22;
 /** 27A: where you sit (your feet's spot, facing -z), and where your eyes are. */
-export const A27: [number, number, number] = [CABIN.x, 0, CABIN.z];
+export const A27: [number, number, number] = [CABIN.x, 0, CABIN.z + SIT];
 /** The other seats, by row (0 is yours, - is ahead) and place (0 A, 1 B, 2 C, 3 D …). */
-export const seatAt = (row: number, k: number): [number, number, number] => [CABIN.x + (k < 3 ? k * 0.5 : 0.62 + k * 0.5), 0, CABIN.z + row * ROW];
+export const seatAt = (row: number, k: number): [number, number, number] => [CABIN.x + (k < 3 ? k * 0.5 : 0.62 + k * 0.5), 0, CABIN.z + row * ROW + SIT];
 export type View = "city" | "range" | "sea" | "lights" | "dawn";
 const VIEWS: View[] = ["city", "range", "sea", "lights", "dawn"];
 

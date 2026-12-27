@@ -197,7 +197,7 @@ export const AWAY_WE_GO = film([
     start: (h) => { place(h, "sky", "golden", { az: 62, elev: 7, si: 4.8, hemi: 0.55, fog: 0xe6b9a0, dens: 0.0006, blue: 0.35, exp: 0.6 }); h.sfx("swell", 0.5); }, play: (u) => { set.plane?.(cruiseAt(1 + u * 5), u * 7.6); },
   },
   { // seat 27A
-    dur: 5, cam: [[CABIN.x + 0.56, 1.36, CABIN.z + 0.2], [CABIN.x + 0.48, 1.34, CABIN.z + 0.16]], look: [[CABIN.x - 0.4, 1.19, CABIN.z - 0.16], [CABIN.x - 0.4, 1.19, CABIN.z - 0.2]], fov: 40, ease: "none", blur: 0.3, focus: [CABIN.x - 0.4, 1.2, CABIN.z - 0.3], fade: [0, 1], shake: 0.2,
+    dur: 5, cam: [[CABIN.x + 0.5, 1.38, CABIN.z + 0.12], [CABIN.x + 0.42, 1.36, CABIN.z + 0.08]], look: [[CABIN.x - 0.4, 1.17, CABIN.z - 0.5], [CABIN.x - 0.4, 1.17, CABIN.z - 0.54]], fov: 40, ease: "none", blur: 0.3, focus: [CABIN.x - 0.4, 1.2, CABIN.z - 0.3], fade: [0, 1], shake: 0.2,
     start: (h) => { inside(h, "gold"); set.cabin?.view("range", 0); set.cabin?.cove(0.5); set.seat?.face?.mood("proud"); set.seat?.gaze?.(v3([CABIN.x - 9, 1, CABIN.z - 4])); }, play: (u, dt, h) => { if (once(u, dt, 5, 0.3)) h.sfx("chime", 0.25); },
   },
 ], { ...GOODBYE, ambience: AMB_FLIGHT, score: [[10, "full"]], title: "Wheels up", clip: CLIPS.takeoff, lines: [{ at: 15, for: 7.4, who: "You", text: "Everything I'd built so far started in that city. Now it was time to see how far it could go." }], finish: clear });

@@ -21,7 +21,7 @@ import { makeTowRig, TOW_MODEL } from "./ch8-tow";
 import { buildPlay, Course, Jump, JOG_PTS, RACE_PTS, HOOP, DUCK_SPOT, RAMP } from "./ch8-play";
 import { memoryCount } from "../story/memories";
 import { dressOfficer } from "./ch8-officer";
-import { lakeMirror } from "../engine/mirror";
+import { lakeMirror, pond } from "../engine/mirror";
 import { ARRIVE, enterShot, EVENING, EVENING_P, leafFall, LECTURE, set, stopShot, WALK_OUT } from "./ch8-film";
 import { qualityNow } from "../engine/renderer";
 import { PROP_R } from "../engine/props";
@@ -251,7 +251,7 @@ export const chapter8: ChapterScene = {
     for (const p of PROPS) Object.assign(p, { down: false, t: 0, fall: 0 });
     const kits = await loadKits(); if (mine !== visit) return; // the brick downtown and the houses (the town's own boxes if they fail)
     town = buildTown(scene, kits);
-    Object.assign(set, { me: null, prof: undefined, officer: null, leaves: leafFall(), mirror: qualityNow === "lite" ? null : lakeMirror({ ...LAKE, y: SLAB + 0.045 }) }); scene.add(set.leaves!.mesh); if (set.mirror) scene.add(set.mirror.mesh);
+    Object.assign(set, { me: null, prof: undefined, officer: null, leaves: leafFall(), mirror: lakeMirror({ ...LAKE, y: SLAB + 0.045, pond: true }) }); scene.add(set.leaves!.mesh); if (set.mirror) scene.add(set.mirror.mesh);
     sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS; sandbox.peds = PED_PATHS.map((p, k) => newPed(p, (k * 0.37) % 1)); pedFigs = [];
     rag?.dispose(); nav?.dispose(); nav = null; rag = new RagdollPool(); void rag.warm();
     if (import.meta.env.DEV) (globalThis as unknown as { __ch8: unknown }).__ch8 = { get sandbox() { return sandbox; }, get rag() { return rag; }, get nav() { return nav; }, get driving() { return driving; }, replan };
@@ -292,7 +292,7 @@ export const chapter8: ChapterScene = {
     fleet.step(LIT, t, dt, driving || !player ? [] : [player], dark);
     if ((respawnT -= dt) <= 0) { respawnT = 1; fleet.respawn(N_AI, me, rnd); }
     syncColliders();
-    { const sm = driving ? sims.get(driving.id) ?? null : null; town?.drawPlayerCar(driving, sm && jump.y > 0 ? { ...sm, lift: jump.y, tilt: -jump.vy * 0.03 } : sm); } play?.update(t, dt, race.running ? race.next : null, !!driving, me); // (off the ramp: up in the air) // before drawCars: it leaves this one out
+    { const sm = driving ? sims.get(driving.id) ?? null : null; town?.drawPlayerCar(driving, sm && jump.y > 0 ? { ...sm, lift: jump.y, tilt: -jump.vy * 0.03 } : sm); } play?.update(t, dt, race.running ? race.next : null, !!driving, me); pond.t.value += dt; play?.duck.forEach((d, k) => pond.ducks.value[k].set(d.x, d.z, d.yaw)); set.mirror?.near(me.x, me.z, !!driving); // (off the ramp: up in the air) // before drawCars: it leaves this one out
     town?.drawCars(fleet.cars); town?.updateLights(t, dark); if (sandbox) town?.drawSpikes?.(sandbox.spikes); town?.cull(me.x, me.z);
     if (sandbox) { town?.drawCones(sandbox.fans, t); town?.drawDebris(sandbox.debris.bits); town?.drawBars([...sandbox.units.map((u) => u.v.body), ...sandbox.blocks.map((b) => b.body)], t); }
     for (const p of PROPS) if (p.down && p.fall < 1) town?.drawProp(p);

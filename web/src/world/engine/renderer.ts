@@ -32,6 +32,8 @@ const shownIn = (o: THREE.Object3D): boolean => { for (let p = o.parent; p; p = 
 const recall = (q: Quality) => { try { const v = Number(localStorage.getItem(KEY + "." + q)); return v >= 0.6 && v < 1 ? v : 1; } catch { return 1; } };
 /** The quality the renderer runs at now (for materials picked at load: a car's clearcoat only on High/Ultra). */
 export let qualityNow: Quality = "standard";
+/** What each quality gets, beyond its sharpness and its passes. mirror: how wide the pond's live reflection is (px; 0: none, only the sky's light); town: each side of its baked surroundings (0: those are live too). */
+export const TIER: Record<Quality, { mirror: number; town: number }> = { lite: { mirror: 0, town: 0 }, standard: { mirror: 512, town: 512 }, high: { mirror: 768, town: 768 }, ultra: { mirror: 1024, town: 0 } };
 
 /** The lens: light shafts from the sun between the buildings, a hair of colour fringing and falloff at the corners, a gentle warm-light cool-shadow grade. */
 const FILMIC = {

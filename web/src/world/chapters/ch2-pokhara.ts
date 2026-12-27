@@ -74,7 +74,7 @@ export function buildPokhara() {
     return g.lerp(new THREE.Color(0x6a655a), THREE.MathUtils.smoothstep(steep, 0.45, 0.7)).getHex();
   });
   put("terrain@pkr", terrain, 0, 0, 0);
-  const lake = lakeMirror({ ...LAKE, y: 0.04, size: lite ? 512 : 1024, deep: [0.02, 0.075, 0.085], wind: true }); lake.on(true); root.add(lake.mesh); // Phewa: the hills and Machhapuchhre upside down in it (the set only shows in its scene)
+  const lake = lakeMirror({ ...LAKE, y: 0.04, size: lite ? 512 : 1024, deep: [0.02, 0.075, 0.085] }); lake.on(true); root.add(lake.mesh); // Phewa: the hills and Machhapuchhre upside down in it (the set only shows in its scene)
   // doongas: long, narrow, brightly painted, a plank deck; some with a canopy. Five near the camera's start, two further out
   const hull = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
   for (const [bx, bz, ry, col, trim, roof] of [[-6, -58, 0.5, 0xc8342a, 0xf2c230, 1], [18, -52, -0.35, 0x2f6fb5, 0xf4efe6, 0], [3, -44, 1.3, 0xf2c230, 0x2f8a4a, 1], [-22, -40, -0.9, 0x2f8a4a, 0xf28c1a, 0], [30, -34, 0.2, 0xe8407e, 0xf4efe6, 1], [-40, 0, 0.8, 0x2f6fb5, 0xf2c230, 0], [60, 10, -0.6, 0xc8342a, 0xf4efe6, 1]]) {

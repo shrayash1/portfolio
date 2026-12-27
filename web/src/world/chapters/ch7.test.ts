@@ -116,6 +116,8 @@ describe("chapter 7: Take-off", () => {
     expect(log.filter((l) => l.startsWith("toast:Duty free"))).toHaveLength(2);
     chapter7.onInteract?.("window-seat", api);
     expect(chapter7.shot?.(new THREE.Vector3())).not.toBeNull();
+    const held = chapter7.drive!(0.016, {} as never, api)!.seat, up = it_("window-seat"); // "Get up" is in reach from the chair
+    expect(Math.hypot(held.x - up.position[0], held.z - up.position[2])).toBeLessThan(up.radius!);
     chapter7.onInteract?.("window-seat", api);
     expect(chapter7.shot?.(new THREE.Vector3())).toBeNull();
     await through(api);
