@@ -7,7 +7,7 @@ import { carHitsProp, stepProps, Debris, type Prop, type PropKind } from "../eng
 import { Wanted, Arrest, unitsFor, roadblocksFor, type HeatKind } from "../engine/wanted";
 import { sees, visionFan, inHideout, type Eye, type Hideout } from "../engine/vision";
 import { roadGraph, waypoint, driveTo, spawnNode, roadblockAt, aggression, targetFor, exitsAround, type Driver } from "../engine/police";
-import { LINES, isRoad } from "./ch8-districts";
+import { LINES, isRoad, RING_NODES } from "./ch8-districts";
 import { inSight } from "../engine/sight";
 import type { SfxName } from "../engine/sfx";
 
@@ -15,7 +15,7 @@ import type { SfxName } from "../engine/sfx";
 // costs in damage and heat; the police (spawned per star, pursuing along the roads, roadblocks at 4 stars, an officer on
 // foot), escape and arrest; what grows back. It returns events; the chapter turns them into sounds, toasts and cards.
 
-export const GRAPH = roadGraph(LINES);
+export const GRAPH = roadGraph(LINES, RING_NODES);
 export const POLICE_PAINT = 0xffffff;
 export const SHOP_BREAK = 6; // m/s: a car hitting a shop front this hard damages it
 /** The 1-star loudspeaker: a warning, never a threat. */

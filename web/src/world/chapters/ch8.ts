@@ -9,7 +9,8 @@ import {
   APPLY, PLACES, CABINETS, BUS_STOP, CLASS, DESK_X, DESK_Z, MY_SEAT, carBox, block, CAR_CAP, PROPS, SHOP_N, TENT, POLICE_DOOR, KERB,
 } from "./ch8-scene";
 import { HOUSES, houseFront } from "./ch8-districts";
-import { LINES, WORLD, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
+import { LINES, WORLD, NAV_BOUNDS, beyond, isRoad, PARK_PLOT, LAKE, outOfLake, HIDEOUTS, GAS } from "./ch8-districts";
+import { EDGE_LINE, keepIn, RING } from "./ch8-edge";
 import { TREES } from "./ch8-scene";
 import { Sandbox, newPed, type Ev, type Ped } from "./ch8-sandbox";
 import { RagdollPool, chainPose } from "../engine/ragdoll";
@@ -91,7 +92,7 @@ const CX = CLASS.x, CZ = CLASS.z;
 // ---------- the sound: a small downtown at golden hour ----------
 const inTown = (h: Here) => (h.seq >= 0 && Math.abs(h.z - CZ) < 20 ? 0 : 1);
 /** What the tyres (and feet) are on: grass in the parks, the sidewalks' stone, else road. */
-const AMB8_SURFACE = (x: number, z: number) => ((Math.abs(x) < 11 && Math.abs(z) < 11) || (x > PARK_PLOT.x0 + 3 && x < PARK_PLOT.x1 - 3 && z > PARK_PLOT.z0 + 3 && z < PARK_PLOT.z1 - 3) ? "grass" : groundY(x, z) > 0 ? "stone" : "road");
+const AMB8_SURFACE = (x: number, z: number) => ((beyond(x, z) && !isRoad(x, z)) || (Math.abs(x) < 11 && Math.abs(z) < 11) || (x > PARK_PLOT.x0 + 3 && x < PARK_PLOT.x1 - 3 && z > PARK_PLOT.z0 + 3 && z < PARK_PLOT.z1 - 3) ? "grass" : groundY(x, z) > 0 ? "stone" : "road");
 export const AMB8: AmbienceSpec = {
   beds: [
     { noise: "brown", freq: 240, gain: 0.26, wobble: 0.35, level: inTown }, // traffic around the blocks
@@ -258,7 +259,7 @@ export const chapter8: ChapterScene = {
     sandbox = new Sandbox(fleet, PROPS, COLLIDERS.slice(0, SHOP_N), COLLIDERS, CAR_BOUNDS, rnd); sandbox.hideouts = HIDEOUTS; sandbox.peds = PED_PATHS.map((p, k) => newPed(p, (k * 0.37) % 1)); pedFigs = [];
     rag?.dispose(); nav?.dispose(); nav = null; rag = new RagdollPool(); void rag.warm();
     if (import.meta.env.DEV) (globalThis as unknown as { __ch8: unknown }).__ch8 = { get sandbox() { return sandbox; }, get rag() { return rag; }, get nav() { return nav; }, get driving() { return driving; }, replan };
-    setTimeout(() => { if (mine === visit) void loadNavigator(BOUNDS, COLLIDERS.map((b) => ({ x0: b.min.x, z0: b.min.z, x1: b.max.x, z1: b.max.z, h: b.max.y }))).then((n) => { if (n && mine === visit) { nav = n; if (import.meta.env.DEV) console.info(`navmesh built in ${n.ms.toFixed(0)} ms`); } else n?.dispose(); }); }, NAV_BUILD_DELAY);
+    setTimeout(() => { if (mine === visit) void loadNavigator(NAV_BOUNDS, COLLIDERS.map((b) => ({ x0: b.min.x, z0: b.min.z, x1: b.max.x, z1: b.max.z, h: b.max.y }))).then((n) => { if (n && mine === visit) { nav = n; if (import.meta.env.DEV) console.info(`navmesh built in ${n.ms.toFixed(0)} ms`); } else n?.dispose(); }); }, NAV_BUILD_DELAY);
     treeBoxes = TREES.map((t) => new THREE.Box3(new THREE.Vector3(t.x - t.r, 0, t.z - t.r), new THREE.Vector3(t.x + t.r, 3, t.z + t.r))); repaired = false; arresting = false; arrests = 0; officer = null; station = []; arrestShot = false;
     void loadCarModels().then((g) => { if (mine === visit) { town?.setCarModels(g); towed?.setModel(g[TOW_MODEL]); } }).catch(() => { /* the procedural cars stay */ });
     town.tintCabinets(QUESTS.map((g) => hex(g.c)), QUESTS.map(() => false));
@@ -410,7 +411,7 @@ export const chapter8: ChapterScene = {
   },
   siren: () => sandbox?.siren(me) ?? 0,
   constrain(p) { // the lake, and the props still standing (a body can't walk through a hydrant)
-    outOfLake(p, 0.4);
+    outOfLake(p, 0.4); keepIn(p, 1);
     for (const t of TREES) { const dx = p.x - t.x, dz = p.z - t.z, r = t.r + 0.4, d = Math.hypot(dx, dz); if (d < r && d > 1e-6) { p.x = t.x + (dx / d) * r; p.z = t.z + (dz / d) * r; } } // tree trunks
     for (const q of PROPS) { if (q.down) continue; const dx = p.x - q.x, dz = p.z - q.z, r = PROP_R[q.kind] + 0.4, d = Math.hypot(dx, dz); if (d < r && d > 1e-6) { p.x = q.x + (dx / d) * r; p.z = q.z + (dz / d) * r; } }
   },
@@ -440,7 +441,8 @@ export const chapter8: ChapterScene = {
   minimap: {
     extent: WORLD, view: 60, // the whole world, a 120 m window round you
     roads: [...ROADS.flatMap((R) => [{ x0: R - RH, z0: -EDGE, x1: R + RH, z1: EDGE, w: 0 }, { x0: -EDGE, z0: R - RH, x1: EDGE, z1: R + RH, w: 0 }]),
-      ...LINES.map((l) => (l.axis === "x" ? { x0: l.from - RH, z0: l.at - RH, x1: l.to + RH, z1: l.at + RH, w: 0 } : { x0: l.at - RH, z0: l.from - RH, x1: l.at + RH, z1: l.to + RH, w: 0 }))],
+      ...LINES.map((l) => (l.axis === "x" ? { x0: l.from, z0: l.at - RH, x1: l.to, z1: l.at + RH, w: 0 } : { x0: l.at - RH, z0: l.from, x1: l.at + RH, z1: l.to, w: 0 }))],
+    ring: { pts: RING, w: 2 * RH }, edge: { land: EDGE_LINE },
     blocks: [{ ...block(1, 1), color: "#4f6b34" }, { ...block(1, 0), color: "#7a3a2c" }, { ...PARK_PLOT, color: "#4f6b34" }], water: LAKE,
     buildings: COLLIDERS.filter((b) => b.max.y > 3.4 && b.max.x - b.min.x > 4 && b.max.z - b.min.z > 4).map((b) => [b.min.x, b.min.z, b.max.x, b.max.z]),
     landmarks: [

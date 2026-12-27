@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { duckGeo } from "../engine/duck";
-import { JETTY, JOG, LAKE, ART, PARK_PLOT, SLAB } from "./ch8-districts";
+import { JETTY, JOG, LAKE, PARK_PLOT, SLAB } from "./ch8-districts";
+import { LEVEL } from "./ch8-edge";
 
 const ARROW_GAP = 8, ARROW_SHOW = 120;
 
@@ -46,7 +47,7 @@ export function raceTrack(pts: Pt[], gap = ARROW_GAP) {
 }
 export const HOOP = { x: 47, z: 72, ry: Math.PI / 2 }; // in the park's east end, the board facing west
 export const DUCK_SPOT: Pt = [LAKE.x, LAKE.z + LAKE.rz + 2.2]; // where you stand to feed them (the lake's south shore)
-export const RAMP = { x: -70, z: ART, len: 10, w: 5, h: 1.1 }; // a hump on the southern arterial, cars crossing it along x
+export const RAMP = { x: LEVEL[0], z: LEVEL[1], len: 10, w: 5, h: 1.1 }; // a hump on the southern ring, where it runs level: cars cross it along x
 
 /** A jump off the ramp: launched along it fast enough, airborne a while, landing with a score. Pure. */
 export class Jump {

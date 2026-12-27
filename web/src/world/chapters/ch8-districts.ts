@@ -1,3 +1,4 @@
+import { arc, beside, crossing, edgeR, keepIn, onRing, RING, type P2 } from "./ch8-edge";
 import * as THREE from "three";
 import { tint } from "../engine/build";
 import type { Line } from "../engine/police";
@@ -12,29 +13,35 @@ import { BRICK, SHINGLE } from "../engine/surface";
 
 export const ROADS = [-60, -20, 20, 60]; // downtown's street centre lines, both ways
 export const RH = 6, LANE = 2.5, PARK = 5.1, SIDE = 9, SLAB = 0.15, EDGE = 66;
-export const ART = 104; // the arterial loop's centre line
-export const WORLD = 116;
-export const BOUNDS = { minX: -113, maxX: 113, minZ: -113, maxZ: 113 };
-export const CAR_BOUNDS = { minX: -110, maxX: 110, minZ: -110, maxZ: 110 };
+export const ART = 104; // the outer blocks end RH short of it; the ring road (ch8-edge.ts) wanders outside
+export const WORLD = 160; // half the map: the farthest the ragged edge (ch8-edge.ts) reaches
+export const BOUNDS = { minX: -WORLD, maxX: WORLD, minZ: -WORLD, maxZ: WORLD, keep: (p: { x: number; z: number }) => keepIn(p, 1) };
+export const CAR_BOUNDS = { ...BOUNDS, keep: (p: { x: number; z: number }) => keepIn(p, 3) };
+export const NAV_BOUNDS = { minX: -113, maxX: 113, minZ: -113, maxZ: 113 }; // where people on foot find their way (beyond: straight at it)
 const NO_SOUTH = new Set([-20, 20]); // the park: these streets stop at downtown's edge
 
 /** Every street as a line (for the road graph, the road surface and the minimap). */
 export const LINES: Line[] = [
-  ...ROADS.map((R): Line => ({ axis: "z", at: R, from: -ART, to: NO_SOUTH.has(R) ? 60 : ART })),
-  ...ROADS.map((R): Line => ({ axis: "x", at: R, from: -ART, to: ART })),
-  { axis: "x", at: -ART, from: -ART, to: ART }, { axis: "x", at: ART, from: -ART, to: ART },
-  { axis: "z", at: -ART, from: -ART, to: ART }, { axis: "z", at: ART, from: -ART, to: ART },
+  ...ROADS.map((R): Line => ({ axis: "z", at: R, from: crossing("z", R, -1).z, to: NO_SOUTH.has(R) ? 60 : crossing("z", R, 1).z })),
+  ...ROADS.map((R): Line => ({ axis: "x", at: R, from: crossing("x", R, -1).x, to: crossing("x", R, 1).x })),
 ];
+/** The ring for the police's road graph: where the streets meet it, and its bends about every 20 m between. */
+export const RING_NODES: P2[] = (() => {
+  const meets = [...ROADS.map((R) => crossing("z", R, -1)), ...ROADS.map((R) => crossing("x", R, 1)), ...[60, -60].map((R) => crossing("z", R, 1)), ...[...ROADS].reverse().map((R) => crossing("x", R, -1))]; // clockwise
+  return meets.flatMap((a, k) => arc(a, meets[(k + 1) % meets.length], 10).slice(0, -1));
+})();
 
-/** On a road (asphalt, feet at 0): downtown's streets, the streets out, the arterial. */
+/** On a road (asphalt, feet at 0): downtown's streets, the streets out, the ring. */
 export function isRoad(x: number, z: number): boolean {
   if (Math.abs(x) <= EDGE && Math.abs(z) <= EDGE) { // downtown: everything that isn't a block
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (x >= ROADS[i] + RH && x <= ROADS[i + 1] - RH && z >= ROADS[j] + RH && z <= ROADS[j + 1] - RH) return false;
     return true;
   }
-  return LINES.some((l) => { const a = l.axis === "x" ? x : z, c = l.axis === "x" ? z : x; return Math.abs(c - l.at) <= RH && a >= l.from - RH && a <= l.to + RH; });
+  return LINES.some((l) => { const a = l.axis === "x" ? x : z, c = l.axis === "x" ? z : x; return Math.abs(c - l.at) <= RH && a >= l.from && a <= l.to; }) || onRing(x, z);
 }
-export const groundY = (x: number, z: number) => (isRoad(x, z) ? 0 : onJetty(x, z) ? JETTY.y : SLAB);
+export const groundY = (x: number, z: number) => (isRoad(x, z) || beyond(x, z) ? 0 : onJetty(x, z) ? JETTY.y : SLAB);
+/** Past the blocks: grass (and the ring through it), level with the road. */
+export const beyond = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) > ART - RH;
 
 // ---------- districts ----------
 export type District = "dt" | "north" | "east" | "south" | "west";
@@ -156,14 +163,21 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
   // the streets out and the arterial: asphalt strips, a dashed centre line
   for (const l of LINES) {
     const span: [number, number][] = [];
-    if (l.at === -ART || l.at === ART) span.push([l.from - RH, l.to + RH]);
-    else { span.push([l.from - RH, -EDGE]); if (l.to > EDGE) span.push([EDGE, l.to + RH]); }
+    span.push([l.from, -EDGE]); if (l.to > EDGE) span.push([EDGE, l.to]); // (to the ring's middle)
     for (const [a, b] of span) {
       const m = (a + b) / 2, len = b - a, x = l.axis === "x" ? m : l.at, z = l.axis === "x" ? l.at : m;
       zone(districtOf(x, z));
       put("road", new THREE.PlaneGeometry(l.axis === "x" ? len : 2 * RH, l.axis === "x" ? 2 * RH : len), x, 0, z, 0, -Math.PI / 2);
-      for (let s = a + 2; s < b - 2; s += 6) { const px = l.axis === "x" ? s : l.at, pz = l.axis === "x" ? l.at : s; put("flat", tint(new THREE.PlaneGeometry(l.axis === "x" ? 3 : 0.14, l.axis === "x" ? 0.14 : 3), 0xe0b23a), px, 0.012, pz, 0, -Math.PI / 2); }
+      for (let s = a + 2; s < b - 2; s += 6) { if (s < l.from + RH + 2 || s > l.to - RH - 3) continue; const px = l.axis === "x" ? s : l.at, pz = l.axis === "x" ? l.at : s; put("flat", tint(new THREE.PlaneGeometry(l.axis === "x" ? 3 : 0.14, l.axis === "x" ? 0.14 : 3), 0xe0b23a), px, 0.012, pz, 0, -Math.PI / 2); }
     }
+  }
+  // the ring: a ribbon along its curve, in pieces by district; its dashes
+  const ribbon = (i0: number, i1: number, a: number, b: number) => { const pos: number[] = [], idx: number[] = []; for (let i = i0; i <= i1; i++) { const p = beside(i, a), q = beside(i, b), k = (i - i0) * 2; pos.push(p[0], 0, p[1], q[0], 0, q[1]); if (i < i1) idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2)); g.setIndex(idx); return g; };
+  for (let i = 0; i < RING.length; i += 10) {
+    zone(districtOf(...RING[i + 5])); put("road", ribbon(i, i + 10, -RH, RH), 0, 0, 0);
+    for (const k of [0, 3, 6]) put("flat", tint(ribbon(i + k, i + k + 2, -0.07, 0.07), 0xe0b23a), 0, 0.012, 0);
+    for (const e of [-1, 1]) put("flat", tint(ribbon(i, i + 10, e * (RH - 0.45) - 0.06, e * (RH - 0.45) + 0.06), 0xd8d4c8), 0, 0.012, 0); // white lines along its edges, where it has no kerb
   }
   // plots: a sidewalk slab, a lawn inside it
   for (const p of PLOTS) {
@@ -171,9 +185,9 @@ export function buildDistricts(put: Put, zone: (d: District | "far") => void, tr
     put("walk", tint(BOX, 0xb9b4aa), (p.x0 + p.x1) / 2, SLAB / 2, (p.z0 + p.z1) / 2, 0, 0, 0, p.x1 - p.x0, SLAB, p.z1 - p.z0);
     put("ground", new THREE.PlaneGeometry(p.x1 - p.x0 - 6, p.z1 - p.z0 - 6), (p.x0 + p.x1) / 2, SLAB + 0.01, (p.z0 + p.z1) / 2, 0, -Math.PI / 2);
   }
-  // beyond the arterial: a grass verge to the world's edge (the ground plane), a low wall of trees
+  // beyond the ring: a grass verge (the ground plane) to the edge, where the woods begin (104 trees, two draws each: the rest of the town comes out the same)
   zone("far");
-  for (let a = -WORLD; a <= WORLD; a += 9) for (const s of [-1, 1]) { tree(a + rnd() * 3, s * (ART + RH + 3), 1.1 + rnd() * 0.4); tree(s * (ART + RH + 3), a + rnd() * 3, 1.1 + rnd() * 0.4); }
+  for (let k = 0; k < 104; k++) { const t = ((k + rnd() * 0.5) / 104) * Math.PI * 2, r = edgeR(t) + 1 + (k % 3) * 2.5; tree(Math.cos(t) * r, Math.sin(t) * r, 1.1 + rnd() * 0.4); }
   // houses (code-made, ch8-fronts.ts: the kit's are white boxes with mint roofs), each its own colours; a driveway
   for (const [k, h] of HOUSES.entries()) {
     zone(h.d);

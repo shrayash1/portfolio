@@ -28,6 +28,8 @@ export interface MinimapSpec {
   roads: { x0: number; z0: number; x1: number; z1: number; w: number }[]; // street strips (axis-aligned rectangles by corners, w unused when the rect has area)
   blocks?: { x0: number; z0: number; x1: number; z1: number; color: string }[]; // filled areas (parks, campus)
   water?: { x: number; z: number; rx: number; rz: number }; // a lake, over the roads and blocks
+  ring?: { pts: [number, number][]; w: number }; // a bending road round it all (closed)
+  edge?: { land: [number, number][] }; // where the land you can walk ends: woods beyond
   buildings?: [x0: number, z0: number, x1: number, z1: number][]; // their roofs
   dots(): { x: number; z: number; color: string; icon?: IconKey }[]; // live: what is still to find
   view?: number; // half size of the window shown round the player (m): a zoomed view of a bigger world; default the whole extent
@@ -52,11 +54,19 @@ export const minimapSize = () => (typeof matchMedia === "function" && matchMedia
 /** Draws the whole world's map (ground, areas, roads) onto a size × size canvas context. */
 export function drawWorld(g: CanvasRenderingContext2D, spec: MinimapSpec, size: number) {
   const M = (x: number, z: number) => toMap(x, z, spec.extent, size);
+  const trace = (pts: [number, number][]) => { g.beginPath(); for (const p of pts) g.lineTo(...M(...p)); g.closePath(); };
   g.fillStyle = "#2c3a2a"; g.fillRect(0, 0, size, size);
+  if (spec.edge) { // the woods in autumn, seen from above; the town's land over them
+    let q = 5; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, m = size / (spec.extent * 2);
+    g.fillStyle = "#1b2a1c"; g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 2600; i++) { g.fillStyle = ["#24381f", "#2d4425", "#5a4a22", "#6b3a1e", "#1f3320"][i % 5]; g.beginPath(); g.arc(rnd() * size, rnd() * size, (1.6 + rnd() * 2.6) * m, 0, 7); g.fill(); }
+    trace(spec.edge.land); g.fillStyle = "#34462f"; g.fill();
+  }
   for (const b of spec.blocks ?? []) { const [a, c] = [M(b.x0, b.z0), M(b.x1, b.z1)]; g.fillStyle = b.color; g.fillRect(a[0], a[1], c[0] - a[0], c[1] - a[1]); }
   g.fillStyle = "#c9c2b4";
   for (const r of spec.roads) { const [a, c] = [M(r.x0, r.z0), M(r.x1, r.z1)]; g.fillRect(a[0], a[1], Math.max(2, c[0] - a[0]), Math.max(2, c[1] - a[1])); }
   const u = size / (spec.extent * 2); // px per metre
+  if (spec.ring) { trace(spec.ring.pts); g.strokeStyle = "#c9c2b4"; g.lineWidth = spec.ring.w * u; g.lineJoin = "round"; g.stroke(); }
   if (spec.water) { const w = spec.water, [px, py] = M(w.x, w.z); g.fillStyle = "#4b86a6"; g.strokeStyle = "#d9c79a"; g.lineWidth = u * 1.6; g.beginPath(); g.ellipse(px, py, w.rx * u, w.rz * u, 0, 0, Math.PI * 2); g.stroke(); g.fill(); }
   for (const [x0, z0, x1, z1] of spec.buildings ?? []) { const [px, py] = M(x0, z0), w = (x1 - x0) * u, h = (z1 - z0) * u; g.fillStyle = "rgba(10,8,12,.35)"; g.fillRect(px + u, py + u, w, h); g.fillStyle = "#8d7f74"; g.fillRect(px, py, w, h); g.fillStyle = "rgba(255,240,214,.22)"; g.fillRect(px, py, w, Math.max(1, u * 0.8)); } // each roof, its shadow, a lit edge
 }

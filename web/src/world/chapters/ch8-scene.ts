@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { pondWater } from "../engine/mirror";
 import { rained } from "../engine/weather";
+import { arc, beside, crossing, outward, RING } from "./ch8-edge";
 import { detailed, dapple, fineLeaves, leafCrown, leafMat } from "../engine/surface";
 import { put as rawPut, rbox, tint, mergeBuckets } from "../engine/build";
 import { qualityNow } from "../engine/renderer";
@@ -18,7 +19,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
 import { forest } from "../engine/nature";
 import { DOWNTOWN_DIMS, DOWNTOWN_SETS, NO_KITS, downtownMats, natureMats, fit, type DowntownModel, type Kits } from "./ch8-kits";
-import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY as townY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, type District } from "./ch8-districts";
+import { ROADS, RH, LANE, PARK, SIDE, SLAB, EDGE, ART, BOUNDS, CAR_BOUNDS, groundY as townY, TENT, HOUSES, houseFront, JOG, PARK_PLOT, LAKE, DISTRICT_COLLIDERS, POLICE_DOOR, buildDistricts, districtsInView, beyond, type District } from "./ch8-districts";
 import { awningRun, joiner, shopfront, upper, WALL } from "./ch8-fronts";
 import { cabinetShape, farTrunk, propShapes, youngTrunk } from "./ch8-props";
 import { WUST_DOOR, COLUMNS, CAMPUS_LAMPS, CAMPUS_COLLIDERS, CAMPUS_TREES, CAMPUS_BENCHES, HEDGES, buildCampus, campusMats, campusY, fallenLeaves } from "./ch8-campus";
@@ -82,8 +83,8 @@ export const LOOPS: Loop[] = [
   makeLoop(rect(-60, -60, 60, 60), LANE), // the ring
   makeLoop(rect(-60, -60, -20, -20), LANE), makeLoop(rect(20, -60, 60, -20), LANE), makeLoop(rect(-60, 20, -20, 60), LANE),
   makeLoop(rect(20, 20, 60, 60), LANE), makeLoop(rect(-20, -20, 20, 20), LANE), makeLoop(rect(-60, -20, 60, 20), LANE),
-  makeLoop(rect(-ART, -ART, ART, ART), LANE), makeLoop(rect(-60, -ART, 60, -20), LANE), makeLoop(rect(20, -60, ART, 60), LANE), // the arterial, and loops out through the districts
-  makeLoop(rect(-ART, -60, -60, -20), LANE), // round the police station: the patrol's beat
+  makeLoop(RING.filter((_, i) => i % 4 === 0), LANE), makeLoop([...arc(crossing("z", -60, -1), crossing("z", 60, -1)), [60, -20], [-60, -20]], LANE), makeLoop([[20, -60], ...arc(crossing("x", -60, 1), crossing("x", 60, 1)), [20, 60]], LANE), // the ring, and loops out through the districts
+  makeLoop([[-60, -60], [-60, -20], ...arc(crossing("x", -20, -1), crossing("x", -60, -1))], LANE), // round the police station: the patrol's beat
 ];
 export const AI_START: [number, number][] = [[0, 0.08], [0, 0.42], [0, 0.75], [1, 0.3], [2, 0.6], [3, 0.1], [4, 0.85], [5, 0.5], [6, 0.2], [7, 0.1], [7, 0.45], [7, 0.8], [8, 0.3], [9, 0.6]]; // [loop, fraction along]: 14 cars
 /** The parked cars along the kerbs (x, z, yaw): away from the junctions and the player's own spot. */
@@ -162,7 +163,7 @@ export const PROPS: Prop[] = (() => {
   KERB.filter((p) => p.k === 3).forEach((p, i) => { if (i % 2 === 0) add("meter", p.x, p.z); });
   for (const [x, z, ry] of LIMIT_SIGNS) add("sign", x, z, ry);
   for (const s of SIGNALS) add("signal", s.x, s.z, s.ry); // (PROPS order: the signals' props are found by position, below)
-  for (const s of [-1, 1]) for (const a of [-80, -40, 0, 40, 80]) { add("sign", a + 10, s * (ART - 8.6), s > 0 ? Math.PI : 0); add("lamp", a - 10, s * (ART - 7.6), Math.atan2(0, -s)); add("lamp", s * (ART - 7.6), a - 10, Math.atan2(-s, 0)); }
+  for (const s of [-1, 1] as const) for (const a of [-80, -40, 0, 40, 80]) for (const [k, axis, line, off] of [["sign", "z", a + 10, 8.6], ["lamp", "z", a === 80 ? 74 : a - 10, 7.6], ["lamp", "x", a === 80 ? 74 : a - 10, 7.6]] as const) { const { i } = crossing(axis, line, s), [x, z] = beside(i, -off), [nx, nz] = outward(i); add(k, x, z, Math.atan2(-nx, -nz)); } // along the ring's inner side
   for (const [jx, jz] of LIT) { const x = jx + 8.2 * (jx >= 0 ? -1 : 1), z = jz + 8.2 * (jz >= 0 ? -1 : 1); if (clearOf(x, z, 2)) add("hydrant", x, z); }
   const [cfx, cfz] = CAFE_TABLE; for (const [dx, dz] of [[1.2, 0.6], [1.2, -0.6], [0.0, 0.5]]) add("chair", cfx + dx, cfz + dz, Math.PI / 2);
   for (const [x, z] of [[-9, 8], [9, -8], [-8.5, -9], [8.5, 9]]) add("bench", x, z, Math.atan2(x, z));
@@ -259,7 +260,7 @@ const barkMat = () => { const m = (natureMats().bark as THREE.MeshStandardMateri
 const crowns = (near?: number) => { const m = leafMat("leaves", near); if (m.map) m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; return m; };
 function autumnTree(x: number, z: number, s: number, rnd: () => number) {
   const h = (2.8 + rnd()) * s, y = SLAB;
-  if (tracking && Math.max(Math.abs(x), Math.abs(z)) < BOUNDS.maxX) TREES.push({ x, z, r: 0.22 * s });
+  if (tracking && !beyond(x, z)) TREES.push({ x, z, r: 0.22 * s });
   if (!natureOn) put("vc", tint(new THREE.CylinderGeometry(0.12 * s, 0.2 * s, h, 7), 0x4a3426), x, y + h / 2, z);
   for (let k = 0; k < 5; k++) { // (the same draws from rnd either way: the rest of the town comes out the same)
     const a = (k / 5) * Math.PI * 2 + rnd(), o = k ? (0.6 + rnd() * 0.5) * s : 0, r = (k ? 0.9 + rnd() * 0.5 : 1.3) * s, c = AUTUMN[Math.floor(rnd() * AUTUMN.length)], yy = y + h + (k ? 0.2 + rnd() * 0.7 : 0.7) * s, ry = rnd() * 6;
