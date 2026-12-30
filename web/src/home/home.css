@@ -172,6 +172,9 @@ html.still :is(.sun, .mtn, .skies i) { transition: none; }
 .art.collage { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 4px; background: linear-gradient(160deg, #1d6f66, #10221f); }
 .art.collage img { border-radius: 4px; }
 .art.collage img:first-child { grid-row: span 2; }
+.art.career { display: grid; grid-template-columns: repeat(3, 1fr); align-content: center; gap: 7px; padding: 12px; background: linear-gradient(160deg, #2d4fd6, #111a3e); }
+.art.career i { aspect-ratio: 1; border-radius: 8px; display: grid; place-items: center; font: 700 9px/1 var(--font); font-style: normal; color: #fff; }
+.art.career i.add { border: 1.5px dashed rgba(255,255,255,.6); color: rgba(255,255,255,.8); font-size: 14px; }
 
 /* ---------- console (cartridge slot) ---------- */
 .dock { position: absolute; left: calc(var(--L) + (100% - var(--L)) * .38); bottom: 12%; width: 300px; margin-left: -150px; z-index: 5; filter: drop-shadow(0 18px 28px rgba(0,0,0,.55)); }

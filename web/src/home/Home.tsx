@@ -20,8 +20,8 @@ const CARTS: { id: CartId; name: string; screen?: string; page?: string; strip: 
   { id: "portfolio", name: "Portfolio", page: "portfolio.html", strip: "PORTFOLIO", tag: "STORY", artClass: "collage", art: <><img src="img/sws.jpg" alt="" /><img src="img/kidsage.jpg" alt="" /><img src="img/frog.jpg" alt="" /></> },
   { id: "art", name: "Art", page: "portfolio.html#art", strip: "ART", tag: "GALLERY", art: <Pic src="img/art-01.jpg" alt="" style={{ objectPosition: "50% 21%" }} /> },
   {
-    id: "career", name: "Career", screen: "QUEST LOG", strip: "CAREER", tag: "2022–",
-    art: <Pic src="img/cart-trek.webp" alt="" />,
+    id: "career", name: "Career", screen: "QUEST LOG", strip: "CAREER", tag: "2022–", artClass: "career",
+    art: <><i style={{ background: "#5b8cff" }}>DM</i><i style={{ background: "#f59e0b" }}>DS</i><i style={{ background: "#10b981" }}>ND</i><i style={{ background: "#ef4444" }}>WU</i><i className="add">+</i></>,
   },
 ];
 // The two games play on the floating handheld.
