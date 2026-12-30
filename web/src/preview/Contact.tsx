@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { NepalScene } from "../shared/NepalScene";
 import { EMAIL, RESUME_URL, SOCIAL, copyText } from "../shared/links";
+import { STILL } from "../studio/motion";
 import { Magnetic } from "../studio/pointer";
 
 const LINKS = [["LinkedIn", SOCIAL.linkedin], ["GitHub", SOCIAL.github], ["Instagram", SOCIAL.instagram]];
@@ -43,6 +44,7 @@ export function Contact() {
             <p>{LINKS.map(([t, u]) => <a key={t} className="link" href={u} {...away}>{t}</a>)}</p>
             <a className="link up-top" href="#top">Back to top<i aria-hidden="true">↑</i></a>
           </div>
+          {!STILL && <p className="end-on">Keep scrolling and the day begins again.</p>}
         </div>
       </footer>
     </>

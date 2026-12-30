@@ -43,7 +43,7 @@ export function Hero() {
       go();
     }, opt);
     el.addEventListener("pointerleave", () => { v.mx[1] = v.my[1] = 0; v.lx[1] = 0.44; v.ly[1] = 0.24; go(); }, opt);
-    addEventListener("scroll", () => { const s = Math.min(1, scrollY / el.offsetHeight); if (s !== v.sy[1]) { v.sy[1] = s; go(); } }, opt);
+    addEventListener("scroll", () => { const s = "again" in el.dataset ? 0 : Math.min(1, scrollY / el.offsetHeight); if (s !== v.sy[1]) { v.sy[1] = s; go(); } }, opt);
     return () => { stop.abort(); cancelAnimationFrame(raf); };
   }, []);
 

@@ -7,9 +7,9 @@
 .hero .glow { inset: 0; background: linear-gradient(rgb(23 19 26 / .88), rgb(23 19 26 / .5) 11%, transparent 26%); } /* shade under the menu */
 .hero .birds { width: 12vw; height: auto; right: 4%; top: 33svh; translate: calc(var(--mx) * -34px + var(--sy) * 9vw) calc(var(--my) * -14px - var(--sy) * 34svh); } /* they fly off as you scroll */
 .hero .ground { z-index: 3; left: -3%; width: 106%; max-width: none; height: 17svh; bottom: -1px; translate: calc(var(--mx) * -44px) 0; transform-origin: 50% 100%; scale: 1 calc(1 + var(--sy) * 1.1); } /* the near grass rises faster than the far sun */
-.hero .haze { z-index: 2; inset: 0; background: linear-gradient(90deg, rgb(11 10 9 / .82), rgb(11 10 9 / .42) 42%, transparent 62%), linear-gradient(transparent 68%, rgb(11 10 9 / .5)); }
+.hero .haze { z-index: 2; inset: 0; } /* its shade: theme.css */
 
-.hero .garland { z-index: 0; left: 0; right: 0; top: calc(var(--nav-h) + .25rem); height: 80px; opacity: .85; translate: calc(var(--mx) * -10px) calc(var(--sy) * -40px); }
+.hero .garland { z-index: 3; left: 0; right: 0; top: calc(var(--nav-h) + .25rem); height: 80px; opacity: .85; translate: calc(var(--mx) * -10px) calc(var(--sy) * -40px); }
 .hero .garland svg { width: 100%; height: 100%; opacity: .5; }
 .hero .flag { position: absolute; width: 17px; height: 21px; margin-left: -8px; background: linear-gradient(transparent 28%, rgb(0 0 0 / .22) 28% 32%, transparent 32% 50%, rgb(0 0 0 / .22) 50% 54%, transparent 54%), var(--c); transform-origin: 50% 0; rotate: var(--rot); filter: saturate(.8) brightness(.8); }
 

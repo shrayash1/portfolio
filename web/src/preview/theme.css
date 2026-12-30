@@ -17,14 +17,22 @@ html:not(.sunset) .world { display: none; }
 .world .sun { background: linear-gradient(#fff0b0, #ffc15c 42%, #ff6b6b 78%, #e8407e); mask: linear-gradient(#000 54%, transparent 54% 57%, #000 57% 64%, transparent 64% 68%, #000 68% 74%, transparent 74% 79%, #000 79% 85%, transparent 85% 90%, #000 90%); }
 
 /* first screen: his painted sun and flags, with him in full colour */
-.hero { --head: 23 19 26; } .ids { position: relative; } .ids::before { content: ""; position: absolute; z-index: -1; inset: -2.5rem -3.5rem; background: radial-gradient(closest-side, rgb(var(--head) / .82) 35%, transparent); } /* the facts sit on his shirt: a shade behind them keeps them readable */
+.hero { --head: 23 19 26; } .ids { position: relative; } .ids::before { content: ""; position: absolute; z-index: -1; inset: -.75rem -1.25rem; background: rgb(var(--head) / .86); filter: blur(1.25rem); } /* the facts sit on his shirt: a shade behind them keeps them readable */
 .hero .hello span, .hero .motion b { color: #ffd27a; } /* orange on the painting's red is too close: gold instead */
-.hero .haze { background: linear-gradient(90deg, rgb(var(--head) / .8), rgb(var(--head) / .42) 42%, transparent 62%), linear-gradient(transparent 66%, rgb(var(--head) / .55)); }
+.hero .haze { background: linear-gradient(90deg, rgb(var(--head) / .8), rgb(var(--head) / .58) 42%, rgb(var(--head) / .42) 54%, transparent 70%), linear-gradient(transparent 66%, rgb(var(--head) / .55)); }
+.hero h1 { text-shadow: 0 0 .3em rgb(var(--head) / .5); } .hero .motion { padding: 0 .9rem; border-radius: 99px; background: rgb(var(--head) / .72); }
 .hero .garland, .hang svg { opacity: 1; } .hero .flag, .hang .flag { filter: none; }
 .me img { filter: none; } .me .lit { display: none; }
 .about-photo img { filter: saturate(.95) brightness(.9); }
-.idea .sky { background: radial-gradient(ellipse 46% 52% at 70% 55%, rgb(214 150 190 / .32), transparent), linear-gradient(transparent, #11123a 22%, #2a2a66 52%, #6a5a96 78%, #a98cb4); }
-.skills .sky { background: linear-gradient(transparent, #0f1f36 14%, #0f3a44 38%, #17564f 60%, #4d8f6f 78%, #d9c07e 90%, #ffd98a); }
+.idea .sky { background: radial-gradient(ellipse 46% 52% at 70% 55%, rgb(214 150 190 / .32), transparent), linear-gradient(#1c1d52, #11123a 22%, #2a2a66 52%, #6a5a96 78%, #a98cb4); }
+/* what comes next shows first: each dark stretch ends in the colour of the scene below it, and the colours alternate warm and cool
+   (red, moon blue, jade, gold), so every scene is the rest the eye wants after the last one */
+.about { background: linear-gradient(var(--bg), #2c141d 34svh, var(--bg) 110svh, transparent 110svh), linear-gradient(transparent calc(100% - 80svh), #1c1d52); }
+.ridge polygon { fill: #1c1d52; } /* red dusk over blue hills, and the hills run on into the night of the next scene */
+.skills .haze { display: block; position: absolute; inset: auto 0 0; height: clamp(3rem, 7vw, 6rem); background: linear-gradient(transparent, #112420); } #experience { background: linear-gradient(#112420, transparent 80svh); }
+.layers { position: relative; } .layers::before { content: ""; position: absolute; pointer-events: none; z-index: -1; inset: auto 0 calc(-1 * var(--s-section)); height: calc(70svh + var(--s-section)); background: linear-gradient(transparent, #0f3140); }
+.keep { background: linear-gradient(transparent calc(100% - 90svh), #4a2036); }
+.skills .sky { background: linear-gradient(#0f3140, #0f2c3c 14%, #0f3a44 38%, #17564f 60%, #4d8f6f 78%, #d9c07e 90%, #ffd98a); }
 
 /* one day: the sun rises behind the scroll painting and sets at the end of the page, while the elephants walk in.
    Browsers without scroll timelines, and anyone with motion off, simply see each scene where it comes to rest. */
@@ -76,8 +84,8 @@ dialog.cert { width: min(94vw, 936px); max-width: none; margin: auto; padding: 0
 
 /* contact and the end */
 .talk { position: relative; isolation: isolate; overflow: clip; padding: var(--s-section) 0 clamp(17rem, 34vw, 29rem); } .talk .section-head { margin-bottom: 0; } .talk .t-hero { max-width: 9em; font-size: min(var(--t-hero), 14svh); } .talk .t-lead { max-width: 38rem; }
-.talk-sky { position: absolute; inset: 0; z-index: -1; pointer-events: none; } .talk-sky .sky { background: linear-gradient(transparent, var(--bg) 6%, #331a3c 34%, #7a3047 56%, #d9693f 74%, #ffbe55 88%, #ffe08f); } 
-.talk-sky .glow, .talk-sky .haze { display: none; } .talk-sky .sun { position: absolute; right: 9%; bottom: 5.5rem; width: clamp(13rem, 26vw, 25rem); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#fff3bd, #ffd05e 60%, #ffae4d); } .talk-sky .mtn { position: absolute; left: 46%; translate: -42% 0; width: max(112%, 60rem); max-width: none; height: auto; bottom: 0; }
+.talk-sky { position: absolute; inset: 0; z-index: -1; pointer-events: none; } .talk-sky .sky { background: linear-gradient(#4a2036, #331a3c 30%, #7a3047 56%, #d9693f 74%, #ffbe55 88%, #ffe08f); } 
+.talk-sky .glow { display: none; } .talk-sky .haze { position: absolute; inset: auto 0 0; height: 17vw; background: linear-gradient(transparent, rgb(255 176 92 / .42)); } .talk-sky :is(.herd, .ground) { z-index: 1; } /* evening dust, so the herd stands out from the forest */ .talk-sky .sun { position: absolute; right: 9%; bottom: 5.5rem; width: clamp(13rem, 26vw, 25rem); aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#fff3bd, #ffd05e 60%, #ffae4d); } .talk-sky .mtn { position: absolute; left: 46%; translate: -42% 0; width: max(112%, 60rem); max-width: none; height: auto; bottom: 0; }
 .talk-sky .herd { position: absolute; right: 9%; bottom: clamp(2.1rem, 3.4vw, 3.4rem); width: clamp(13rem, 25vw, 24rem); height: auto; } .talk-sky .ground { position: absolute; left: -2%; width: 104%; max-width: none; height: clamp(4rem, 7vw, 7rem); bottom: -1px; }
 .talk-mail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-6); margin-top: var(--s-5); } .mail-link { font: 700 clamp(1.1rem, .55rem + 2.7vw, 3rem)/1.3 var(--font); overflow-wrap: anywhere; text-decoration: none; padding-block: .65rem; background: var(--bar) 0 calc(100% - .5rem) / 100% 3px no-repeat; transition: background-size .45s var(--ease-out), color .2s; } .talk .btn { min-width: 9rem; } .talk .btn.done { background: #5fd0b8; }
 .talk-links { display: flex; flex-wrap: wrap; gap: .75rem; } .talk-links a { display: inline-flex; align-items: center; gap: 1.25rem; min-height: 3.25rem; padding: 0 1.25rem; background: rgb(23 19 26 / .8); border: 1px solid var(--line-strong); border-radius: var(--radius); font-weight: 600; text-decoration: none; transition: border-color .2s, color .2s; } .talk-links i { font-style: normal; transition: translate .25s var(--ease-out); }
@@ -86,12 +94,13 @@ dialog.cert { width: min(94vw, 936px); max-width: none; margin: auto; padding: 0
 .end-name { max-width: none; margin: var(--s-6) 0; font: 560 12.2cqi/1.05 var(--font); letter-spacing: -.05em; white-space: nowrap; color: transparent; background: linear-gradient(#ffe9b0 15%, #ffc15e 45%, #ff6b5a 75%, #c23c78); -webkit-background-clip: text; background-clip: text; }
 .end-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 2rem; color: var(--text-2); } .end-row p:nth-child(2) { display: flex; gap: 1.5rem; } .end-row .link { color: var(--text); }
 
+.end-on { margin: var(--s-6) auto 0; text-align: center; color: var(--text-2); }
 .tone { position: fixed; z-index: 30; right: 1rem; bottom: 1rem; display: flex; padding: 4px; background: #0f0b12; border: 1px solid #8d7e95; border-radius: 999px; } .tone button { min-height: 44px; padding: 0 1rem; border-radius: 999px; font-size: .875rem; font-weight: 600; } .tone [aria-pressed="true"] { background: #fff4e6; color: #17131a; }
 
 .sunset .world .sun { opacity: .45; }
 
 @media (max-width: 860px) {
-  .hero .haze, .sunset .hero .haze { background: linear-gradient(transparent 28%, rgb(var(--head) / .74) 54%, var(--bg) 78%); } .hello { text-shadow: 0 0 .5rem var(--bg), 0 0 1rem var(--bg); }
+  .hero .haze, .sunset .hero .haze { background: linear-gradient(transparent 24%, rgb(var(--head) / .8) 48%, var(--bg) 78%); } .hello { text-shadow: 0 0 .5rem var(--bg), 0 0 1rem var(--bg); }
   .world :is(.mtn, .city) { left: 50%; width: max(108%, 60rem); translate: -50% 0; }
   .layers { height: 340vh; } .lay-pin { grid-template: minmax(0, 1fr) auto / 1fr; padding-bottom: 5.5rem; background: radial-gradient(100vw 44vh at 50% 32%, rgb(194 60 120 / .26), transparent 74%); }
   /* the stack is sized by the room left above the words, so it can't reach them on a short phone */
