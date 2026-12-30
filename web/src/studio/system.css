@@ -54,7 +54,7 @@ p { max-width: var(--measure); text-wrap: pretty; }
 dialog::backdrop { background: var(--scrim); }
 
 /* where the menu lands: the heading near the top, none of the section before it showing */
-.section, .about { scroll-margin-top: calc(-1 * (var(--nav-h) + var(--s-section) * .4)); } .skills { scroll-margin-top: calc(-1 * var(--nav-h)); }
+.about { scroll-margin-top: calc(-1 * (var(--nav-h) + var(--s-4))); } .section { scroll-margin-top: calc(-1 * (var(--nav-h) + var(--s-section) * .4)); } .skills { scroll-margin-top: calc(-1 * var(--nav-h)); }
 
 /* headings arrive as they are scrolled to, in CSS only; without support they are simply there */
 @supports (animation-timeline: view()) {

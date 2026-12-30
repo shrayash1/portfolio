@@ -80,15 +80,22 @@ export function About() {
 
   return (
     <section id="about" className="about" aria-labelledby="about-title">
-      <div className="wrap grid about-open">
-        <figure className="about-photo"><Pic src="img/about-himal.webp" sizes="(max-width: 860px) 92vw, 42vw" width="900" height="1200" loading="lazy" decoding="async" alt="Shrayash with a trekking pole, looking up at the snow peaks of Api Himal" /><div className="dhaka" /></figure>
-        <h2 className="t-hero" id="about-title" aria-label="More Than Just Technology.">
-          {["More Than", "Just", "Technology."].map((l) => <span key={l} className="ln" aria-hidden="true"><span className="w"><span>{l}</span></span></span>)}
-        </h2>
-        <div className="about-text">
-          <p className="label deva"><span lang="ne">मेरो बारेमा</span> About me</p>
-          <p className="t-lead">I'm interested in the intersection of technology, creativity, and management.</p>
-          <p>My background in Software Design and Management has shaped how I approach problems — not just by thinking about how to build something, but also why it should exist and how it can create value.</p>
+      <div className="about-open">
+        <div className="open-pin">
+          <figure className="open-photo">
+            <Pic src="img/about-himal-dusk.webp" sizes="max(100vw, 75svh)" width="1512" height="2016" loading="lazy" decoding="async" alt="Shrayash with a trekking pole, looking up at the snow peaks of Api Himal at dusk" />
+            <div className="open-day" aria-hidden="true"><Pic src="img/about-himal.webp" width="900" height="1200" loading="lazy" decoding="async" alt="" /><div className="dhaka" /></div>
+          </figure>
+          <div className="wrap open-text">
+            <div>
+              <p className="label deva"><span lang="ne">मेरो बारेमा</span> About me</p>
+              <h2 id="about-title"><span>More Than</span> <span>Just Technology.</span></h2>
+            </div>
+            <div className="open-say">
+              <p className="t-lead">I'm interested in the intersection of technology, creativity, and management.</p>
+              <p>My background in Software Design and Management has shaped how I approach problems — not just by thinking about how to build something, but also why it should exist and how it can create value.</p>
+            </div>
+          </div>
         </div>
       </div>
 

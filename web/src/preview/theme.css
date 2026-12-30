@@ -23,11 +23,10 @@ html:not(.sunset) .world { display: none; }
 .hero h1 { text-shadow: 0 0 .3em rgb(var(--head) / .5); } .hero .motion { padding: 0 .9rem; border-radius: 99px; background: rgb(var(--head) / .72); }
 .hero .garland, .hang svg { opacity: 1; } .hero .flag, .hang .flag { filter: none; }
 .me img { filter: none; } .me .lit { display: none; }
-.about-photo img { filter: saturate(.95) brightness(.9); }
 .idea .mtn { opacity: 1; filter: brightness(.84) saturate(.95); } .idea .sky { background: radial-gradient(ellipse 46% 52% at 70% 55%, rgb(214 150 190 / .32), transparent), linear-gradient(#1c1d52, #11123a 22%, #2a2a66 52%, #6a5a96 78%, #a98cb4); }
 /* what comes next shows first: each dark stretch ends in the colour of the scene below it, and the colours alternate warm and cool
    (red sunset, blue dusk, deep night, gold morning), so every scene is the rest the eye wants after the last one */
-.about { background: linear-gradient(var(--bg), #2c141d 34svh, #26152c 120svh, #1f1838 calc(100% - 90svh), #1c1d52); }
+.about { --ground: #26152c; background: linear-gradient(var(--bg), #2c141d 34svh, #26152c 70svh 260svh, #1f1838 calc(100% - 90svh), #1c1d52); }
 .idea { --bg: #221a3c; } .work { background: linear-gradient(#221a3c, #1b1830 60svh, #17182c 70%, #15193a); } .layers { background: linear-gradient(#15193a, #131a40); } /* the ground never stops at one flat dark: it is always on its way to the next scene */
 .skills .haze { display: block; position: absolute; inset: auto 0 0; height: clamp(3rem, 7vw, 6rem); background: linear-gradient(transparent, #0d0f2c 86%); } #experience { background: linear-gradient(#0d0f2c, #16142a 55%, #1c1820); }
 .layers { position: relative; } .layers::before { content: ""; position: absolute; pointer-events: none; z-index: -1; inset: auto 0 calc(-1 * var(--s-section)); height: calc(70svh + var(--s-section)); background: linear-gradient(#131a4000, #141d48); }

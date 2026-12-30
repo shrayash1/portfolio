@@ -1,11 +1,15 @@
-/* About: the opening split, then the climb. On larger screens the climb is a pinned walk up the ridge in 3D (trail.ts); on phones and short windows it is a list. */
-.about-open { padding-top: var(--s-section); padding-bottom: var(--s-section); align-items: end; row-gap: 0; }
-.about-photo { position: relative; grid-area: 1 / 1 / 3 / 6; aspect-ratio: 3 / 4; overflow: clip; background: var(--bg-3); }
-.about-photo img { position: absolute; inset: 0 0 auto; width: 100%; height: 112%; max-width: none; object-fit: cover; filter: saturate(.72) brightness(.72) contrast(1.06); transition: filter var(--d-scene) var(--ease-out), scale var(--d-scene) var(--ease-out); }
-@media (hover: hover) { .about-photo:hover img { filter: none; scale: 1.02; } }
-.about-open h2 { grid-area: 1 / 5 / 2 / 13; position: relative; z-index: 1; align-self: center; pointer-events: none; font-size: clamp(2.875rem, 1rem + 7.2vw, 9rem); }
-.about-open .ln { display: block; } .about-open .ln:nth-child(2) { margin-left: 1.9em; }
-.about-text { grid-area: 2 / 7 / 3 / 12; display: grid; gap: var(--s-5); padding-top: var(--s-block); } .about-text > :last-child { color: var(--text-2); }
+/* About: his photo opens up, then the climb. On larger screens the climb is a pinned walk up the ridge in 3D (trail.ts); on phones and short windows it is a list. */
+/* the opening. At rest (motion off, or a browser without scroll timelines) it is simply the finished picture: the photo at dusk across the whole screen, the words
+   in its sky and on its dark field. With motion it starts as a small daylight print beside the words and evening falls in it, and only then it grows behind them: the title never crosses a bright sky. */
+.about-open { --W: max(100vw, 75svh); --H: calc(var(--W) * 4 / 3); --x: calc((100vw - var(--W)) * .6); --y: calc((100svh - var(--H)) * .245); --k: .3; }
+.open-pin { position: relative; isolation: isolate; overflow: clip; height: 100svh; min-height: 37.5rem; }
+.open-photo { position: absolute; left: var(--x); top: var(--y); width: var(--W); height: var(--H); margin: 0; transform-origin: 0 0; } .open-photo img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.open-day { display: none; position: absolute; inset: 0; } .open-day .dhaka { position: absolute; inset: auto 0 0; height: calc(14px / var(--k)); background-size: auto 100%; }
+.open-pin::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(var(--bg), transparent 26%), linear-gradient(transparent 64%, var(--ground, var(--bg)) 97%), linear-gradient(90deg, rgb(23 16 30 / .66), rgb(23 16 30 / .44) 38%, transparent 60%), radial-gradient(48% 40% at 34% 28%, rgb(44 20 52 / .62) 35%, transparent); }
+.open-text { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: var(--s-5); padding-block: calc(var(--nav-h) + clamp(1.25rem, 5svh, 3.5rem)) clamp(1.5rem, 6svh, 4rem); }
+.open-text h2 { margin-left: -.04em; max-width: none; font-size: min(8.1vw, 16.5svh, 10rem); font-weight: var(--w-head); line-height: .94; letter-spacing: -.05em; } .open-text h2 span { display: block; }
+.open-say { display: grid; gap: var(--s-4); max-width: min(36rem, 44vw); }
+@media (min-width: 1600px), (min-aspect-ratio: 2 / 1) { .about-open { --k: .24; } } @media (min-width: 2000px) { .about-open { --k: .165; } }
 
 .climb { --p: 0; position: relative; }
 .climb-name { padding-inline: var(--gutter); max-width: calc(var(--page) + 2 * var(--gutter)); margin-inline: auto; width: 100%; }
@@ -55,23 +59,30 @@
 }
 @media (min-width: 600px) and (max-width: 860px), (min-width: 600px) and (max-height: 599px) { .story { grid-template-columns: 2fr 3fr; } }
 @media (max-width: 860px) {
-  .about-open { row-gap: 0; } .about-photo { grid-area: 1 / 2 / 2 / 13; margin-right: calc(-1 * var(--gutter)); aspect-ratio: 1; } .about-photo img { object-position: 50% 40%; }
-  .about-open h2 { grid-area: 2 / 1 / 3 / 13; margin-top: -1.35em; } .about-open .ln:nth-child(2) { margin-left: .9em; } .about-text { grid-area: 3 / 1 / 4 / 13; padding-top: var(--s-6); }
+  .about-open { --h2: clamp(2.25rem, 11.6vw, 5rem); } .open-text h2 { font-size: var(--h2); } .open-say { max-width: 34rem; }
+  .open-pin::after { background: linear-gradient(var(--bg), transparent 26%), linear-gradient(transparent 46%, rgb(30 17 36 / .8) 66%, var(--ground, var(--bg)) 96%), linear-gradient(rgb(30 18 44 / .6) 26%, transparent 46%); }
 }
-@media (max-width: 860px) and (max-height: 599px) { .about-photo { aspect-ratio: auto; height: 82svh; } }
 
 /* scroll-linked reveals, in CSS only. Browsers without them simply show everything in place. */
 @supports (animation-timeline: view()) {
   html:not(.still) {
-    & .about-photo { view-timeline: --photo; } & .about-photo img { animation: drift linear both; animation-timeline: --photo; }
-    & .about-open h2 { view-timeline: --head; } & .about-open .w > span { animation: word linear both; animation-timeline: --head; animation-range: entry 20% cover 32%; } & .about-open .ln:nth-child(2) .w > span { animation-range: entry 45% cover 37%; } & .about-open .ln:nth-child(3) .w > span { animation-range: entry 70% cover 42%; }
-    & .about-text > * { animation: up linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
+    @media (min-height: 600px) {
+      & .about-open { height: 200svh; view-timeline: --open block 0px; --tx: calc(100vw - max(var(--gutter), 50vw - var(--page) / 2) - var(--k) * var(--W) - var(--x)); --ty: calc((100svh + var(--nav-h) - var(--k) * var(--H)) / 2 - var(--y)); }
+      & .open-pin { position: sticky; top: 0; } & .open-day { display: block; }
+      & .open-photo { animation: open-up cubic-bezier(.4, 0, .6, 1) both; animation-timeline: --open; animation-range: contain 16% contain 86%; }
+      & .open-day { animation: gone linear both; animation-timeline: --open; animation-range: contain 0% contain 22%; }
+      & .open-pin::after { animation: seen linear both; animation-timeline: --open; animation-range: contain 0% contain 22%; }
+    }
+    @media (min-height: 600px) and (max-width: 860px) {
+      & .about-open { --k: .36; --tx: calc((100vw - var(--k) * var(--W)) / 2 - var(--x)); --ty: calc(var(--nav-h) + clamp(1.25rem, 5svh, 3.5rem) + 3.75rem + 1.88 * var(--h2) - var(--y)); }
+      & .open-say { animation: seen linear both; animation-timeline: --open; animation-range: contain 24% contain 50%; }
+    }
     @media (max-width: 860px), (max-height: 599px) {
       & .story figure { animation: come linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; } & .story-text { animation: up linear both; animation-timeline: view(); animation-range: entry 0% cover 20%; }
       & .story::before { animation: walk linear both; animation-timeline: view(); animation-range: cover 40% cover 80%; } & .story:last-child::before { animation: none; }
     }
   }
 }
-@keyframes drift { from { transform: translateY(0); } to { transform: translateY(-10.7%); } }
+@keyframes open-up { from { transform: translate(var(--tx), var(--ty)) scale(var(--k)); } } @keyframes gone { to { opacity: 0; } } @keyframes seen { from { opacity: 0; } }
 @keyframes come { from { transform: perspective(56rem) translate3d(18%, 5rem, -34rem) rotateX(12deg); opacity: .25; } }
 @keyframes walk { to { background-size: 100% 100%; } }
