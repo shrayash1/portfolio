@@ -58,8 +58,8 @@ export function drawTrail(c: CanvasRenderingContext2D, v: View, at: number, firs
   }]));
   if (firs.length) for (const { t, side, h, kind } of PINES) things.push([t, () => {
     const p = place(v, at, t, side), H = h * p.s, w = (H * FIR[0]) / FIR[1]; if (!p.s || p.x < -w || p.x > v.w + w) return;
-    c.globalAlpha = Math.min(1, Math.max(0, (2.6 - p.s) / 0.9), Math.max(0, ((side > 0 ? 1.2 : 1.75) - (t - at)) / 0.6)); if (!c.globalAlpha) return; // they come out of the mist at the mountain's foot, never in front of its peak
-    const l = Math.min(3, Math.max(0, Math.round((t - at) * 2))), z = HAZE[l][1];
+    const seen = Math.min(1, Math.max(0, (2.6 - p.s) / 0.9), Math.max(0, (1.75 - (t - at)) / 0.6), side < 0 ? 1 : Math.max(0, (p.x / v.w - 0.88) / 0.05)); if (!seen) return; // out of the mist at the mountain's foot; on the right only at the edge, never in front of the peak or the sun
+    c.globalAlpha = seen; const l = Math.min(3, Math.max(0, Math.round((t - at) * 2))), z = HAZE[l][1];
     c.drawImage(firs[l], kind * FIR[0] * z, 0, FIR[0] * z, FIR[1] * z, p.x - w / 2, p.y - H * 0.96, w, H); c.globalAlpha = 1;
   }]);
   things.sort((a, b) => b[0] - a[0]).forEach(([, draw]) => draw());

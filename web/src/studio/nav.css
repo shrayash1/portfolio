@@ -1,6 +1,6 @@
 /* The bar, the full-screen phone menu, and the page's last row. */
 .skip { position: fixed; top: var(--s-3); left: var(--gutter); z-index: var(--z-skip); transform: translateY(-200%); } .skip:focus { transform: none; }
-.nav { --read: 0; position: sticky; top: 0; z-index: var(--z-nav); height: var(--nav-h); margin-bottom: calc(-1 * var(--nav-h)); }
+.nav { --read: 0; position: sticky; top: 0; z-index: var(--z-nav); height: var(--nav-h); margin-bottom: calc(-1 * var(--nav-h)); background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 88%, transparent) 68%, transparent); } /* over the first screen a dark ground with a soft lower edge, so the links read over his sun; solid as soon as the page moves */
 .nav::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg); opacity: 0; transition: opacity var(--d-hover); } .nav.solid::before { opacity: 1; }
 .nav > div { height: 100%; display: flex; align-items: center; justify-content: space-between; }
 .nav-name, .nav nav a, .burger { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--t-small); font-weight: 550; text-decoration: none; }

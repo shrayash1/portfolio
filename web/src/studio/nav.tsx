@@ -25,13 +25,13 @@ export function Header({ name, links }: { name: string; links: NavLink[] }) {
 
   useEffect(() => {
     const stop = new AbortController(), els = ids.split(",").map((id) => document.getElementById(id));
-    let raf = 0;
+    let raf = 0, held = false; // past the footer the dark ground is held until he has left the top again, so it never blinks where the page comes round
     const read = () => {
       raf = 0;
       // past the footer the first screen comes round again (preview/endless.ts): the line runs back, and the bar keeps its dark ground over the bright sunrise
       const more = document.getElementById("again")?.offsetHeight ?? 0, far = document.documentElement.scrollHeight - innerHeight - more, over = Math.max(0, scrollY - far);
       bar.current!.style.setProperty("--read", String(far > 0 ? Math.min(1, scrollY / far) - (over && over / more) : 0));
-      bar.current!.classList.toggle("solid", scrollY > 24);
+      bar.current!.classList.toggle("solid", (held = over > 0 || (held && scrollY <= 24)) || scrollY > 24);
       setAt(over > innerHeight * 0.6 ? 0 : sectionAt(els.map((e, i) => (i ? e?.getBoundingClientRect().top ?? Infinity : -1)), innerHeight * 0.4, far > 0 && scrollY >= far - 2));
     };
     const queue = () => { raf ||= requestAnimationFrame(read); };

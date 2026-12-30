@@ -44,7 +44,7 @@ export function NepalSkyline({ ids = false }: { ids?: boolean }) {
           <path d="M1100,186 V160 H1220 V186Z M1086,160 L1234,160 L1200,136 L1120,136Z M1124,136 V124 H1196 V136Z M1108,124 L1212,124 L1186,104 L1134,104Z M1140,104 V92 H1180 V104Z M1126,92 L1194,92 L1172,76 L1148,76Z M1158,76 L1162,76 L1160,56Z" />
         </g>
         {/* the stupa's eyes, in gold */}
-        <path d="M709,142 q5,-4 9,0 M722,142 q5,-4 9,0" stroke="#ffc857" strokeWidth={1.6} fill="none" />
+        <path d="M709,142 q5,-4 9,0 M722,142 q5,-4 9,0" stroke="#ffd27a" strokeWidth={1.6} fill="none" />
       </svg>
       <div className="haze" />
     </>
