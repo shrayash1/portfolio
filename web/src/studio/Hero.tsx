@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { Garland } from "../shared/Garland";
-import { NepalSkyline } from "../shared/NepalSkyline";
+import { NepalScene } from "../shared/NepalScene";
 import { RESUME_URL } from "../shared/links";
 import { Pic } from "../shared/Pic";
 import { STILL, setMotion } from "./motion";
@@ -50,7 +50,7 @@ export function Hero() {
   let word = 0;
   return (
     <section id="top" className="hero" ref={hero} aria-labelledby="hero-title">
-      <div className="scene" aria-hidden="true"><NepalSkyline /></div>
+      <div className="scene" aria-hidden="true"><NepalScene art="paint" eager /></div>
       <Garland n={innerWidth < 700 ? 9 : 19} sag={20} />
       <figure className="me" ref={figure}>
         <Pic src="img/me-cutout.webp" sizes={FACE} width="900" height="952" alt="Painted portrait of Shrayash Pradhan in sunglasses and a palm-print shirt" fetchPriority="high" />

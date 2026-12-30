@@ -3,10 +3,8 @@
 .skills .scene { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .skills .sky { position: absolute; inset: 0; background: linear-gradient(var(--bg), #12113a 16%, #241a55 38%, #5a2a68 62%, #a63a68 78%, #f0645a 90%, #ffb35c); }
 .skills .glow { position: absolute; left: 50%; bottom: 0; width: 120%; height: calc(var(--ground) * 1.7); translate: -50% 0; background: radial-gradient(ellipse at 50% 78%, rgb(255 170 90 / .42), transparent 62%); }
-.skills .sun { position: absolute; left: 50%; bottom: calc(var(--ground) * .1); width: calc(var(--ground) * .92); aspect-ratio: 1; translate: -50% 0; border-radius: 50%; background: linear-gradient(#ffe9b0, #ffc15e 55%, #ff8a4a);
-  mask: linear-gradient(#000 40%, transparent 40% 41.5%, #000 41.5% 50%, transparent 50% 52.5%, #000 52.5%); }
-.skills .mtn { position: absolute; left: 50%; bottom: calc(var(--ground) * .14); width: max(104%, 60rem); height: calc(var(--ground) * .72); translate: -50% 0; }
-.skills .city { position: absolute; left: 50%; bottom: -1px; width: max(104%, 60rem); height: calc(var(--ground) * .48); translate: -50% 0; } .skills .city g { fill: var(--bg); }
+.skills .sun { position: absolute; left: 50%; bottom: calc(var(--ground) * .3); width: calc(var(--ground) * .92); aspect-ratio: 1; translate: -50% 0; border-radius: 50%; background: linear-gradient(#fff3bd, #ffd98a 60%, #f3b765); box-shadow: 0 0 0 .5rem rgb(255 217 138 / .22), 0 0 0 .58rem #ffd98a; }
+.skills .mtn { position: absolute; left: 50%; bottom: -1px; width: max(104%, 60rem); max-width: none; height: calc(var(--ground) * 1.12); translate: -50% 0; }
 .skills .haze { display: none; }
 .skills .tw { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; opacity: var(--o); }
 

@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
-import { NepalSkyline } from "../shared/NepalSkyline";
+import { NepalScene } from "../shared/NepalScene";
 import { EMAIL, RESUME_URL, SOCIAL, copyText } from "../shared/links";
 import { Magnetic } from "../studio/pointer";
 
 const LINKS = [["LinkedIn", SOCIAL.linkedin], ["GitHub", SOCIAL.github], ["Instagram", SOCIAL.instagram]];
 const away = { target: "_blank", rel: "noopener" };
 
-/** The end of the page: the charcoal opens back up into the sunset the page began with. */
+/** The end of the page: the charcoal opens up into the last light of the day, with the elephants from his painted plate. */
 export function Contact() {
   const mail = useRef<HTMLAnchorElement>(null), timer = useRef(0);
   const [said, setSaid] = useState("");
@@ -18,7 +18,7 @@ export function Contact() {
   return (
     <>
       <section id="contact" className="talk" aria-labelledby="talk-title">
-        <div className="talk-sky" aria-hidden="true"><NepalSkyline /></div>
+        <div className="talk-sky" aria-hidden="true"><NepalScene art="gold" /></div>
         <div className="wrap section-head">
           <p className="label deva"><span lang="ne">सम्पर्क</span> Contact</p>
           <h2 className="t-hero" id="talk-title">Have an Interesting Idea? Let's Talk.</h2>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent } from "react";
 import { Garland, NARROW } from "../shared/Garland";
-import { NepalSkyline } from "../shared/NepalSkyline";
+import { NepalScene } from "../shared/NepalScene";
+import { keepLight, LIGHTS, visitLight } from "./light";
 import { MotionToggle } from "../shared/MotionToggle";
 import { Pic } from "../shared/Pic";
 import { MOTION, TOUCH, wait } from "../shared/motion";
@@ -33,6 +34,7 @@ const DEV: Record<PanelId, string> = { about: "परिचय", portfolio: "क
 
 export function Home() {
   const [panel, setPanel] = useState<PanelId>("about");
+  const [light, setLight] = useState(visitLight);
   const [screen, setScreen] = useState<CartId | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
   const [loadRun, setLoadRun] = useState(false);
@@ -356,10 +358,11 @@ export function Home() {
       </header>
       <main>
       <Hero away={panel !== "about"}>{ticket}<MotionToggle /></Hero>
-      <div className="stage" id="cartridges" ref={stageRef}>
-        <NepalSkyline />
+      <div className="stage" id="cartridges" ref={stageRef} data-light={LIGHTS[light]}>
+        <div className="scene" aria-hidden="true"><NepalScene art="trek" eager /><div className="skies"><i /><i /><i /></div></div>
         <div className="shade" />
         <Garland n={NARROW ? 9 : 24} sag={20} />
+        <button type="button" className="light" aria-label={`Light: ${LIGHTS[light]}. Change it`} onClick={() => { const n = (light + 1) % LIGHTS.length; keepLight(n); setLight(n); }}><i aria-hidden="true" />{LIGHTS[light][0].toUpperCase() + LIGHTS[light].slice(1)}</button>
 
         <div
           className="drum" ref={drumRef} tabIndex={0} role="group" aria-label="Cartridges. Arrow keys turn, Enter inserts the front cartridge."

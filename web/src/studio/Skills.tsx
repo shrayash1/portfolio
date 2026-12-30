@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { NepalSkyline } from "../shared/NepalSkyline";
+import { NepalScene } from "../shared/NepalScene";
 import { PROJECTS } from "./projects";
 import { GROUPS, links, rows, type Skill } from "./groups";
 import { STILL } from "./motion";
@@ -63,7 +63,7 @@ export function Skills() {
 
   return (
     <section id="stack" className="section skills" aria-labelledby="skills-title">
-      <div className="scene" aria-hidden="true"><NepalSkyline />{STARS.map((s, i) => <i key={i} className="tw" style={s} />)}</div>
+      <div className="scene" aria-hidden="true"><NepalScene art="scroll" />{STARS.map((s, i) => <i key={i} className="tw" style={s} />)}</div>
       <div className="wrap">
         <div className="work-head">
           <div><p className="label deva"><span lang="ne">प्रविधि</span> Technology</p><h2 className="t-title" id="skills-title">Skills and Expertise</h2></div>

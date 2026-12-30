@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NepalSkyline } from "../shared/NepalSkyline";
+import { NepalScene } from "../shared/NepalScene";
 import { STILL } from "./motion";
 import type { Pagoda } from "./pagoda";
 import { Button } from "./ui";
@@ -28,7 +28,7 @@ export function Idea() {
 
   return (
     <section id="idea" className={live ? "idea live" : "idea"} ref={box} aria-labelledby="idea-title">
-      <div className="idea-sky" aria-hidden="true"><NepalSkyline /></div>
+      <div className="idea-sky" aria-hidden="true"><NepalScene art="snow" /></div>
       <img className="idea-still" src="img/idea-pagoda.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async" />
       <canvas ref={canvas} data-cursor="Drag" aria-hidden="true" />
       <div className="wrap">

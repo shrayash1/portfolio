@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EMAIL, RESUME_URL, SOCIAL } from "../shared/links";
-import { NepalSkyline } from "../shared/NepalSkyline";
+import { NepalScene } from "../shared/NepalScene";
 import { STILL, setMotion } from "./motion";
 import "./nav.css";
 import { PROJECTS } from "./projects";
@@ -81,7 +81,7 @@ export function Header({ name, links }: { name: string; links: NavLink[] }) {
         <div className="menu-bar"><span className="nav-name">{name}</span><button type="button" className="burger" onClick={() => menu.current!.close()}>Close<i aria-hidden="true" /></button></div>
         <nav aria-label="Menu">{links.map((l, i) => link(l, i, true))}</nav>
         <div className="menu-foot">
-          <div className="scene" aria-hidden="true"><NepalSkyline /></div>
+          <div className="scene" aria-hidden="true"><NepalScene art="trek" /></div>
           <Elsewhere />
           <button type="button" className="link" aria-pressed={!STILL} onClick={() => setMotion(STILL)}>Motion {STILL ? "off" : "on"}</button>
         </div>
