@@ -28,7 +28,7 @@ export function Idea() {
 
   return (
     <section id="idea" className={live ? "idea live" : "idea"} ref={box} aria-labelledby="idea-title">
-      <div className="idea-sky" aria-hidden="true"><NepalScene art="snow" /></div>
+      <div className="idea-sky" aria-hidden="true"><NepalScene art="trek" /></div>
       <img className="idea-still" src="img/idea-pagoda.webp" width="1200" height="1200" alt="" loading="lazy" decoding="async" />
       <canvas ref={canvas} data-cursor="Drag" aria-hidden="true" />
       <div className="wrap">

@@ -24,28 +24,28 @@ html:not(.sunset) .world { display: none; }
 .hero .garland, .hang svg { opacity: 1; } .hero .flag, .hang .flag { filter: none; }
 .me img { filter: none; } .me .lit { display: none; }
 .about-photo img { filter: saturate(.95) brightness(.9); }
-.idea .sky { background: radial-gradient(ellipse 46% 52% at 70% 55%, rgb(214 150 190 / .32), transparent), linear-gradient(#1c1d52, #11123a 22%, #2a2a66 52%, #6a5a96 78%, #a98cb4); }
+.idea .mtn { opacity: 1; filter: brightness(.84) saturate(.95); } .idea .sky { background: radial-gradient(ellipse 46% 52% at 70% 55%, rgb(214 150 190 / .32), transparent), linear-gradient(#1c1d52, #11123a 22%, #2a2a66 52%, #6a5a96 78%, #a98cb4); }
 /* what comes next shows first: each dark stretch ends in the colour of the scene below it, and the colours alternate warm and cool
-   (red, moon blue, jade, gold), so every scene is the rest the eye wants after the last one */
+   (red sunset, blue dusk, deep night, gold morning), so every scene is the rest the eye wants after the last one */
 .about { background: linear-gradient(var(--bg), #2c141d 34svh, #26152c 120svh, #1f1838 calc(100% - 90svh), #1c1d52); }
-.idea { --bg: #221a3c; } .work { background: linear-gradient(#221a3c, #1b1830 60svh, #17192a 70%, #132430); } .layers { background: linear-gradient(#132430, #112a38); } /* the ground never stops at one flat dark: it is always on its way to the next scene */
+.idea { --bg: #221a3c; } .work { background: linear-gradient(#221a3c, #1b1830 60svh, #17182c 70%, #15193a); } .layers { background: linear-gradient(#15193a, #131a40); } /* the ground never stops at one flat dark: it is always on its way to the next scene */
 .ridge polygon { fill: #1c1d52; } /* red dusk over blue hills, and the hills run on into the night of the next scene */
-.skills .haze { display: block; position: absolute; inset: auto 0 0; height: clamp(3rem, 7vw, 6rem); background: linear-gradient(transparent, #112420 86%); } #experience { background: linear-gradient(#112420, #171c20 55%, #1c1820); }
-.layers { position: relative; } .layers::before { content: ""; position: absolute; pointer-events: none; z-index: -1; inset: auto 0 calc(-1 * var(--s-section)); height: calc(70svh + var(--s-section)); background: linear-gradient(#112a3800, #0f3140); }
+.skills .haze { display: block; position: absolute; inset: auto 0 0; height: clamp(3rem, 7vw, 6rem); background: linear-gradient(transparent, #0d0f2c 86%); } #experience { background: linear-gradient(#0d0f2c, #16142a 55%, #1c1820); }
+.layers { position: relative; } .layers::before { content: ""; position: absolute; pointer-events: none; z-index: -1; inset: auto 0 calc(-1 * var(--s-section)); height: calc(70svh + var(--s-section)); background: linear-gradient(#131a4000, #141d48); }
 .keep { background: linear-gradient(#1c1820, #231728 50%, #2c1a2c calc(100% - 90svh), #4a2036); }
 /* the first screen comes up out of the night: the veil over its upper edge clears as it rises (endless.ts) */
 #again { position: relative; z-index: 1; pointer-events: none; overflow: clip; view-timeline: --again block; }
 @supports (animation-timeline: view()) { #again::before { content: ""; position: absolute; inset: 0 0 auto; height: 60svh; background: linear-gradient(#0f0c14, rgb(15 12 20 / .72) 35%, transparent); animation: veil linear both; animation-timeline: --again; animation-range: entry 68% entry 97%; } } @keyframes veil { to { opacity: 0; } }
-.skills .sky { background: linear-gradient(#0f3140, #0f2c3c 14%, #0f3a44 38%, #17564f 60%, #4d8f6f 78%, #d9c07e 90%, #ffd98a); }
+.skills .sky { background: linear-gradient(#141d48, #121742 14%, #1a1b56 40%, #2e2a72 62%, #5d3f86 78%, #a65f8e 90%, #e79a8c); } .skills .sun { background: linear-gradient(#ffd08a, #f59a4e 62%, #d9643f); box-shadow: 0 0 6rem 1rem rgb(255 160 90 / .28); }
 
-/* one day: the sun rises behind the scroll painting and sets at the end of the page, while the elephants walk in.
+/* one day: dusk behind the pagoda, a late moon over the town, and the sun at the end of the page, while the elephants walk in.
    Browsers without scroll timelines, and anyone with motion off, simply see each scene where it comes to rest. */
 @supports (animation-timeline: view()) {
   html:not(.still) {
     & :is(.idea, .skills, .talk) { view-timeline: --day block; }
-    & :is(.idea .mtn, .skills .sun, .skills .mtn, .talk-sky .sun, .talk-sky .mtn, .talk-sky .herd) { animation: day-up linear both; animation-timeline: --day; animation-range: contain calc(100% - 85svh) contain 100%; }
+    & :is(.idea .mtn, .skills .sun, .skills .mtn, .skills .town, .talk-sky .sun, .talk-sky .mtn, .talk-sky .herd) { animation: day-up linear both; animation-timeline: --day; animation-range: contain calc(100% - 85svh) contain 100%; }
     & .idea .mtn { --fx: 0px; --fy: 26%; animation-range: entry 0% contain 0%; }
-    & .skills .sun { --fx: 0px; --fy: 85%; } & .skills .mtn { --fx: 0px; --fy: 22%; }
+    & .skills .sun { --fx: 0px; --fy: 85%; } & .skills .mtn { --fx: 0px; --fy: 22%; } & .skills .town { --fx: 0px; --fy: 46%; }
     & .talk-sky .sun { --fx: 0px; --fy: -62%; } & .talk-sky .mtn { --fx: 0px; --fy: 16%; } & .talk-sky .herd { --fx: -46vw; --fy: 0px; }
   }
 }
