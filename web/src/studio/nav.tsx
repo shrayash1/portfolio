@@ -28,10 +28,10 @@ export function Header({ name, links }: { name: string; links: NavLink[] }) {
     let raf = 0;
     const read = () => {
       raf = 0;
-      // past the footer the first screen comes round again (preview/endless.ts): the line runs back and the bar clears, as at the top
+      // past the footer the first screen comes round again (preview/endless.ts): the line runs back, and the bar keeps its dark ground over the bright sunrise
       const more = document.getElementById("again")?.offsetHeight ?? 0, far = document.documentElement.scrollHeight - innerHeight - more, over = Math.max(0, scrollY - far);
       bar.current!.style.setProperty("--read", String(far > 0 ? Math.min(1, scrollY / far) - (over && over / more) : 0));
-      bar.current!.classList.toggle("solid", scrollY > 24 && !(over && over > more - 24));
+      bar.current!.classList.toggle("solid", scrollY > 24);
       setAt(over > innerHeight * 0.6 ? 0 : sectionAt(els.map((e, i) => (i ? e?.getBoundingClientRect().top ?? Infinity : -1)), innerHeight * 0.4, far > 0 && scrollY >= far - 2));
     };
     const queue = () => { raf ||= requestAnimationFrame(read); };

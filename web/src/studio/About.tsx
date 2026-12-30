@@ -1,7 +1,7 @@
 import { Pic } from "../shared/Pic";
 import { useEffect, useRef, useState } from "react";
 import { STILL } from "./motion";
-import { LAST, drawTrail, fade, place, scale, walk, type View } from "./trail";
+import { LAST, drawTrail, fade, hazed, place, scale, walk, type View } from "./trail";
 
 // Every date and fact here is on the résumé or the previous portfolio. Don't add one that isn't.
 type Stop = { name: string; when: string; h: string; p: string; img: string[]; alt: string; cap: string; focus?: string };
@@ -30,7 +30,7 @@ export function About() {
     const el = climb.current!, stop = new AbortController(), wide = matchMedia("(min-width: 861px) and (min-height: 600px)");
     const list = el.querySelector<HTMLElement>(".stories")!, canvas = el.querySelector<HTMLCanvasElement>(".trail")!, pen = canvas.getContext("2d");
     const figs = [...list.querySelectorAll("figure")];
-    let raf = 0, view: View | null = null, was = -1;
+    let raf = 0, view: View | null = null, was = -1, last = 0, firs: HTMLCanvasElement[] = [];
     const measure = () => {
       was = -1; view = null;
       if (!wide.matches) { for (const f of figs) f.removeAttribute("style"); return; }
@@ -38,28 +38,39 @@ export function About() {
       canvas.width = w * dpr; canvas.height = h * dpr; pen?.setTransform(dpr, 0, 0, dpr, 0, 0);
       view = { w, h, ox: w * 0.6, oy: h * 0.2, fx: list.offsetLeft + figs[0].parentElement!.offsetLeft + figs[0].offsetLeft + figs[0].offsetWidth / 2, fy: list.offsetTop + figs[0].offsetTop + figs[0].offsetHeight + foot, boards: figs.map((f) => ({ half: f.offsetWidth / 2, foot })) };
     };
-    const show = () => {
+    const show = (now: number) => {
       raf = 0;
       const p = Math.min(1, Math.max(0, -el.getBoundingClientRect().top / (el.offsetHeight - innerHeight)));
-      const near = Math.round(p * LAST), at = STILL ? near : walk(p);
+      // he follows the scroll a moment behind, so a wheel's notches melt into one walk; the first look and motion off go straight there
+      const goal = STILL ? Math.round(p * LAST) : walk(p), dt = last ? Math.min(50, now - last) : 16;
+      const at = STILL || was < 0 || Math.abs(goal - was) < 0.0006 ? goal : was + (goal - was) * (1 - Math.exp(-dt / 150)), near = Math.round(at);
+      last = at === goal ? 0 : now;
+      if (at !== goal) raf = requestAnimationFrame(show);
       if (at === was) return;
-      was = at; setOn(near); el.classList.toggle("walking", Math.abs(at - near) > 0.1); el.style.setProperty("--p", (at / LAST).toFixed(3));
+      was = at; setOn(near); el.classList.toggle("walking", Math.abs(at - near) > 0.1); el.style.setProperty("--p", (at / LAST).toFixed(4));
       if (!view) return;
       const v = view;
       figs.forEach((f, i) => {
         const s = scale(i, at), q = place(v, at, i), o = s ? fade(i, at) : 0;
         // the board's foot is the fixed point: everything about it is measured from there
-        f.style.transform = `translate(${(q.x - v.fx).toFixed(1)}px, ${(q.y - v.fy).toFixed(1)}px) scale(${s.toFixed(4)})`; f.style.transformOrigin = `50% calc(100% + ${v.boards[i].foot}px)`;
+        f.style.transform = `translate(${(q.x - v.fx).toFixed(2)}px, ${(q.y - v.fy).toFixed(2)}px) scale(${s.toFixed(4)})`; f.style.transformOrigin = `50% calc(100% + ${v.boards[i].foot}px)`;
         f.style.opacity = o.toFixed(2); f.style.visibility = o ? "" : "hidden"; f.style.zIndex = String(9 - i);
       });
-      if (pen) drawTrail(pen, v, at);
+      if (pen) drawTrail(pen, v, at, firs);
     };
     const queue = () => { raf ||= requestAnimationFrame(show); };
     const again = () => { measure(); queue(); };
     again();
+    // the painted firs come when he is nearly there; phones never ask for them
+    const near = new IntersectionObserver((es) => {
+      if (!wide.matches || !es.at(-1)!.isIntersecting) return;
+      near.disconnect();
+      const sheet = new Image(); sheet.src = "img/scene-pines.webp"; sheet.decode().then(() => { firs = hazed(sheet); if (!stop.signal.aborted) again(); }, () => {});
+    }, { rootMargin: "1500px 0px" });
+    near.observe(el);
     addEventListener("scroll", queue, { passive: true, signal: stop.signal });
     addEventListener("resize", again, { signal: stop.signal });
-    return () => { stop.abort(); cancelAnimationFrame(raf); };
+    return () => { stop.abort(); near.disconnect(); cancelAnimationFrame(raf); };
   }, []);
 
   const goTo = (i: number) => {

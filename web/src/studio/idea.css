@@ -2,7 +2,7 @@
 .idea { --text-2: #cfc9da; position: relative; isolation: isolate; overflow: clip; height: 100svh; min-height: 38rem; display: flex; align-items: center; }
 .idea-sky { position: absolute; inset: 0; z-index: -2; pointer-events: none; }
 .idea .sky { position: absolute; inset: 0; background: radial-gradient(ellipse 46% 52% at 70% 62%, rgb(194 60 120 / .3), transparent), linear-gradient(var(--bg), #0c0c2a 24%, #1b1a4a 58%, #33204d 78%, var(--bg)); }
-.idea .mtn { position: absolute; left: 50%; translate: -50% 0; bottom: 0; width: max(100%, 62rem); max-width: none; height: auto; opacity: .8; } .idea-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(20 16 48 / .86), rgb(20 16 48 / .55) 38%, transparent 62%), linear-gradient(transparent 68%, var(--bg) 96%); mask: linear-gradient(transparent, #000 32%); } /* the words sit on the dark side */
+.idea .mtn { position: absolute; left: 50%; translate: -50% 0; bottom: 0; width: max(100%, 62rem); max-width: none; height: auto; opacity: .8; } .idea-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 62%, var(--bg) 96%), linear-gradient(90deg, rgb(20 16 48 / .86), rgb(20 16 48 / .55) 38%, transparent 62%); mask: linear-gradient(transparent, #000 32%); } /* the words sit on the dark side */
 .idea .glow, .idea .sun, .idea .haze { display: none; }
 .idea canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: 0; touch-action: pan-y; }
 .idea-still { position: absolute; z-index: -1; height: 100%; width: auto; max-width: none; aspect-ratio: 1; left: 70%; top: 0; translate: -50% 0; }
