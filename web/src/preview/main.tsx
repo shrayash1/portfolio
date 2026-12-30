@@ -1,4 +1,4 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { STILL } from "../studio/motion";
 import "../studio/system.css";
@@ -22,6 +22,7 @@ import { Skills } from "../studio/Skills";
 import { Work } from "../studio/Work";
 import { Awards } from "./Awards";
 import { Contact } from "./Contact";
+import { endless } from "./endless";
 import { Layers } from "./Layers";
 
 document.documentElement.classList.toggle("still", STILL); // the original sections bring their own motion setting; the redesign's wins
@@ -36,6 +37,12 @@ function Tone() {
   const [sunset, setSunset] = useState(false);
   const set = (on: boolean) => { document.documentElement.classList.toggle("sunset", on); setSunset(on); };
   return <div className="tone" role="group" aria-label="Preview: background"><button type="button" aria-pressed={!sunset} onClick={() => set(false)}>Charcoal</button><button type="button" aria-pressed={sunset} onClick={() => set(true)}>More sunset</button></div>;
+}
+
+/** The room under the footer where the first screen comes round again. */
+function Again() {
+  useEffect(endless, []);
+  return <div id="again" aria-hidden="true" />;
 }
 
 createRoot(document.getElementById("root")!).render(
@@ -53,6 +60,7 @@ createRoot(document.getElementById("root")!).render(
       <div className="keep"><Awards /><Gameplay auto={!STILL} /><Art /></div>
     </main>
     <Contact />
+    {!STILL && <Again />}
     {import.meta.env.DEV && location.pathname.endsWith("preview.html") && <Tone />}
     <CursorRing />
   </StrictMode>,

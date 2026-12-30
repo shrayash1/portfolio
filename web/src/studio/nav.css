@@ -1,6 +1,6 @@
 /* The bar, the full-screen phone menu, and the page's last row. */
 .skip { position: fixed; top: var(--s-3); left: var(--gutter); z-index: var(--z-skip); transform: translateY(-200%); } .skip:focus { transform: none; }
-.nav { --read: 0; position: sticky; top: 0; z-index: var(--z-nav); height: var(--nav-h); margin-bottom: calc(-1 * var(--nav-h)); }
+.nav { --read: 0; position: sticky; top: 0; z-index: var(--z-nav); height: var(--nav-h); margin-bottom: calc(-1 * var(--nav-h)); background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 88%, transparent) 68%, transparent); } /* over the first screen a dark ground with a soft lower edge, so the links read over his sun; solid as soon as the page moves */
 .nav::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg); opacity: 0; transition: opacity var(--d-hover); } .nav.solid::before { opacity: 1; }
 .nav > div { height: 100%; display: flex; align-items: center; justify-content: space-between; }
 .nav-name, .nav nav a, .burger { display: inline-flex; align-items: center; min-height: var(--tap); font-size: var(--t-small); font-weight: 550; text-decoration: none; }
@@ -35,7 +35,7 @@ html:has(.menu[open]) { overflow: hidden; }
 .menu-foot { position: relative; flex: none; display: flex; flex-wrap: wrap; gap: 0 var(--s-5); padding: var(--s-3) var(--gutter) var(--s-4); background: var(--bg); }
 .menu .scene { position: absolute; left: 0; right: 0; bottom: 100%; height: 8.5rem; overflow: clip; pointer-events: none; } .menu .scene .sky, .menu .scene .glow, .menu .scene .haze { display: none; }
 .menu .sun { position: absolute; right: 12%; bottom: 0; width: 6.5rem; aspect-ratio: 1; border-radius: 50%; background: linear-gradient(#f0713a, #c23f22 88%); }
-.menu .mtn, .menu .city { position: absolute; left: 50%; translate: -50% 0; bottom: 0; width: max(104%, 34rem); height: 80%; opacity: .55; } .menu .city { bottom: -1px; height: 50%; opacity: 1; } .menu .city g { fill: var(--bg); }
+.menu .mtn { position: absolute; left: 46%; translate: -42% 0; bottom: -2.5rem; width: max(112%, 40rem); max-width: none; height: auto; }
 @media (max-width: 860px) { .nav nav { display: none; } .nav .burger { display: inline-flex; } }
 @media (max-height: 560px) { .menu nav { grid-template-columns: 1fr 1fr; column-gap: var(--s-7); padding-bottom: var(--s-5); } .menu nav a { font-size: 1.625rem; } .menu .scene { display: none; } }
 

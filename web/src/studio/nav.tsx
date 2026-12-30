@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EMAIL, RESUME_URL, SOCIAL } from "../shared/links";
-import { NepalSkyline } from "../shared/NepalSkyline";
+import { NepalScene } from "../shared/NepalScene";
 import { STILL, setMotion } from "./motion";
 import "./nav.css";
 import { PROJECTS } from "./projects";
@@ -25,13 +25,14 @@ export function Header({ name, links }: { name: string; links: NavLink[] }) {
 
   useEffect(() => {
     const stop = new AbortController(), els = ids.split(",").map((id) => document.getElementById(id));
-    let raf = 0;
+    let raf = 0, held = false; // past the footer the dark ground is held until he has left the top again, so it never blinks where the page comes round
     const read = () => {
       raf = 0;
-      const far = document.documentElement.scrollHeight - innerHeight;
-      bar.current!.style.setProperty("--read", String(far > 0 ? Math.min(1, scrollY / far) : 0));
-      bar.current!.classList.toggle("solid", scrollY > 24);
-      setAt(sectionAt(els.map((e) => e?.getBoundingClientRect().top ?? Infinity), innerHeight * 0.4, far > 0 && scrollY >= far - 2));
+      // past the footer the first screen comes round again (preview/endless.ts): the line runs back, and the bar keeps its dark ground over the bright sunrise
+      const more = document.getElementById("again")?.offsetHeight ?? 0, far = document.documentElement.scrollHeight - innerHeight - more, over = Math.max(0, scrollY - far);
+      bar.current!.style.setProperty("--read", String(far > 0 ? Math.min(1, scrollY / far) - (over && over / more) : 0));
+      bar.current!.classList.toggle("solid", (held = over > 0 || (held && scrollY <= 24)) || scrollY > 24);
+      setAt(over > innerHeight * 0.6 ? 0 : sectionAt(els.map((e, i) => (i ? e?.getBoundingClientRect().top ?? Infinity : -1)), innerHeight * 0.4, far > 0 && scrollY >= far - 2));
     };
     const queue = () => { raf ||= requestAnimationFrame(read); };
     read();
@@ -81,7 +82,7 @@ export function Header({ name, links }: { name: string; links: NavLink[] }) {
         <div className="menu-bar"><span className="nav-name">{name}</span><button type="button" className="burger" onClick={() => menu.current!.close()}>Close<i aria-hidden="true" /></button></div>
         <nav aria-label="Menu">{links.map((l, i) => link(l, i, true))}</nav>
         <div className="menu-foot">
-          <div className="scene" aria-hidden="true"><NepalSkyline /></div>
+          <div className="scene" aria-hidden="true"><NepalScene art="trek" /></div>
           <Elsewhere />
           <button type="button" className="link" aria-pressed={!STILL} onClick={() => setMotion(STILL)}>Motion {STILL ? "off" : "on"}</button>
         </div>

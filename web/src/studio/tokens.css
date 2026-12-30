@@ -3,7 +3,10 @@
 @font-face { font-family: "IBM Plex Mono"; src: url("./fonts/ibm-plex-mono.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 
 :root {
-  /* colour: warm neutrals and one accent. The accent means "act here" or "you are here", nothing else. */
+  /* colour, about 70% dark ground, 20% off-white words, 8% saffron, 2% gold:
+     saffron (--accent) = you can press it, or you are here; always dark words on it, never white
+     gold (--gold) = look at this: Devanagari labels, small highlights, "done"
+     the five flag colours = decoration only: flags, skill cards, the progress bar; never on a button or a link */
   --bg: #0b0a09;
   --bg-2: #141210;          /* a band or panel that needs to separate from the page */
   --bg-3: #1e1b18;          /* pressed and selected surfaces, empty image frames */
@@ -13,6 +16,7 @@
   --line-strong: #7a736a;   /* edges of controls, visible enough to find them */
   --accent: #ff6a2b;
   --accent-hover: #ff8651;
+  --gold: #ffd27a;
   --on-accent: #0b0a09;
   --scrim: rgb(5 4 4 / .86);
 

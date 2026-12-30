@@ -1,0 +1,20 @@
+# Game cartridge for the home page. 1 unit = 10 px: 16.8 wide, 20 tall, 2 thick. Front faces -y, top is +z.
+# Build: npx -y sculta-3d@0.6.0 eval --scene --out ../../public/img/cart.glb cart.sculta
+d = 1.0
+_out = [(-8.4,-9.5),(-7.9,-10),(7.9,-10),(8.4,-9.5),(8.4,8.6),(7.0,10),(-7.0,10),(-8.4,8.6)]
+_label = extrude2d(fillet2d([(-7.35,-5.75,0.5),(7.35,-5.75,0.5),(7.35,7.15,0.5),(-7.35,7.15,0.5)], segs=5), -2.0, -0.74, plane="xz")
+_arrow = extrude2d([(-0.55,0.35),(0.55,0.35),(0,-0.5)], -2.0, -0.84, plane="xz")
+shell = extrude2d(_out, -d, d, plane="xz")
+  | bevel(outer_rim, 0.26, segs=4)
+  | cut(_label)
+  | cut(box(12.0, 0.6, 0.26), at=[(0,-d,9.05),(0,-d,8.5),(0,-d,7.95)])
+  | cut(box(12.6, 0.9, 1.7), at=(0,-0.95,-9.0))
+  | cut(_arrow | move(0,0,-6.95), at=[(-3.2,0,0),(3.2,0,0)])
+  | cut(box(0.6, 0.8, 3.4), at=[(-8.4,0,-7.2),(8.4,0,-7.2)])
+  | cut(cyl(0.62, 0.6, segs=24, axis=y), at=(0,d,0.8))
+  | smooth(32)
+  | mat("shell", color=(0.16,0.18,0.22), roughness=0.42)
+pins = [box(0.42, 0.2, 1.35, at=(-5.67 + 0.63*i, -0.56, -9.05)) for i in range(19)]
+  | mat("pins", color=(0.84,0.66,0.32), metallic=1, roughness=0.3)
+screw = cyl(0.46, 0.24, segs=20, axis=y, at=(0,0.76,0.8)) | cut(box(0.7,0.24,0.12), at=(0,0.9,0.8))
+  | mat("screw", color=(0.5,0.52,0.56), metallic=1, roughness=0.35)

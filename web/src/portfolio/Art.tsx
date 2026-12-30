@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { MOTION } from "../shared/motion";
 import { Pic } from "../shared/Pic";
 import { clamp } from "../shared/scroll";
 import { Chapter } from "./sections";
 import { ART, ART_KINDS, type Art as ArtPiece } from "./data";
+import { sag, swing, threadPath, type Hung } from "./thread";
 
 const perRow = () => (innerWidth < 700 ? 2 : 4);
 
-/** Art: prints hanging on strings with pegs. They sway with the scroll speed; click one for the large viewer. */
+/** Art: prints pegged to threads. Scrolling and touching set them swinging (thread.ts); click one for the large viewer. */
 export function Art() {
   const [kind, setKind] = useState("All");
   const [per, setPer] = useState(perRow);
@@ -23,21 +24,49 @@ export function Art() {
   useEffect(() => {
     const resize = () => setPer(perRow());
     addEventListener("resize", resize);
-    // sway: follow the scroll speed, then ease back to rest. Runs only while the gallery is near and still moving.
-    let raf = 0, last = scrollY, vel = 0, sway = 0, near = false;
-    const stop = new AbortController(), io = new IntersectionObserver((es) => { near = es.at(-1)!.isIntersecting; }, { rootMargin: "300px 0px" });
-    if (MOTION.on) {
-      const tick = () => {
-        vel = scrollY - last; last = scrollY;
-        sway += (clamp(vel * 0.35, -9, 9) - sway) * 0.08;
-        galleryRef.current?.style.setProperty("--sway", sway.toFixed(2) + "deg");
-        raf = vel || Math.abs(sway) > 0.01 ? requestAnimationFrame(tick) : 0;
-      };
-      io.observe(galleryRef.current!);
-      addEventListener("scroll", () => { if (near) raf ||= requestAnimationFrame(tick); else if (!raf) last = scrollY; }, { passive: true, signal: stop.signal });
-    }
-    return () => { removeEventListener("resize", resize); stop.abort(); io.disconnect(); cancelAnimationFrame(raf); };
+    return () => removeEventListener("resize", resize);
   }, []);
+
+  // the threads: measured after every change of rows, then moved by scrolling and by touching a card, and only while they still swing
+  useLayoutEffect(() => {
+    const g = galleryRef.current!;
+    type Row = { el: HTMLElement; w: number; cards: HTMLElement[]; at: [number, number][]; hung: Hung[]; lines: SVGPathElement[] };
+    let rows: Row[] = [], raf = 0, near = false, last = scrollY, then = 0;
+    const draw = (r: Row) => {
+      r.cards.forEach((c, i) => { c.style.setProperty("--y", `${(r.at[i][1] + r.hung[i].y - 20).toFixed(2)}px`); c.style.setProperty("--sway", `${r.hung[i].a.toFixed(2)}deg`); });
+      const d = threadPath([[-0.03 * r.w, 6], ...r.at.map(([x, y], i): [number, number] => [x, y + r.hung[i].y]), [1.03 * r.w, 6]]);
+      r.lines.forEach((l) => l.setAttribute("d", d));
+    };
+    const measure = () => {
+      rows = [...g.querySelectorAll<HTMLElement>(".string")].map((el) => {
+        const cards = [...el.querySelectorAll<HTMLElement>(".hang")], w = el.clientWidth;
+        const at = cards.map((c): [number, number] => { const x = c.offsetLeft + c.offsetWidth / 2; return [x, 8 + sag((x / w + 0.03) / 1.06, cards.length > 1 ? 30 : 22)]; });
+        return { el, w, cards, at, hung: cards.map(() => ({ y: 0, v: 0, a: 0, w: 0 })), lines: [...el.querySelectorAll("path")] };
+      });
+      rows.forEach(draw);
+    };
+    const tick = (now: number) => {
+      const dt = Math.min(0.033, (now - then) / 1000 || 0.016), push = clamp(scrollY - last, -60, 60);
+      then = now; last = scrollY;
+      let moving = push !== 0;
+      for (const r of rows) {
+        r.hung.forEach((c, i) => { c.w += push * 0.55 * (0.8 + 0.2 * (i % 3)); c.v -= push * 0.5; });
+        moving = swing(r.hung, dt) || moving;
+        draw(r);
+      }
+      raf = moving && near ? requestAnimationFrame(tick) : 0;
+    };
+    const wake = () => { if (!near) last = scrollY; else if (!raf) { then = 0; raf = requestAnimationFrame(tick); } }; // "last" is where the page was at the last tick, so the first scroll already pushes
+    const tug = (e: PointerEvent) => {
+      const c = (e.target as Element).closest?.(".hang");
+      for (const r of rows) { const i = r.cards.indexOf(c as HTMLElement); if (i >= 0 && !c!.contains(e.relatedTarget as Node)) { r.hung[i].v += 110; r.hung[i].w += (i % 2 ? 1 : -1) * 14; wake(); } }
+    };
+    measure();
+    const size = new ResizeObserver(measure), io = new IntersectionObserver((es) => { near = es.at(-1)!.isIntersecting; }, { rootMargin: "300px 0px" });
+    size.observe(g);
+    if (MOTION.on) { io.observe(g); addEventListener("scroll", wake, { passive: true }); g.addEventListener("pointerover", tug); }
+    return () => { size.disconnect(); io.disconnect(); cancelAnimationFrame(raf); removeEventListener("scroll", wake); g.removeEventListener("pointerover", tug); };
+  }, [kind, per]);
 
   // lightbox keys
   useEffect(() => {
@@ -71,15 +100,12 @@ export function Art() {
           </div>
           {rows.map((row, r) => (
             <div className="string" key={`${kind}-${r}`}>
-              <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-                <path d={`M0,4 Q50,${row.length > 1 ? 34 : 14} 100,4`} fill="none" stroke="#d46a7e" strokeWidth={1.4} vectorEffect="non-scaling-stroke" />
-              </svg>
+              <svg aria-hidden="true"><path /><path /><path /></svg>
               {row.map((a, k) => {
-                const t = (k + 0.5) / per, dy = Math.round(26 * 4 * t * (1 - t)); // follow the string's sag
                 return (
                   <button
                     key={a.f} type="button" className="hang" data-cursor="Open" aria-label={`${a.t}, ${a.k}. Open larger`}
-                    style={{ "--rot": `${[-3, 2, -1.5, 3][(k + r) % 4]}deg`, "--dy": `${dy}px` } as CSSProperties}
+                    style={{ "--rot": `${[-3, 2, -1.5, 3][(k + r) % 4]}deg` } as CSSProperties}
                     onClick={(e) => { opener.current = e.currentTarget; setOpen(list.indexOf(a)); }}
                   >
                     <span className="peg" />
