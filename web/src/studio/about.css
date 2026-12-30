@@ -71,18 +71,21 @@
       & .open-pin { position: sticky; top: 0; } & .open-day { display: block; }
       & .open-photo { animation: open-up cubic-bezier(.4, 0, .6, 1) both; animation-timeline: --open; animation-range: contain 16% contain 86%; }
       & .open-day { animation: gone linear both; animation-timeline: --open; animation-range: contain 0% contain 22%; }
+      /* a crisp print at first and the whole screen at the end; between the two its edges melt into the ground */
+      & .open-photo::after { content: ""; position: absolute; inset: -1px; background: linear-gradient(90deg, var(--ground), transparent 18% 84%, var(--ground)), linear-gradient(var(--ground), transparent 16%); animation: melt linear both; animation-timeline: --open; animation-range: contain 0% contain 92%; }
       & .open-pin::after { animation: seen linear both; animation-timeline: --open; animation-range: contain 0% contain 22%; }
     }
     @media (min-height: 600px) and (max-width: 860px) {
-      & .about-open { --k: .36; --tx: calc((100vw - var(--k) * var(--W)) / 2 - var(--x)); --ty: calc(var(--nav-h) + clamp(1.25rem, 5svh, 3.5rem) + 3.75rem + 1.88 * var(--h2) - var(--y)); }
+      & .about-open { --k: .28; --tx: calc((100vw - var(--k) * var(--W)) / 2 - var(--x)); --ty: calc(var(--nav-h) + clamp(1.25rem, 5svh, 3.5rem) + 3.75rem + 1.88 * var(--h2) - var(--y)); }
       & .open-say { animation: seen linear both; animation-timeline: --open; animation-range: contain 24% contain 50%; }
     }
+    @media (max-width: 860px) and (max-aspect-ratio: 4 / 5) { & .about-open { --k: .48; } }
     @media (max-width: 860px), (max-height: 599px) {
       & .story figure { animation: come linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; } & .story-text { animation: up linear both; animation-timeline: view(); animation-range: entry 0% cover 20%; }
       & .story::before { animation: walk linear both; animation-timeline: view(); animation-range: cover 40% cover 80%; } & .story:last-child::before { animation: none; }
     }
   }
 }
-@keyframes open-up { from { transform: translate(var(--tx), var(--ty)) scale(var(--k)); } } @keyframes gone { to { opacity: 0; } } @keyframes seen { from { opacity: 0; } }
+@keyframes open-up { from { transform: translate(var(--tx), var(--ty)) scale(var(--k)); } } @keyframes melt { 0%, 100% { opacity: 0; } 26%, 74% { opacity: 1; } } @keyframes gone { to { opacity: 0; } } @keyframes seen { from { opacity: 0; } }
 @keyframes come { from { transform: perspective(56rem) translate3d(18%, 5rem, -34rem) rotateX(12deg); opacity: .25; } }
 @keyframes walk { to { background-size: 100% 100%; } }
