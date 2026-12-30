@@ -3,7 +3,7 @@
  *  Only the wheel, a finger and the scrolling keys open it: End, the scrollbar and links all stop at the footer. */
 export function endless() {
   const gap = document.getElementById("again")!, hero = document.getElementById("top")!, stop = new AbortController(), on = { passive: true, signal: stop.signal };
-  let finger = false, rest = 0;
+  let finger = false, rest = 0, spun = 0;
   const end = () => gap.offsetTop - innerHeight; // where the page stops while the gap is shut
   const place = () => {
     gap.style.height = Math.max(hero.offsetHeight, innerHeight) + "px";
@@ -20,11 +20,19 @@ export function endless() {
     scrollTo({ top: Math.max(0, over), behavior: "instant" });
   };
   const touch = matchMedia("(pointer: coarse)");
-  addEventListener("wheel", (e) => { if (e.deltaY > 0) down(); }, on);
+  // a new turn of the wheel only: one hard flick on a trackpad must not carry the reader past Contact
+  addEventListener("wheel", (e) => { if (e.deltaY > 0 && e.timeStamp - spun > 120) down(); spun = e.timeStamp; }, on);
   addEventListener("touchstart", () => { finger = true; }, on);
   addEventListener("touchmove", down, on);
   for (const t of ["touchend", "touchcancel"]) addEventListener(t, () => { finger = false; clearTimeout(rest); rest = window.setTimeout(land, 90); }, on);
-  addEventListener("keydown", (e) => { if ([" ", "PageDown", "ArrowDown"].includes(e.key)) down(); }, on);
+  addEventListener("keydown", (e) => { if (e.key === "End") shut(); else if ([" ", "PageDown", "ArrowDown"].includes(e.key)) down(); }, on);
+  // a link to a section means its real place, not where the first screen has been moved to
+  addEventListener("click", (e) => {
+    const link = (e.target as Element).closest?.('a[href^="#"]');
+    if (!link || !gap.offsetHeight) return;
+    shut();
+    if (hero.contains(link)) scrollTo({ top: 0, behavior: "instant" });
+  }, { capture: true, signal: stop.signal });
   addEventListener("scroll", () => {
     if (!gap.offsetHeight) return;
     if (scrollY < end() - innerHeight * 1.5) return shut();
