@@ -234,11 +234,15 @@ html.still :is(.sun, .mtn, .skies i) { transition: none; }
 .gcard .glabel svg { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); }
 .gcard .gpins { position: absolute; left: 10px; right: 10px; bottom: 5px; height: 8px; background: repeating-linear-gradient(90deg, #d6ad55 0 3px, #16181d 3px 5px); border-radius: 2px; }
 
-/* ---------- flash + loading ---------- */
-.flash { position: absolute; inset: 0; z-index: 9; background: #fff; opacity: 0; pointer-events: none; }
-.flash.go { animation: flash .5s ease-out; }
-@keyframes flash { 20% { opacity: .8; } 100% { opacity: 0; } }
-.loading { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; align-content: center; gap: 16px; background: #070910; font: 400 11px/1 var(--pixel); letter-spacing: .15em; color: #4dff88; }
+/* ---------- the console's light + loading ---------- */
+.shine { position: fixed; inset: 0; z-index: 50; overflow: hidden; pointer-events: none; visibility: hidden; --sun-x: 69%; --sun-y: 42svh; } .shine:is(.glow, .sunrise) { visibility: visible; }
+.shine::before { content: ""; position: absolute; left: var(--x); top: var(--y); width: 240vmax; height: 240vmax; margin: -120vmax; opacity: 0; background: radial-gradient(closest-side, #fff0c4, rgb(255 205 96 / .95) 9%, rgb(247 160 58 / .74) 22%, rgb(232 92 38 / .42) 42%, rgb(217 54 29 / .14) 68%, transparent); }
+.shine::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at var(--sun-x) var(--sun-y), #eda41f 0 17svh, #d9361d 32svh, #a81a16 80svh, #6d1218); } /* the portfolio's first screen, before its painting has loaded */
+.shine.glow::before { animation: glow .8s ease-out; } .shine.sunrise::before { animation: sunrise .85s cubic-bezier(.45, 0, .55, 1) forwards; } .shine.sunrise::after { animation: sky .4s .45s ease-in forwards; }
+@keyframes glow { from { opacity: 0; scale: .02 .008; } 35% { opacity: .8; scale: .13 .09; } to { opacity: 0; scale: .2 .16; } }
+@keyframes sunrise { from { opacity: 0; scale: .02 .008; } 28% { opacity: 1; scale: .12 .09; } to { opacity: 1; scale: 1.15; } } @keyframes sky { to { opacity: 1; } }
+@media (max-width: 860px) and (orientation: portrait) { .shine { --sun-x: 53%; --sun-y: 27svh; } }
+.loading { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; align-content: center; gap: 16px; background: #070910; font: 400 11px/1 var(--pixel); letter-spacing: .15em; color: #4dff88; animation: dim .25s; } @keyframes dim { from { opacity: 0; } }
 .loading[hidden] { display: none; }
 .loading .bar2 { width: 200px; height: 8px; border: 2px solid #4dff88; padding: 1px; }
 .loading .bar2 i { display: block; height: 100%; width: 0; background: #4dff88; transition: width .9s steps(10); }

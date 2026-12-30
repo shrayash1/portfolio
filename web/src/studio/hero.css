@@ -2,7 +2,8 @@
 .hero { --mx: 0; --my: 0; --sy: 0; --lx: .44; --ly: .24; --dusk: #35141f; --sun: #e2582a; position: relative; isolation: isolate; overflow: clip; min-height: max(100svh, 38rem); display: grid; background: var(--bg); }
 .hero .scene { display: contents; }
 .hero .sky, .hero .glow, .hero .sun, .hero .birds, .hero .ground, .hero .haze, .hero .garland, .me { position: absolute; pointer-events: none; }
-.hero .sky { inset: 0; background: radial-gradient(circle at 69% 42svh, #eda41f 0 17svh, #d9361d 32svh, #a81a16 80svh, #6d1218); } /* the painting's own colours, for the moment before it loads */
+:root { --sun-x: 69%; --sun-y: 42svh; }
+.hero .sky { inset: 0; } .hero .sky, #root:empty { background: radial-gradient(circle at var(--sun-x) var(--sun-y), #eda41f 0 17svh, #d9361d 32svh, #a81a16 80svh, #6d1218); } #root:empty { min-height: 100svh; } /* the painting's own colours, for the moment before it loads, and before the page is drawn: Home's light ends on them */
 .hero .sun { --d: max(118vw, 165svh); --x: 69%; --y: 42svh; width: var(--d); height: var(--d); max-width: none; left: calc(var(--x) - var(--d) / 2); top: calc(var(--y) - var(--d) / 2); translate: calc(var(--mx) * -12px) calc(var(--my) * -8px + var(--sy) * 9svh); mask: radial-gradient(closest-side, #000 66%, transparent 99%); }
 .hero .glow { inset: 0; background: linear-gradient(rgb(23 19 26 / .88), rgb(23 19 26 / .5) 11%, transparent 26%); } /* shade under the menu */
 .hero .birds { width: 12vw; height: auto; right: 4%; top: 33svh; translate: calc(var(--mx) * -34px + var(--sy) * 9vw) calc(var(--my) * -14px - var(--sy) * 34svh); } /* they fly off as you scroll */
@@ -41,7 +42,7 @@
 
 /* entrance: the sun rises, the light reaches him, the words follow. Every end state is the normal one, so nothing can stay hidden. */
 html:not(.still) .hero {
-  & .sun { animation: fade 1200ms backwards; }
+  & .sun { animation: fade 1200ms backwards; } & :is(.haze, .glow, .ground, .birds) { animation: fade 800ms backwards; }
   & .garland { animation: fade 900ms 700ms backwards; } & .flag { animation: sway 5s var(--d) ease-in-out infinite alternate; }
   & .me { animation: fade 900ms 100ms backwards; } & .me .lit { animation: fade 1400ms 900ms backwards; }
   & .w > span { animation: word 900ms calc(250ms + var(--i) * 90ms) var(--ease-out) backwards; }
@@ -55,6 +56,7 @@ html:not(.still) .hero {
 @media (max-height: 720px) { .ids { display: none; } }
 @media (max-width: 1100px) { .ids { display: none; } .me { right: -5vw; } }
 @media (max-width: 860px) and (orientation: portrait) {
+  :root { --sun-x: 53%; --sun-y: 27svh; }
   .me { height: auto; width: min(104vw, 60svh); right: 50%; margin-right: max(-56vw, -33svh); bottom: auto; top: calc(var(--nav-h) + 1.5rem); mask: linear-gradient(#000 52%, transparent 88%); }
   .me .lit { mask-image: radial-gradient(ellipse 27% 30% at 47% 22%, #000 55%, transparent), radial-gradient(circle 11rem at calc(var(--lx) * 100%) calc(var(--ly) * 100%), #000 20%, rgb(0 0 0 / .5) 60%, transparent); }
   .hero .sun { --d: max(230vw, 125svh); --x: 53%; --y: 27svh; } .hero .birds { width: 24vw; top: 15svh; } .hero .ground { display: none; }

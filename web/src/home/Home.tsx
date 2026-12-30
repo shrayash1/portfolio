@@ -47,7 +47,7 @@ export function Home() {
   const dockRef = useRef<HTMLDivElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const hhSlotRef = useRef<HTMLSpanElement>(null);
-  const flashRef = useRef<HTMLDivElement>(null);
+  const shineRef = useRef<HTMLDivElement>(null);
   const ejectRef = useRef<HTMLButtonElement>(null);
   const cartRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const seatRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -112,12 +112,17 @@ export function Home() {
   }
 
   // ---------- inserting ----------
-  function flash() {
-    const f = flashRef.current;
-    if (!MOTION.on || !f) return;
-    f.classList.remove("go");
+  // The console lights up: a short glow from the slot for what opens here, or a sunrise that fills the window for the portfolio,
+  // whose first screen starts on the same colours (#root:empty in studio/hero.css).
+  function shine(kind: "glow" | "sunrise") {
+    const f = shineRef.current, slot = slotRef.current;
+    if (!MOTION.on || !f || !slot) return;
+    const r = slot.getBoundingClientRect();
+    f.style.setProperty("--x", `${r.left + r.width / 2}px`);
+    f.style.setProperty("--y", `${r.top + r.height / 2}px`);
+    f.className = "shine";
     void f.offsetWidth;
-    f.classList.add("go");
+    f.className = `shine ${kind}`;
   }
   async function openPage(name: string, page: string) {
     setLoading(`LOADING ${name.toUpperCase()}…`);
@@ -144,10 +149,10 @@ export function Home() {
     el.style.setProperty("--lift", `${lift0 + (slotY - cr.bottom + Math.min(cr.height * 0.45, dk.bottom - slotY - 14)) / scale}px`);
     await wait(650);
     setDockOn(true);
-    flash();
-    await wait(450);
-    if (c.screen) { s.screenOpen = true; setScreen(c.id); return; } // About and Career play on the home page itself
-    openPage(c.name, c.page!);
+    if (c.screen) { shine("glow"); await wait(450); s.screenOpen = true; setScreen(c.id); return; } // About and Career play on the home page itself
+    shine("sunrise");
+    await wait(850);
+    location.href = c.page!;
   }
   function ejectCart() {
     const s = st.current, el = cartRefs.current[s.cur];
@@ -189,7 +194,6 @@ export function Home() {
     await wait(420);
     setHhGame(id);
     await wait(1200);
-    flash();
     openPage(GAMES[id].name, GAMES[id].page);
   }
   const hoverGame = (id: GameId | null) => {
@@ -293,6 +297,7 @@ export function Home() {
     // coming back with the Back button: show the page fresh, not mid-insert
     const pageshow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
+      if (shineRef.current) shineRef.current.className = "shine";
       setLoading(null); setScreen(null); setHhGame(null); s.screenOpen = false;
       ejectCart();
       Object.values(cardRefs.current).forEach((b) => { b?.classList.remove("flying"); if (b) b.style.transform = ""; });
@@ -442,7 +447,6 @@ export function Home() {
           </div>
         )}
 
-        <div className="flash" ref={flashRef} />
         {loading && (
           <div className={`loading${loadRun ? " run" : ""}`} role="status">
             <span>{loading}</span>
@@ -459,6 +463,7 @@ export function Home() {
         </div>
       )}
       </main>
+      <div className="shine" ref={shineRef} aria-hidden="true" />
     </div>
   );
 }
