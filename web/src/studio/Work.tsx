@@ -3,11 +3,13 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { flushSync } from "react-dom";
 import { STILL } from "./motion";
 import { Pic } from "../shared/Pic";
-import { Tilt } from "./pointer";
-import { Button, Facts, TextLink } from "./ui";
+import { Reel } from "./Reel";
+import { Shot } from "./Shot";
+import { Button, Facts } from "./ui";
 import { ALSO, KINDS, PROJECTS, TODO, type Kind, type Project } from "./projects";
 
 const PRE = "#project/";
+const FILM = PROJECTS.filter((p) => p.img);
 const fromHash = () => PROJECTS.find((p) => location.hash === PRE + p.id) ?? null;
 const cardShot = (id?: string) => document.querySelector<HTMLElement>(`[data-shot="${id}"]`);
 
@@ -15,27 +17,6 @@ const cardShot = (id?: string) => document.querySelector<HTMLElement>(`[data-sho
 function morph(change: () => void) {
   if (STILL || !document.startViewTransition) { flushSync(change); return null; }
   return document.startViewTransition(() => flushSync(change));
-}
-
-/** The picture. Wide captures fill the frame; the small square covers float, sharp, over a blurred copy of themselves. */
-function Shot({ p, eager }: { p: Project; eager?: boolean }) {
-  const wide = p.img!.endsWith(".webp"), load = eager ? "eager" : "lazy";
-  return wide ? <Pic className="fill" src={p.img!} sizes="94vw" alt={p.alt} width="1600" height="900" loading={load} decoding="async" />
-    : <><Pic className="haze" src={p.img!} alt="" loading={load} decoding="async" /><Pic className="tile" src={p.img!} alt={p.alt} width="400" height="400" loading={load} decoding="async" /></>;
-}
-
-const Links = ({ p }: { p: Project }) => p.links.length > 0 && <div className="work-links">{p.links.map(([t, u]) => <TextLink key={u} href={u}>{t}<span className="sr"> ({p.name})</span></TextLink>)}</div>;
-
-function Card({ p }: { p: Project }) {
-  return (
-    <article className="work-card" style={{ viewTransitionName: "card-" + p.id } as CSSProperties}>
-      <Tilt><a className="work-shot" href={PRE + p.id} data-shot={p.id} aria-label={`Open project: ${p.name}`}><Shot p={p} /><span className="work-open" aria-hidden="true">Open project</span></a></Tilt>
-      <div className="work-text">
-        <div><p className="label">{p.type}</p><h3 className="t-heading"><a href={PRE + p.id} tabIndex={-1}>{p.name}</a></h3><p>{p.line}</p><Links p={p} /></div>
-        <Facts items={[["Role", p.role], ["Built with", p.tech.join(", ")], ["Where", p.when]]} />
-      </div>
-    </article>
-  );
 }
 
 const Block = ({ h, children }: { h: string; children: ReactNode }) => <section className="case-block"><h3>{h}</h3><div>{children}</div></section>;
@@ -131,7 +112,8 @@ export function Work() {
     document.getElementById("work")!.scrollIntoView();
   };
 
-  const shown = PROJECTS.filter((p) => !kind || p.kind === kind), big = shown.filter((p) => p.img), rest = shown.filter((p) => !p.img);
+  // the reel shows the ones with pictures; this list has every project, so the filter counts are true
+  const rows = PROJECTS.filter((p) => !kind || p.kind === kind);
   return (
     <section id="work" className="section work" aria-labelledby="work-title">
       <Garland n={NARROW ? 14 : 34} className="hang" />
@@ -140,13 +122,15 @@ export function Work() {
           <div><p className="label deva"><span lang="ne">काम</span> Work</p><h2 className="t-hero" id="work-title">Selected Work</h2></div>
           <p className="t-lead">A collection of ideas, experiments, and solutions brought to life through technology.</p>
         </div>
-        <div className="work-filter" role="group" aria-label="Filter projects">
-          {[null, ...KINDS].map((k) => <button key={k ?? "all"} type="button" aria-pressed={kind === k} onClick={() => morph(() => setKind(k))}>{k ?? "All"} <span>{PROJECTS.filter((p) => !k || p.kind === k).length}</span></button>)}
-        </div>
-        <div className={kind ? "work-grid some" : "work-grid"}>{big.map((p) => <Card key={p.id} p={p} />)}</div>
+      </div>
+      <Reel of={FILM} />
+      <div className="wrap">
         <div className="work-more" style={{ viewTransitionName: "work-more" } as CSSProperties}>
-          <h3 className="t-heading">More builds</h3>
-          <ul>{rest.map((p) => <li key={p.id}><a href={PRE + p.id}><b>{p.name}</b><span>{p.type}</span><span>{p.role}</span><span className="label">{p.when}</span></a></li>)}</ul>
+          <h3 className="t-heading">All projects</h3>
+          <div className="work-filter" role="group" aria-label="Filter projects">
+            {[null, ...KINDS].map((k) => <button key={k ?? "all"} type="button" aria-pressed={kind === k} onClick={() => morph(() => setKind(k))}>{k ?? "All"} <span>{PROJECTS.filter((p) => !k || p.kind === k).length}</span></button>)}
+          </div>
+          <ul>{rows.map((p) => <li key={p.id}><a href={PRE + p.id}><b>{p.name}</b><span>{p.type}</span><span>{p.role}</span><span className="label">{p.when}</span></a></li>)}</ul>
           {!kind && <p className="t-small">{ALSO}</p>}
         </div>
       </div>
