@@ -4,9 +4,10 @@ import * as THREE from "three";
 
 const FLIP = new THREE.Matrix4().makeScale(1, -1, 1); // CSS counts y downwards
 const cssMatrix = (el: Element, out: THREE.Matrix4) => out.fromArray(new DOMMatrix(getComputedStyle(el).transform).toFloat64Array());
-// where the light comes from, and its colour, in each of the page's four lights
-const LIGHT: Record<string, [sky: string, sun: string, x: number, power: number]> = {
-  sunset: ["#ffb98a", "#ffc46a", 0.7, 6], night: ["#8fa4ff", "#dfe0ff", 0.9, 4.5], dawn: ["#d9b4ff", "#ffc09a", 0.7, 5], day: ["#b9e2ff", "#fff0b8", 0.9, 5.5],
+// the page's four lights: colour of the sky and of the sun or moon, where that stands, how strong it is, and how bright the studio around is
+const LIGHT: Record<string, { sky: string; sun: string; at: [number, number, number]; power: number; room: number }> = {
+  sunset: { sky: "#ff9a6a", sun: "#ffb04a", at: [420, 620, 760], power: 3.6, room: 0.5 }, night: { sky: "#5f78e8", sun: "#b9c6ff", at: [760, 700, 620], power: 2.2, room: 0.32 },
+  dawn: { sky: "#c79bff", sun: "#ffb48c", at: [-560, 520, 760], power: 3, room: 0.44 }, day: { sky: "#a9dcff", sun: "#fff2cf", at: [620, 900, 760], power: 3.8, room: 0.6 },
 };
 
 /** Reads our own small GLB (positions, normals, 16-bit indices; no extensions). */
@@ -58,6 +59,28 @@ async function label(cart: HTMLElement) {
   return map;
 }
 
+/** The shell's grain: fine noise like moulded plastic, with a few faint scratches from being used. */
+function grain() {
+  const n = 256, c = Object.assign(document.createElement("canvas"), { width: n, height: n }), x = c.getContext("2d")!, d = x.createImageData(n, n);
+  let r = 7;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 118 + rnd() * 74; d.data[i + 3] = 255; }
+  x.putImageData(d, 0, 0); x.lineWidth = 0.7;
+  for (let i = 0; i < 26; i++) { const a = rnd() * n, b = rnd() * n; x.strokeStyle = `rgb(${rnd() < 0.5 ? "60 60 60" : "230 230 230"} / .5)`; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (rnd() - 0.5) * 90, b + (rnd() - 0.5) * 40); x.stroke(); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+}
+/** Lays a texture on the model straight from the side each face looks at: the model itself carries no texture places. */
+function lay(g: THREE.BufferGeometry, scale: number) {
+  const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const x = Math.abs(n.getX(i)), y = Math.abs(n.getY(i)), z = Math.abs(n.getZ(i)), side = x > y && x > z, top = !side && y > z;
+    uv[i * 2] = (side ? p.getZ(i) : p.getX(i)) / scale; uv[i * 2 + 1] = (top ? p.getZ(i) : p.getY(i)) / scale;
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+}
+
 /** A small studio for the plastic and the gold to mirror: a soft window above, a strip on each side. */
 function studio(gl: THREE.WebGLRenderer) {
   const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(gl);
@@ -76,19 +99,24 @@ export async function cartridges(drum: HTMLElement, stage: HTMLElement) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), env = studio(gl);
   scene.environment = env;
   canvas.setAttribute("aria-hidden", "true");
-  const key = new THREE.DirectionalLight("#fff", 1.9), sun = new THREE.DirectionalLight("#fff", 3), sky = new THREE.HemisphereLight("#fff", "#1a1530", 0.9);
-  key.position.set(-500, 700, 1100); scene.add(key, sun, sky);
+  const sun = new THREE.DirectionalLight("#fff", 3), sky = new THREE.HemisphereLight("#fff", "#0c0a18", 0.7);
+  scene.add(sun, sky);
+  // the sun's shadow: inside each label frame and pin slot, and from one cartridge onto the next as they pass
+  gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.6; sun.shadow.radius = 3;
+  Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 100, far: 2600 });
+  const rough = grain(); lay(geo.shell, 52);
 
   const face = new THREE.PlaneGeometry(144, 126).translate(0, 7, 7.9); // in the model's label recess
   const models = maps.map((map) => {
     const mats = [
-      new THREE.MeshPhysicalMaterial({ color: "#23262d", roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 }),
+      new THREE.MeshPhysicalMaterial({ color: "#14161b", roughness: 0.62, roughnessMap: rough, bumpMap: rough, bumpScale: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.45 }),
       new THREE.MeshStandardMaterial({ color: "#e2b453", metalness: 1, roughness: 0.28 }),
       new THREE.MeshStandardMaterial({ color: "#8f97a6", metalness: 1, roughness: 0.35 }),
-      new THREE.MeshPhysicalMaterial({ map, roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.25, emissive: "#fff", emissiveMap: map, emissiveIntensity: 0.3, envMapIntensity: 0.6 }),
+      new THREE.MeshPhysicalMaterial({ map, roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.25, emissive: "#fff", emissiveMap: map, emissiveIntensity: 0.3, envMapIntensity: 0.35 }),
     ];
     const g = new THREE.Group();
-    [geo.shell, geo.pins, geo.screw, face].forEach((q, i) => g.add(new THREE.Mesh(q, mats[i])));
+    [geo.shell, geo.pins, geo.screw, face].forEach((q, i) => { const m = new THREE.Mesh(q, mats[i]); m.castShadow = i < 2; m.receiveShadow = true; g.add(m); });
     g.matrixAutoUpdate = false; scene.add(g);
     return { g, mats, base: mats.map((m) => m.color.clone()) };
   });
@@ -106,14 +134,14 @@ export async function cartridges(drum: HTMLElement, stage: HTMLElement) {
   };
   const frame = () => {
     raf = 0; size();
-    const [skyC, sunC, x, power] = LIGHT[stage.dataset.light ?? "sunset"] ?? LIGHT.sunset;
-    sky.color.set(skyC); sun.color.set(sunC); sun.intensity = power; sun.position.set((x - 0.35) * 1600, 380, 60);
+    const hour = LIGHT[stage.dataset.light ?? "sunset"] ?? LIGHT.sunset;
+    sky.color.set(hour.sky); sun.color.set(hour.sun); sun.intensity = hour.power; sun.position.set(...hour.at);
     let now = stage.dataset.light + box;
     models.forEach(({ g, mats, base }, i) => {
       const seat = cssMatrix(seats[i], S), cart = cssMatrix(carts[i], C), css = carts[i].style, fade = Number(css.getPropertyValue("--fade") || 1), dim = 1 - Number(css.getPropertyValue("--dim") || 0) * 0.75;
       g.matrix.copy(FLIP).multiply(seat).multiply(cart).multiply(FLIP).scale(E2.setScalar(carts[i].offsetWidth / 168));
       g.visible = seats[i].style.visibility !== "hidden" && fade > 0.01;
-      mats.forEach((m, k) => { m.color.copy(base[k]).multiplyScalar(dim); m.opacity = fade; m.transparent = fade < 1; });
+      mats.forEach((m, k) => { m.envMapIntensity = hour.room * (k === 3 ? 0.5 : k ? 2.2 : 1); m.color.copy(base[k]).multiplyScalar(dim); m.opacity = fade; m.transparent = fade < 1; });
       (mats[3] as THREE.MeshPhysicalMaterial).emissiveIntensity = 0.3 * dim;
       now += g.matrix.elements.map((v) => v.toFixed(2)).join() + fade + dim;
     });
@@ -131,6 +159,6 @@ export async function cartridges(drum: HTMLElement, stage: HTMLElement) {
   drum.append(canvas); frame(); drum.classList.add("gl");
   return () => {
     cancelAnimationFrame(raf); watch.disconnect(); room.disconnect(); drum.removeEventListener("transitionrun", wake); removeEventListener("pageshow", wake);
-    lost(); canvas.remove(); env.dispose(); [...Object.values(geo), face].forEach((q) => q.dispose()); models.forEach((m, i) => { m.mats.forEach((q) => q.dispose()); maps[i].dispose(); }); gl.dispose();
+    lost(); canvas.remove(); env.dispose(); rough.dispose(); [...Object.values(geo), face].forEach((q) => q.dispose()); models.forEach((m, i) => { m.mats.forEach((q) => q.dispose()); maps[i].dispose(); }); gl.dispose();
   };
 }
