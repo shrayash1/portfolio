@@ -1,4 +1,4 @@
-/* About: the opening split, then the climb. The climb pins on larger screens and is a plain list on phones and short windows. */
+/* About: the opening split, then the climb. On larger screens the climb is a pinned walk up the ridge in 3D (trail.ts); on phones and short windows it is a list. */
 .about-open { padding-top: var(--s-section); padding-bottom: var(--s-section); align-items: end; row-gap: 0; }
 .about-photo { position: relative; grid-area: 1 / 1 / 3 / 6; aspect-ratio: 3 / 4; overflow: clip; background: var(--bg-3); }
 .about-photo img { position: absolute; inset: 0 0 auto; width: 100%; height: 112%; max-width: none; object-fit: cover; filter: saturate(.72) brightness(.72) contrast(1.06); transition: filter var(--d-scene) var(--ease-out), scale var(--d-scene) var(--ease-out); }
@@ -7,7 +7,7 @@
 .about-open .ln { display: block; } .about-open .ln:nth-child(2) { margin-left: 1.9em; }
 .about-text { grid-area: 2 / 7 / 3 / 12; display: grid; gap: var(--s-5); padding-top: var(--s-block); } .about-text > :last-child { color: var(--text-2); }
 
-.climb { --x: 7; --y: 68; --p: 0; position: relative; }
+.climb { --p: 0; position: relative; }
 .climb-name { padding-inline: var(--gutter); max-width: calc(var(--page) + 2 * var(--gutter)); margin-inline: auto; width: 100%; }
 .story figure > div { overflow: clip; aspect-ratio: var(--r-square); background: var(--bg-3); } .story figure img { width: 100%; height: 100%; object-fit: cover; }
 .story .pair > div { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); aspect-ratio: 2 / 1; background: none; }
@@ -18,32 +18,35 @@
 @media (min-width: 861px) and (min-height: 600px) {
   .climb { height: 330vh; }
   .climb-pin { position: sticky; top: 0; height: 100svh; overflow: clip; display: flex; flex-direction: column; padding-top: calc(var(--nav-h) + 1.5svh); }
-  .stories { position: relative; flex: 0 0 52svh; margin-top: 2svh; }
-  .story { position: absolute; inset: 0 var(--gutter); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap); opacity: 0; pointer-events: none; transition: opacity var(--d-hover); }
-  .story.on { opacity: 1; pointer-events: auto; transition: opacity var(--d-enter) 120ms; }
-  .story figure { grid-column: 1 / 6; height: 52svh; display: flex; flex-direction: column; min-height: 0; } .story figure > div { flex: 1; min-height: 0; aspect-ratio: auto; } .story .pair > div { flex: 0 1 auto; aspect-ratio: 2 / 1; margin-top: auto; } .story .pair { padding-bottom: 6svh; }
-  .story-text { grid-column: 7 / 12; }
-  /* text and photo arrive from opposite directions; leaving is a quick fade */
-  .story img { scale: 1.12; transition: scale 1400ms var(--ease-out); } .story.on img { scale: 1; }
+  .trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .climb-pin > .stories { position: absolute; inset: 0; }
+  .story { position: absolute; inset: 0 var(--gutter); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gap); pointer-events: none; }
+  /* a board: a print like the ones in the Art section, on two posts (drawn by trail.ts) */
+  .story figure { position: absolute; left: 0; bottom: 22svh; width: min(36vw, 62svh, 38rem); padding: .7rem .7rem 0; background: #f5efe2; box-shadow: 0 1.5rem 3rem rgb(8 6 24 / .45); will-change: transform; pointer-events: auto; cursor: pointer; } .story.on figure { cursor: auto; }
+  .story figure > div { aspect-ratio: 4 / 3; } .story .pair > div { gap: .5rem; aspect-ratio: 2 / 1; } .story figcaption { margin: 0; padding: .55rem 0 .65rem; color: #4a3c4e; }
+  .story-text { position: absolute; left: 50%; right: 4%; bottom: 17svh; max-width: 37rem; opacity: 0; transition: opacity var(--d-hover); } .story.on .story-text { opacity: 1; pointer-events: auto; transition: opacity var(--d-enter) 120ms; }
+  .story-text { z-index: 10; } .story-text::before { content: ""; position: absolute; z-index: -1; inset: -.6rem -1.6rem -1rem -1.2rem; background: rgb(24 21 62 / .9); filter: blur(1.1rem); } /* dusk behind the words, so the snow never washes them out */
+  .walking .story.on .story-text { opacity: 0; transition: opacity var(--d-hover); } /* nothing to read while a board is passing */
+  /* the words rise in when their board is beside him; leaving is a quick fade */
   .story-text > * { translate: 0 1.5rem; transition: translate 700ms var(--ease-out); } .story.on .story-text > * { translate: 0; } .story.on .story-text > :nth-child(2) { transition-delay: 70ms; } .story.on .story-text > :nth-child(3) { transition-delay: 140ms; }
   .still .story *, .still .story { transition: none; translate: none; scale: none; }
 
-  .dawn { position: absolute; inset: 0; background: linear-gradient(transparent 34%, #35141f 78%, #57241d); opacity: calc(.12 + var(--p) * .88); }
-  .dawn i { position: absolute; left: 91%; top: 73svh; width: 27svh; aspect-ratio: 1; margin: -13.5svh; border-radius: 50%; background: linear-gradient(#f0713a, #c23f22 88%); translate: 0 calc((1 - var(--p)) * 34svh); }
-  .climb-name, .stories { z-index: 1; }
-
-  .ridge { position: absolute; inset: auto 0 -1px; height: 34svh; }
-  .ridge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .ridge polygon { fill: var(--bg); } .ridge polyline { fill: none; stroke: var(--line-strong); stroke-width: 1.25; vector-effect: non-scaling-stroke; } .ridge .ahead { stroke-dasharray: 3 8; stroke-linecap: round; }
-  .walked { clip-path: polygon(0 -10px, calc(var(--x) * 1px) -10px, calc(var(--x) * 1px) 110px, 0 110px); } .walked polyline { stroke: var(--accent); stroke-width: 2.5; }
-  .walker { position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: var(--text); border: 4px solid var(--accent); box-shadow: 0 0 0 7px rgb(255 106 43 / .2), 0 0 3rem 1rem rgb(255 106 43 / .35); pointer-events: none; z-index: 1; }
-  .ridge button { position: absolute; display: grid; justify-items: center; gap: .1rem; width: 9rem; margin-left: -4.5rem; margin-top: -22px; min-height: var(--tap); padding-top: 40px; transition: translate var(--d-hover) var(--ease-out); }
-  .ridge button i { position: absolute; top: 17px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--line-strong); transition: scale var(--d-hover) var(--ease-out), border-color var(--d-hover), background var(--d-hover); }
-  .ridge button b { font-weight: 550; color: var(--text-2); transition: color var(--d-hover); } .ridge button[aria-current] b { color: var(--text); }
-  @media (hover: hover) { .ridge button:hover b { color: var(--accent); } .ridge button:hover i { scale: 1.6; border-color: var(--accent); background: var(--accent); } }
+  /* the ridge he is walking to: it comes a little nearer with every stop, and the light comes up behind its peak */
+  .dawn { position: absolute; inset: 0; overflow: clip; background: linear-gradient(transparent, #1d1a4a 64%, #1c1d52); }
+  .dawn::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 6%, #7a2f46 34%, #d9693f 58%); opacity: calc(.18 + var(--p) * .82); }
+  .dawn i { position: absolute; left: 76%; top: 25svh; width: 34svh; aspect-ratio: 1; margin: -17svh; border-radius: 50%; background: linear-gradient(#ffd98a, #f0713a 88%); translate: 0 calc((1 - var(--p)) * 30svh); }
+  .dawn img { position: absolute; left: 76%; top: 14svh; width: max(184vw, 260svh); max-width: none; height: auto; transform: translate(-42%, -2%) scale(calc(1 + var(--p) * .22)); transform-origin: 42% 4%; filter: brightness(.86); will-change: transform; }
+  .dawn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, #1d1a48 78%, #1c1d52); }
+  .climb-name, .stories, .stops { z-index: 1; }
+  .stops { position: absolute; inset: auto var(--gutter) 3svh; max-width: var(--page); margin-inline: auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: .75rem; }
+  .stops::before { content: ""; position: absolute; z-index: -1; inset: -7svh -50vw -3svh; background: linear-gradient(transparent, #1c1d52 62%); pointer-events: none; } /* the stair sinks into the dark under the labels */
+  .stops button { display: grid; gap: .1rem; min-height: var(--tap); padding-top: .6rem; text-align: left; border-top: 2px solid var(--line-strong); color: var(--text-2); transition: color var(--d-hover), border-color var(--d-hover); } .stops b { font-weight: 600; }
+  .stops .done { border-color: var(--accent); } .stops [aria-current] { color: var(--text); } @media (hover: hover) { .stops button:hover { color: var(--text); } }
 }
+@media (min-width: 861px) and (min-height: 600px) and (max-height: 700px) { .when { font-size: 2.75rem; } .story-text { gap: var(--s-2); } }
+@media (min-width: 861px) and (orientation: portrait) { .story-text { left: 46%; } } /* the stair climbs behind the words here */
 @media (max-width: 860px), (max-height: 599px) {
-  .ridge, .dawn { display: none; }
+  .trail, .stops, .dawn { display: none; }
   .stories { display: grid; gap: var(--s-8); margin-top: var(--s-6); }
   .story { position: relative; display: grid; gap: var(--s-5); padding-left: 1.75rem; }
   .story::before { content: ""; position: absolute; left: 4px; top: 0; bottom: calc(-1 * var(--s-8)); width: 2px; background: linear-gradient(var(--accent), var(--accent)) no-repeat var(--line); background-size: 100% 0; }
@@ -64,10 +67,11 @@
     & .about-open h2 { view-timeline: --head; } & .about-open .w > span { animation: word linear both; animation-timeline: --head; animation-range: entry 20% cover 32%; } & .about-open .ln:nth-child(2) .w > span { animation-range: entry 45% cover 37%; } & .about-open .ln:nth-child(3) .w > span { animation-range: entry 70% cover 42%; }
     & .about-text > * { animation: up linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
     @media (max-width: 860px), (max-height: 599px) {
-      & .story figure, & .story-text { animation: up linear both; animation-timeline: view(); animation-range: entry 0% cover 20%; }
+      & .story figure { animation: come linear both; animation-timeline: view(); animation-range: entry 0% cover 30%; } & .story-text { animation: up linear both; animation-timeline: view(); animation-range: entry 0% cover 20%; }
       & .story::before { animation: walk linear both; animation-timeline: view(); animation-range: cover 40% cover 80%; } & .story:last-child::before { animation: none; }
     }
   }
 }
 @keyframes drift { from { transform: translateY(0); } to { transform: translateY(-10.7%); } }
+@keyframes come { from { transform: perspective(56rem) translate3d(18%, 5rem, -34rem) rotateX(12deg); opacity: .25; } }
 @keyframes walk { to { background-size: 100% 100%; } }

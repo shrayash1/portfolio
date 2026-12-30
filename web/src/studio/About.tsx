@@ -1,6 +1,7 @@
 import { Pic } from "../shared/Pic";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { STILL } from "./motion";
+import { LAST, drawTrail, fade, place, scale, walk, type View } from "./trail";
 
 // Every date and fact here is on the résumé or the previous portfolio. Don't add one that isn't.
 type Stop = { name: string; when: string; h: string; p: string; img: string[]; alt: string; cap: string; focus?: string };
@@ -17,40 +18,47 @@ const STOPS: Stop[] = [
     img: ["about-trail"], alt: "Shrayash on a mountain trail with a trekking pole", cap: "On the way to Api Base Camp", focus: "50% 12%" },
 ];
 
-// The ridge, left to right, in percent of its box. Stops sit on five of its points; after the fourth the way is dashed.
-const RIDGE = [[0, 82], [7, 68], [14, 76], [21, 60], [28, 54], [35, 64], [42, 47], [49, 42], [56, 52], [63, 36], [70, 31], [77, 42], [85, 17], [91, 7], [100, 27]];
-const AT = [1, 4, 7, 10, 13].map((i) => RIDGE[i]);
-const line = (pts: number[][]) => pts.map((p) => p.join(",")).join(" ");
-const heightAt = (x: number) => {
-  const i = Math.max(1, RIDGE.findIndex((p) => p[0] >= x)), [a, b] = [RIDGE[i - 1], RIDGE[i]];
-  return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
-};
-
 const WIDE = ["about-falls", "about-trail"]; // the ones with a 768px copy
 
 export function About() {
   const climb = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(0);
 
+  // On larger screens the climb is a walk in 3D (trail.ts): scroll moves the walker, the boards and the drawn stair follow the same camera.
+  // Phones and short windows get the plain list.
   useEffect(() => {
-    const el = climb.current!, stop = new AbortController();
-    let raf = 0;
-    const place = () => {
-      raf = 0;
-      const far = el.offsetHeight - innerHeight, p = Math.min(1, Math.max(0, -el.getBoundingClientRect().top / far)) * (STOPS.length - 1);
-      const near = Math.round(p), i = Math.min(STOPS.length - 2, Math.floor(p));
-      // rests at each stop, walks between them
-      const t = Math.min(1, Math.max(0, (p - i - 0.25) / 0.5)), walk = STILL ? near - i : t * t * (3 - 2 * t);
-      const x = AT[i][0] + (AT[i + 1][0] - AT[i][0]) * walk;
-      el.style.setProperty("--x", x.toFixed(2));
-      el.style.setProperty("--y", heightAt(x).toFixed(2));
-      el.style.setProperty("--p", ((i + walk) / (STOPS.length - 1)).toFixed(3));
-      setOn(near);
+    const el = climb.current!, stop = new AbortController(), wide = matchMedia("(min-width: 861px) and (min-height: 600px)");
+    const list = el.querySelector<HTMLElement>(".stories")!, canvas = el.querySelector<HTMLCanvasElement>(".trail")!, pen = canvas.getContext("2d");
+    const figs = [...list.querySelectorAll("figure")];
+    let raf = 0, view: View | null = null, was = -1;
+    const measure = () => {
+      was = -1; view = null;
+      if (!wide.matches) { for (const f of figs) f.removeAttribute("style"); return; }
+      const pin = canvas.parentElement!, w = pin.clientWidth, h = pin.clientHeight, dpr = Math.min(1.5, devicePixelRatio), foot = h * 0.075;
+      canvas.width = w * dpr; canvas.height = h * dpr; pen?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      view = { w, h, ox: w * 0.6, oy: h * 0.2, fx: list.offsetLeft + figs[0].parentElement!.offsetLeft + figs[0].offsetLeft + figs[0].offsetWidth / 2, fy: list.offsetTop + figs[0].offsetTop + figs[0].offsetHeight + foot, boards: figs.map((f) => ({ half: f.offsetWidth / 2, foot })) };
     };
-    const queue = () => { raf ||= requestAnimationFrame(place); };
-    place();
+    const show = () => {
+      raf = 0;
+      const p = Math.min(1, Math.max(0, -el.getBoundingClientRect().top / (el.offsetHeight - innerHeight)));
+      const near = Math.round(p * LAST), at = STILL ? near : walk(p);
+      if (at === was) return;
+      was = at; setOn(near); el.classList.toggle("walking", Math.abs(at - near) > 0.1); el.style.setProperty("--p", (at / LAST).toFixed(3));
+      if (!view) return;
+      const v = view;
+      figs.forEach((f, i) => {
+        const s = scale(i, at), q = place(v, at, i), o = s ? fade(i, at) : 0;
+        // the board's foot is the fixed point: everything about it is measured from there
+        f.style.transform = `translate(${(q.x - v.fx).toFixed(1)}px, ${(q.y - v.fy).toFixed(1)}px) scale(${s.toFixed(4)})`; f.style.transformOrigin = `50% calc(100% + ${v.boards[i].foot}px)`;
+        f.style.opacity = o.toFixed(2); f.style.visibility = o ? "" : "hidden"; f.style.zIndex = String(9 - i);
+      });
+      if (pen) drawTrail(pen, v, at);
+    };
+    const queue = () => { raf ||= requestAnimationFrame(show); };
+    const again = () => { measure(); queue(); };
+    again();
     addEventListener("scroll", queue, { passive: true, signal: stop.signal });
-    addEventListener("resize", queue, { signal: stop.signal });
+    addEventListener("resize", again, { signal: stop.signal });
     return () => { stop.abort(); cancelAnimationFrame(raf); };
   }, []);
 
@@ -75,12 +83,13 @@ export function About() {
 
       <div className="climb" ref={climb}>
         <div className="climb-pin">
-          <div className="dawn" aria-hidden="true"><i /></div>
-          <h3 className="label climb-name">The climb so far</h3>
+          <div className="dawn" aria-hidden="true"><i /><Pic src="img/scene-trek.webp" width="1800" height="510" alt="" loading="lazy" /></div>
+          <h3 className="t-heading climb-name">The climb so far</h3>
+          <canvas className="trail" aria-hidden="true" />
           <ol className="wrap stories">
             {STOPS.map((s, i) => (
               <li key={s.name} className={i === on ? "story on" : "story"}>
-                <figure className={s.img.length > 1 ? "pair" : undefined}>
+                <figure className={s.img.length > 1 ? "pair" : undefined} onClick={() => goTo(i)}>
                   <div>{s.img.map((n, k) => <Pic key={n} src={`img/${n}.${n.startsWith("about") ? "webp" : "jpg"}`} {...(WIDE.includes(n) ? { width: 900, sizes: "(max-width: 620px) 84vw, 38vw" } : {})} alt={k ? "" : s.alt} loading="lazy" decoding="async" style={{ objectPosition: s.focus }} />)}</div>
                   <figcaption className="label">{s.cap}</figcaption>
                 </figure>
@@ -88,17 +97,9 @@ export function About() {
               </li>
             ))}
           </ol>
-          <div className="ridge">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <polygon points={`${line(RIDGE)} 100,100 0,100`} />
-              <polyline points={line(RIDGE.slice(0, 11))} /><polyline className="ahead" points={line(RIDGE.slice(10))} />
-              <g className="walked"><polyline points={line(RIDGE.slice(0, 11))} /><polyline className="ahead" points={line(RIDGE.slice(10))} /></g>
-            </svg>
-            <i className="walker" aria-hidden="true" />
-            <nav aria-label="Timeline">
-              {STOPS.map((s, i) => <button key={s.name} type="button" aria-current={i === on ? "step" : undefined} style={{ left: AT[i][0] + "%", top: AT[i][1] + "%" } as CSSProperties} onClick={() => goTo(i)}><i aria-hidden="true" /><b>{s.name}</b><span className="label">{s.when}</span></button>)}
-            </nav>
-          </div>
+          <nav className="stops" aria-label="Timeline">
+            {STOPS.map((s, i) => <button key={s.name} type="button" className={i <= on ? "done" : undefined} aria-current={i === on ? "step" : undefined} onClick={() => goTo(i)}><b>{s.name}</b><span className="label">{s.when}</span></button>)}
+          </nav>
         </div>
       </div>
     </section>

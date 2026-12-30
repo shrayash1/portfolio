@@ -29,7 +29,6 @@ html:not(.sunset) .world { display: none; }
    (red sunset, blue dusk, deep night, gold morning), so every scene is the rest the eye wants after the last one */
 .about { background: linear-gradient(var(--bg), #2c141d 34svh, #26152c 120svh, #1f1838 calc(100% - 90svh), #1c1d52); }
 .idea { --bg: #221a3c; } .work { background: linear-gradient(#221a3c, #1b1830 60svh, #17182c 70%, #15193a); } .layers { background: linear-gradient(#15193a, #131a40); } /* the ground never stops at one flat dark: it is always on its way to the next scene */
-.ridge polygon { fill: #1c1d52; } /* red dusk over blue hills, and the hills run on into the night of the next scene */
 .skills .haze { display: block; position: absolute; inset: auto 0 0; height: clamp(3rem, 7vw, 6rem); background: linear-gradient(transparent, #0d0f2c 86%); } #experience { background: linear-gradient(#0d0f2c, #16142a 55%, #1c1820); }
 .layers { position: relative; } .layers::before { content: ""; position: absolute; pointer-events: none; z-index: -1; inset: auto 0 calc(-1 * var(--s-section)); height: calc(70svh + var(--s-section)); background: linear-gradient(#131a4000, #141d48); }
 .keep { background: linear-gradient(#1c1820, #231728 50%, #2c1a2c calc(100% - 90svh), #4a2036); }
