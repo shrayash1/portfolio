@@ -130,6 +130,8 @@ html.still :is(.sun, .mtn, .skies i) { transition: none; }
 .emboss { position: absolute; left: 0; right: 0; bottom: 24px; text-align: center; font: 700 7.5px/1 var(--font); letter-spacing: .24em; color: rgba(0,0,0,.55); text-shadow: 0 1px 0 rgba(255,255,255,.12); }
 .pins { position: absolute; left: 22px; right: 22px; bottom: 6px; height: 12px; border-radius: 2px; background: repeating-linear-gradient(90deg, #d6ad55 0 4px, #15171c 4px 7px); box-shadow: inset 0 2px 3px rgba(0,0,0,.65); }
 @media (hover: hover) { .cart.front-card:hover { --lift: -14px; } }
+/* the 3D cartridges (cart3d.ts) are drawn over the drum, down to the console; the buttons under them keep doing the work */
+.drum canvas { position: absolute; pointer-events: none; opacity: 0; transition: opacity .35s; } .drum.gl canvas { opacity: 1; } .drum.gl .cart .f { visibility: hidden; transition: visibility 0s .35s; }
 .drumhint { position: absolute; left: calc(var(--L) + (100% - var(--L)) * .38); bottom: 5%; transform: translateX(-50%); z-index: 6; font-size: var(--t-label); color: var(--ink); text-shadow: 0 0 .75rem #0b1633, 0 0 .25rem #0b1633; white-space: nowrap; pointer-events: none; }
 /* grabbed: follows the pointer exactly; dropped short of the slot: springs back with a small overshoot */
 .cart.front-card { touch-action: none; cursor: grab; }
@@ -170,9 +172,6 @@ html.still :is(.sun, .mtn, .skies i) { transition: none; }
 .art.collage { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 4px; background: linear-gradient(160deg, #1d6f66, #10221f); }
 .art.collage img { border-radius: 4px; }
 .art.collage img:first-child { grid-row: span 2; }
-.art.career { display: grid; grid-template-columns: repeat(3, 1fr); align-content: center; gap: 7px; padding: 12px; background: linear-gradient(160deg, #2d4fd6, #111a3e); }
-.art.career i { aspect-ratio: 1; border-radius: 8px; display: grid; place-items: center; font: 700 9px/1 var(--font); font-style: normal; color: #fff; }
-.art.career i.add { border: 1.5px dashed rgba(255,255,255,.6); color: rgba(255,255,255,.8); font-size: 14px; }
 
 /* ---------- console (cartridge slot) ---------- */
 .dock { position: absolute; left: calc(var(--L) + (100% - var(--L)) * .38); bottom: 12%; width: 300px; margin-left: -150px; z-index: 5; filter: drop-shadow(0 18px 28px rgba(0,0,0,.55)); }

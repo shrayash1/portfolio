@@ -18,10 +18,10 @@ export type PanelId = CartId | GameId;
 const CARTS: { id: CartId; name: string; screen?: string; page?: string; strip: string; tag: string; art: ReactNode; artClass?: string }[] = [
   { id: "about", name: "About", screen: "PLAYER PROFILE", strip: "ABOUT", tag: "SP", art: <Pic src="img/me-portrait.webp" alt="" style={{ objectPosition: "50% 22%" }} /> },
   { id: "portfolio", name: "Portfolio", page: "portfolio.html", strip: "PORTFOLIO", tag: "STORY", artClass: "collage", art: <><img src="img/sws.jpg" alt="" /><img src="img/kidsage.jpg" alt="" /><img src="img/frog.jpg" alt="" /></> },
-  { id: "art", name: "Art", page: "portfolio.html#art", strip: "ART", tag: "GALLERY", art: <Pic src="img/art-04.jpg" alt="" /> },
+  { id: "art", name: "Art", page: "portfolio.html#art", strip: "ART", tag: "GALLERY", art: <Pic src="img/art-01.jpg" alt="" style={{ objectPosition: "50% 21%" }} /> },
   {
-    id: "career", name: "Career", screen: "QUEST LOG", strip: "CAREER", tag: "2022–", artClass: "career",
-    art: <><i style={{ background: "#5b8cff" }}>DM</i><i style={{ background: "#f59e0b" }}>DS</i><i style={{ background: "#10b981" }}>ND</i><i style={{ background: "#ef4444" }}>WU</i><i className="add">+</i></>,
+    id: "career", name: "Career", screen: "QUEST LOG", strip: "CAREER", tag: "2022–",
+    art: <Pic src="img/cart-trek.webp" alt="" />,
   },
 ];
 // The two games play on the floating handheld.
@@ -343,6 +343,16 @@ export function Home() {
   }, []);
 
   useEffect(() => { if (screen) ejectRef.current?.focus(); }, [screen]);
+
+  // the cartridges become real 3D models once the page has settled; without WebGL, or on a data saver, the drawn ones stay
+  useEffect(() => {
+    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    let stop: (() => void) | undefined, gone = false;
+    const start = () => { import("./cart3d").then((m) => m.cartridges(drumRef.current!, stageRef.current!)).then((f) => { if (gone) f?.(); else stop = f; }).catch(() => {}); };
+    const idle = () => { if ("requestIdleCallback" in window) requestIdleCallback(start, { timeout: 2500 }); else setTimeout(start, 600); };
+    if (document.readyState === "complete") idle(); else addEventListener("load", idle, { once: true });
+    return () => { gone = true; removeEventListener("load", idle); stop?.(); };
+  }, []);
 
   const s = st.current;
   const ticket = (
