@@ -56,7 +56,7 @@ export function Art() {
       }
       raf = moving && near ? requestAnimationFrame(tick) : 0;
     };
-    const wake = () => { if (near && !raf) { then = 0; last = scrollY; raf = requestAnimationFrame(tick); } };
+    const wake = () => { if (!near) last = scrollY; else if (!raf) { then = 0; raf = requestAnimationFrame(tick); } }; // "last" is where the page was at the last tick, so the first scroll already pushes
     const tug = (e: PointerEvent) => {
       const c = (e.target as Element).closest?.(".hang");
       for (const r of rows) { const i = r.cards.indexOf(c as HTMLElement); if (i >= 0 && !c!.contains(e.relatedTarget as Node)) { r.hung[i].v += 110; r.hung[i].w += (i % 2 ? 1 : -1) * 14; wake(); } }
